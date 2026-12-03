@@ -2,6 +2,12 @@
 
 Crate `server/` cung cấp REST và WebSocket cho desktop. Xem [hợp đồng API](rust-server-api.md) để tra đường dẫn và [thiết kế](rust-server-design.md) để xem quyền truy cập cùng các giao dịch. PostgreSQL cần có collation ICU `und-x-icu` để xử lý tên tiếng Việt nhất quán.
 
+## Trạng thái kết nối desktop
+
+`GET /api/v1/status` không cần phiên người dùng. Rust API trả `200` với `status: ready` khi kiểm tra PostgreSQL thành công; nếu DB không phản hồi trong ngân sách kiểm tra, trả `503` với mã `SERVICE_UNAVAILABLE`.
+
+Để thông báo bảo trì có chủ đích, khởi động tiến trình API với `SPACELESS_MAINTENANCE=1`. API đang chạy trả `503` với mã `MAINTENANCE` cho endpoint trạng thái và các route API hiện có. Sau bảo trì, bỏ biến này và khởi động lại. Trong thời gian tiến trình không lắng nghe, desktop chỉ có thể báo không tới được máy chủ. Biến này không điều khiển file gateway hay Cloudflare staging.
+
 ## Khởi động API cục bộ
 
 Tạo một cơ sở dữ liệu PostgreSQL riêng. Trong PowerShell, đặt `DATABASE_URL` thành URL kết nối của cơ sở dữ liệu đó và tạo bí mật ngẫu nhiên cho phiên local.

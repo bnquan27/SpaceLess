@@ -1,5 +1,7 @@
 mod auth;
 mod oauth_return;
+#[cfg(all(windows, not(debug_assertions)))]
+mod windows_webview;
 
 use tauri_plugin_deep_link::DeepLinkExt;
 
@@ -16,6 +18,8 @@ pub fn run() {
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
+            #[cfg(all(windows, not(debug_assertions)))]
+            windows_webview::configure(app)?;
             oauth_return::register_if_missing(app.handle());
             let handle = app.handle().clone();
             app.deep_link().on_open_url(move |event| {
@@ -32,10 +36,19 @@ pub fn run() {
         .manage(auth::AuthState::default())
         .invoke_handler(tauri::generate_handler![
             auth::auth_availability,
+            auth::app_connection_status,
             auth::auth_password_login,
+            auth::auth_register,
             auth::auth_google_login,
             auth::auth_cancel,
             auth::auth_logout,
+            auth::workspace::workspace_request,
+            auth::workspace::workspace_socket_open,
+            auth::workspace::workspace_socket_close,
+            auth::workspace::workspace_refresh,
+            auth::workspace::workspace_expiry,
+            auth::workspace::workspace_upload,
+            auth::workspace::workspace_download,
         ])
         .run(tauri::generate_context!())
         .expect("error while running SpaceLessApp");

@@ -4,6 +4,7 @@ mod chat;
 mod db;
 mod files;
 mod social;
+mod status;
 mod sync;
 mod voice;
 
@@ -298,7 +299,9 @@ fn api(state: AppState) -> Router {
                 .merge(chat::routes())
                 .merge(files::routes())
                 .merge(voice::routes())
-                .merge(sync::routes()),
+                .merge(sync::routes())
+                .route_layer(axum::middleware::from_fn(status::maintenance_guard))
+                .route("/status", axum::routing::get(status::status)),
         )
         .fallback(|| async { ApiError::not_found() })
         .with_state(state)

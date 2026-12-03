@@ -1,19 +1,30 @@
-import { useId, useState, type FormEvent } from 'react'
+import { useId, useRef, useState, type FormEvent } from 'react'
 import { ArrowUpRight, Eye, EyeOff } from 'lucide-react'
+import type { AuthProfile, Registration } from '@/lib/auth'
 
-type Field = 'username' | 'full_name' | 'email' | 'phone' | 'date_of_birth' | 'password'
+type Field = keyof Registration | 'confirmPassword'
 type Errors = Partial<Record<Field, string>>
 
-export function SpaceSignup({ onBack }: { onBack: () => void }) {
+export function SpaceSignup({ onBack, onRegister, onCreated, onPending }: {
+  onBack: () => void
+  onRegister?: (input: Registration) => Promise<AuthProfile>
+  onCreated: (username: string) => void
+  onPending: (pending: boolean) => void
+}) {
   const id = useId()
   const [errors, setErrors] = useState<Errors>({})
   const [showPassword, setShowPassword] = useState(false)
+  const [showConfirmation, setShowConfirmation] = useState(false)
   const [notice, setNotice] = useState('')
+  const [error, setError] = useState('')
+  const [pending, setPending] = useState(false)
+  const submitting = useRef(false)
   const today = new Date()
   const maxDate = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (submitting.current) return
     const form = event.currentTarget
     const data = new FormData(form)
     const value = (name: Field) => String(data.get(name) ?? '')
@@ -28,12 +39,23 @@ export function SpaceSignup({ onBack }: { onBack: () => void }) {
     else if (value('date_of_birth') > maxDate) next.date_of_birth = 'Ngày sinh không thể ở tương lai.'
     const passwordLength = Array.from(value('password')).length
     if (!passwordLength) next.password = 'Vui lòng nhập mật khẩu.'
-    else if (passwordLength < 12) next.password = 'Mật khẩu cần có từ 12 đến 128 ký tự.'
+    else if (passwordLength < 12 || passwordLength > 128) next.password = 'Mật khẩu cần có từ 12 đến 128 ký tự.'
+    if (!value('confirmPassword')) next.confirmPassword = 'Vui lòng xác nhận mật khẩu.'
+    else if (value('password') !== value('confirmPassword')) next.confirmPassword = 'Mật khẩu xác nhận không khớp.'
     setErrors(next)
     setNotice('')
+    setError('')
     const first = Object.keys(next)[0] as Field | undefined
     if (first) { (form.elements.namedItem(first) as HTMLInputElement)?.focus(); return }
-    setNotice('Thông tin đã hợp lệ. Đây là bản xem thử, tài khoản chưa được tạo.')
+    if (!onRegister) { setNotice('Thông tin đã hợp lệ. Đây là bản xem thử, tài khoản chưa được tạo.'); return }
+    submitting.current = true
+    setPending(true); onPending(true)
+    try {
+      const profile = await onRegister({ username: value('username'), full_name: value('full_name'), email: value('email'), phone: value('phone'), date_of_birth: value('date_of_birth'), password: value('password') })
+      onCreated(profile.username)
+    } catch (error) {
+      setError(error instanceof Error ? error.message : 'Không thể tạo tài khoản. Vui lòng thử lại.')
+    } finally { submitting.current = false; setPending(false); onPending(false) }
   }
 
   const fields: { name: Field; label: string; type: string; placeholder?: string; maxLength?: number; autoComplete?: string }[] = [
@@ -43,20 +65,27 @@ export function SpaceSignup({ onBack }: { onBack: () => void }) {
     { name: 'phone', label: 'Số điện thoại', type: 'tel', placeholder: 'Số điện thoại của bạn', maxLength: 15, autoComplete: 'tel' },
     { name: 'date_of_birth', label: 'Ngày sinh', type: 'date', autoComplete: 'bday' },
     { name: 'password', label: 'Mật khẩu', type: showPassword ? 'text' : 'password', placeholder: 'Từ 12 đến 128 ký tự', maxLength: 128, autoComplete: 'new-password' },
+    { name: 'confirmPassword', label: 'Xác nhận mật khẩu', type: showConfirmation ? 'text' : 'password', placeholder: 'Nhập lại mật khẩu', maxLength: 128, autoComplete: 'new-password' },
   ]
 
   return <form className="signup-form" onSubmit={submit} noValidate>
-    <div className="signup-fields">{fields.map(field => <div className="field" key={field.name}>
+    <div className="signup-fields">{fields.map(field => {
+      const confirmation = field.name === 'confirmPassword'
+      const secret = confirmation || field.name === 'password'
+      const visible = confirmation ? showConfirmation : showPassword
+      const toggle = confirmation ? setShowConfirmation : setShowPassword
+      return <div className="field" key={field.name}>
       <label htmlFor={`${id}-${field.name}`}>{field.label}</label>
-      <div className={field.name === 'password' ? 'password-field' : undefined}>
-        <input id={`${id}-${field.name}`} name={field.name} type={field.type} placeholder={field.placeholder} maxLength={field.maxLength} max={field.name === 'date_of_birth' ? maxDate : undefined} autoComplete={field.autoComplete} required aria-invalid={!!errors[field.name]} aria-describedby={errors[field.name] ? `${id}-${field.name}-error` : undefined} onChange={() => { setErrors(previous => ({ ...previous, [field.name]: undefined })); setNotice('') }} />
-        {field.name === 'password' && <button type="button" className="password-toggle" onClick={() => setShowPassword(value => !value)} aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'} aria-pressed={showPassword}>{showPassword ? <EyeOff size={18} /> : <Eye size={18} />}</button>}
+      <div className={secret ? 'password-field' : undefined}>
+        <input id={`${id}-${field.name}`} name={field.name} type={field.type} placeholder={field.placeholder} maxLength={field.maxLength} max={field.name === 'date_of_birth' ? maxDate : undefined} autoComplete={field.autoComplete} required disabled={pending} aria-invalid={!!errors[field.name]} aria-describedby={errors[field.name] ? `${id}-${field.name}-error` : undefined} onChange={() => { setErrors(previous => ({ ...previous, ...(field.name === 'password' ? { confirmPassword: undefined } : {}), [field.name]: undefined })); setNotice(''); setError('') }} />
+        {secret && <button type="button" className="password-toggle" onClick={() => toggle(value => !value)} aria-label={`${visible ? 'Ẩn' : 'Hiện'} mật khẩu${confirmation ? ' xác nhận' : ''}`} aria-pressed={visible}>{visible ? <EyeOff size={18} /> : <Eye size={18} />}</button>}
       </div>
       {errors[field.name] && <p id={`${id}-${field.name}-error`} className="field-error" role="alert">{errors[field.name]}</p>}
-    </div>)}</div>
+    </div>})}</div>
     <p className="signup-hint">Mật khẩu cần có từ 12 đến 128 ký tự.</p>
-    <button className="login-submit" type="submit">Tạo tài khoản <ArrowUpRight size={18} /></button>
+    {error && <p className="form-error" role="alert">{error}</p>}
+    <button className="login-submit" type="submit" disabled={pending}>{pending ? 'Đang tạo tài khoản…' : 'Tạo tài khoản'} <ArrowUpRight size={18} /></button>
     {notice && <p className="form-notice" role="status">{notice}</p>}
-    <p className="signup-prompt">Đã có tài khoản? <button type="button" onClick={onBack}>Đăng nhập <ArrowUpRight size={13} /></button></p>
+    <p className="signup-prompt">Đã có tài khoản? <button type="button" onClick={onBack} disabled={pending}>Đăng nhập <ArrowUpRight size={13} /></button></p>
   </form>
 }

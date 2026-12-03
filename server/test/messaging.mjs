@@ -46,6 +46,42 @@ function closedWithin(socket) {
 }
 
 export async function messaging({ run, request, account, connect }) {
+    await run('Reply and forward persist across REST and WebSocket without duplicate sends', async () => {
+        const owner = await account();
+        const member = await account();
+        const source = await textRoom(request, owner, member);
+        const target = await textRoom(request, owner, member);
+        const original = await sendMessage(request, source, owner.token, 'context-original', 'Original message');
+        const socket = await connect(owner.token);
+        try {
+            const replyBody = { client_id: 'context-reply', content: 'Reply', reply_to: original.message_id };
+            const { body: reply } = await request('POST', messages, { params: source, token: member.token, body: replyBody, status: 201 });
+            assert.equal(reply.reply_context.text, original.content);
+            assert.deepEqual((await waitForMessage(socket, 'MESSAGE_CREATE', reply.message_id)).data.reply_context, reply.reply_context);
+            const { body: retry } = await request('POST', messages, { params: source, token: member.token, body: replyBody });
+            assert.equal(retry.message_id, reply.message_id);
+            await request('POST', messages, { params: source, token: member.token, body: { ...replyBody, reply_to: reply.message_id }, status: 409, code: 'CLIENT_ID_REUSED' });
+            await request('POST', messages, { params: target, token: member.token, body: replyBody, status: 404 });
+
+            const body = { client_id: 'context-forward', forward_from: { ...source, message_id: original.message_id } };
+            const { body: forward } = await request('POST', messages, { params: target, token: member.token, body, status: 201 });
+            assert.equal(forward.forward_context.text, original.content);
+            assert.deepEqual((await waitForMessage(socket, 'MESSAGE_CREATE', forward.message_id)).data.forward_context, forward.forward_context);
+            const { body: forwardRetry } = await request('POST', messages, { params: target, token: member.token, body });
+            assert.equal(forwardRetry.message_id, forward.message_id);
+            const { body: history } = await request('GET', messages, { params: target, token: owner.token });
+            assert.deepEqual(history.items.map(item => item.message_id), [forward.message_id]);
+            assert.deepEqual(history.items[0].forward_context, forward.forward_context);
+
+            const privateRoom = await textRoom(request, owner);
+            const hidden = await sendMessage(request, privateRoom, owner.token, 'hidden');
+            await request('POST', messages, { params: target, token: member.token, status: 404,
+                body: { client_id: 'inaccessible-forward', forward_from: { ...privateRoom, message_id: hidden.message_id } } });
+        } finally {
+            socket.close();
+        }
+    });
+
     await run('Message retries preserve identity and edits, and deletion preserves the retry receipt', async () => {
         const { id, token } = await account();
         const room = await textRoom(request, { token });

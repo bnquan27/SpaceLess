@@ -84,9 +84,10 @@ async function recordResponse(method, route, url, options) {
   const parsed = bytes.length && response.headers.get('content-type')?.includes('application/json')
     ? JSON.parse(bytes.toString()) : undefined;
   if (response.status >= 400 && parsed?.error?.code) attempt.code = parsed.error.code;
-  assert.equal(response.status, status, `${attempt.route}${attempt.code ? ' ' + attempt.code : ''}`);
+  if (Array.isArray(status)) assert(status.includes(response.status), `${attempt.route}: unexpected ${response.status}`);
+  else assert.equal(response.status, status, `${attempt.route}${attempt.code ? ' ' + attempt.code : ''}`);
   if (code) assert.equal(attempt.code, code, `${attempt.route} error code`);
-  if (status === 204) assert.equal(bytes.length, 0, `${attempt.route} empty response`);
+  if (response.status === 204) assert.equal(bytes.length, 0, `${attempt.route} empty response`);
   return { status: response.status, headers: response.headers, body: asBytes ? bytes : parsed };
 }
 
@@ -147,6 +148,7 @@ async function connect(token) {
   attempt.observed = 101;
   return {
     closed,
+    has: (type, predicate) => events.some(event => event.type === type && predicate(event.data)),
     close: () => socket.close(),
     async wait(type, predicate) {
       for (let count = 0; count < 100 && socket.readyState === WebSocket.OPEN; count += 1) {
@@ -194,11 +196,11 @@ async function registeredRoutes() {
   const routes = [];
   for (const name of (await readdir(sourceDir)).filter(name => name.endsWith('.rs'))) {
     const source = await readFile(join(sourceDir, name), 'utf8');
-    const registrations = [...source.matchAll(/\.route\(\s*"([^"]+)",\s*((?:[a-z]+\(\w+\)\.?)+),?\s*\)/g)];
+    const registrations = [...source.matchAll(/\.route\(\s*"([^"]+)",\s*((?:(?:\w+::)*[a-z]+\([\w:]+\)\.?)+),?\s*\)/g)];
     assert.equal(registrations.length, [...source.matchAll(/\.route\(/g)].length,
       `Update the route inventory parser for ${name}`);
     for (const [, path, handlers] of registrations) {
-      for (const [, method] of handlers.matchAll(/([a-z]+)\(\w+\)/g)) routes.push(`${method.toUpperCase()} ${path}`);
+      for (const [, method] of handlers.matchAll(/([a-z]+)\([\w:]+\)/g)) routes.push(`${method.toUpperCase()} ${path}`);
     }
   }
   assert(routes.includes('DELETE /channels/{channel_id}/members/{user_id}'));
@@ -234,6 +236,11 @@ try {
   startServer('gateway', { ...env, SERVER_MODE: 'gateway' });
   await ready(gateway + '/files/1');
   const context = { run, observe, request, account, psql, connect, download, store, provider, loopbackUrl };
+  await run('Status reports readiness without authentication', async () => {
+    const { body, headers } = await request('GET', '/status');
+    assert.equal(body.status, 'ready');
+    assert.equal(headers.get('cache-control'), 'no-store');
+  });
   for (const suite of [accounts, channels, messaging, files, voice]) await suite(context);
 } catch (error) {
   setupError = String(error.message);

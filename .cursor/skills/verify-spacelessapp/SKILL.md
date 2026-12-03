@@ -5,7 +5,7 @@ description: Verify SpaceLessApp on Windows through its Tauri window, responsive
 
 # Verify SpaceLessApp
 
-Run from the repository root in PowerShell 7. The Windows Tauri window is the primary user surface. The Vite preview runs the same React UI at adjustable widths. Both open the sample workspace. Use **Đăng xuất** to reach the local Orbit forms. The Rust API runs independently. See [the feature map](features/README.md).
+Run from the repository root in PowerShell 7. The Windows Tauri window is the primary user surface. The Vite preview runs the same React UI at adjustable widths. Both open Orbit at `/`; `/preview` opens the sample workspace without signing in. The Rust API runs independently. See [the feature map](features/README.md).
 
 ## Launch
 
@@ -52,6 +52,10 @@ node .cursor/skills/verify-spacelessapp/scripts/verify-ui.mjs web sign-in 390
 ```
 
 Replace `sign-in` with `sign-up`, `recovery`, or `workspace` to test those journeys. Use `web design` for the comparison room. The optional web width defaults to 1280. Run the packaged window for native regressions and use the browser for narrow layouts. For REST, WebSocket, and local provider fixtures, use [the API journey](features/server-api.md).
+
+For `desktop live`, start the native API against a disposable test database. Set `SPACELESS_VERIFY_API_URL` to its loopback base (port `55440` is rejected), and build a separate Tauri executable with `VITE_SPACELESS_API_URL` set to the same base. Point `SPACELESS_VERIFY_EXE` at that executable. The journey creates two synthetic accounts, checks login notices, measured ping, friendship actions and presence, and exercises chat and DM. Never run it against demo, production or staging data.
+
+For connection states, build a separate QA executable with `VITE_SPACELESS_API_URL=http://127.0.0.1:55441/api/v1`, then run `node .cursor/skills/verify-spacelessapp/scripts/verify-connection.mjs <absolute-exe-path>`. This helper owns the loopback fixture and refuses binaries that target the user API. It does not require a database.
 
 ## Evidence
 

@@ -12,14 +12,19 @@ import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../../../../', import.meta.url));
 const [surface, feature, width = '1280'] = process.argv.slice(2);
-const routes = { 'sign-in': '/', 'sign-up': '/', recovery: '/', workspace: '/', design: '/design' };
+const routes = { 'sign-in': '/', 'sign-up': '/', recovery: '/', workspace: '/preview', design: '/design', live: '/' };
 assert(['desktop', 'web'].includes(surface) && Object.hasOwn(routes, feature),
-  'Usage: node verify-ui.mjs <desktop|web> <sign-in|sign-up|recovery|workspace|design> [web width]');
+  'Usage: node verify-ui.mjs <desktop|web> <sign-in|sign-up|recovery|workspace|design|live> [web width]');
+assert(feature !== 'live' || surface === 'desktop', 'Live workspace requires Tauri and an isolated native API');
 assert(surface !== 'desktop' || (feature !== 'design' && width === '1280'), 'Design and custom viewports use web mode');
 assert(/^\d+$/.test(width) && Number(width) >= 320 && Number(width) <= 2400, 'Web width must be 320 to 2400 pixels');
 
 const { chromium } = createRequire(import.meta.url)(process.env.SPACELESS_PLAYWRIGHT || 'playwright');
-const executable = join(root, surface === 'desktop' ? 'src-tauri/target/release/spaceless-app.exe' : 'node_modules/vite/bin/vite.js');
+const executable = surface === 'desktop' && process.env.SPACELESS_VERIFY_EXE
+  ? process.env.SPACELESS_VERIFY_EXE : join(root, surface === 'desktop' ? 'src-tauri/target/release/spaceless-app.exe' : 'node_modules/vite/bin/vite.js');
+const liveApi = process.env.SPACELESS_VERIFY_API_URL;
+if (feature === 'live') assert(/^http:\/\/127\.0\.0\.1:(?!55440\/)\d+\/api\/v1$/.test(liveApi || ''), 'Set SPACELESS_VERIFY_API_URL to a dedicated loopback QA API (not port 55440)');
+const desktopVersion = surface === 'desktop' ? JSON.parse(await readFile(join(root, 'src-tauri/tauri.conf.json'), 'utf8')).version : null;
 await access(executable);
 if (surface === 'web') await access(join(root, 'dist/index.html'));
 const evidence = join(root, 'docs/qa', `${surface}-${feature}-${new Date().toISOString().replaceAll(':', '-')}`);
@@ -45,6 +50,16 @@ const button = name => page.getByRole('button', { name, exact: true });
 const field = name => page.getByLabel(name, { exact: true });
 const textVisible = text => page.getByText(text, { exact: true }).waitFor({ state: 'visible' });
 const headingVisible = name => page.getByRole('heading', { name, exact: true }).waitFor({ state: 'visible' });
+const breadcrumb = () => page.getByRole('navigation', { name: 'Đường dẫn hiện tại' });
+const assertDmHeader = async () => {
+  const header = page.getByRole('banner');
+  assert.equal(await header.getByRole('button', { name: 'Kênh & Phòng', exact: true }).count(), 0, 'DM must not show a channel breadcrumb');
+  await breadcrumb().getByRole('button', { name: 'Sảnh chờ', exact: true }).waitFor();
+  assert.equal(await breadcrumb().locator('[aria-current="page"]').innerText(), 'Tin nhắn trực tiếp');
+  assert.equal(await header.getByRole('button', { name: /^Tùy chọn kênh:/ }).count(), 0);
+  assert.equal(await header.getByText(/^(Chủ kênh|Thành viên)$/).count(), 0);
+  assert.equal(await header.locator('button[title^="Kênh:"][aria-current]').count(), 0);
+};
 const capture = async name => {
   await page.screenshot({ path: join(evidence, `${name}.png`), animations: 'disabled', fullPage: surface === 'web' });
   await writeFile(join(evidence, `${name}.aria.txt`), await page.locator('body').ariaSnapshot());
@@ -87,14 +102,296 @@ try {
     await page.goto(origin + routes[feature], { waitUntil: 'domcontentloaded', timeout: 12_000 });
   }
   page.setDefaultTimeout(8_000);
+  page.on('pageerror', error => result.pageErrors.push(error.stack || error.message));
+  if (surface === 'desktop') await page.waitForURL(url => url.hostname === 'tauri.localhost');
+  else assert.equal(await page.getByRole('group', { name: 'Điều khiển cửa sổ' }).count(), 0);
+  const noSampleLink = async () => assert.equal(await page.getByRole('link', { name: 'Mở không gian mẫu' }).count(), 0);
   if (feature === 'design') {
     await headingVisible('Chọn một cách kết nối.');
+  } else if (feature === 'live') {
+    await headingVisible('Kết nối lại nhé.');
+    await noSampleLink();
+    const editMenu = page.getByRole('menu', { name: 'Chỉnh sửa văn bản' });
+    const usernameInput = field('Tên đăng nhập');
+    await usernameInput.fill('orbit_probe');
+    await usernameInput.click({ button: 'right' });
+    await editMenu.waitFor();
+    await editMenu.getByRole('menuitem', { name: /Chọn tất cả/ }).click();
+    assert(await usernameInput.evaluate(node => node === document.activeElement && node.selectionEnd === node.value.length));
+    await field('Mật khẩu').click({ button: 'right' });
+    await editMenu.waitFor();
+    assert.deepEqual(await editMenu.getByRole('menuitem').allTextContents(), ['DánCtrl+V', 'Chọn tất cảCtrl+A']);
+    await page.keyboard.press('Escape');
+    await editMenu.waitFor({ state: 'hidden' });
+    assert(await field('Mật khẩu').evaluate(node => node === document.activeElement));
+    await usernameInput.fill('');
+    const titlebar = page.getByRole('group', { name: 'Điều khiển cửa sổ' });
+    const checkTitle = async () => {
+      const title = titlebar.getByText('SpaceLessApp', { exact: true });
+      assert.equal(await titlebar.locator('.desktop-drag svg').count(), 0);
+      assert(await title.evaluate(element => {
+        const range = document.createRange(); range.selectNodeContents(element);
+        const text = range.getBoundingClientRect();
+        return Math.abs(text.left + text.width / 2 - innerWidth / 2) < 1;
+      }), 'Title text should be centered across the whole window');
+    };
+    await checkTitle();
+    await titlebar.getByRole('button', { name: 'Phóng to', exact: true }).click();
+    await titlebar.getByRole('button', { name: 'Khôi phục kích thước', exact: true }).waitFor();
+    await checkTitle();
+    await titlebar.getByRole('button', { name: 'Khôi phục kích thước', exact: true }).click();
+    await titlebar.getByRole('button', { name: 'Phóng to', exact: true }).waitFor();
+    await capture('before');
+    const api = liveApi;
+    assert(/^http:\/\/127\.0\.0\.1:\d+\/api\/v1$/.test(api), 'Use an isolated loopback test API');
+    const password = `local test password ${crypto.randomUUID()}`;
+    async function request(path, method, body, token, status = 200) {
+      const response = await fetch(api + path, { method, headers: {
+        ...(body ? { 'content-type': 'application/json' } : {}),
+        ...(token ? { authorization: `Bearer ${token}` } : {}),
+      }, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(10_000) });
+      assert.equal(response.status, status, `${method} ${path} returned unexpected status`);
+      if (status !== 204) return response.json();
+    }
+    async function account(full_name) {
+      const username = `desk${crypto.randomUUID().slice(0, 8)}`;
+      const registration = await request('/auth/register', 'POST', {
+        username, password, full_name, email: `${username}@example.test`, phone: '+84900000000', date_of_birth: '1990-01-01',
+      }, undefined, 201);
+      return { username, id: registration.user_id };
+    }
+    const username = `desk${crypto.randomUUID().slice(0, 8)}`;
+    const fillSignup = async () => {
+      await button('Tạo tài khoản').click();
+      for (const [label, value] of Object.entries({ 'Tên đăng nhập': username, 'Họ và tên': 'Desktop QA',
+        Email: `${username}@example.test`, 'Số điện thoại': '+84900000000', 'Ngày sinh': '1990-01-01', 'Mật khẩu': password })) await field(label).fill(value);
+    };
+    await fillSignup();
+    const cdp = await page.context().newCDPSession(page);
+    const { windowId, bounds } = await cdp.send('Browser.getWindowForTarget');
+    await cdp.send('Browser.setWindowBounds', { windowId, bounds: { height: 700 } });
+    await page.waitForFunction(() => innerHeight <= 710);
+    assert(await page.locator('.login-form-area').evaluate(form => {
+      const scene = document.querySelector('.login-scene');
+      const shell = document.querySelector('.desktop-content');
+      const top = scene.getBoundingClientRect().top;
+      form.scrollTop = form.scrollHeight;
+      const button = form.querySelector('button[type="submit"]').getBoundingClientRect();
+      const result = form.scrollTop > 0 && button.bottom <= form.getBoundingClientRect().bottom &&
+        shell.scrollTop === 0 && shell.scrollHeight === shell.clientHeight && scene.getBoundingClientRect().top === top;
+      form.scrollTop = 0;
+      return result;
+    }), 'Only the form should scroll at minimum window height');
+    await capture('signup-short-window');
+    await cdp.send('Browser.setWindowBounds', { windowId, bounds: { height: bounds.height } });
+    await cdp.detach();
+    await field('Xác nhận mật khẩu').fill('different fixture password');
+    await button('Tạo tài khoản').click();
+    await textVisible('Mật khẩu xác nhận không khớp.');
+    await request('/auth/login', 'POST', { username, password }, undefined, 401);
+    await field('Xác nhận mật khẩu').fill(password);
+    await button('Tạo tài khoản').click();
+    await textVisible('Đã tạo tài khoản. Bạn có thể đăng nhập.');
+    await capture('signup-notice');
+    await button('Đã hiểu').click();
+    await page.waitForFunction(() => document.activeElement?.getAttribute('name') === 'username');
+    assert.equal(await field('Tên đăng nhập').inputValue(), username);
+    assert.equal(await field('Mật khẩu').inputValue(), '');
+    await fillSignup();
+    await field('Xác nhận mật khẩu').fill(password);
+    await button('Tạo tài khoản').click();
+    await textVisible('Tên đăng nhập hoặc email đã được sử dụng.');
+    await button('Quay lại đăng nhập').click();
+    const peer = await account('Desktop Peer');
+    const peerToken = (await request('/auth/login', 'POST', { username: peer.username, password })).access_token;
+    const viewerToken = (await request('/auth/login', 'POST', { username, password })).access_token;
+    await field('Tên đăng nhập').fill(username);
+    await field('Mật khẩu').fill('invalid fixture password');
+    await button('Đăng nhập').click();
+    const authNotice = page.getByRole('dialog', { name: 'Chưa thể đăng nhập' });
+    await authNotice.waitFor();
+    assert(await button('Đã hiểu').evaluate(node => node === document.activeElement));
+    await page.keyboard.press('Escape');
+    await authNotice.waitFor({ state: 'hidden' });
+    await page.waitForFunction(() => document.activeElement?.textContent?.trim() === 'Đăng nhập');
+    assert.equal(await field('Mật khẩu').inputValue(), 'invalid fixture password');
+    await field('Mật khẩu').fill(password);
+    await button('Đăng nhập').click();
+    await headingVisible('Chào mừng trở lại, Desktop QA!');
+    await textVisible('Chưa có bạn bè trong phòng thoại.');
+    assert.equal(await page.getByText(/Trạng thái từ API|Dữ liệu mẫu/).count(), 0);
+    await page.getByRole('contentinfo').getByText(/^\d+ ms$/).waitFor();
+    await page.getByRole('contentinfo').getByText(`v${desktopVersion}`, { exact: true }).waitFor();
+    assert.equal(await page.getByText(/Kết nối API|Đã kết nối thời gian thực|v2\.4\.0/).count(), 0);
+    await button('Tin nhắn trực tiếp').click();
+    const empty = page.getByRole('region', { name: 'Bạn chưa có bạn bè' });
+    await empty.waitFor();
+    assert.equal(await page.getByRole('textbox', { name: /Nhắn tin riêng/ }).count(), 0);
+    assert.equal(await button('Thông tin hội thoại').count(), 0);
+    await capture('dm-empty');
+    const add = page.getByRole('dialog', { name: 'Thêm bạn' });
+    const sidebarAdd = page.getByRole('complementary', { name: 'Danh bạ' }).getByRole('button', { name: 'Thêm bạn' });
+    await sidebarAdd.click();
+    await add.waitFor();
+    const friendInput = add.getByRole('textbox');
+    assert(await friendInput.evaluate(input => input === document.activeElement));
+    for (let index = 0; index < 5; index++) {
+      await page.keyboard.press('Tab');
+      assert(await add.evaluate(dialog => dialog.contains(document.activeElement) || document.activeElement === document.body));
+    }
+    await page.keyboard.press('Escape');
+    await add.waitFor({ state: 'hidden' });
+    assert(await sidebarAdd.evaluate(button => button === document.activeElement));
+    const emptyAdd = empty.getByRole('button', { name: 'Thêm bạn' });
+    await emptyAdd.click();
+    await add.getByRole('button', { name: 'Đóng', exact: true }).click();
+    assert(await emptyAdd.evaluate(button => button === document.activeElement));
+    await emptyAdd.click();
+    const missingUsername = `missing${crypto.randomUUID().slice(0, 8)}`;
+    await friendInput.fill(missingUsername);
+    await add.getByRole('button', { name: 'Kết bạn' }).click();
+    await add.getByRole('alert').getByText(/Không tìm thấy tên đăng nhập/).waitFor();
+    assert.equal(await friendInput.inputValue(), missingUsername);
+    await capture('add-friend-error');
+    await friendInput.fill(peer.username);
+    await add.getByRole('button', { name: 'Kết bạn' }).click();
+    await add.waitFor({ state: 'hidden' });
+    assert.equal(await page.getByRole('button', { name: /^Chờ phản hồi/ }).getAttribute('aria-pressed'), 'true');
+    await textVisible('Đã gửi · đang chờ phản hồi');
+    await button('Hủy lời mời').click();
+    await button('Hủy lời mời').waitFor({ state: 'hidden' });
+    assert.deepEqual((await request('/bootstrap', 'GET', undefined, peerToken)).friend_requests, []);
+    const { profile } = await request('/bootstrap', 'GET', undefined, viewerToken);
+    const incoming = () => request('/friends/requests', 'POST', { target_user_id: profile.user_id }, peerToken, 201);
+    await incoming();
+    await headingVisible('Đã nhận');
+    await button('Từ chối').click();
+    await button('Từ chối').waitFor({ state: 'hidden' });
+    assert.deepEqual((await request('/bootstrap', 'GET', undefined, peerToken)).friend_requests, []);
+    await incoming();
+    await button('Chấp nhận').click();
+    await field('Nhắn tin riêng cho Desktop Peer').waitFor({ state: 'visible' });
+    assert.equal(await page.getByText('• Bạn bè', { exact: true }).count(), 0);
+    assert.equal(await field('Nhắn tin riêng cho Desktop Peer').evaluate(node => getComputedStyle(node).borderRadius), '6px');
+    const snapshot = await request('/bootstrap', 'GET', undefined, peerToken);
+    assert(snapshot.friends.some(friend => friend.username === username));
+    const dots = state => page.locator(`[data-presence="${state}"]`);
+    await dots('offline').first().waitFor();
+    const connectPeer = async () => {
+      const socket = new WebSocket(api.replace('http:', 'ws:') + '/ws', { headers: { authorization: `Bearer ${peerToken}` } });
+      await new Promise((resolve, reject) => { socket.addEventListener('open', resolve, { once: true }); socket.addEventListener('error', reject, { once: true }); });
+      return socket;
+    };
+    const firstPeer = await connectPeer();
+    let secondPeer;
+    try {
+      await dots('online').first().waitFor();
+      secondPeer = await connectPeer();
+      const closed = new Promise(resolve => firstPeer.addEventListener('close', resolve, { once: true }));
+      firstPeer.close(); await closed;
+      await dots('online').first().waitFor();
+      await capture('dm-presence-online');
+      const cut = process.env.SPACELESS_VERIFY_CUT_URL;
+      if (cut) {
+        assert(/^http:\/\/127\.0\.0\.1:\d+\/cut$/.test(cut), 'Use a loopback TCP fault fixture');
+        assert.equal((await fetch(cut, { method: 'POST', signal: AbortSignal.timeout(3000) })).status, 204);
+        await dots('unknown').first().waitFor({ state: 'attached' });
+        await dots('online').first().waitFor({ timeout: 20_000 });
+        await field('Nhắn tin riêng cho Desktop Peer').waitFor({ state: 'visible' });
+        result.steps.push('Dropped the desktop transport through a loopback fixture: presence became unknown and recovered from the reconnected snapshot.');
+      }
+      secondPeer.close();
+      await dots('offline').first().waitFor();
+    } finally { firstPeer.close(); secondPeer?.close(); }
+    await breadcrumb().getByRole('button', { name: 'Sảnh chờ', exact: true }).click();
+    const { channel } = await request('/channels', 'POST', { channel_name: 'QA Desktop' }, peerToken, 201);
+    const { invite_code } = await request(`/channels/${channel.channel_id}`, 'PATCH', { join_mode: 'PUBLIC_LINK' }, peerToken);
+    const { room_id: room } = await request(`/channels/${channel.channel_id}/rooms`, 'POST', { room_name: 'qa-chat', type: 'TEXT', is_private: false }, peerToken, 201);
+    await field('Tham gia kênh bằng mã mời').fill(invite_code);
+    await button('Vào ngay').click();
+    await button('Kênh: QA Desktop').click();
+    assert.equal(await page.getByText('Kết nối API', { exact: true }).count(), 0);
+    await button('Mở phòng qa-chat').click();
+    await field('Nhắn tin tới #qa-chat').fill('Gửi từ desktop QA');
+    await button('Gửi').click();
+    await textVisible('Gửi từ desktop QA');
+    const { items } = await request(`/rooms/${room}/messages`, 'GET', undefined, peerToken);
+    assert.equal(items[0]?.content, 'Gửi từ desktop QA');
+    await request(`/rooms/${room}/messages`, 'POST', { client_id: crypto.randomUUID(), content: 'Phản hồi qua WebSocket', reply_to: items[0].message_id }, peerToken, 201);
+    await textVisible('Phản hồi qua WebSocket');
+    await capture('connected-chat');
+    await button('Tin nhắn trực tiếp').click();
+    await assertDmHeader();
+    await page.getByRole('button', { name: /Desktop Peer/ }).first().click();
+    await field('Nhắn tin riêng cho Desktop Peer').fill('DM từ desktop QA');
+    await button('Gửi').click();
+    await textVisible('DM từ desktop QA');
+    await capture('direct-message');
+    const draft = field('Nhắn tin riêng cho Desktop Peer');
+    await draft.fill('Bản nháp QA');
+    await draft.click({ button: 'right' });
+    await editMenu.waitFor();
+    await capture('desktop-edit-menu');
+    await page.keyboard.press('Escape');
+    await draft.evaluate(node => node.setSelectionRange(0, 3));
+    await draft.press('Shift+F10');
+    await editMenu.getByRole('menuitem', { name: /^Cắt/ }).click();
+    await page.waitForFunction(() => document.activeElement?.value === ' nháp QA');
+    await draft.press('Home');
+    await draft.press('Shift+F10');
+    await editMenu.getByRole('menuitem', { name: /^Dán/ }).click();
+    await page.waitForFunction(() => document.activeElement?.value === 'Bản nháp QA');
+    await draft.press('Control+z');
+    assert.equal(await draft.inputValue(), ' nháp QA');
+    await draft.fill('Bản nháp QA');
+    const message = page.locator('[data-message-frame]').filter({ hasText: 'DM từ desktop QA' });
+    await message.click({ button: 'right' });
+    await page.getByRole('menu', { name: 'Thao tác tin nhắn' }).waitFor();
+    assert.equal(await editMenu.count(), 0);
+    await page.keyboard.press('Escape');
+    const start = await page.evaluate(() => performance.timeOrigin);
+    // CDP keyboard input alone does not exercise the host's Windows accelerators.
+    for (const onDraft of [true, false]) {
+      if (onDraft) await draft.focus();
+      else await draft.evaluate(node => node.blur());
+      const keyboard = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
+        `$ErrorActionPreference='Stop'; $shell=New-Object -ComObject WScript.Shell; if (-not $shell.AppActivate(${child.pid})) { throw 'Could not activate the QA window' }; Start-Sleep -Milliseconds 200; foreach ($key in '^r','{F5}','^+r','^{F5}','^f','^p','%{LEFT}','%{RIGHT}') { $shell.SendKeys($key); Start-Sleep -Milliseconds 180 }`],
+      { windowsHide: true });
+      assert.equal(await new Promise((resolve, reject) => { keyboard.once('error', reject); keyboard.once('close', resolve); }), 0);
+      assert.equal(await page.evaluate(() => performance.timeOrigin), start, 'Native shortcut reloaded the document');
+      assert.equal(await draft.inputValue(), 'Bản nháp QA');
+    }
+    await draft.fill('');
+    result.steps.push('Checked custom text and message menus, password exclusions, focus restore and cut/paste/undo; sent Windows reload shortcuts with and without composer focus and retained the DM draft.');
+    await request(`/friends/${peer.id}`, 'DELETE', undefined, viewerToken, 204);
+    await page.getByText(/DM đang ở chế độ chỉ đọc/).waitFor();
+    await textVisible('DM từ desktop QA');
+    assert(await field('Nhắn tin riêng cho Desktop Peer').isDisabled());
+    await page.getByTitle('Quay lại trang trước', { exact: true }).click();
+    await field('Nhắn tin tới #qa-chat').waitFor();
+    await button('Tin nhắn trực tiếp').click();
+    await page.getByRole('button', { name: /Desktop Peer/ }).first().click();
+    await textVisible('DM từ desktop QA');
+    assert(await field('Nhắn tin riêng cho Desktop Peer').isDisabled());
+    await capture('dm-read-only');
+    await breadcrumb().getByRole('button', { name: 'Sảnh chờ', exact: true }).click();
+    await headingVisible('Chào mừng trở lại, Desktop QA!');
+    await button('Cài đặt người dùng Desktop QA').click();
+    await button('Đăng xuất').click();
+    await headingVisible('Kết nối lại nhé.');
+    result.steps.push('Password login opened the real workspace. The desktop joined a channel, sent a persisted message, received a reply over WebSocket and signed out to Orbit.');
+    result.steps.push('Opened and sent a live DM without channel options, went back to the text room, and used the DM breadcrumb to return to the lobby.');
+    result.steps.push('Verified titlebar maximize/restore, live registration, mismatch and duplicate rejection, measured ping and real application version.');
+    result.steps.push('Verified centered title, isolated form scrolling, empty DM, shared friend dialog, invitation and retained read-only history.');
+    result.steps.push('Verified Orbit notice dismissal and restored focus, lobby copy, cancel/decline/accept, and DM presence on first and last authenticated WebSocket.');
+  } else if (feature === 'workspace') {
+    if (surface === 'desktop') await page.goto(new URL('/preview', page.url()).href);
+    await headingVisible('Chào mừng trở lại, Người xem thử!');
   } else {
-    await headingVisible('Chào mừng trở lại, Nguyễn Minh!');
+    await headingVisible('Kết nối lại nhé.');
   }
   assert(surface === 'web' || new URL(page.url()).hostname === 'tauri.localhost', `Unexpected WebView2 document ${page.url()}`);
   result.steps.push('Doctor saw the expected heading on the owned instance.');
-  page.on('pageerror', error => result.pageErrors.push(error.message));
   page.on('request', request => {
     if (['fetch', 'xhr'].includes(request.resourceType()) || !['GET', 'HEAD'].includes(request.method())) {
       const url = new URL(request.url());
@@ -106,12 +403,11 @@ try {
     result.network.push({ method: 'WebSocket', path: `${url.origin}${url.pathname}` });
   });
   if (['sign-in', 'sign-up', 'recovery'].includes(feature)) {
-    await page.getByTitle('Đăng xuất', { exact: true }).click();
-    await headingVisible('Kết nối lại nhé.');
+    await noSampleLink();
     assert(await page.locator('.space-login.direction-orbit').isVisible(), 'The app form should use Orbit');
-    result.steps.push('Demo workspace logout opened Orbit sign-in.');
+    result.steps.push('The app opened directly to Orbit sign-in.');
   }
-  await capture('before');
+  if (feature !== 'live') await capture('before');
 
   if (feature === 'sign-in') {
     await button('Đăng nhập').click();
@@ -125,10 +421,19 @@ try {
     assert.equal(await field('Mật khẩu').getAttribute('type'), 'text');
     await button('Ẩn mật khẩu').click();
     assert.equal(await field('Mật khẩu').getAttribute('type'), 'password');
-    await page.getByRole('checkbox', { name: 'Ghi nhớ đăng nhập' }).check();
-    await field('Mật khẩu').press('Enter');
-    await headingVisible('Chào mừng trở lại, orbit_probe!');
-    result.steps.push('Empty submit focused username. Password toggle and checkbox worked. Enter switched to the demo workspace under the entered username.');
+    if (surface === 'web') {
+      await page.getByRole('checkbox', { name: 'Ghi nhớ đăng nhập' }).check();
+      await field('Mật khẩu').press('Enter');
+      await textVisible('Thông tin đã hợp lệ. Đây là bản xem thử giao diện, chưa kết nối đăng nhập.');
+      const dialog = page.getByRole('dialog', { name: 'Thông báo' });
+      assert(await button('Đã hiểu').evaluate(node => node === document.activeElement));
+      await capture('login-notice');
+      await page.keyboard.press('Escape');
+      await dialog.waitFor({ state: 'hidden' });
+      await page.waitForFunction(() => document.activeElement?.getAttribute('name') === 'password');
+      assert.equal(await field('Mật khẩu').inputValue(), 'synthetic-password');
+    }
+    result.steps.push('Empty submit focused username, the password toggle worked, and web preview did not pretend to sign in.');
   } else if (feature === 'sign-up') {
     await button('Tạo tài khoản').click();
     await button('Tạo tài khoản').click();
@@ -147,8 +452,17 @@ try {
     await field('Ngày sinh').fill('1990-01-01');
     await field('Mật khẩu').fill('synthetic-password');
     await button('Tạo tài khoản').click();
-    await textVisible('Thông tin đã hợp lệ. Đây là bản xem thử, tài khoản chưa được tạo.');
-    result.steps.push('Sign-up checked required name, email format, birth date and password length, then displayed its preview status.');
+    await textVisible('Vui lòng xác nhận mật khẩu.');
+    await field('Xác nhận mật khẩu').fill('different-password');
+    await button('Tạo tài khoản').click();
+    await textVisible('Mật khẩu xác nhận không khớp.');
+    assert(await field('Xác nhận mật khẩu').evaluate(input => input === document.activeElement));
+    if (surface === 'web') {
+      await field('Xác nhận mật khẩu').fill('synthetic-password');
+      await button('Tạo tài khoản').click();
+      await textVisible('Thông tin đã hợp lệ. Đây là bản xem thử, tài khoản chưa được tạo.');
+    }
+    result.steps.push('Sign-up checked required name, email format, birth date, password length and confirmation. Browser preview did not register.');
   } else if (feature === 'recovery') {
     await button('Quên mật khẩu?').click();
     await field('Email').fill('invalid');
@@ -159,16 +473,21 @@ try {
     await button('Gửi yêu cầu khôi phục').click();
     await textVisible('Bản xem thử: yêu cầu khôi phục chưa được gửi. Khi kết nối máy chủ, bạn sẽ nhận được email nếu đã đăng ký.');
     await capture('preview');
+    await button('Đã hiểu').click();
     await button('Quay lại đăng nhập').click();
     await headingVisible('Kết nối lại nhé.');
     result.steps.push('Recovery rejected invalid email, displayed its unsent status, and returned to sign-in.');
   } else if (feature === 'workspace') {
-    await textVisible('Dữ liệu mẫu');
+    await page.getByRole('status').filter({ hasText: 'Không gian mẫu.' }).waitFor();
+    await button('Tin nhắn trực tiếp').click();
+    await assertDmHeader();
+    await breadcrumb().getByRole('button', { name: 'Sảnh chờ', exact: true }).click();
+    await headingVisible('Chào mừng trở lại, Người xem thử!');
     const notifications = page.getByTitle('Thông báo', { exact: true });
     await notifications.click();
     await textVisible('Thông báo mới nhất');
     await notifications.click();
-    await button('Mở máy chủ Nhóm Đồ Án - UI/UX').click();
+    await button('Kênh: Nhóm Đồ Án - UI/UX').click();
     await headingVisible('Nhóm Đồ Án - UI/UX');
     await button('Hồ sơ & Cài đặt').click();
     await headingVisible('Cài đặt Không gian làm việc');
@@ -176,24 +495,24 @@ try {
     await headingVisible('Thành viên & Phân quyền');
     await capture('roles');
     await button('Đóng').click();
-    await button('Mở kênh chung').click();
+    await button('Mở phòng chung').click();
     await field('Nhắn tin tới #chung').fill('Tin nhắn mẫu trong kênh');
     await button('Gửi').click();
     await page.getByText('Tin nhắn mẫu trong kênh', { exact: true }).scrollIntoViewIfNeeded();
     await capture('channel');
     await page.getByTitle('Quay lại trang trước', { exact: true }).click();
-    await button('Tham gia').click();
+    await button('Vào phòng Phòng Họp Nhóm').click();
     await button('Tắt mic').click();
     assert.equal(await button('Tắt mic').getAttribute('aria-pressed'), 'true');
     await button('Camera').click();
     assert.equal(await button('Camera').getAttribute('aria-pressed'), 'true');
     await button('Mở màn hình chia sẻ').click();
-    await textVisible('Đang chia sẻ ứng dụng: Visual Studio Code');
-    await button('Tập trung').first().click();
-    await button('Thu nhỏ').waitFor();
-    await capture('screen-share');
-    await button('Máy chủ & Tin nhắn').click();
+    const picker = page.getByRole('dialog', { name: 'Chọn nguồn chia sẻ màn hình' });
+    await picker.getByRole('button', { name: 'Chọn nguồn' }).waitFor();
+    await capture('share-picker');
+    await picker.getByRole('button', { name: 'Hủy' }).click();
     await button('Tin nhắn trực tiếp').click();
+    await assertDmHeader();
     const online = page.getByRole('button', { name: /^Trực tuyến \(/ });
     await online.click();
     assert.equal(await online.getAttribute('aria-pressed'), 'true');
@@ -201,8 +520,25 @@ try {
     await button('Gửi').click();
     await page.getByText('Tin nhắn riêng mẫu', { exact: true }).scrollIntoViewIfNeeded();
     await capture('direct-message');
-    result.steps.push('Opened sample notifications and roles, posted local channel and direct messages, toggled voice controls, and focused a sample screen share.');
-  } else {
+    await page.getByTitle('Quay lại trang trước', { exact: true }).click();
+    await button('Tắt mic').waitFor();
+    await button('Tin nhắn trực tiếp').click();
+    await assertDmHeader();
+    await button('Kênh: SpaceLess DEV & Backend').click();
+    const channelMenu = button('Tùy chọn kênh: SpaceLess DEV & Backend');
+    assert.equal(await button('Kênh: SpaceLess DEV & Backend').getAttribute('aria-current'), 'location');
+    await channelMenu.click();
+    await button('Mời vào Kênh').waitFor();
+    await button('Tin nhắn trực tiếp').click();
+    await assertDmHeader();
+    await page.getByTitle('Quay lại trang trước', { exact: true }).click();
+    assert.equal(await channelMenu.getAttribute('aria-expanded'), 'false');
+    await button('Tin nhắn trực tiếp').click();
+    await breadcrumb().getByRole('button', { name: 'Sảnh chờ', exact: true }).click();
+    await headingVisible('Chào mừng trở lại, Người xem thử!');
+    result.steps.push('Opened sample notifications and roles, posted local channel and direct messages, toggled sample voice controls, and opened the screen-source dialog without capturing media.');
+    result.steps.push('Verified DM breadcrumb from lobby and channel, channel-specific menus, Back, and direct navigation to the lobby.');
+  } else if (feature === 'design') {
     await page.getByRole('button', { name: /^Signal/ }).click();
     await button('Xem trên điện thoại').click();
     assert.equal(await button('Xem trên điện thoại').getAttribute('aria-pressed'), 'true');
@@ -223,15 +559,14 @@ try {
     await button('Đăng nhập').click();
     await textVisible('Thông tin đã hợp lệ. Đây là bản xem thử giao diện, chưa kết nối đăng nhập.');
     await capture('embedded-sign-in');
+    await button('Đã hiểu').click();
     await page.getByRole('link', { name: 'SpaceLessApp — Trang chọn thiết kế' }).click();
-    await headingVisible('Chào mừng trở lại, Nguyễn Minh!');
-    await page.getByTitle('Đăng xuất', { exact: true }).click();
     await headingVisible('Kết nối lại nhé.');
     assert(await page.locator('.space-login.direction-orbit').isVisible(), 'Saving a comparison must leave the app form on Orbit');
-    result.steps.push('Signal persisted in /design and exported a note. The embedded form reported disconnected sign-in, and the app form still used Orbit after demo logout.');
+    result.steps.push('Signal persisted in /design and exported a note. The embedded form reported disconnected sign-in, and the app form still used Orbit.');
   }
   await capture('after');
-  assert.deepEqual(result.network, [], 'Preview must not submit network requests');
+  if (surface === 'web') assert.deepEqual(result.network, [], 'Preview must not submit network requests');
   assert.deepEqual(result.pageErrors, []);
   if (feature !== 'design') {
     assert.deepEqual(await page.evaluate(() => Object.keys(localStorage)), [], 'Auth preview must not store credentials or tokens');
