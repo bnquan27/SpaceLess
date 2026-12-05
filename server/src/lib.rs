@@ -3,7 +3,10 @@ mod channels;
 mod chat;
 mod db;
 mod files;
+mod notifications;
+mod link_preview;
 mod social;
+mod status;
 mod sync;
 mod voice;
 
@@ -297,8 +300,12 @@ fn api(state: AppState) -> Router {
                 .merge(channels::routes())
                 .merge(chat::routes())
                 .merge(files::routes())
+                .merge(notifications::routes())
+                .merge(link_preview::routes())
                 .merge(voice::routes())
-                .merge(sync::routes()),
+                .merge(sync::routes())
+                .route_layer(axum::middleware::from_fn(status::maintenance_guard))
+                .route("/status", axum::routing::get(status::status)),
         )
         .fallback(|| async { ApiError::not_found() })
         .with_state(state)
@@ -396,6 +403,7 @@ pub async fn serve() -> std::result::Result<(), Box<dyn std::error::Error>> {
     let workers = tokio::spawn(run_workers(state.clone()));
     let lease = Arc::new(tokio::sync::Mutex::new(dispatcher_lease));
     let watched_lease = lease.clone();
+    link_preview::log_web_risk_configuration();
     tracing::info!(address=%listener.local_addr()?, "SpaceLess server ready");
     let result = axum::serve(listener, api(state).into_make_service_with_connect_info::<SocketAddr>())
         .with_graceful_shutdown(async move {

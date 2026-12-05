@@ -35,10 +35,15 @@ Xem cách cấu hình và thử đăng nhập với [Google OAuth cho desktop](g
 | `GET /users/search` | `q`, `cursor?`, `limit?` | Trang hồ sơ công khai theo người xem, không trả dữ liệu riêng. |
 | `POST /friends/requests` | `target_user_id` | Tạo yêu cầu `PENDING` nếu hai tài khoản đủ điều kiện. |
 | `PATCH /friends/requests/{request_id}` | `decision: ACCEPT` hoặc `DECLINE` | Chỉ người nhận xử lý yêu cầu `PENDING`. |
+| `DELETE /friends/requests/{request_id}` | Path, không body | Chỉ người gửi hủy `PENDING`: `204`; `404` nếu không tìm thấy/không có quyền, `409` nếu đã thành bạn. |
 | `DELETE /friends/{target_user_id}` | Path | Hủy kết bạn idempotent, hủy lời mời Kênh liên quan và chuyển DM sang chỉ đọc. |
 | `POST /blocks` | `target_user_id` | Chặn theo chiều actor, xóa quan hệ và hủy lời mời liên quan. Gọi lại cùng chiều trả thành công. |
 | `DELETE /blocks/{target_user_id}` | Path | Gỡ chiều actor. Quan hệ bạn bè phải được thiết lập lại qua luồng kết bạn. |
 | `POST /dms` | `target_user_id` | Tạo hoặc trả DM cũ của cặp đang là bạn và không chặn nhau. DM chỉ đọc vẫn xuất hiện trong bootstrap. |
+
+WebSocket phát `FRIEND_REQUEST` và `FRIEND_REQUEST_UPDATE` cho cả hai bên sau commit. Hủy xóa dòng `PENDING` như từ chối, nhưng sự kiện mang `status: CANCELLED`; không xóa tình bạn hay DM.
+
+Rust API trả `friend_presence` trong bootstrap: map `user_id → { online, version }` chỉ cho bạn bè hiện tại. WebSocket gửi frame riêng `{ "type": "PRESENCE_UPDATE", "data": { "user_id": "123", "online": true, "version": "42" } }` khi mở socket xác thực đầu tiên hoặc đóng socket cuối cùng. `version` là chuỗi số thập phân, tăng trong vòng đời tiến trình, độc lập với `revision` của outbox. Đăng ký nhận frame trước khi đọc bootstrap; sau reconnect, bỏ cache cũ và hợp nhất snapshot mới với frame mới hơn. Mất socket hoặc máy chủ không hỗ trợ field này là trạng thái chưa xác định. Đây không phải dữ liệu phòng thoại và không được chia sẻ giữa các tiến trình máy chủ.
 
 ### Kênh, lời mời và thành viên (§4.3)
 

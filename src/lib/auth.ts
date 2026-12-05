@@ -7,6 +7,12 @@ export type AuthAvailability = {
 }
 
 export type AuthProfile = { username: string; full_name: string }
+export type Registration = { username: string; password: string; full_name: string; date_of_birth: string; email: string; phone: string }
+
+export async function registerAccount(input: Registration): Promise<AuthProfile> {
+  try { return await invoke<AuthProfile>('auth_register', { input }) }
+  catch (error) { throw new Error(typeof error === 'string' ? error : 'Không thể tạo tài khoản. Vui lòng thử lại.') }
+}
 
 export async function authAvailability(): Promise<AuthAvailability> {
   if (!isTauri()) return { password: false, google: false, message: 'Bản xem thử trên trình duyệt. Đăng nhập thật được hỗ trợ trong ứng dụng desktop đã cấu hình máy chủ.' }

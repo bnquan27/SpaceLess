@@ -17,9 +17,18 @@ const [binary, psqlPath, evidenceDir] = process.argv.slice(2);
 assert(binary && psqlPath && evidenceDir,
   'Run from the repository root: node server/test/api-integration.mjs <binary> <psql> <evidence directory>');
 const database = new URL(process.env.DATABASE_URL);
+const desktopDm = process.env.SPACELESS_TEST_DESKTOP_DM === '1';
 assert(database.protocol === 'postgresql:' || database.protocol === 'postgres:');
 assert.equal(database.hostname, '127.0.0.1', 'Use an isolated IPv4 loopback database');
 assert.match(database.pathname, /^\/spaceless_test_[a-z0-9_]+$/, 'Use a disposable spaceless_test_* database');
+const liveWebRisk = process.env.SPACELESS_TEST_WEB_RISK_LIVE === '1';
+if (desktopDm) {
+  assert.equal(database.port, '55639');
+  assert.match(database.pathname, /^\/spaceless_test_desktop_dm_[a-z0-9_]+$/);
+  assert(!liveWebRisk);
+}
+const webRiskKey = process.env.APP_WEB_RISK_API_KEY?.trim();
+assert(!liveWebRisk || webRiskKey, 'Live Web Risk QA requires APP_WEB_RISK_API_KEY in the launch environment');
 const workDir = resolve(evidenceDir);
 await mkdir(workDir, { recursive: true });
 
@@ -84,9 +93,10 @@ async function recordResponse(method, route, url, options) {
   const parsed = bytes.length && response.headers.get('content-type')?.includes('application/json')
     ? JSON.parse(bytes.toString()) : undefined;
   if (response.status >= 400 && parsed?.error?.code) attempt.code = parsed.error.code;
-  assert.equal(response.status, status, `${attempt.route}${attempt.code ? ' ' + attempt.code : ''}`);
+  if (Array.isArray(status)) assert(status.includes(response.status), `${attempt.route}: unexpected ${response.status}`);
+  else assert.equal(response.status, status, `${attempt.route}${attempt.code ? ' ' + attempt.code : ''}`);
   if (code) assert.equal(attempt.code, code, `${attempt.route} error code`);
-  if (status === 204) assert.equal(bytes.length, 0, `${attempt.route} empty response`);
+  if (response.status === 204) assert.equal(bytes.length, 0, `${attempt.route} empty response`);
   return { status: response.status, headers: response.headers, body: asBytes ? bytes : parsed };
 }
 
@@ -147,6 +157,7 @@ async function connect(token) {
   attempt.observed = 101;
   return {
     closed,
+    has: (type, predicate) => events.some(event => event.type === type && predicate(event.data)),
     close: () => socket.close(),
     async wait(type, predicate) {
       for (let count = 0; count < 100 && socket.readyState === WebSocket.OPEN; count += 1) {
@@ -194,11 +205,11 @@ async function registeredRoutes() {
   const routes = [];
   for (const name of (await readdir(sourceDir)).filter(name => name.endsWith('.rs'))) {
     const source = await readFile(join(sourceDir, name), 'utf8');
-    const registrations = [...source.matchAll(/\.route\(\s*"([^"]+)",\s*((?:[a-z]+\(\w+\)\.?)+),?\s*\)/g)];
+    const registrations = [...source.matchAll(/\.route\(\s*"([^"]+)",\s*((?:(?:\w+::)*[a-z]+\([\w:]+\)\.?)+),?\s*\)/g)];
     assert.equal(registrations.length, [...source.matchAll(/\.route\(/g)].length,
       `Update the route inventory parser for ${name}`);
     for (const [, path, handlers] of registrations) {
-      for (const [, method] of handlers.matchAll(/([a-z]+)\(\w+\)/g)) routes.push(`${method.toUpperCase()} ${path}`);
+      for (const [, method] of handlers.matchAll(/([a-z]+)\([\w:]+\)/g)) routes.push(`${method.toUpperCase()} ${path}`);
     }
   }
   assert(routes.includes('DELETE /channels/{channel_id}/members/{user_id}'));
@@ -212,13 +223,13 @@ try {
   assert.equal(await psql("SELECT count(*) FROM pg_collation WHERE collname='und-x-icu'"), '1', 'ICU collation is required');
   store = await objectStore();
   provider = await liveKit(secret());
-  const apiPort = await freePort();
-  const gatewayPort = await freePort();
+  const apiPort = desktopDm ? 55640 : await freePort();
+  const gatewayPort = desktopDm ? 55642 : await freePort();
   const smtpPort = await freePort();
   api = `http://127.0.0.1:${apiPort}/api/v1`;
   gateway = `http://127.0.0.1:${gatewayPort}`;
   const env = Object.fromEntries(Object.entries(process.env).filter(([key]) =>
-    !/^(AWS_|S3_|SMTP_|LIVEKIT_|FILE_GATEWAY_|SERVER_|SNOWFLAKE_|GOOGLE_OAUTH_)/.test(key.toUpperCase())));
+    !/^(AWS_|S3_|SMTP_|LIVEKIT_|FILE_GATEWAY_|SERVER_|SNOWFLAKE_|GOOGLE_OAUTH_|APP_WEB_RISK_)/.test(key.toUpperCase())));
   Object.assign(env, {
     DATABASE_URL: database.href, APP_JWT_SECRET: secret(), RUST_LOG: 'info', RUST_LOG_STYLE: 'never',
     SERVER_BIND: `127.0.0.1:${apiPort}`, FILE_GATEWAY_BIND: `127.0.0.1:${gatewayPort}`,
@@ -229,12 +240,34 @@ try {
     PASSWORD_RESET_URL: 'https://example.test/reset',
     ...provider.env,
   });
-  startServer('api', { ...env, SERVER_MODE: 'api' });
+  startServer('api', {
+    ...env, SERVER_MODE: 'api',
+    ...(liveWebRisk ? { APP_WEB_RISK_API_KEY: webRiskKey, RUST_LOG: 'info,spaceless_server::link_preview=debug' } : {}),
+  });
   await ready(api + '/users/me');
   startServer('gateway', { ...env, SERVER_MODE: 'gateway' });
   await ready(gateway + '/files/1');
   const context = { run, observe, request, account, psql, connect, download, store, provider, loopbackUrl };
-  for (const suite of [accounts, channels, messaging, files, voice]) await suite(context);
+  await run('Status reports readiness without authentication', async () => {
+    const { body, headers } = await request('GET', '/status');
+    assert.equal(body.status, 'ready');
+    assert.equal(headers.get('cache-control'), 'no-store');
+  });
+  if (liveWebRisk) {
+    await run('Google Web Risk returns a non-match and blocks the documented test URL', async () => {
+      const { token } = await account();
+      const lookup = async url => (await request('POST', '/link-previews', { token, body: { url } })).body.status;
+      assert.equal(await lookup('https://example.com/'), 'not_listed');
+      assert.equal(await lookup('http://testsafebrowsing.appspot.com/s/malware.html'), 'blocked');
+      assert.equal(await lookup('https://example.com/#qa'), 'unverified');
+    });
+  }
+  if (desktopDm) {
+    const { desktopDmCases } = await import('./desktop-dm.mjs');
+    await desktopDmCases({ ...context, workDir });
+  } else {
+    for (const suite of [accounts, channels, messaging, files, voice]) await suite(context);
+  }
 } catch (error) {
   setupError = String(error.message);
   console.error(setupError);
@@ -262,10 +295,11 @@ const coverage = Object.fromEntries([...routes, 'DELETE /channels/{channel_id}/m
 ]));
 const uncovered = Object.entries(coverage).filter(([, row]) => row.successful.length === 0 && !row.externalSuccessNotTested).map(([route]) => route);
 const summary = { startedAt, finishedAt: new Date().toISOString(), node: process.version,
+  liveWebRisk,
   registeredRoutes: routes.length, aliases: 1, passed: cases.filter(test => test.status === 'passed').length,
   failed: cases.filter(test => test.status === 'failed').length, requests: cases.reduce((count, test) => count + test.requests.length, 0),
   covered: Object.values(coverage).filter(row => row.successful.length > 0).length,
   externalSuccessNotTested, uncovered, setupError };
 console.log(JSON.stringify(summary));
 await writeFile(join(workDir, 'result.json'), JSON.stringify({ summary, coverage, cases }, null, 2) + '\n');
-if (setupError || summary.failed || uncovered.length) process.exitCode = 1;
+if (setupError || summary.failed || (!desktopDm && uncovered.length)) process.exitCode = 1;

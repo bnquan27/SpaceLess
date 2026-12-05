@@ -1,63 +1,116 @@
-import React, { useEffect, useState } from 'react'
+/// <reference types="vite/client" />
+import React, { useCallback, useEffect, useRef, useState } from 'react'
 import ReactDOM from 'react-dom/client'
+import { isTauri } from '@tauri-apps/api/core'
 import '@fontsource/be-vietnam-pro/400.css'
 import '@fontsource/be-vietnam-pro/500.css'
 import '@fontsource/be-vietnam-pro/600.css'
 import '@fontsource/be-vietnam-pro/700.css'
 import { SpaceLogin } from '@/components/ui/space-login'
 import { SpaceWorkspace } from '@/components/ui/space-workspace'
-import { authAvailability, cancelLogin, googleLogin, logout, passwordLogin, type AuthAvailability } from '@/lib/auth'
+import { DesktopTitlebar } from '@/components/ui/desktop-titlebar'
+import { DesktopEditContextMenu } from '@/components/ui/desktop-edit-context-menu'
+import { AppStatusScreen } from '@/components/ui/app-status-screen'
+import { checkConnection, type ConnectionStatus } from '@/lib/connection'
+import { authAvailability, cancelLogin, googleLogin, logout, passwordLogin, registerAccount, type AuthAvailability } from '@/lib/auth'
+import { ApiClient } from '@/lib/api'
+import { BackendProvider } from '@/lib/workspace-backend'
 import './index.css'
 
-type AppSession = { kind: 'signed-out' } | { kind: 'authenticated'; username: string; fullName: string } | { kind: 'preview' }
+type AppSession = { kind: 'signed-out' } | { kind: 'authenticated'; api: ApiClient; fullName: string }
 
 function AppRoot() {
   const [session, setSession] = useState<AppSession>({ kind: 'signed-out' })
   const [availability, setAvailability] = useState<AuthAvailability>({ password: false, google: false, message: 'Đang kiểm tra cấu hình đăng nhập…' })
   const [logoutError, setLogoutError] = useState('')
   const [loggingOut, setLoggingOut] = useState(false)
+  const [startup, setStartup] = useState<ConnectionStatus | 'checking'>(isTauri() ? 'checking' : 'ready')
+  const [retry, setRetry] = useState(0)
+  const logoutPending = useRef(false)
 
   useEffect(() => {
-    authAvailability().then(setAvailability).catch(() => setAvailability({ password: false, google: false, message: 'Không thể đọc cấu hình. Vui lòng khởi động lại ứng dụng desktop.' }))
-  }, [])
+    if (!isTauri() || session.kind === 'authenticated' || loggingOut) return
+    let active = true
+    const update = async () => {
+      const status = await checkConnection()
+      if (!active) return
+      if (status !== 'ready') { setStartup(status); return }
+      try {
+        const config = await authAvailability()
+        if (active) { setAvailability(config); setStartup(config.password ? 'ready' : 'configuration_error') }
+      } catch { if (active) setStartup('configuration_error') }
+    }
+    void update()
+    window.addEventListener('online', update)
+    window.addEventListener('offline', update)
+    return () => { active = false; window.removeEventListener('online', update); window.removeEventListener('offline', update) }
+  }, [retry, session.kind, loggingOut])
 
-  async function signOut() {
-    if (loggingOut) return
-    setLoggingOut(true)
-    try { if (session.kind === 'authenticated') await logout() }
-    catch (error) { setLogoutError(typeof error === 'string' ? error : 'Đã xóa phiên trên thiết bị. Chưa thể xác nhận đăng xuất tại máy chủ.') }
-    finally { setSession({ kind: 'signed-out' }); setLoggingOut(false) }
+  const signIn = async (action: typeof googleLogin) => {
+    try {
+      const profile = await action()
+      setLogoutError(''); setSession({ kind: 'authenticated', api: new ApiClient(), fullName: profile.full_name })
+    } catch (error) {
+      if (isTauri()) {
+        const status = await checkConnection()
+        if (status !== 'ready') setStartup(status)
+      }
+      throw error
+    }
   }
 
-  if (session.kind !== 'signed-out') return <div className="app-workspace-preview">
-    <p className="workspace-preview-notice" role="status">{session.kind === 'authenticated' ? `Đã đăng nhập bằng tài khoản ${session.username}. Không gian bên dưới dùng dữ liệu mẫu; nhắn tin và cuộc gọi chưa được kết nối.` : 'Không gian mẫu. Bạn chưa đăng nhập; dữ liệu và tương tác chỉ để xem thử.'}{loggingOut && ' Đang đăng xuất…'}</p>
-    <SpaceWorkspace currentUser={session.kind === 'authenticated' ? session.fullName : 'Người xem thử'} onLogout={signOut} />
-  </div>
+  const signOut = useCallback(async (expired = false) => {
+    if (logoutPending.current) return
+    logoutPending.current = true
+    setLoggingOut(true)
+    if (isTauri()) setStartup('checking')
+    setSession({ kind: 'signed-out' })
+    if (expired) setLogoutError('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.')
+    try { await logout() }
+    catch (error) { setLogoutError(typeof error === 'string' ? error : 'Đã xóa phiên trên thiết bị. Chưa thể xác nhận đăng xuất tại máy chủ.') }
+    finally { logoutPending.current = false; setLoggingOut(false) }
+  }, [])
+  const handleLogout = useCallback(() => { void signOut() }, [signOut])
+  const handleExpired = useCallback(() => { void signOut(true) }, [signOut])
 
-  return <main className="app-login">
-    {logoutError && <p className="app-auth-notice" role="alert">{logoutError}</p>}
+  if (session.kind === 'authenticated') return <BackendProvider api={session.api} onExpired={handleExpired} onLogout={handleLogout}>
+    <SpaceWorkspace currentUser={session.fullName} onLogout={handleLogout} />
+  </BackendProvider>
+
+  if (loggingOut) return <main className="app-login"><p className="app-auth-notice" role="status">Đang đăng xuất…</p></main>
+  if (startup !== 'ready') return <AppStatusScreen issue={startup === 'checking' ? undefined : startup} onRetry={() => { setStartup('checking'); setRetry(value => value + 1) }} />
+
+  return <main className={windowsDesktop ? 'app-login app-login-desktop' : 'app-login'}>
     <SpaceLogin direction="orbit"
-      onSubmit={availability.password ? async ({ username, password }) => {
-        const profile = await passwordLogin({ username, password })
-        setLogoutError(''); setSession({ kind: 'authenticated', username: profile.username, fullName: profile.full_name })
-      } : undefined}
-      googleAuth={{ enabled: availability.google, message: availability.message, onLogin: async () => {
-        const profile = await googleLogin()
-        setLogoutError(''); setSession({ kind: 'authenticated', username: profile.username, fullName: profile.full_name })
-      }, onCancel: cancelLogin }}
+      desktopLayout={windowsDesktop}
+      sessionNotice={logoutError}
+      onDismissSessionNotice={() => setLogoutError('')}
+      onRegister={isTauri() ? registerAccount : undefined}
+      onSubmit={availability.password ? ({ username, password }) => signIn(() => passwordLogin({ username, password })) : undefined}
+      googleAuth={{ enabled: availability.google, message: availability.message, onLogin: () => signIn(googleLogin), onCancel: cancelLogin }}
     />
-    {!availability.password && <button type="button" className="open-workspace-preview" onClick={() => { setLogoutError(''); setSession({ kind: 'preview' }) }}>Mở không gian mẫu</button>}
   </main>
 }
 
 const rootElement = document.getElementById('root')
 if (!rootElement) throw new Error('Không tìm thấy phần tử gốc của ứng dụng.')
 const root = ReactDOM.createRoot(rootElement)
+const windowsDesktop = isTauri() && /Windows/i.test(navigator.userAgent)
+if (windowsDesktop) document.documentElement.classList.add('windows-desktop')
 
-if (window.location.pathname === '/design') {
+function render(content: React.ReactNode) {
+  root.render(<React.StrictMode>{windowsDesktop ? <div className="desktop-shell"><DesktopTitlebar /><div className="desktop-content">{content}</div>{import.meta.env.PROD && <DesktopEditContextMenu />}</div> : content}</React.StrictMode>)
+}
+
+if (window.location.pathname === '/preview') {
+  render(<div className="app-workspace-preview" data-workspace-preview>
+    <p className="workspace-preview-notice" role="status">Không gian mẫu. Bạn chưa đăng nhập; dữ liệu và tương tác chỉ để xem thử.</p>
+    <SpaceWorkspace currentUser="Người xem thử" onLogout={() => window.location.assign('/')} />
+  </div>)
+} else if (window.location.pathname === '/design') {
   import('@/components/sign-in-explorer').then(({ SignInExplorer }) => {
-    root.render(<React.StrictMode><SignInExplorer /></React.StrictMode>)
+    render(<SignInExplorer />)
   })
 } else {
-  root.render(<React.StrictMode><AppRoot /></React.StrictMode>)
+  render(<AppRoot />)
 }
