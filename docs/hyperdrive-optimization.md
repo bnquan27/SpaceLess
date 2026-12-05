@@ -15,3 +15,12 @@ Các thao tác ghi dùng một lần `lock_write`, bao gồm xác thực phiên 
 - Kiểm chứng public API và WebSocket: đạt.
 - Hồi quy bổ sung: token đã logout bị từ chối ngay; DM sau chặn là chỉ đọc: đạt.
 - Đây là loại bỏ lượt gọi SQL lặp trong cùng giao dịch; chưa có kết luận phần trăm giảm query hoặc độ trễ thực tế.
+
+## Bước 2: giảm truy vấn nền
+
+Cron dùng thời điểm tick được Cloudflare cung cấp. Mỗi phút vẫn kiểm tra voice và thử lại outbox; chỉ mỗi 10 phút mới quét dọn tệp. Bỏ nhánh drain song song bị lặp vì maintenance đã gọi wake sau khi hoàn tất. Luồng gửi sự kiện ngay sau commit giữ nguyên.
+
+- Kiểm thử lịch một giờ và tick đến muộn/thử lại: 2/2 đạt.
+- Worker kiểm chứng: `3c8fbc78-ab75-4543-8e2a-3bf460f5aa7a`.
+- Hồi quy API, quyền truy cập và thu hồi phiên: đạt.
+- LiveKit Cloud: nhận âm thanh hai chiều, video chia sẻ màn hình, sự kiện bắt đầu/dừng và rời phòng: đạt; dữ liệu thử đã dọn.

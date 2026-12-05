@@ -18,17 +18,20 @@ pub(crate) async fn wake(env: &Env) -> Result<()> {
     .await
 }
 
-pub(crate) async fn scheduled(env: &Env) -> Result<()> {
-    let (drain, maintenance) = futures_util::future::join(
-        wake(env),
-        invoke(
-            env,
-            "staging-provider-maintenance",
-            "https://outbox.internal/maintenance",
-        ),
-    )
-    .await;
-    drain.and(maintenance)
+fn maintenance_path(scheduled_ms: f64) -> &'static str {
+    if (scheduled_ms as u64 / 60_000) % 10 == 0 {
+        "/maintenance"
+    } else {
+        "/voice-maintenance"
+    }
+}
+
+pub(crate) async fn scheduled(env: &Env, scheduled_ms: f64) -> Result<()> {
+    invoke(
+        env,
+        "staging-provider-maintenance",
+        &format!("https://outbox.internal{}", maintenance_path(scheduled_ms)),
+    ).await
 }
 
 async fn invoke(env: &Env, name: &str, url: &str) -> Result<()> {
@@ -64,14 +67,14 @@ impl DurableObject for MessageOutbox {
 
     async fn fetch(&self, request: Request) -> Result<Response> {
         let path = request.path();
-        if request.method() != Method::Post || !matches!(path.as_str(), "/drain" | "/maintenance") {
+        if request.method() != Method::Post || !matches!(path.as_str(), "/drain" | "/maintenance" | "/voice-maintenance") {
             return Response::error("Not found", 404);
         }
-        if path == "/maintenance" {
+        if path != "/drain" {
             if self.draining.replace(true) {
                 return Ok(Response::empty()?.with_status(204));
             }
-            let result = self.maintain().await;
+            let result = self.maintain(path == "/maintenance").await;
             self.draining.set(false);
             return result;
         }
@@ -89,14 +92,14 @@ impl DurableObject for MessageOutbox {
 }
 
 impl MessageOutbox {
-    async fn maintain(&self) -> Result<Response> {
+    async fn maintain(&self, include_files: bool) -> Result<Response> {
         let Ok(mut client) = db::connect(&self.env, &self.state).await else {
             return Response::error("Maintenance database unavailable", 503);
         };
         if voice::run_worker(&mut client, &self.env).await.is_err() {
             worker::console_warn!("LiveKit reconciliation will retry.");
         }
-        if files::cleanup(&self.env, &mut client).await.is_err() {
+        if include_files && files::cleanup(&self.env, &mut client).await.is_err() {
             worker::console_warn!("R2 cleanup will retry.");
         }
         drop(client);
@@ -161,4 +164,24 @@ async fn pending(client: &Client) -> std::result::Result<Vec<Event>, ()> {
             })
         })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn hourly_schedule_keeps_voice_checks_every_minute_and_files_every_ten_minutes() {
+        let paths: Vec<_> = (0..60).map(|minute| maintenance_path((minute * 60_000) as f64)).collect();
+        let files: Vec<_> = paths.iter().enumerate().filter(|(_, path)| **path == "/maintenance").map(|(minute, _)| minute).collect();
+        assert_eq!(files, vec![0, 10, 20, 30, 40, 50]);
+        assert!(paths.iter().all(|path| matches!(*path, "/maintenance" | "/voice-maintenance")));
+    }
+
+    #[test]
+    fn delayed_or_retried_tick_uses_its_original_schedule_time() {
+        assert_eq!(maintenance_path(600_000.0), "/maintenance");
+        assert_eq!(maintenance_path(659_999.0), "/maintenance");
+        assert_eq!(maintenance_path(660_000.0), "/voice-maintenance");
+    }
 }

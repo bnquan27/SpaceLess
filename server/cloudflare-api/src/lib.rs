@@ -297,9 +297,9 @@ async fn dispatch(req: Request, env: Env) -> Result<Response> {
 }
 
 #[event(scheduled)]
-async fn scheduled(_event: ScheduledEvent, env: Env, ctx: ScheduleContext) {
+async fn scheduled(event: ScheduledEvent, env: Env, ctx: ScheduleContext) {
     ctx.wait_until(async move {
-        if outbox::scheduled(&env).await.is_err() {
+        if outbox::scheduled(&env, event.schedule()).await.is_err() {
             worker::console_warn!("Scheduled message outbox will retry.");
         }
     });
