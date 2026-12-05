@@ -376,7 +376,12 @@ impl DurableObject for UserSockets {
     }
 
     async fn fetch(&self, req: Request) -> Result<Response> {
-        if !crate::staging_authorized(&req, &self.env) {
+        let permitted = if upgrade_requested(&req) {
+            crate::client_authorized(&req, &self.env)
+        } else {
+            crate::staging_authorized(&req, &self.env)
+        };
+        if !permitted {
             return crate::no_store(auth::ApiError::unauthorized().response()?);
         }
         if upgrade_requested(&req) {

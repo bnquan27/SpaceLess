@@ -1,4 +1,4 @@
-use argon2::{Argon2, PasswordHash, PasswordVerifier};
+use argon2::{Argon2, PasswordHash, PasswordHasher, PasswordVerifier, password_hash::SaltString};
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use chrono::{DateTime, NaiveDate, Utc};
 use futures_util::StreamExt;
@@ -16,6 +16,7 @@ const DUMMY_HASH: &str = "$argon2id$v=19$m=19456,t=2,p=1$ZHVtbXktc2FsdC1zcGFjZWx
 
 #[derive(Clone, Copy, Debug)]
 pub enum AuthRoute {
+    Register,
     Login,
     Refresh,
     Logout,
@@ -26,6 +27,7 @@ pub enum AuthRoute {
 impl AuthRoute {
     pub fn route(method: &Method, path: &str) -> Option<Self> {
         match (method, path) {
+            (Method::Post, "/api/v1/auth/register") => Some(Self::Register),
             (Method::Post, "/api/v1/auth/login") => Some(Self::Login),
             (Method::Post, "/api/v1/auth/refresh") => Some(Self::Refresh),
             (Method::Post, "/api/v1/auth/logout") => Some(Self::Logout),
@@ -324,6 +326,74 @@ async fn login(req: Request, client: &mut Client, secret: &[u8]) -> Result<Respo
     Ok(response)
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Registration {
+    username: String,
+    password: String,
+    full_name: String,
+    date_of_birth: NaiveDate,
+    email: String,
+    phone: String,
+}
+
+async fn register(req: Request, client: &mut Client) -> Result<Response> {
+    let input: Registration = json_body(req).await?;
+    let username = username(&input.username).map_err(|_| ApiError::bad_body())?;
+    let normalize = |value: &str, max: usize| -> Result<String> {
+        let value: String = value.trim().nfc().collect();
+        if value.is_empty() || value.chars().count() > max || value.chars().any(char::is_control) {
+            return Err(ApiError::bad_body());
+        }
+        Ok(value)
+    };
+    let full_name = normalize(&input.full_name, 100)?;
+    let email = normalize(&input.email, 100)?;
+    let phone = normalize(&input.phone, 15)?;
+    let digits = phone.strip_prefix('+').unwrap_or(&phone);
+    if input.date_of_birth > Utc::now().date_naive()
+        || !email_address::EmailAddress::is_valid(&email)
+        || digits.is_empty()
+        || !digits.bytes().all(|digit| digit.is_ascii_digit())
+        || !(12..=128).contains(&input.password.chars().count())
+    {
+        return Err(ApiError::bad_body());
+    }
+    let salt =
+        SaltString::encode_b64(Uuid::new_v4().as_bytes()).map_err(|_| ApiError::internal())?;
+    let hash = Argon2::default()
+        .hash_password(input.password.as_bytes(), &salt)
+        .map_err(|_| ApiError::internal())?
+        .to_string();
+    let tx = client.transaction().await?;
+    let user_id = crate::db::snowflake(&tx).await?;
+    tx.query_typed(
+        "INSERT INTO users (id, username, full_name, password_hash) VALUES ($1, $2, $3, $4)",
+        &[
+            (&user_id, Type::INT8),
+            (&username, Type::TEXT),
+            (&full_name, Type::TEXT),
+            (&hash, Type::TEXT),
+        ],
+    )
+    .await?;
+    tx.query_typed(
+        "INSERT INTO user_details (user_id, email, date_of_birth, phone) VALUES ($1, $2, $3, $4)",
+        &[
+            (&user_id, Type::INT8),
+            (&email, Type::TEXT),
+            (&input.date_of_birth, Type::DATE),
+            (&phone, Type::TEXT),
+        ],
+    )
+    .await?;
+    let body = profile(&tx, user_id).await?;
+    tx.commit().await?;
+    Response::from_json(&body)
+        .map(|response| response.with_status(201))
+        .map_err(|_| ApiError::internal())
+}
+
 pub(crate) async fn issue_session<C: GenericClient + Sync>(
     client: &C,
     secret: &[u8],
@@ -499,7 +569,9 @@ async fn authenticated(
         }
         AuthRoute::Me => Response::from_json(&profile(&tx, actor.user_id).await?)
             .map_err(|_| ApiError::internal())?,
-        AuthRoute::Login | AuthRoute::UpdateProfile => return Err(ApiError::internal()),
+        AuthRoute::Login | AuthRoute::Register | AuthRoute::UpdateProfile => {
+            return Err(ApiError::internal());
+        }
     };
     tx.commit().await?;
     let revocation = match route {
@@ -531,6 +603,7 @@ pub async fn handle(
         return Err(ApiError::unavailable());
     }
     match route {
+        AuthRoute::Register => register(req, client).await,
         AuthRoute::Login => login(req, client, jwt_secret).await,
         AuthRoute::UpdateProfile => update_profile(req, client, jwt_secret, env).await,
         _ => authenticated(route, req, client, jwt_secret, env).await,

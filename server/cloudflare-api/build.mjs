@@ -26,6 +26,7 @@ save(join(worker, 'worker.config.json'), {
   placement: { region: 'aws:ap-southeast-1' },
   observability: { enabled: true, redactQueryString: true, logs: { enabled: true, invocationLogs: true }, traces: { enabled: true } },
   env: {
+    SPACELESS_PUBLIC_API: { type: 'text', value: 'true' },
     DB: { type: 'hyperdrive', id: 'c641ba4a4eda487fb16178160eb9c2bf' },
     AUTH_API: { type: 'durable-object', worker: 'spaceless-staging-api', exportName: 'AuthApi' },
     USER_SOCKETS: { type: 'durable-object', worker: 'spaceless-staging-api', exportName: 'UserSockets' },

@@ -29,6 +29,12 @@ npx --yes cf@1.0.0-rc.7 deploy --prebuilt
 
 Máy local cần có Rust, target `wasm32-unknown-unknown` và `worker-build` 0.9.0. Trên Windows, có thể đặt `WORKER_BUILD` thành đường dẫn tới `worker-build.exe`.
 
-Sau deploy, kiểm tra phiên bản mới nhận 100% lưu lượng, ba namespace Durable Object giữ nguyên ID và đủ secret bindings. API đăng nhập phải trả JSON: thiếu staging token trả `403 FORBIDDEN`, thông tin đăng nhập sai kèm staging token hợp lệ trả `401 INVALID_CREDENTIALS`.
+Sau deploy, kiểm tra phiên bản mới nhận 100% lưu lượng, ba namespace Durable Object giữ nguyên ID và đủ secret bindings. Pipeline đặt `SPACELESS_PUBLIC_API=true`: ứng dụng không cần staging token. `GET /api/v1/status` kiểm tra DB và trả `ready`; đăng nhập sai trả `401 INVALID_CREDENTIALS`. Các route dữ liệu và WebSocket vẫn xác minh JWT, phiên và quyền phòng. Secret staging chỉ bảo vệ request nội bộ giữa các Durable Object.
+
+DB staging cần migration 1–11 của `server/migrations`. Sau migration, áp dụng `worker-role.sql` với vai trò Hyperdrive để cấp quyền đăng ký, thao tác chat và bật RLS cho hai bảng chat mới. Không cấp quyền trực tiếp các bảng này cho Data API client.
+
+Để kiểm chứng, đặt `SPACELESS_TEST_TOOLS` thành đường dẫn tới `node_modules` chứa `pg`, `ws`, `playwright`; đặt `SPACELESS_STAGING_CA` thành tệp CA PostgreSQL và nạp `DATABASE_URL` từ nơi lưu bí mật. Chạy `node server/cloudflare-api/verify-public-client.mjs` từ gốc repo. Đặt thêm `SPACELESS_VERIFY_EXE` để kiểm tra qua Tauri IPC và form đăng nhập thật. Runner tạo tài khoản/phòng riêng và dọn dữ liệu sau lượt chạy; kết quả ở `docs/qa/public-client/`.
+
+Kiểm chứng media thật bằng `verify-livekit-cloud.mjs` với `SPACELESS_PUBLIC_CLIENT_SMOKE=1`. Runner dùng cấu hình DB/LiveKit staging hiện có, truyền âm thanh hai chiều và video thử giữa hai máy khách Cloud, rồi thu hồi phiên và dọn dữ liệu. Không dùng kết quả cấp token đơn thuần để kết luận media hoạt động.
 
 Cấu hình `wrangler.jsonc` ở gốc repo phục vụ frontend `spaceless`. Không dùng cấu hình đó cho Worker API. Không đánh dấu ba Durable Object là `deleted` để xử lý lỗi deploy nhầm frontend.

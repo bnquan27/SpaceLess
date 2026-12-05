@@ -6,6 +6,7 @@ mod events;
 mod files;
 mod google;
 mod messages;
+mod notifications;
 mod outbox;
 mod realtime;
 mod social;
@@ -34,6 +35,12 @@ fn staging_authorized(req: &Request, env: &Env) -> bool {
         return false;
     }
     bool::from(Sha256::digest(secret.as_bytes()).ct_eq(&Sha256::digest(token.as_bytes())))
+}
+
+fn client_authorized(req: &Request, env: &Env) -> bool {
+    env.var("SPACELESS_PUBLIC_API")
+        .is_ok_and(|value| value.to_string() == "true")
+        || staging_authorized(req, env)
 }
 
 fn auth_shard(req: &Request) -> String {
@@ -89,6 +96,8 @@ impl DurableObject for AuthApi {
 }
 
 enum ApiRoute {
+    Status,
+    Notifications,
     Auth(auth::AuthRoute),
     Bootstrap,
     Google,
@@ -100,6 +109,13 @@ enum ApiRoute {
 }
 
 fn route(req: &Request) -> std::result::Result<Option<ApiRoute>, auth::ApiError> {
+    if matches!(req.method(), Method::Get | Method::Patch) && req.path() == "/api/v1/notifications"
+    {
+        return Ok(Some(ApiRoute::Notifications));
+    }
+    if req.method() == Method::Get && req.path() == "/api/v1/status" {
+        return Ok(Some(ApiRoute::Status));
+    }
     if let Some(route) = auth::AuthRoute::route(&req.method(), &req.path()) {
         return Ok(Some(ApiRoute::Auth(route)));
     }
@@ -137,7 +153,7 @@ impl AuthApi {
                 true,
             );
         }
-        if !staging_authorized(&req, &self.env) {
+        if !client_authorized(&req, &self.env) {
             return error_response(403, "FORBIDDEN", "Yêu cầu không được phép.");
         }
         let Ok(secret) = self.env.secret("APP_JWT_SECRET") else {
@@ -152,6 +168,17 @@ impl AuthApi {
         };
         let mutated = req.method() != Method::Get;
         match route {
+            ApiRoute::Notifications => {
+                let result = notifications::handle(req, &mut client, secret.as_bytes()).await;
+                self.wake_if_mutated(result, mutated)
+            }
+            ApiRoute::Status => {
+                client
+                    .query_typed("SELECT 1", &[])
+                    .await
+                    .map_err(|_| worker::Error::RustError("Database unavailable".into()))?;
+                Response::from_json(&serde_json::json!({"status": "ready"}))
+            }
             ApiRoute::Files(route) => {
                 files::handle(route, req, &mut client, secret.as_bytes(), &self.env)
                     .await
@@ -254,7 +281,7 @@ async fn dispatch(req: Request, env: Env) -> Result<Response> {
         {
             return auth::ApiError::unauthorized().response().and_then(no_store);
         }
-    } else if !staging_authorized(&req, &env) {
+    } else if !client_authorized(&req, &env) {
         return error_response(403, "FORBIDDEN", "Yêu cầu không được phép.");
     }
     if websocket {

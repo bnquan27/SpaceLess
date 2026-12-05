@@ -37,7 +37,7 @@ Giữ nguyên `APP_JWT_SECRET` để các JWT v1 còn hạn tiếp tục dùng �
 
 Trước khi triển khai Worker có giới hạn gửi tin, áp dụng migration `server/migrations/0008_message_send_windows.sql` và cập nhật quyền bằng `server/cloudflare-api/worker-role.sql`.
 
-Bản staging phục vụ đăng nhập bằng mật khẩu và Google, làm mới phiên, đăng xuất, hồ sơ, bootstrap, kênh, bạn bè, nhắn tin, WebSocket, tệp trên R2 và phòng thoại LiveKit Cloud. Các route của staging yêu cầu header `X-SpaceLess-Staging-Token`. Webhook LiveKit xác thực bằng chữ ký và hash của nội dung. Giữ giá trị header staging trong môi trường kiểm thử đáng tin cậy. Ứng dụng desktop và frontend hiện dùng API riêng.
+Bản staging phục vụ đăng nhập bằng mật khẩu và Google, làm mới phiên, đăng xuất, hồ sơ, bootstrap, kênh, bạn bè, nhắn tin, WebSocket, tệp trên R2 và phòng thoại LiveKit Cloud. Pipeline public dùng `SPACELESS_PUBLIC_API=true`; ứng dụng truy cập bằng tài khoản/JWT, không cần header staging. Nếu không bật chế độ public, các route yêu cầu header `X-SpaceLess-Staging-Token`. Webhook LiveKit xác thực bằng chữ ký và hash của nội dung. Giữ giá trị header staging trong môi trường kiểm thử đáng tin cậy. Các bản desktop mới mặc định dùng Worker này; bản đã cài trỏ loopback cần được build/cập nhật lại. Xem [pipeline và kiểm chứng Cloudflare](cloudflare-staging-builds.md).
 
 1. Cài `cf`, `worker-build`, Rust target `wasm32-unknown-unknown`, và PowerShell 7. Đăng nhập `cf` vào tài khoản Workers Free.
 2. Nạp `STAGING_GATE_TOKEN` và `APP_JWT_SECRET` từ nơi lưu bí mật. Giữ nguyên hai giá trị khi cập nhật Worker staging hiện có.

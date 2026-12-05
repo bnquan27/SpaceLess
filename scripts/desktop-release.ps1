@@ -7,7 +7,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $target = Join-Path $root 'src-tauri/target'
-$api = 'http://127.0.0.1:55440/api/v1'
+$api = 'https://spaceless-staging-api.whgaming200.workers.dev/api/v1'
 $stable = $Channel -eq 'Stable'
 $testExe = Join-Path $target 'desktop-test/SpaceLessApp-Test.exe'
 $testRecord = Join-Path $target 'desktop-test/build.json'

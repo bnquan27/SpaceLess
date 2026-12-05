@@ -129,7 +129,7 @@ struct Api {
 
 impl Api {
     fn new(base: Url, gate: Option<&str>) -> Result<Self, String> {
-        let staging_gate = if base.as_str() == STAGING_API_URL {
+        let staging_gate = if base.as_str() == STAGING_API_URL && gate.is_some() {
             let mut value = gate
                 .filter(|token| (32..=512).contains(&token.len()))
                 .and_then(|token| reqwest::header::HeaderValue::from_str(token).ok())
@@ -182,7 +182,7 @@ fn config() -> Result<Api, String> {
     let url = if staging_mode() {
         STAGING_API_URL
     } else {
-        option_env!("VITE_SPACELESS_API_URL").unwrap_or_default()
+        option_env!("VITE_SPACELESS_API_URL").unwrap_or(STAGING_API_URL)
     };
     let gate = std::env::var("SPACELESS_DESKTOP_STAGING_TOKEN").ok();
     Api::new(api_url(url)?, gate.as_deref())
@@ -777,7 +777,9 @@ mod tests {
     fn staging_auth_sends_the_gate_only_to_the_staging_api() {
         let gate = "synthetic-staging-token-for-tests";
         let staging = api_url(STAGING_API_URL).unwrap();
-        assert!(Api::new(staging.clone(), None).is_err());
+        let public = Api::new(staging.clone(), None).unwrap();
+        let request = public.request(Method::POST, "auth/login").build().unwrap();
+        assert!(!request.headers().contains_key(STAGING_HEADER));
         assert!(Api::new(staging.clone(), Some("too-short")).is_err());
         let api = Api::new(staging, Some(gate)).unwrap();
         for (method, endpoint) in [

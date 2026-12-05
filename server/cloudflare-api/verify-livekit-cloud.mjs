@@ -201,8 +201,9 @@ async function main() {
   const api = origin('SPACELESS_STAGING_API_URL', /^spaceless-staging-api\.[a-z0-9-]+\.workers\.dev$/, 'https:');
   const provider = origin('LIVEKIT_URL', /^[a-z0-9-]+\.livekit\.cloud$/, 'wss:');
   const supabase = origin('SUPABASE_URL', /^[a-z0-9]+\.supabase\.co$/, 'https:');
-  const gate = required('STAGING_GATE_TOKEN');
-  assert.ok(gate.length >= 32);
+  const publicClient = process.env.SPACELESS_PUBLIC_CLIENT_SMOKE === '1';
+  const gate = publicClient ? undefined : required('STAGING_GATE_TOKEN');
+  if (!publicClient) assert.ok(gate.length >= 32);
   const database = new URL(process.env.SPACELESS_STAGING_DATABASE_URL ?? required('DATABASE_URL'));
   assert.ok(['postgres:', 'postgresql:'].includes(database.protocol));
   assert.match(database.hostname, /\.pooler\.supabase\.com$/);
@@ -234,7 +235,7 @@ async function main() {
   let socket;
 
   async function request(method, path, status, token, body) {
-    const headers = new Headers({ 'X-SpaceLess-Staging-Token': gate });
+    const headers = new Headers(gate ? { 'X-SpaceLess-Staging-Token': gate } : {});
     if (token) headers.set('Authorization', `Bearer ${token}`);
     if (body !== undefined) headers.set('Content-Type', 'application/json');
     const response = await fetch(new URL('/api/v1' + path, api), {
@@ -286,7 +287,7 @@ async function main() {
     const socketUrl = new URL('/api/v1/ws', api);
     socketUrl.protocol = 'wss:';
     socket = new WebSocket(socketUrl, { handshakeTimeout: 12000, maxPayload: 64 * 1024,
-      headers: { 'X-SpaceLess-Staging-Token': gate, Authorization: `Bearer ${tokens[1]}` } });
+      headers: { ...(gate ? { 'X-SpaceLess-Staging-Token': gate } : {}), Authorization: `Bearer ${tokens[1]}` } });
     socket.on('message', buffer => {
       try {
         const event = JSON.parse(buffer);

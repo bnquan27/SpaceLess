@@ -11,9 +11,16 @@ use crate::{
 
 type Result<T> = std::result::Result<T, ApiError>;
 
+#[derive(Clone, Copy)]
 pub(crate) enum MessagesRoute {
     History(i64),
     Send(i64),
+    Read(i64),
+    Edit(i64, i64),
+    Remove(i64, i64),
+    React(i64, i64),
+    Unreact(i64, i64),
+    Reactions(i64, i64),
 }
 
 pub(crate) struct MessageResponse {
@@ -43,28 +50,32 @@ fn decimal(value: &str, zero: bool, code: &'static str) -> Result<i64> {
 
 pub(crate) fn route(req: &Request) -> Result<Option<MessagesRoute>> {
     let path = req.path();
-    let Some(room) = path
-        .strip_prefix("/api/v1/rooms/")
-        .and_then(|p| p.strip_suffix("/messages"))
-    else {
+    let Some(tail) = path.strip_prefix("/api/v1/rooms/") else {
         return Ok(None);
     };
-    if room.contains('/') {
-        return Ok(None);
-    }
-    match req.method() {
-        Method::Get => Ok(Some(MessagesRoute::History(decimal(
-            room,
-            false,
-            "INVALID_PATH",
-        )?))),
-        Method::Post => Ok(Some(MessagesRoute::Send(decimal(
-            room,
-            false,
-            "INVALID_PATH",
-        )?))),
-        _ => Ok(None),
-    }
+    let parts: Vec<_> = tail.split('/').collect();
+    let parse = |value| decimal(value, false, "INVALID_PATH");
+    Ok(Some(match (req.method(), parts.as_slice()) {
+        (Method::Get, [room, "messages"]) => MessagesRoute::History(parse(room)?),
+        (Method::Post, [room, "messages"]) => MessagesRoute::Send(parse(room)?),
+        (Method::Put, [room, "read-state"]) => MessagesRoute::Read(parse(room)?),
+        (Method::Patch, [room, "messages", message]) => {
+            MessagesRoute::Edit(parse(room)?, parse(message)?)
+        }
+        (Method::Delete, [room, "messages", message]) => {
+            MessagesRoute::Remove(parse(room)?, parse(message)?)
+        }
+        (Method::Put, [room, "messages", message, "reactions", "me"]) => {
+            MessagesRoute::React(parse(room)?, parse(message)?)
+        }
+        (Method::Delete, [room, "messages", message, "reactions", "me"]) => {
+            MessagesRoute::Unreact(parse(room)?, parse(message)?)
+        }
+        (Method::Get, [room, "messages", message, "reactions"]) => {
+            MessagesRoute::Reactions(parse(room)?, parse(message)?)
+        }
+        _ => return Ok(None),
+    }))
 }
 
 struct RoomAccess {
@@ -167,6 +178,7 @@ const MESSAGE_VIEW: &str = "SELECT jsonb_build_object(
     'message_id',m.id::text,'room_id',m.room_id::text,'sender_id',m.sender_id::text,
     'client_id',m.client_id,'room_sequence',m.sequence::text,'content',COALESCE(m.content,''),
     'time_created',m.created_at,'time_edited',m.edited_at,
+    'reply_context',m.reply_context,'forward_context',m.forward_context,
     'attachments',COALESCE((SELECT jsonb_agg(jsonb_build_object('attachment_id',a.id::text,
         'file_name',u.file_name,'mime_type',u.mime_type,'file_size_bytes',u.size_bytes) ORDER BY a.id)
         FROM message_attachments a JOIN file_uploads u ON u.id=a.upload_id WHERE a.message_id=m.id),'[]'),
@@ -198,6 +210,15 @@ struct SendMessage {
     content: Option<String>,
     #[serde(default)]
     upload_ids: Vec<String>,
+    reply_to: Option<events::Id>,
+    forward_from: Option<MessageSource>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct MessageSource {
+    room_id: events::Id,
+    message_id: events::Id,
 }
 
 fn validate_send(input: &SendMessage) -> Result<&str> {
@@ -211,9 +232,14 @@ fn validate_send(input: &SendMessage) -> Result<&str> {
     let content = input.content.as_deref().unwrap_or_default();
     if content.chars().count() > 4_000
         || content.contains('\0')
-        || (content.trim().is_empty() && input.upload_ids.is_empty())
+        || (content.trim().is_empty()
+            && input.upload_ids.is_empty()
+            && input.forward_from.is_none())
     {
         return Err(bad("INVALID_CONTENT"));
+    }
+    if input.reply_to.is_some() && input.forward_from.is_some() {
+        return Err(bad("INVALID_MESSAGE_CONTEXT"));
     }
     Ok(content)
 }
@@ -274,7 +300,26 @@ async fn send(
     if uploads.windows(2).any(|ids| ids[0] == ids[1]) {
         return Err(bad("INVALID_UPLOADS"));
     }
-    let hash = request_hash(content, &uploads);
+    let mut hash = request_hash(content, &uploads);
+    if input.reply_to.is_some() || input.forward_from.is_some() {
+        let source = input.forward_from.as_ref().map(|source| {
+            (
+                source.room_id.0.to_string(),
+                source.message_id.0.to_string(),
+            )
+        });
+        hash = format!(
+            "{:x}",
+            Sha256::digest(format!(
+                "{hash}:{}:{}",
+                input
+                    .reply_to
+                    .map(|id| id.0.to_string())
+                    .unwrap_or_default(),
+                serde_json::to_string(&source).map_err(|_| ApiError::internal())?
+            ))
+        );
+    }
     let verified = if uploads.is_empty() {
         Vec::new()
     } else {
@@ -330,6 +375,25 @@ async fn send(
         )
         .with_retry_after(2));
     }
+    let reply = if let Some(id) = input.reply_to {
+        Some(message_context(&tx, actor.user_id, room, id.0, false).await?)
+    } else {
+        None
+    };
+    let forward = if let Some(source) = &input.forward_from {
+        Some(
+            message_context(
+                &tx,
+                actor.user_id,
+                source.room_id.0,
+                source.message_id.0,
+                true,
+            )
+            .await?,
+        )
+    } else {
+        None
+    };
     let id = db::snowflake(&tx).await?;
     let row = tx
         .query_typed(
@@ -340,8 +404,8 @@ async fn send(
         .pop()
         .ok_or_else(not_found)?;
     let sequence: i64 = row.get(0);
-    tx.query_typed("INSERT INTO messages(id,room_id,sender_id,client_id,sequence,content) VALUES($1,$2,$3,$4,$5,$6)",
-        &[(&id, Type::INT8), (&room, Type::INT8), (&actor.user_id, Type::INT8), (&input.client_id, Type::TEXT), (&sequence, Type::INT8), (&(!content.is_empty()).then_some(content), Type::TEXT)]).await?;
+    tx.query_typed("INSERT INTO messages(id,room_id,sender_id,client_id,sequence,content,reply_context,forward_context) VALUES($1,$2,$3,$4,$5,$6,$7,$8)",
+        &[(&id, Type::INT8), (&room, Type::INT8), (&actor.user_id, Type::INT8), (&input.client_id, Type::TEXT), (&sequence, Type::INT8), (&(!content.is_empty()).then_some(content), Type::TEXT), (&reply, Type::JSONB), (&forward, Type::JSONB)]).await?;
     tx.query_typed("INSERT INTO message_send_receipts(room_id,sender_id,client_id,message_id,request_hash) VALUES($1,$2,$3,$4,$5)",
         &[(&room, Type::INT8), (&actor.user_id, Type::INT8), (&input.client_id, Type::TEXT), (&id, Type::INT8), (&hash, Type::TEXT)]).await?;
     files::attach_message(&tx, actor.user_id, room, id, verified).await?;
@@ -355,6 +419,7 @@ async fn send(
         json!({"room_id": room.to_string(), "message_id": id.to_string()}),
     )
     .await?;
+    crate::notifications::receive(&tx, actor.user_id, room, id).await?;
     let response = Response::from_json(&view)
         .map_err(|_| ApiError::internal())?
         .with_status(201);
@@ -527,6 +592,7 @@ pub(crate) async fn handle(
     match route {
         MessagesRoute::Send(room) => send(req, client, &actor, room, env).await,
         MessagesRoute::History(room) => history(req, client, &actor, room).await,
+        route => action(route, req, client, &actor).await,
     }
 }
 
@@ -585,6 +651,8 @@ mod tests {
             client_id: "retry-1".into(),
             content: Some(" Xin chào\n".into()),
             upload_ids: Vec::new(),
+            reply_to: None,
+            forward_from: None,
         };
         assert_eq!(validate_send(&message).unwrap(), " Xin chào\n");
         message.upload_ids.push("9007199254740993".into());
@@ -602,4 +670,153 @@ mod tests {
         assert!(decimal("01", false, "INVALID_ID").is_err());
         assert!(decimal("9007199254740993", false, "INVALID_ID").is_ok());
     }
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ReadState {
+    last_read_sequence: String,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct EditMessage {
+    content: String,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Reaction {
+    reaction_type: String,
+}
+
+async fn action(
+    route: MessagesRoute,
+    req: Request,
+    client: &mut Client,
+    actor: &Actor,
+) -> Result<MessageResponse> {
+    let room = match route {
+        MessagesRoute::Read(room)
+        | MessagesRoute::Edit(room, _)
+        | MessagesRoute::Remove(room, _)
+        | MessagesRoute::React(room, _)
+        | MessagesRoute::Unreact(room, _)
+        | MessagesRoute::Reactions(room, _) => room,
+        _ => return Err(ApiError::internal()),
+    };
+    let tx = client.transaction().await?;
+    auth::lock_session(&tx, actor, false).await?;
+    if !lock_read(&tx, actor.user_id, room).await? {
+        return Err(not_found());
+    }
+    let access = access(&tx, actor.user_id, room)
+        .await?
+        .ok_or_else(not_found)?;
+    text_room(&access)?;
+    let response = match route {
+        MessagesRoute::Read(_) => {
+            let input: ReadState = auth::json_body(req).await?;
+            let wanted = decimal(&input.last_read_sequence, true, "INVALID_SEQUENCE")?;
+            let last: i64 = tx.query_typed_one("SELECT last_sequence FROM rooms WHERE id=$1 FOR UPDATE", &[(&room,Type::INT8)]).await?.get(0);
+            if wanted > last { return Err(bad("INVALID_SEQUENCE")); }
+            let updated=tx.query_typed_opt("INSERT INTO message_reads(room_id,user_id,last_sequence,read_at) VALUES($1,$2,$3,CASE WHEN $3>0 THEN now() END) ON CONFLICT(room_id,user_id) DO UPDATE SET last_sequence=excluded.last_sequence,read_at=excluded.read_at WHERE message_reads.last_sequence<excluded.last_sequence RETURNING last_sequence,read_at", &[(&room,Type::INT8),(&actor.user_id,Type::INT8),(&wanted,Type::INT8)]).await?;
+            let changed=updated.is_some() && wanted>0;
+            let row=match updated {Some(row)=>row,None=>tx.query_typed_one("SELECT last_sequence,read_at FROM message_reads WHERE room_id=$1 AND user_id=$2", &[(&room,Type::INT8),(&actor.user_id,Type::INT8)]).await?};
+            let sequence:i64=row.get(0);
+            let at:Option<chrono::DateTime<chrono::Utc>>=row.get(1);
+            let view=json!({"room_id":room.to_string(),"user_id":actor.user_id.to_string(),"last_read_sequence":sequence.to_string(),"last_read_at":at});
+            crate::notifications::read_through(&tx,actor.user_id,room,sequence).await?;
+            if changed { events::emit(&tx,events::Scope::Room(room),"MESSAGE_READ_UPDATE",view.clone()).await?; }
+            Response::from_json(&view)
+        }
+        MessagesRoute::Reactions(_, message) => {
+            if message_view(&tx,actor.user_id,room,message).await?.is_none() { return Err(not_found()); }
+            let mut cursor=0i64;
+            let mut limit=25i64;
+            let mut reaction:Option<String>=None;
+            let url=req.url().map_err(|_|bad("INVALID_QUERY"))?;
+            let mut seen=std::collections::HashSet::new();
+            for (key,value) in url.query_pairs() {
+                if !seen.insert(key.to_string()) { return Err(bad("INVALID_QUERY")); }
+                match key.as_ref() {
+                    "cursor" => cursor=decimal(&value,false,"INVALID_CURSOR")?,
+                    "limit" => limit=value.parse().map_err(|_|bad("INVALID_LIMIT"))?,
+                    "reaction_type" => reaction=Some(value.into_owned()),
+                    _ => return Err(bad("INVALID_QUERY")),
+                }
+            }
+            if !(1..=100).contains(&limit) { return Err(bad("INVALID_LIMIT")); }
+            let rows=tx.query_typed("SELECT jsonb_build_object('user_id',u.id::text,'username',u.username,'full_name',u.full_name,'avatar_url',CASE WHEN d.avatar_upload_id IS NOT NULL THEN '/api/v1/images/'||d.avatar_upload_id||'/url' END,'reaction_type',r.reaction_type,'time_reacted',r.time_reacted) FROM message_reactions r JOIN users u ON u.id=r.user_id AND u.is_available JOIN user_details d ON d.user_id=u.id WHERE r.message_id=$1 AND u.id>$2 AND ($3::text IS NULL OR r.reaction_type=$3) ORDER BY u.id LIMIT $4", &[(&message,Type::INT8),(&cursor,Type::INT8),(&reaction,Type::TEXT),(&(limit+1),Type::INT8)]).await?;
+            let more=rows.len()>limit as usize;
+            let items:Vec<Value>=rows.into_iter().take(limit as usize).map(|row|row.get(0)).collect();
+            let next=if more { items.last().map(|item|item["user_id"].clone()) } else {None};
+            Response::from_json(&json!({"items":items,"next_cursor":next,"has_more":more}))
+        }
+        route => {
+            lock_write(&tx,actor,room).await?;
+            let message=match route { MessagesRoute::Edit(_,id)|MessagesRoute::Remove(_,id)|MessagesRoute::React(_,id)|MessagesRoute::Unreact(_,id)=>id,_=>return Err(ApiError::internal()) };
+            let row=tx.query_typed_opt("SELECT sender_id,sequence FROM messages WHERE room_id=$1 AND id=$2 FOR UPDATE", &[(&room,Type::INT8),(&message,Type::INT8)]).await?.ok_or_else(not_found)?;
+            let author:i64=row.get(0);
+            let sequence:i64=row.get(1);
+            let mut kind="MESSAGE_UPDATE";
+            let response=match route {
+                MessagesRoute::Edit(_,_)=>{
+                    if author!=actor.user_id { return Err(ApiError::new(403,"FORBIDDEN","Bạn không có quyền sửa tin nhắn.")); }
+                    let input:EditMessage=auth::json_body(req).await?;
+                    let attached:bool=tx.query_typed_one("SELECT EXISTS(SELECT 1 FROM message_attachments WHERE message_id=$1)", &[(&message,Type::INT8)]).await?.get(0);
+                    if input.content.chars().count()>4000 || input.content.contains('\0') || (input.content.trim().is_empty() && !attached) { return Err(bad("INVALID_CONTENT")); }
+                    let content=(!input.content.is_empty()).then_some(input.content);
+                    tx.query_typed("UPDATE messages SET content=$2,edited_at=now() WHERE id=$1 AND content IS DISTINCT FROM $2", &[(&message,Type::INT8),(&content,Type::TEXT)]).await?;
+                    let view=message_view(&tx,actor.user_id,room,message).await?.ok_or_else(not_found)?;
+                    Response::from_json(&view)
+                }
+                MessagesRoute::Remove(_,_)=>{
+                    let moderate:bool=tx.query_typed_one("SELECT EXISTS(SELECT 1 FROM rooms r JOIN channel_members c ON c.channel_id=r.channel_id WHERE r.id=$1 AND c.user_id=$2 AND (c.role_id=1 OR (c.role_id=2 AND NOT EXISTS(SELECT 1 FROM room_moderator_denials d WHERE d.room_id=r.id AND d.user_id=$2))))", &[(&room,Type::INT8),(&actor.user_id,Type::INT8)]).await?.get(0);
+                    if author!=actor.user_id && !moderate { return Err(ApiError::new(403,"FORBIDDEN","Bạn không có quyền xóa tin nhắn.")); }
+                    tx.query_typed("UPDATE file_uploads SET status='DELETE_PENDING' WHERE id IN(SELECT upload_id FROM message_attachments WHERE message_id=$1)", &[(&message,Type::INT8)]).await?;
+                    tx.query_typed("DELETE FROM messages WHERE id=$1", &[(&message,Type::INT8)]).await?;
+                    kind="MESSAGE_DELETE";
+                    Response::empty().map(|r|r.with_status(204))
+                }
+                MessagesRoute::React(_,_)=>{
+                    let input:Reaction=auth::json_body(req).await?;
+                    if input.reaction_type.trim().is_empty()||input.reaction_type.chars().count()>50||input.reaction_type.chars().any(char::is_control) {return Err(bad("INVALID_REACTION"));}
+                    tx.query_typed("INSERT INTO message_reactions(message_id,user_id,reaction_type) VALUES($1,$2,$3) ON CONFLICT(message_id,user_id) DO UPDATE SET reaction_type=excluded.reaction_type,time_reacted=excluded.time_reacted", &[(&message,Type::INT8),(&actor.user_id,Type::INT8),(&input.reaction_type,Type::TEXT)]).await?;
+                    kind="MESSAGE_REACTION_UPDATE";
+                    Response::empty().map(|r|r.with_status(204))
+                }
+                MessagesRoute::Unreact(_,_)=>{
+                    tx.query_typed("DELETE FROM message_reactions WHERE message_id=$1 AND user_id=$2", &[(&message,Type::INT8),(&actor.user_id,Type::INT8)]).await?;
+                    kind="MESSAGE_REACTION_UPDATE";
+                    Response::empty().map(|r|r.with_status(204))
+                }
+                _=>return Err(ApiError::internal()),
+            };
+            events::emit(&tx,events::Scope::Room(room),kind,json!({"room_id":room.to_string(),"message_id":message.to_string(),"room_sequence":sequence.to_string()})).await?;
+            response
+        }
+    }.map_err(|_|ApiError::internal())?;
+    tx.commit().await?;
+    Ok(MessageResponse {
+        response,
+        wake: !matches!(route, MessagesRoute::Reactions(_, _)),
+    })
+}
+
+async fn message_context<C: GenericClient + Sync>(
+    client: &C,
+    user: i64,
+    room: i64,
+    message: i64,
+    forwarding: bool,
+) -> Result<Value> {
+    if !lock_read(client, user, room).await? {
+        return Err(not_found());
+    }
+    let room_access = access(client, user, room).await?.ok_or_else(not_found)?;
+    text_room(&room_access)?;
+    let row=client.query_typed_opt("SELECT jsonb_build_object('message_id',m.id::text,'room_id',m.room_id::text,'sender_name',u.full_name,'text',concat_ws(E'\\n',m.forward_context->>'text',m.content),'has_attachments',EXISTS(SELECT 1 FROM message_attachments WHERE message_id=m.id)) FROM messages m JOIN users u ON u.id=m.sender_id WHERE m.room_id=$1 AND m.id=$2 FOR SHARE OF m", &[(&room,Type::INT8),(&message,Type::INT8)]).await?.ok_or_else(not_found)?;
+    let context: Value = row.get(0);
+    if forwarding && context["has_attachments"] == true {
+        return Err(bad("FORWARD_ATTACHMENTS_UNAVAILABLE"));
+    }
+    Ok(context)
 }
