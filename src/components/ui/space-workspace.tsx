@@ -37,7 +37,11 @@ import { ScreenShareView } from "./workspace/screen-share-view";
 import { AdminRolesView } from "./workspace/admin-roles-view";
 import { UserSettingsView } from "./workspace/user-settings-view";
 import { HomeHubView, HomeServerItem } from "./workspace/home-hub-view";
-import { PreviewAvatar, PreviewServerPhoto } from "./workspace/preview-images";
+import { JoinChannelDialog } from "./workspace/join-channel-dialog";
+import { readRecentChannels, recentChannelsKey, writeRecentChannels } from "@/lib/recent-channels";
+import { PreviewAvatar } from "./workspace/preview-images";
+import { ChannelMark } from "./workspace/channel-mark";
+import { duplicateChannelCodes } from "@/lib/channel-appearance";
 import { ShareVideo } from "./workspace/share-video";
 import { useScreenShare } from "@/lib/use-screen-share";
 import { useBackend, initials } from "@/lib/workspace-backend";
@@ -70,33 +74,29 @@ export interface ServerExtendedItem extends HomeServerItem {
   isOwner: boolean;
 }
 
-interface NotificationItem {
-  id: string;
-  type: "dm" | "server";
-  sender: string;
-  target: string;
-  text: string;
-  time: string;
-  unread: boolean;
+import { WorkspaceNotifications, useNotifications, type Notice } from './workspace/workspace-notifications';
+
+export function SpaceWorkspace(props: SpaceWorkspaceProps) {
+  const backend = useBackend();
+  return <Workspace key={backend?.data.profile.user_id ?? 'preview'} {...props} />;
 }
 
-export function SpaceWorkspace({
+function Workspace({
   currentUser = "Nguyễn Minh",
   onLogout,
 }: SpaceWorkspaceProps) {
   const backend = useBackend();
   const [lobbyRequested, setLobbyRequested] = useState(true);
   const [activeTab, setActiveTab] = useState<WorkspaceTab>("overview");
-  // Giữ ID kênh khi chuyển sang DM để có thể quay lại, không dùng làm ngữ cảnh của DM.
+  // DM không dùng kênh đang được giữ trong state làm ngữ cảnh.
   const [activeServerId, setActiveServerId] = useState<string>(backend?.data.channels[0]?.channel_id || "uiux");
   const [userSettingsOpen, setUserSettingsOpen] = useState(false);
-  const [dmFriendName, setDmFriendName] = useState<string | undefined>();
-  const [recentServerIds, setRecentServerIds] = useState<string[]>([]);
-
-  // Lịch sử điều hướng để nút Quay lại (Back) trên Topbar hoạt động mượt mà
-  const [navHistory, setNavHistory] = useState<
-    { isInLobby: boolean; tab: WorkspaceTab; serverId: string }[]
-  >([]);
+  const [dmFriendId, setDmFriendId] = useState<string>();
+  const [noticeRoomId, setNoticeRoomId] = useState<string>();
+  const [leavingChannel, setLeavingChannel] = useState(false);
+  const recentKey = backend ? recentChannelsKey(backend.data.profile.user_id) : undefined;
+  const [recentServerIds, setRecentServerIds] = useState(() => recentKey ? readRecentChannels(recentKey) : []);
+  useEffect(() => { if (recentKey) writeRecentChannels(recentKey, recentServerIds); }, [recentKey, recentServerIds]);
 
   // State ẩn/hiện thanh Dock bằng nút mũi tên (Mặc định ẩn để không che thanh chat)
 
@@ -220,38 +220,9 @@ export function SpaceWorkspace({
     "notifications" | "privacy" | "leave" | null
   >(null);
 
-  // Danh sách thông báo & Popup Toast thông báo góc màn hình
-  const [notifications, setNotifications] = useState<NotificationItem[]>(backend ? [] : [
-    {
-      id: "n1",
-      type: "dm",
-      sender: "Hoàng Đạt",
-      target: "Tin nhắn trực tiếp",
-      text: "Chào Minh! Mình vừa gửi file tài liệu giao diện mới nhé.",
-      time: "1 phút trước",
-      unread: true,
-    },
-    {
-      id: "n2",
-      type: "server",
-      sender: "Minh Anh",
-      target: "Nhóm Đồ Án - UI/UX (#chung)",
-      text: "Mọi người kiểm tra bản thiết kế trước buổi họp 14:00 chiều nay.",
-      time: "5 phút trước",
-      unread: true,
-    },
-    {
-      id: "n3",
-      type: "server",
-      sender: "Thu Hà",
-      target: "Nhóm Đồ Án - UI/UX (#thiet-ke-ui-ux)",
-      text: "Đã cập nhật xong thanh Dock ẩn/hiện bằng nút mũi tên.",
-      time: "12 phút trước",
-      unread: false,
-    },
-  ]);
+  const notificationState = useNotifications(notifDropdownOpen);
 
-  const [toastPopup, setToastPopup] = useState<NotificationItem | null>(null);
+  const [toastPopup, setToastPopup] = useState<Notice | null>(null);
 
   // Tự động hiện 1 Popup thông báo mẫu sau khi vào app 2.5 giây
   useEffect(() => {
@@ -259,7 +230,8 @@ export function SpaceWorkspace({
     const timer = setTimeout(() => {
       setToastPopup({
         id: "toast_init",
-        type: "dm",
+        type: "DM",
+        sender_id: "f1",
         sender: "Hoàng Đạt",
         target: "Tin nhắn riêng mới",
         text: "Minh ơi, khi nào vào app nhớ kiểm tra phần tin nhắn trực tiếp nhé!",
@@ -276,23 +248,6 @@ export function SpaceWorkspace({
     const t = setTimeout(() => setToastPopup(null), 5000);
     return () => clearTimeout(t);
   }, [toastPopup]);
-
-  const triggerSimulatedIncomingMessage = () => {
-    const incoming: NotificationItem = {
-      id: `n_${Date.now()}`,
-      type: Math.random() > 0.5 ? "dm" : "server",
-      sender: Math.random() > 0.5 ? "Thu Hà" : "Quốc Bảo",
-      target:
-        Math.random() > 0.5
-          ? "Tin nhắn trực tiếp"
-          : "Nhóm Đồ Án - UI/UX (#chung)",
-      text: "Mình vừa cập nhật tiến độ mới nhất vào kênh nhé!",
-      time: "Vừa xong",
-      unread: true,
-    };
-    setNotifications((prev) => [incoming, ...prev]);
-    setToastPopup(incoming);
-  };
 
   // States bên trong Modal Mời bạn bè & Tạo kênh
   const [friendSearch, setFriendSearch] = useState("");
@@ -323,10 +278,16 @@ export function SpaceWorkspace({
   }, []);
 
   const joinedServers: ServerExtendedItem[] = backend ? backend.data.channels.map(channel => ({ id: channel.channel_id, name: channel.channel_name, shortName: initials(channel.channel_name), category: "Kênh của bạn", desc: channel.description || "", membersCount: channel.members.length, onlineCount: 0, icon: LayoutGrid, serverCode: channel.channel_id, inviteLink: channel.invite_code || "", isOwner: channel.role === "CREATOR" || channel.role === "MODERATOR" })) : previewServers;
+  const channelsById = new Map(joinedServers.map(channel => [channel.id, channel]));
+  const channelCodes = duplicateChannelCodes(joinedServers);
   const currentServer: ServerExtendedItem = joinedServers.find(s => s.id === activeServerId) || { id: "", name: "Chưa có kênh", shortName: "", category: "", membersCount: 0, onlineCount: 0, icon: LayoutGrid, serverCode: "", inviteLink: "", isOwner: false };
   const isInLobby = lobbyRequested || (activeTab !== "dm" && !currentServer.id);
   const isInDm = !isInLobby && activeTab === "dm";
   const channelContextId = !isInLobby && !isInDm ? currentServer.id : "";
+  useEffect(() => {
+    if (!channelContextId) return;
+    setRecentServerIds(ids => ids[0] === channelContextId ? ids : [channelContextId, ...ids.filter(id => id !== channelContextId)]);
+  }, [channelContextId]);
   const showChannelControls = Boolean(channelContextId);
   const chatChannels: ChatChannelItem[] = backend ? backend.data.rooms.filter(room => room.channel_id === currentServer.id && room.type === "TEXT").map(room => ({ id: room.room_id, name: room.room_name, sub: room.unread_count ? `${room.unread_count} tin chưa đọc` : "Phòng trò chuyện", badge: room.unread_count ? String(room.unread_count) : undefined })) : previewChatChannels;
   const voiceRooms: VoiceRoomItem[] = backend ? backend.data.rooms.filter(room => room.channel_id === currentServer.id && room.type === "VOICE").map(room => ({ id: room.room_id, name: room.room_name, sub: `${backend.data.voice_states.filter(state => state.room_id === room.room_id && state.state === "CONNECTED").length} người trong phòng` })) : previewVoiceRooms;
@@ -356,34 +317,23 @@ export function SpaceWorkspace({
     return () => clearTimeout(timeout);
   }, [copiedServerId, channelContextId]);
 
-  // Hàm chuyển trang có lưu lịch sử để bấm nút Quay lại (Back)
-  const navigateWithHistory = (
+  const navigate = (
     nextInLobby: boolean,
     nextTab: WorkspaceTab,
     nextServerId: string = activeServerId,
   ) => {
-    setNavHistory((prev) => [
-      ...prev,
-      { isInLobby, tab: activeTab, serverId: activeServerId },
-    ]);
-    if (!nextInLobby && nextTab !== "dm") setRecentServerIds(prev => [nextServerId, ...prev.filter(id => id !== nextServerId)].slice(0, 4));
+    if (nextInLobby || nextTab !== "dm") setDmFriendId(undefined);
+    setServerDropdownOpen(false);
     setLobbyRequested(nextInLobby);
     setActiveTab(nextTab);
     setActiveServerId(nextServerId);
   };
 
   const handleGoBack = () => {
-    if (navHistory.length > 0) {
-      const last = navHistory[navHistory.length - 1];
-      setNavHistory((prev) => prev.slice(0, -1));
-      setLobbyRequested(last.isInLobby);
-      setActiveTab(last.tab);
-      setActiveServerId(last.serverId);
-    } else if (!isInLobby && activeTab !== "overview") {
-      setActiveTab("overview");
-    } else {
-      setLobbyRequested(true);
-    }
+    if (isInLobby) return;
+    if (isInDm && dmFriendId) setDmFriendId(undefined);
+    else if (channelContextId && activeTab !== "overview") navigate(false, "overview");
+    else navigate(true, "overview");
   };
 
   const toggleRoleForDemo = () => {
@@ -498,7 +448,18 @@ export function SpaceWorkspace({
       f.username.toLowerCase().includes(friendSearch.toLowerCase()),
   );
 
-  const unreadCount = notifications.filter((n) => n.unread).length;
+  const unreadCount = notificationState.unread;
+  const openNotification = (notice: Notice) => {
+    setNotifDropdownOpen(false);
+    if (notice.type === 'DM') {
+      setDmFriendId(notice.sender_id);
+      navigate(false, 'dm');
+    } else {
+      setSelectedChatChannel(notice.target);
+      setNoticeRoomId(notice.room_id || undefined);
+      navigate(false, 'chat', notice.channel_id || activeServerId);
+    }
+  };
 
   return (
     <div className="space-workspace flex flex-col h-dvh w-full bg-[#15121d] text-[#f4effa] font-sans antialiased overflow-hidden relative">
@@ -509,7 +470,7 @@ export function SpaceWorkspace({
             type="button"
             aria-label={`Mở thông báo của ${toastPopup.sender}`}
             onClick={() => {
-              navigateWithHistory(false, toastPopup.type === "dm" ? "dm" : "chat", activeServerId);
+              openNotification(toastPopup);
               setToastPopup(null);
             }}
             className="absolute inset-0 rounded-2xl"
@@ -546,9 +507,9 @@ export function SpaceWorkspace({
       {/* 1. TOP NAVIGATION BAR */}
       <header className="min-h-14 px-3 pt-1 sm:pt-0 sm:px-6 border-b border-white/10 bg-[#120f19] flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-2 gap-y-0 sm:gap-4 shrink-0 z-50">
         <div className="flex min-w-0 items-center gap-1.5 sm:gap-2.5">
-          {navHistory.length > 0 && <button
+          {!isInLobby && <button
             onClick={handleGoBack}
-            title="Quay lại trang trước"
+            title="Quay lại một cấp"
             className="p-2 rounded-xl bg-[#1c172c] hover:bg-[#261e3a] border border-white/10 text-[#b7aabe] hover:text-[#f4effa] transition"
           >
             <ArrowLeft className="w-4 h-4 shrink-0" />
@@ -703,13 +664,13 @@ export function SpaceWorkspace({
               <span aria-current="page" className="font-semibold text-[#c8b2f1]">Sảnh chờ</span>
             ) : (
               <>
-                <button onClick={() => navigateWithHistory(true, "overview")} className="min-h-8 hover:text-[#c8b2f1]">Sảnh chờ</button>
+                <button onClick={() => navigate(true, "overview")} className="min-h-8 hover:text-[#c8b2f1]">Sảnh chờ</button>
                 <span aria-hidden="true" className="text-white/20">/</span>
                 {isInDm ? (
                   <span aria-current="page" className="font-semibold text-[#a2d9d3]">Tin nhắn trực tiếp</span>
                 ) : (
                   <button
-                    onClick={() => navigateWithHistory(false, "overview")}
+                    onClick={() => navigate(false, "overview")}
                     aria-current={activeTab === "overview" ? "page" : undefined}
                     className="min-h-8 font-semibold text-[#f4effa] hover:text-[#c8b2f1]"
                   >
@@ -721,12 +682,13 @@ export function SpaceWorkspace({
           </nav>
         </div>
 
-        <nav aria-label="Điều hướng kênh và tin nhắn" className="order-last basis-full min-w-0 flex justify-center sm:order-none sm:flex-1">
-          <div className="flex max-w-full items-center gap-1.5 overflow-x-auto px-1 py-2">
+        <nav aria-label="Điều hướng kênh và tin nhắn" className="order-last flex min-w-0 max-w-full basis-full justify-center sm:order-none sm:flex-1">
+          <div className="flex min-w-0 max-w-full items-center gap-1.5 px-1 py-2">
             {/* ĐẦU THANH DOCK: ICON TIN NHẮN TRỰC TIẾP (DM) */}
             <button
               onClick={() => {
-                navigateWithHistory(false, "dm", activeServerId);
+                setDmFriendId(undefined);
+                navigate(false, "dm");
               }}
               title="Tin nhắn trực tiếp (DM)"
               aria-label="Tin nhắn trực tiếp"
@@ -743,40 +705,39 @@ export function SpaceWorkspace({
               </span>}
             </button>
 
-            <div className="w-[1px] h-6 bg-white/15 mx-0.5" />
-
+            <div aria-label="Danh sách kênh" className="flex min-w-0 items-center gap-1.5 overflow-x-auto p-1">
             {joinedServers.map((srv) => {
-              const Icon = srv.icon;
+              const code = channelCodes.get(srv.id);
               const isViewingServer = channelContextId === srv.id;
               return (
                 <button
                   key={srv.id}
                   onClick={() => {
-                    navigateWithHistory(false, "overview", srv.id);
+                    navigate(false, "overview", srv.id);
                       }}
-                  title={`Kênh: ${srv.name}`}
+                  title={`Kênh: ${srv.name}${code ? ` (${code})` : ''}`}
                   aria-current={isViewingServer ? "location" : undefined}
                   className={`w-10 h-10 shrink-0 rounded-xl flex items-center justify-center font-bold text-xs transition relative ${
                     isViewingServer
-                      ? "bg-[#c8b2f1] text-[#271737] shadow-[0_0_15px_rgba(200,178,241,0.4)]"
-                       : "bg-[#1c172c] hover:bg-[#261e3a] text-[#f4effa] border border-white/10"
+                      ? "ring-2 ring-[#c8b2f1]"
+                       : "hover:ring-1 hover:ring-white/40"
                   }`}
                 >
-                  <Icon className="w-4 h-4 shrink-0" />
-                  <PreviewServerPhoto id={srv.id} />
+                  <ChannelMark id={srv.id} initials={srv.shortName} className="size-full rounded-[inherit]" />
                   {srv.onlineDot && (
                     <span className="w-2.5 h-2.5 rounded-full bg-[#a2d9d3] border-2 border-[#120f19] absolute -top-0.5 -right-0.5" />
                   )}
                 </button>
               );
             })}
+            </div>
 
-            <div className="w-[1px] h-6 bg-white/15 mx-0.5" />
+            <JoinChannelDialog />
 
             {/* Nút về Sảnh chờ */}
             <button
               onClick={() => {
-                navigateWithHistory(true, "overview", activeServerId);
+                navigate(true, "overview");
               }}
               title="Sảnh chờ"
               aria-current={isInLobby ? "page" : undefined}
@@ -817,7 +778,12 @@ export function SpaceWorkspace({
           </button>}
 
           {/* NÚT CHUÔNG THÔNG BÁO + THANH THẢ XUỐNG CỠ BÉ */}
-          <div className="relative" ref={notifRef}>
+          <div className="relative" ref={notifRef} onKeyDown={event => {
+            if (event.key === 'Escape' && notifDropdownOpen) {
+              event.stopPropagation(); setNotifDropdownOpen(false);
+              notifRef.current?.querySelector('button')?.focus();
+            }
+          }}>
             <button
               onClick={() => setNotifDropdownOpen((v) => !v)}
               aria-label={unreadCount ? `Thông báo (${unreadCount} chưa đọc)` : "Thông báo"}
@@ -833,64 +799,7 @@ export function SpaceWorkspace({
               )}
             </button>
 
-            {notifDropdownOpen && (
-              <div className="fixed right-3 sm:right-6 top-16 mt-2 [[data-workspace-preview]_&]:top-28 w-80 max-w-[calc(100%-1.5rem)] rounded-2xl bg-[#110e18]/98 backdrop-blur-xl border border-white/15 shadow-[0_20px_60px_rgba(0,0,0,0.85)] p-3 z-50 space-y-2.5">
-                <div className="flex items-center justify-between px-1">
-                  <span className="text-xs font-bold text-[#f4effa]">
-                    Thông báo mới nhất
-                  </span>
-                  <button
-                    disabled={!!backend}
-                    onClick={triggerSimulatedIncomingMessage}
-                    className="text-xs px-2 py-0.5 rounded bg-[#c8b2f1]/15 text-[#c8b2f1] hover:bg-[#c8b2f1] hover:text-[#271737] font-semibold transition"
-                  >
-                    + Thử nhận tin mới
-                  </button>
-                </div>
-
-                <div className="max-h-64 overflow-y-auto space-y-1.5 pr-0.5">
-                  {notifications.map((n) => (
-                    <button
-                      key={n.id}
-                      type="button"
-                      onClick={() => {
-                        setNotifications((prev) =>
-                          prev.map((item) =>
-                            item.id === n.id
-                              ? { ...item, unread: false }
-                              : item,
-                          ),
-                        );
-                        setNotifDropdownOpen(false);
-                        if (n.type === "dm") {
-                          navigateWithHistory(false, "dm", activeServerId);
-                        } else {
-                          navigateWithHistory(false, "chat", activeServerId);
-                        }
-                      }}
-                      className={`w-full text-left p-2.5 rounded-xl border hover:border-[#c8b2f1]/60 transition ${
-                        n.unread
-                          ? "bg-[#1c172c] border-[#c8b2f1]/40"
-                          : "bg-[#15121d]/60 border-white/5"
-                      }`}
-                    >
-                      <span className="flex items-center justify-between text-xs">
-                        <span className="font-bold text-[#c8b2f1]">
-                          {n.sender}
-                        </span>
-                        <span className="text-[#b7aabe]">{n.time}</span>
-                      </span>
-                      <span className="block text-xs text-[#a2d9d3] truncate">
-                        {n.target}
-                      </span>
-                      <span className="text-sm text-[#f4effa] line-clamp-2 mt-0.5">
-                        {n.text}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
+            {notifDropdownOpen && <WorkspaceNotifications state={notificationState} onOpen={openNotification}/>}
           </div>
 
           <button type="button" onClick={() => setUserSettingsOpen(true)} aria-label={`Cài đặt người dùng ${currentUser}`} title="Cài đặt người dùng" aria-haspopup="dialog" className="relative ml-1 block h-9 w-9 shrink-0 rounded-full bg-[#30243f] hover:ring-2 hover:ring-[#c8b2f1]">
@@ -905,27 +814,25 @@ export function SpaceWorkspace({
       <div className="flex-1 flex flex-col overflow-hidden relative">
         {isInLobby ? (
           <HomeHubView
-            currentUser={currentUser}
-            servers={recentServerIds.flatMap(id => joinedServers.filter(server => server.id === id))}
+            channelCodes={channelCodes}
+            servers={recentServerIds.flatMap(id => { const channel = channelsById.get(id); return channel ? [channel] : []; })}
             onSelectServer={(srvId) => {
-              navigateWithHistory(false, "overview", srvId);
+              navigate(false, "overview", srvId);
             }}
-            onOpenDm={(name) => {
-              setDmFriendName(name);
-              navigateWithHistory(false, "dm", activeServerId);
+            onOpenDm={(id) => {
+              setDmFriendId(id);
+              navigate(false, "dm");
             }}
             onQuickJoinVoice={(srvId, roomName) => {
               setSelectedVoiceRoom(roomName);
-              navigateWithHistory(false, "voice", srvId);
+              navigate(false, "voice", srvId);
             }}
           />
         ) : activeTab === "dm" ? (
           <DirectMessageView
             currentUser={currentUser}
-            initialFriendName={dmFriendName}
-            onNavigate={(tab) =>
-              navigateWithHistory(false, tab, activeServerId)
-            }
+            friendId={dmFriendId}
+            onSelectFriend={setDmFriendId}
           />
         ) : (
           <>
@@ -935,19 +842,20 @@ export function SpaceWorkspace({
                 currentUser={currentUser}
                 isCreator={isCreator}
                 onNavigate={(tab) =>
-                  navigateWithHistory(false, tab, activeServerId)
+                  navigate(false, tab)
                 }
                 chatChannels={chatChannels}
                 voiceRooms={voiceRooms}
                 selectedChatChannel={selectedChatChannel}
                 onSelectChatChannel={(chName) => {
+                  setNoticeRoomId(undefined);
                   setSelectedChatChannel(chName);
-                  navigateWithHistory(false, "chat", activeServerId);
+                  navigate(false, "chat");
                 }}
                 selectedVoiceRoom={selectedVoiceRoom}
                 onSelectVoiceRoom={(rName) => {
                   setSelectedVoiceRoom(rName);
-                  navigateWithHistory(false, "voice", activeServerId);
+                  navigate(false, "voice");
                 }}
                 onOpenInviteModal={() => setInviteModalOpen(true)}
                 onOpenSettingsModal={(menuIdx = 0) => {
@@ -960,16 +868,17 @@ export function SpaceWorkspace({
             {activeTab === "chat" && (
               <ChannelChatView
                 chatChannels={chatChannels}
-                roomId={backend ? chatChannels.find(room => room.name === selectedChatChannel)?.id : undefined}
+                roomId={backend ? (chatChannels.some(room => room.id === noticeRoomId) ? noticeRoomId : chatChannels.find(room => room.name === selectedChatChannel)?.id) : undefined}
                 channelId={backend ? currentServer.id : undefined}
                 currentUser={currentUser}
                 onNavigate={(tab) =>
-                  navigateWithHistory(false, tab, activeServerId)
+                  navigate(false, tab)
                 }
                 selectedChatChannel={selectedChatChannel}
                 onSelectChatChannel={(chName) => {
+                  setNoticeRoomId(undefined);
                   setSelectedChatChannel(chName);
-                  navigateWithHistory(false, "chat", activeServerId);
+                  navigate(false, "chat");
                 }}
               />
             )}
@@ -983,21 +892,21 @@ export function SpaceWorkspace({
                 onShareStarted={stream => {
                   if (backend) void backend.voice.publishScreen(stream); else sharing.start(stream);
                   setViewedShareOwner(currentUser);
-                  navigateWithHistory(false, "screen", activeServerId);
+                  navigate(false, "screen");
                 }}
                 onWatchShare={owner => {
                   setViewedShareOwner(owner);
-                  navigateWithHistory(false, "screen", activeServerId);
+                  navigate(false, "screen");
                 }}
                 onStopSharing={backend ? () => void backend.voice.stopScreen() : sharing.stop}
                 onLeaveVoice={backend ? () => void backend.voice.leave() : sharing.stop}
                 onNavigate={(tab) =>
-                  navigateWithHistory(false, tab, activeServerId)
+                  navigate(false, tab)
                 }
                 selectedVoiceRoom={selectedVoiceRoom}
                 onSelectVoiceRoom={(rName) => {
                   setSelectedVoiceRoom(rName);
-                  navigateWithHistory(false, "voice", activeServerId);
+                  navigate(false, "voice");
                 }}
               />
             )}
@@ -1009,7 +918,7 @@ export function SpaceWorkspace({
                 onWatchShare={setViewedShareOwner}
                 onStopSharing={backend ? () => void backend.voice.stopScreen() : sharing.stop}
                 onNavigate={(tab) =>
-                  navigateWithHistory(false, tab, activeServerId)
+                  navigate(false, tab)
                 }
                 selectedVoiceRoom={selectedVoiceRoom}
               />
@@ -1021,7 +930,7 @@ export function SpaceWorkspace({
       {screenShares.find(share => share.isLocal) && (isInLobby || activeTab !== "screen" || viewedShareOwner !== currentUser) && <aside aria-label="Màn hình chia sẻ thu nhỏ" className="fixed bottom-9 right-4 z-40 w-64 max-w-[calc(100vw-32px)] shadow-xl">
         <ShareVideo compact share={screenShares.find(share => share.isLocal)!} onStop={backend ? () => void backend.voice.stopScreen() : sharing.stop} onOpen={() => {
           setViewedShareOwner(currentUser);
-          navigateWithHistory(false, "screen", activeServerId);
+          navigate(false, "screen");
         }} />
       </aside>}
 
@@ -1247,11 +1156,22 @@ export function SpaceWorkspace({
                     Hủy
                   </button>
                   <button
-                    onClick={() => {
-                      setQuickPopupType(null);
-                      setLobbyRequested(true);
+                    disabled={leavingChannel}
+                    onClick={async () => {
+                      if (leavingChannel) return;
+                      const id = currentServer.id;
+                      setLeavingChannel(true);
+                      try {
+                        if (backend) await backend.api.request(`/channels/${id}/members/me`, 'DELETE');
+                        else setJoinedServers(servers => servers.filter(server => server.id !== id));
+                        setRecentServerIds(ids => ids.filter(recent => recent !== id));
+                        setQuickPopupType(null);
+                        navigate(true, 'overview');
+                        await backend?.refresh();
+                      } catch (error) { backend?.report(error); }
+                      finally { setLeavingChannel(false); }
                     }}
-                    className="px-4 py-2 rounded-xl bg-red-500 text-white font-bold"
+                    className="px-4 py-2 rounded-xl bg-red-500 text-white font-bold disabled:opacity-50"
                   >
                     Rời kênh
                   </button>
@@ -1331,7 +1251,7 @@ export function SpaceWorkspace({
                 }}
                 onNavigate={(tab) => {
                   setSettingsModalOpen(false);
-                  navigateWithHistory(false, tab, activeServerId);
+                  navigate(false, tab);
                 }}
               />
             </div>

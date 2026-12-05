@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 
 type Field = HTMLInputElement | HTMLTextAreaElement
 type Action = 'cut' | 'copy' | 'paste' | 'all'
-type Popup = { x: number; y: number; origin: HTMLElement; field: Field | null; text: string }
+type Popup = { x: number; y: number; origin: HTMLElement; field: Field | null; editor: HTMLElement | null; selection: Range | null; text: string }
 
 function textField(target: HTMLElement): Field | null {
   if (target instanceof HTMLTextAreaElement) return target.disabled ? null : target
@@ -22,7 +22,9 @@ export function DesktopEditContextMenu() {
 
   useEffect(() => {
     const open = (event: MouseEvent) => {
-      if (event.defaultPrevented || !(event.target instanceof HTMLElement) || event.target.closest('[data-message-frame], [role="menu"]')) return
+      if (event.defaultPrevented || !(event.target instanceof HTMLElement) || event.target.closest('[role="menu"]')) return
+      const editor = event.target.closest<HTMLElement>('[data-dm-editor][contenteditable="true"]')
+      if (!editor && event.target.closest('[data-message-frame]')) return
       event.preventDefault()
       const origin = event.target
       const field = textField(origin)
@@ -33,10 +35,11 @@ export function DesktopEditContextMenu() {
           ? document.activeElement === field ? selection?.toString() ?? '' : ''
           : field.value.slice(field.selectionStart, field.selectionEnd ?? undefined)
         : range?.intersectsNode(origin) ? selection?.toString() ?? '' : ''
-      if (!field && !text) return
-      const box = origin.getBoundingClientRect()
+      if (!field && !editor && !text) return
+      const box = (editor ?? origin).getBoundingClientRect()
       setNotice('')
-      setPopup({ origin, field, text, x: event.clientX || box.left, y: event.clientY || box.bottom })
+      const editorRange = editor && range && editor.contains(range.commonAncestorContainer) ? range.cloneRange() : null
+      setPopup({ origin, field, editor, selection: editorRange, text: editor ? editorRange?.toString() ?? '' : text, x: event.clientX || box.left, y: event.clientY || box.bottom })
     }
     document.addEventListener('contextmenu', open)
     return () => document.removeEventListener('contextmenu', open)
@@ -65,21 +68,39 @@ export function DesktopEditContextMenu() {
     }
   }, [popup])
 
-  function close({ field, origin }: Popup) {
+  function close({ field, origin, editor, selection }: Popup) {
     setPopup(null)
-    const target = field ?? origin
+    const target = editor ?? field ?? origin
     target.focus({ preventScroll: true })
+    if (editor && selection && editor.contains(selection.commonAncestorContainer)) {
+      window.getSelection()?.removeAllRanges()
+      window.getSelection()?.addRange(selection)
+    }
   }
 
   async function run(action: Action, current: Popup) {
-    const { field, text } = current
+    const { field, editor, text } = current
     close(current)
     try {
-      if (action === 'all') { field?.select(); return }
+      if (action === 'all') { if (editor) window.getSelection()?.selectAllChildren(editor); else field?.select(); return }
+      const editorRange = window.getSelection()?.rangeCount && editor ? window.getSelection()!.getRangeAt(0).cloneRange() : null
+      const editorText = editor?.textContent
       const before = field && [field.value, field.selectionStart, field.selectionEnd] as const
       if (action === 'copy' || action === 'cut') await navigator.clipboard.writeText(text)
       if (action === 'copy') return
       const paste = action === 'paste' ? await navigator.clipboard.readText() : ''
+      if (editor) {
+        const current = window.getSelection()
+        if (!editor.isConnected || !editor.isContentEditable || document.activeElement !== editor || editor.textContent !== editorText || !editorRange || !current?.rangeCount) return
+        const range = current.getRangeAt(0)
+        if (range.compareBoundaryPoints(Range.START_TO_START, editorRange) || range.compareBoundaryPoints(Range.END_TO_END, editorRange)) return
+        if (action === 'cut') { if (!document.execCommand('delete')) throw new Error('Edit failed') }
+        else if (paste) {
+          const data = new DataTransfer(); data.setData('text/plain', paste)
+          editor.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }))
+        }
+        return
+      }
       if (!field?.isConnected || field !== document.activeElement || field.readOnly || field.disabled) return
       if (before && (field.value !== before[0] || field.selectionStart !== before[1] || field.selectionEnd !== before[2])) return
       if (action === 'paste' && !paste) return
@@ -94,10 +115,10 @@ export function DesktopEditContextMenu() {
   const field = popup?.field
   const items: { action: Action; label: string; shortcut: string; disabled?: boolean }[] = []
   if (popup) {
-    if (field && !field.readOnly && !isPassword(field)) items.push({ action: 'cut', label: 'Cắt', shortcut: 'Ctrl+X', disabled: !popup.text })
+    if (popup.editor || (field && !field.readOnly && !isPassword(field))) items.push({ action: 'cut', label: 'Cắt', shortcut: 'Ctrl+X', disabled: !popup.text })
     if (!isPassword(field)) items.push({ action: 'copy', label: 'Sao chép', shortcut: 'Ctrl+C', disabled: !popup.text })
-    if (field && !field.readOnly) items.push({ action: 'paste', label: 'Dán', shortcut: 'Ctrl+V' })
-    if (field) items.push({ action: 'all', label: 'Chọn tất cả', shortcut: 'Ctrl+A' })
+    if (popup.editor || (field && !field.readOnly)) items.push({ action: 'paste', label: 'Dán', shortcut: 'Ctrl+V' })
+    if (popup.editor || field) items.push({ action: 'all', label: 'Chọn tất cả', shortcut: 'Ctrl+A' })
   }
 
   return createPortal(<>

@@ -4,6 +4,22 @@ mod oauth_return;
 mod windows_webview;
 
 use tauri_plugin_deep_link::DeepLinkExt;
+use tauri_plugin_opener::OpenerExt;
+
+#[tauri::command]
+fn open_message_link(app: tauri::AppHandle, url: String) -> Result<(), String> {
+    let url = url::Url::parse(&url).map_err(|_| "Liên kết không hợp lệ.".to_string())?;
+    if !matches!(url.scheme(), "http" | "https")
+        || !url.has_host()
+        || !url.username().is_empty()
+        || url.password().is_some()
+    {
+        return Err("Liên kết không hợp lệ.".into());
+    }
+    app.opener()
+        .open_url(url.as_str(), None::<&str>)
+        .map_err(|_| "Không mở được liên kết.".into())
+}
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -35,6 +51,7 @@ pub fn run() {
         })
         .manage(auth::AuthState::default())
         .invoke_handler(tauri::generate_handler![
+            open_message_link,
             auth::auth_availability,
             auth::app_connection_status,
             auth::auth_password_login,

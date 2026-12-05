@@ -23,6 +23,8 @@ import { ViewProps } from "./types";
 import { useBackend, useRoomMessages, messageView, initials } from "@/lib/workspace-backend";
 import { MessageHistoryStatus } from '@/components/ui/app-status-screen';
 import { BackendAttachments, BackendFilePicker } from "./backend-files";
+import { useScrollAfterSend } from '@/lib/use-scroll-after-send';
+import { JumpToLatest, OlderChatMessages } from './chat-history-controls';
 
 const CHANNEL_METADATA: Record<
   string,
@@ -148,11 +150,20 @@ export const ChannelChatView: React.FC<ViewProps> = ({
   useEffect(() => { setReply(null); setForward(null); }, [activeChannel]);
 
   const currentMessages = backend ? live.items.map(item => messageView(item, backend)) : messagesByChannel[activeChannel] || [];
+  const chatHistory = useScrollAfterSend(roomId ?? activeChannel, currentMessages, {
+    ...live, ready: !backend || live.ready,
+    autoOlder: live.hasMore && !live.olderError ? live.older : undefined,
+  });
+  const { history, scrollAfterSend } = chatHistory;
 
   const handleSend = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!msgInput.trim() && !files.length) return;
-    if (backend) { if (await live.send(msgInput,files,reply ? String(reply.id) : undefined)) {setMsgInput("");setFiles([]);setReply(null);} return; }
+    if (backend) {
+      const sent = await live.send(msgInput, files, reply ? String(reply.id) : undefined);
+      if (sent) { setMsgInput(''); setFiles([]); setReply(null); scrollAfterSend(sent.message_id); }
+      return;
+    }
     const newMsg = {
       id: Date.now(),
       sender: `Bạn (${currentUser})`,
@@ -166,6 +177,7 @@ export const ChannelChatView: React.FC<ViewProps> = ({
       [activeChannel]: [...(prev[activeChannel] || []), newMsg],
     }));
     setMsgInput("");
+    scrollAfterSend(newMsg.id);
   };
 
   return (
@@ -255,7 +267,7 @@ export const ChannelChatView: React.FC<ViewProps> = ({
         </div>
 
         {/* Danh sách Tin nhắn (Đồng bộ kiểu bong bóng trái/phải giống hệt trang DM) */}
-        <div className="flex-1 min-h-0 overflow-y-auto px-4 lg:px-8 py-4 sm:py-6">
+        <div ref={history} data-chat-history tabIndex={0} role="region" aria-label="Lịch sử tin nhắn" onScroll={chatHistory.onScroll} className="flex-1 min-h-0 overflow-y-auto [overflow-anchor:none] px-4 lg:px-8 py-4 sm:py-6">
           <div className="max-w-3xl mx-auto space-y-5">
             <div className="flex items-center gap-4 text-xs text-[#b7aabe] uppercase tracking-wider">
               <div className="h-[1px] flex-1 bg-white/10" />
@@ -266,7 +278,7 @@ export const ChannelChatView: React.FC<ViewProps> = ({
             </div>
 
             {backend && <MessageHistoryStatus {...live} />}
-            {backend && live.hasMore && <button disabled={live.loadingOlder} onClick={() => void live.older()} className="workspace-action rounded-xl border border-white/15 px-4 py-2 text-sm">{live.loadingOlder ? 'Đang tải…' : 'Xem tin nhắn trước'}</button>}
+            {backend && live.hasMore && <OlderChatMessages loading={live.loadingOlder} error={live.olderError} onLoad={() => void live.older()} />}
             {currentMessages.map((m) => (
               <MessageActions
                 key={m.id}
@@ -325,6 +337,7 @@ export const ChannelChatView: React.FC<ViewProps> = ({
           </div>
         </div>
 
+        {chatHistory.showJump && <JumpToLatest hasNew={chatHistory.hasNew} onJump={() => { live.showLatest(); chatHistory.jumpToLatest(); }} />}
         {/* Khung Soạn thảo Tin nhắn (Đã bỏ chữ P2P Stream / kỹ thuật thừa) */}
         <form
           onSubmit={handleSend}

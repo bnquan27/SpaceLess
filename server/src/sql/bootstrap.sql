@@ -12,7 +12,13 @@ WITH my_channels AS (
     'last_read_sequence',coalesce(mr.last_sequence,0)::text,
     'unread_count',(SELECT count(*) FROM (SELECT 1 FROM messages m WHERE m.room_id=r.id AND m.sequence>coalesce(mr.last_sequence,0) AND m.sender_id<>$1 LIMIT 100) unread),
     'is_read_only',r.kind='DM' AND NOT EXISTS(SELECT 1 FROM relations f WHERE f.lo=r.lo AND f.hi=r.hi AND f.status='FRIEND'),
-    'member_ids',CASE WHEN r.kind='DM' THEN jsonb_build_array(r.lo::text,r.hi::text) END) AS view
+    'member_ids',CASE WHEN r.kind='DM' THEN jsonb_build_array(r.lo::text,r.hi::text) END) ||
+    CASE WHEN r.kind='DM' THEN jsonb_build_object('last_message',(
+      SELECT jsonb_build_object('message_id',m.id::text,'room_sequence',m.sequence::text,'sender_id',m.sender_id::text,
+        'time_created',m.created_at,'content',m.content,'is_forwarded',m.forward_context IS NOT NULL,
+        'has_attachments',EXISTS(SELECT 1 FROM message_attachments ma WHERE ma.message_id=m.id))
+      FROM messages m WHERE m.room_id=r.id ORDER BY m.sequence DESC LIMIT 1
+    )) ELSE '{}'::jsonb END AS view
   FROM visible r LEFT JOIN message_reads mr ON mr.room_id=r.id AND mr.user_id=$1
 ), pair_people AS (
   SELECT f.id,f.requester_id,f.status,f.created_at,CASE WHEN f.lo=$1 THEN f.hi ELSE f.lo END AS peer

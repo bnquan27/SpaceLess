@@ -24,13 +24,23 @@ if (localDown) {
 const { chromium } = createRequire(import.meta.url)(process.env.SPACELESS_PLAYWRIGHT || 'playwright');
 const profile = { user_id: '1', username: 'fixture', full_name: 'Connection QA', avatar_url: null };
 const room = { room_id: '3', channel_id: '2', room_name: 'fixture-chat', type: 'TEXT', is_read_only: false, last_message_sequence: '0', last_read_sequence: '0', unread_count: 0 };
+const peer = { user_id: '6', username: 'fixture-peer', full_name: 'Bạn QA', avatar_url: null };
+const dm = { room_id: '7', channel_id: null, room_name: 'Tin nhắn riêng', type: 'DM', member_ids: ['1', '6'], is_read_only: false, last_read_sequence: '0', last_message_sequence: '2', unread_count: 1 };
+const dmMessage = (id, sequence, content) => ({ message_id: id, room_id: dm.room_id, sender_id: peer.user_id, client_id: id, room_sequence: sequence, content, time_created: new Date().toISOString(), attachments: [], reaction_counts: {}, my_reaction: null });
+let dmLast = dmMessage('9', '2', 'Tin đã có trước khi đăng nhập');
+const dmOlder = dmMessage('8', '1', 'Tin cũ không được ghi đè tin mới');
+let dmRevision = '2';
+let dmReads = 0;
+let releaseDmPreview;
+let servedStale = false;
 let mode = 'slow';
 let historyMode = 'empty';
 let writes = 0;
 const sockets = new Set();
 const tcp = new Set();
 const api = createServer(async (req, res) => {
-  const path = new URL(req.url, 'http://127.0.0.1').pathname;
+  const url = new URL(req.url, 'http://127.0.0.1');
+  const path = url.pathname;
   const json = (status, body) => { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(body)); };
   const error = (status, code) => json(status, { error: { code, message: code } });
   if (mode === 'down') return req.socket.destroy();
@@ -43,13 +53,24 @@ const api = createServer(async (req, res) => {
   }
   if (path === '/api/v1/auth/login') return json(200, { access_token: 'fixture-only', expires_at: new Date(Date.now() + 3600000).toISOString() });
   if (path === '/api/v1/users/me') return req.headers.authorization ? json(200, profile) : error(401, 'UNAUTHORIZED');
-  if (path === '/api/v1/bootstrap') return json(200, { profile, rooms: [room], channels: [{ channel_id: '2', channel_name: 'Connection QA', role: 'CREATOR', members: [] }], dms: [], friends: [], friend_requests: [], invitations: [], voice_states: [], revisions: {} });
+  if (path === '/api/v1/bootstrap') return json(200, { profile, rooms: [room], channels: [{ channel_id: '2', channel_name: 'Connection QA', role: 'CREATOR', members: [] }], dms: [dm], friends: [peer], friend_requests: [], invitations: [], voice_states: [], revisions: { 'room:7': dmRevision } });
+  if (path === '/api/v1/rooms/7/read-state') { dmReads++; res.writeHead(204); return res.end(); }
+  if (path === '/api/v1/rooms/7/messages' && req.method === 'GET') {
+    if (url.searchParams.get('limit') !== '1') return error(400, 'EXPECTED_SINGLE_MESSAGE');
+    const body = { items: [dmLast], revision: dmRevision, last_message_sequence: dm.last_message_sequence, has_more: true, next_cursor: dmLast.room_sequence };
+    if (dmRevision === '3') {
+      await new Promise(done => { releaseDmPreview = done; });
+      servedStale = true;
+    }
+    return json(200, body);
+  }
   if (path === '/api/v1/rooms/3/messages' && req.method === 'GET') {
     if (historyMode === 'slow') await sleep(2500);
     if (historyMode === 'error') return error(500, 'FIXTURE_HISTORY_ERROR');
     const items = historyMode === 'empty' ? [] : [{ message_id: '5', room_id: '3', sender_id: '1', client_id: 'fixture-only', room_sequence: '1', content: 'Tin nhắn được đồng bộ sau khi nối lại', time_created: new Date().toISOString(), attachments: [], reaction_counts: {}, my_reaction: null }];
     return json(200, { items, revision: '0', last_message_sequence: items.length ? '1' : '0', has_more: false, next_cursor: null });
   }
+  if (path === '/api/v1/rooms/3/read-state' && req.method === 'PUT') return json(200, { last_read_sequence: '1' });
   if (path === '/api/v1/rooms/3/messages') writes++;
   res.writeHead(204); res.end();
 });
@@ -78,6 +99,11 @@ api.on('upgrade', (req, socket) => {
 const listen = (server, port) => new Promise((done, fail) => {
   server.once('error', fail).listen(port, '127.0.0.1', () => done(server.address().port));
 });
+const dmEvent = (type, data) => {
+  const payload = Buffer.from(JSON.stringify({ type, stream: 'room:7', revision: dmRevision, data }));
+  const frame = Buffer.from([0x81, 126, payload.length >> 8, payload.length & 255]);
+  for (const socket of sockets) socket.write(Buffer.concat([frame, payload]));
+};
 if (!localDown) await listen(api, fixturePort);
 const reserve = createServer();
 const port = await listen(reserve, 0);
@@ -135,7 +161,26 @@ try {
   await page.locator('input[name=username]').fill('fixture');
   await page.locator('input[name=password]').fill('fixture-only-password');
   await button('Đăng nhập').click();
-  await heading('Chào mừng trở lại, Connection QA!').waitFor();
+  await heading('Sảnh chờ').waitFor();
+  const dmCard = page.getByRole('complementary', { name: 'TIN NHẮN GẦN ĐÂY' }).getByRole('button', { name: /Bạn QA/ });
+  const dmPreview = dmCard.locator('[data-dm-preview]');
+  await dmPreview.filter({ hasText: 'Tin đã có trước khi đăng nhập' }).waitFor();
+  await dmCard.getByText('Có tin mới', { exact: true }).waitFor();
+  await capture('legacy-dm-unread-preview');
+  dmRevision = '3'; dmLast = dmOlder;
+  dmEvent('MESSAGE_DELETE', { room_id: dm.room_id, message_id: '9', room_sequence: '2' });
+  for (let i = 0; i < 60 && !releaseDmPreview; i++) await sleep(100);
+  assert(releaseDmPreview, 'Deleting the latest DM must request its legacy replacement');
+  dmRevision = '4'; dm.last_message_sequence = '3';
+  dmLast = dmMessage('10', '3', 'Tin mới tới khi preview cũ đang tải');
+  dmEvent('MESSAGE_CREATE', dmLast);
+  await dmPreview.filter({ hasText: dmLast.content }).waitFor();
+  releaseDmPreview();
+  await sleep(500);
+  assert(servedStale);
+  assert.match(await dmPreview.textContent(), /Tin mới tới khi preview cũ đang tải/);
+  assert.equal(dmReads, 0, 'A Lobby preview must not send a read mark');
+  result.steps.push('Legacy bootstrap preview loads one message without marking it read, and a stale deletion fallback cannot replace a live DM.');
   await page.getByRole('button', { name: 'Kênh: Connection QA' }).click();
   await button('Mở phòng fixture-chat').click();
   await page.getByText('Chưa có tin nhắn.', { exact: true }).waitFor();
@@ -172,6 +217,7 @@ try {
   if (page) await writeFile(join(evidence, 'failure.aria.txt'), await page.locator('body').ariaSnapshot().catch(() => ''));
   throw error;
 } finally {
+  releaseDmPreview?.();
   await browser?.close().catch(() => {});
   if (child.exitCode === null) child.kill();
   await closed.catch(() => {});

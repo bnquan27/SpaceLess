@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ApiClient, ApiError, errorText, type ApiEvent, type Bootstrap, type FriendPresence } from './api';
+import { ApiClient, ApiError, errorText, type ApiEvent, type ApiMessage, type Bootstrap, type DmLastMessage, type FriendPresence, type History } from './api';
 import { checkConnection, type ConnectionIssue } from './connection';
+
+function dmPreview({ message_id, room_sequence, sender_id, time_created, content, attachments, forward_context }: Partial<ApiMessage>): DmLastMessage | undefined {
+  if (!message_id || !room_sequence || !sender_id || !time_created || typeof content !== 'string') return;
+  return { message_id, room_sequence, sender_id, time_created, content, has_attachments: !!attachments?.length, is_forwarded: !!forward_context };
+}
 
 export function useApiWorkspace(api: ApiClient, onExpired: () => void, onEvent: (event: ApiEvent) => void) {
   const [data, setData] = useState<Bootstrap | null>(null);
@@ -39,6 +44,42 @@ export function useApiWorkspace(api: ApiClient, onExpired: () => void, onEvent: 
     const clearPresence = () => { presence = {}; presenceQueue.clear(); setFriendPresence(presence); };
     let revisions: Record<string, string> = {};
     const abort = new AbortController();
+    let legacyDms = new Set<string>();
+    const previews = new Map<string, { revision: string; last: DmLastMessage | null }>();
+    const previewRequests = new Map<string, number>();
+    const roomRevision = (id: string) => revisions[`room:${id}`] ?? '0';
+
+    const loadPreview = (id: string) => {
+      const current = generation;
+      if (!legacyDms.has(id) || previewRequests.get(id) === current || previews.get(id)?.revision === roomRevision(id)) return;
+      const startedRevision = roomRevision(id);
+      previewRequests.set(id, current);
+      let recheck = false;
+      void api.request<History>(`/rooms/${id}/messages?limit=1`, 'GET', undefined, abort.signal)
+        .then(history => {
+          if (stopped || generation !== current || !legacyDms.has(id)) return;
+          if (syncing || history.revision !== roomRevision(id)) {
+            recheck = startedRevision !== roomRevision(id) || !!syncing;
+            return;
+          }
+          const last = history.items.length ? dmPreview(history.items[0]) : null;
+          if (last === undefined) return;
+          previews.set(id, { revision: history.revision, last });
+          setData(snapshot => {
+            if (!snapshot) return snapshot;
+            return { ...snapshot, dms: snapshot.dms.map(dm => dm.room_id === id ? { ...dm, last_message: last } : dm) };
+          });
+        })
+        .catch(() => { /* Optional preview: retry at the next workspace sync. */ })
+        .finally(() => {
+          if (previewRequests.get(id) !== current) return;
+          previewRequests.delete(id);
+          if (recheck && !stopped && generation === current) {
+            if (syncing) void syncing.then(() => loadPreview(id));
+            else loadPreview(id);
+          }
+        });
+    };
 
     const classify = async (current: number, allowTransportIssue = true) => {
       const result = await checkConnection();
@@ -68,12 +109,25 @@ export function useApiWorkspace(api: ApiClient, onExpired: () => void, onEvent: 
       if (next <= previous) return;
       if (next !== previous + 1n) { void refresh(); return; }
       revisions[event.stream] = event.revision;
-      if (event.type === 'MESSAGE_CREATE' || event.type === 'MESSAGE_READ_UPDATE') {
+      const id = event.data.room_id;
+      const preview = event.type === 'MESSAGE_CREATE' || event.type === 'MESSAGE_UPDATE' ? dmPreview(event.data) : undefined;
+      if (id && event.stream === `room:${id}` && legacyDms.has(id)) {
+        const cached = previews.get(id);
+        if (preview && event.type === 'MESSAGE_CREATE') previews.set(id, { revision: event.revision, last: preview });
+        else if (event.type !== 'MESSAGE_DELETE' && event.type !== 'MESSAGE_CREATE' && cached?.revision === previous.toString()) {
+          previews.set(id, { revision: event.revision, last: preview && cached.last?.message_id === preview.message_id ? preview : cached.last });
+        }
+        if (event.type === 'MESSAGE_DELETE') previews.delete(id);
+      }
+      if (event.type === 'MESSAGE_CREATE' || event.type === 'MESSAGE_READ_UPDATE' || event.type === 'MESSAGE_UPDATE') {
         setData(snapshot => {
           if (!snapshot) return snapshot;
           const update = (room: Bootstrap['rooms'][number]) => {
             if (room.room_id !== event.data.room_id) return room;
-            if (event.type === 'MESSAGE_CREATE' && event.data.room_sequence) return { ...room, last_message_sequence: event.data.room_sequence, unread_count: room.unread_count + (event.data.sender_id !== snapshot.profile.user_id ? 1 : 0) };
+            const { room_sequence, sender_id } = event.data;
+            const last = room.type === 'DM' ? preview : undefined;
+            if (event.type === 'MESSAGE_CREATE' && room_sequence) return { ...room, ...(last ? { last_message: last } : {}), last_message_sequence: room_sequence, unread_count: Math.min(100, room.unread_count + (sender_id !== snapshot.profile.user_id ? 1 : 0)) };
+            if (event.type === 'MESSAGE_UPDATE' && last && last.message_id === room.last_message?.message_id) return { ...room, last_message: last };
             if (event.data.user_id === snapshot.profile.user_id && event.data.last_read_sequence) return { ...room, last_read_sequence: event.data.last_read_sequence, unread_count: BigInt(event.data.last_read_sequence) >= BigInt(room.last_message_sequence) ? 0 : room.unread_count };
             return room;
           };
@@ -81,19 +135,28 @@ export function useApiWorkspace(api: ApiClient, onExpired: () => void, onEvent: 
         });
       }
       callbacks.current.onEvent(event);
-      if (!event.type.startsWith('MESSAGE_') && event.type !== 'READ_STATE_UPDATE') void refresh();
+      if (event.type === 'MESSAGE_DELETE') void refresh();
+      else if (id && event.stream === `room:${id}` && !syncing) loadPreview(id);
+      if (!event.type.startsWith('MESSAGE_') && event.type !== 'READ_STATE_UPDATE' && event.type !== 'NOTIFICATIONS_CHANGED') void refresh();
     };
     const refresh = (): Promise<void> => {
       if (stopped) return Promise.resolve();
       if (syncing) { dirty = true; return syncing.then(() => syncing ?? undefined); }
       const current = generation;
       const subscribed = socketOpen;
+      let loaded = false;
       syncing = (async () => {
         try {
           const value = await api.request<Bootstrap>('/bootstrap', 'GET', undefined, abort.signal);
           if (stopped || generation !== current) return;
           revisions = value.revisions;
-          setData(value);
+          legacyDms = new Set(value.dms.filter(dm => dm.last_message === undefined && dm.last_message_sequence !== '0').map(dm => dm.room_id));
+          for (const id of previews.keys()) if (!legacyDms.has(id)) previews.delete(id);
+          setData({ ...value, dms: value.dms.map(dm => {
+            const cached = previews.get(dm.room_id);
+            return cached?.revision === roomRevision(dm.room_id) ? { ...dm, last_message: cached.last } : dm;
+          }) });
+          loaded = true;
           if (subscribed && socketOpen) {
             const next: Record<string, FriendPresence> = {};
             for (const friend of value.friends) {
@@ -142,6 +205,7 @@ export function useApiWorkspace(api: ApiClient, onExpired: () => void, onEvent: 
               events.forEach(deliver);
             }
             if (dirty) { dirty = false; void refresh(); }
+            if (loaded && !syncing && generation === current) legacyDms.forEach(loadPreview);
           }
         }
       })();

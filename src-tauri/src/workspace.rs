@@ -89,6 +89,8 @@ fn endpoint(path: &str) -> Result<&str> {
                     | "invitations"
                     | "attachments"
                     | "images"
+                    | "notifications"
+                    | "link-previews"
             )
         )
     {

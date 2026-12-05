@@ -28,7 +28,6 @@ export interface ViewProps {
   roomId?: string;
   channelId?: string;
   currentUser: string;
-  initialFriendName?: string;
   onNavigate: (tab: WorkspaceTab) => void;
   isCreator?: boolean;
   selectedChatChannel?: string;

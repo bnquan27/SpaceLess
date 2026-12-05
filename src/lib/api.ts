@@ -21,6 +21,16 @@ export interface Channel {
   icon_url: string | null;
   members: (Person & { role: string })[];
 }
+export interface DmLastMessage {
+  message_id: string;
+  room_sequence: string;
+  sender_id: string;
+  time_created: string;
+  content: string;
+  is_forwarded: boolean;
+  has_attachments: boolean;
+}
+
 export interface ApiRoom {
   room_id: string;
   channel_id: string | null;
@@ -31,6 +41,7 @@ export interface ApiRoom {
   last_message_sequence: string;
   last_read_sequence: string;
   unread_count: number;
+  last_message?: DmLastMessage | null;
 }
 export interface VoiceState {
   room_id: string;
@@ -65,16 +76,18 @@ export interface ApiMessage {
   content: string;
   time_created: string;
   time_edited: string | null;
-  attachments: { attachment_id: string; file_name: string; file_size_bytes: number }[];
+  attachments: { attachment_id: string; file_name: string; file_size_bytes: number; mime_type?: string }[];
   reaction_counts: Record<string, number>;
   my_reaction: string | null;
 }
+export interface MessageReadState { user_id: string; last_read_sequence: string }
 export interface History {
   items: ApiMessage[];
   next_cursor: string | null;
   has_more: boolean;
   revision: string;
   last_message_sequence: string;
+  read_state?: MessageReadState[];
 }
 export interface ApiEvent {
   type: string;

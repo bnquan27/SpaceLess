@@ -20,6 +20,9 @@ const database = new URL(process.env.DATABASE_URL);
 assert(database.protocol === 'postgresql:' || database.protocol === 'postgres:');
 assert.equal(database.hostname, '127.0.0.1', 'Use an isolated IPv4 loopback database');
 assert.match(database.pathname, /^\/spaceless_test_[a-z0-9_]+$/, 'Use a disposable spaceless_test_* database');
+const liveWebRisk = process.env.SPACELESS_TEST_WEB_RISK_LIVE === '1';
+const webRiskKey = process.env.APP_WEB_RISK_API_KEY?.trim();
+assert(!liveWebRisk || webRiskKey, 'Live Web Risk QA requires APP_WEB_RISK_API_KEY in the launch environment');
 const workDir = resolve(evidenceDir);
 await mkdir(workDir, { recursive: true });
 
@@ -220,7 +223,7 @@ try {
   api = `http://127.0.0.1:${apiPort}/api/v1`;
   gateway = `http://127.0.0.1:${gatewayPort}`;
   const env = Object.fromEntries(Object.entries(process.env).filter(([key]) =>
-    !/^(AWS_|S3_|SMTP_|LIVEKIT_|FILE_GATEWAY_|SERVER_|SNOWFLAKE_|GOOGLE_OAUTH_)/.test(key.toUpperCase())));
+    !/^(AWS_|S3_|SMTP_|LIVEKIT_|FILE_GATEWAY_|SERVER_|SNOWFLAKE_|GOOGLE_OAUTH_|APP_WEB_RISK_)/.test(key.toUpperCase())));
   Object.assign(env, {
     DATABASE_URL: database.href, APP_JWT_SECRET: secret(), RUST_LOG: 'info', RUST_LOG_STYLE: 'never',
     SERVER_BIND: `127.0.0.1:${apiPort}`, FILE_GATEWAY_BIND: `127.0.0.1:${gatewayPort}`,
@@ -231,7 +234,10 @@ try {
     PASSWORD_RESET_URL: 'https://example.test/reset',
     ...provider.env,
   });
-  startServer('api', { ...env, SERVER_MODE: 'api' });
+  startServer('api', {
+    ...env, SERVER_MODE: 'api',
+    ...(liveWebRisk ? { APP_WEB_RISK_API_KEY: webRiskKey, RUST_LOG: 'info,spaceless_server::link_preview=debug' } : {}),
+  });
   await ready(api + '/users/me');
   startServer('gateway', { ...env, SERVER_MODE: 'gateway' });
   await ready(gateway + '/files/1');
@@ -241,6 +247,15 @@ try {
     assert.equal(body.status, 'ready');
     assert.equal(headers.get('cache-control'), 'no-store');
   });
+  if (liveWebRisk) {
+    await run('Google Web Risk returns a non-match and blocks the documented test URL', async () => {
+      const { token } = await account();
+      const lookup = async url => (await request('POST', '/link-previews', { token, body: { url } })).body.status;
+      assert.equal(await lookup('https://example.com/'), 'not_listed');
+      assert.equal(await lookup('http://testsafebrowsing.appspot.com/s/malware.html'), 'blocked');
+      assert.equal(await lookup('https://example.com/#qa'), 'unverified');
+    });
+  }
   for (const suite of [accounts, channels, messaging, files, voice]) await suite(context);
 } catch (error) {
   setupError = String(error.message);
@@ -269,6 +284,7 @@ const coverage = Object.fromEntries([...routes, 'DELETE /channels/{channel_id}/m
 ]));
 const uncovered = Object.entries(coverage).filter(([, row]) => row.successful.length === 0 && !row.externalSuccessNotTested).map(([route]) => route);
 const summary = { startedAt, finishedAt: new Date().toISOString(), node: process.version,
+  liveWebRisk,
   registeredRoutes: routes.length, aliases: 1, passed: cases.filter(test => test.status === 'passed').length,
   failed: cases.filter(test => test.status === 'failed').length, requests: cases.reduce((count, test) => count + test.requests.length, 0),
   covered: Object.values(coverage).filter(row => row.successful.length > 0).length,

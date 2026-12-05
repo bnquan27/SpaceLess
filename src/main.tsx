@@ -96,6 +96,7 @@ const rootElement = document.getElementById('root')
 if (!rootElement) throw new Error('Không tìm thấy phần tử gốc của ứng dụng.')
 const root = ReactDOM.createRoot(rootElement)
 const windowsDesktop = isTauri() && /Windows/i.test(navigator.userAgent)
+if (windowsDesktop) document.documentElement.classList.add('windows-desktop')
 
 function render(content: React.ReactNode) {
   root.render(<React.StrictMode>{windowsDesktop ? <div className="desktop-shell"><DesktopTitlebar /><div className="desktop-content">{content}</div>{import.meta.env.PROD && <DesktopEditContextMenu />}</div> : content}</React.StrictMode>)

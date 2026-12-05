@@ -256,6 +256,7 @@ async fn send(
         .execute(&mut *tx).await?;
     files::attach_message(&state, &mut tx, actor.user_id, room, id, verified).await?;
     let view = message_view(&mut tx, actor.user_id, room, id).await?;
+    crate::notifications::receive(&mut tx, actor.user_id, room, id).await?;
     sync::emit(
         &mut tx,
         Scope::Room(room),
@@ -608,6 +609,7 @@ async fn mark_read(
             .await?,
         };
     let view = json!({"room_id":room,"user_id":actor.user_id,"last_read_sequence":sequence.to_string(),"last_read_at":read_at});
+    crate::notifications::read_through(&mut tx, actor.user_id, room, sequence).await?;
     if changed {
         sync::emit(
             &mut tx,
