@@ -8,8 +8,9 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
+import { attachDesktop, desktopEnvironment, isSpaceLessPage } from './desktop-target.mjs';
 
-const root = fileURLToPath(new URL('../../../../', import.meta.url));
+const root = fileURLToPath(new URL('../../', import.meta.url));
 const executable = resolve(process.argv[2] ?? join(root, 'src-tauri/target/release/spaceless-app.exe'));
 const fixturePort = 55441;
 const binary = await readFile(executable);
@@ -112,21 +113,14 @@ const evidence = join(root, 'docs/qa', `desktop-connection-${new Date().toISOStr
 const scratch = await mkdtemp(join(tmpdir(), 'spaceless-connection-'));
 await mkdir(evidence, { recursive: true });
 const result = { buildSha256: createHash('sha256').update(binary).digest('hex'), steps: [], errors: [] };
-const env = { ...process.env, WEBVIEW2_USER_DATA_FOLDER: scratch, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port} --remote-debugging-address=127.0.0.1` };
-delete env.SPACELESS_DESKTOP_STAGING;
-delete env.SPACELESS_DESKTOP_STAGING_TOKEN;
+const env = desktopEnvironment(scratch, port);
 const child = spawn(executable, [], { cwd: root, env });
 const closed = new Promise((done, fail) => { child.once('close', done); child.once('error', fail); });
-let browser;
+let browser, page;
 try {
-  const origin = `http://127.0.0.1:${port}`;
-  for (let i = 0; i < 100; i++) {
-    if ((await fetch(`${origin}/json/version`, { signal: AbortSignal.timeout(250) }).catch(() => null))?.ok) break;
-    await sleep(100);
-  }
-  browser = await chromium.connectOverCDP(origin, { timeout: 5000 });
-  const [context] = browser.contexts();
-  const page = context.pages()[0] ?? await context.waitForEvent('page');
+  const attached = await attachDesktop({ chromium, child, port, profile: scratch });
+  ({ browser, page } = attached);
+  result.desktopTarget = attached.target;
   page.setDefaultTimeout(12000);
   page.on('pageerror', error => result.errors.push(error.message));
   const heading = name => page.getByRole('heading', { name, exact: true });
@@ -212,9 +206,10 @@ try {
   }
 } catch (error) {
   result.failure = String(error);
-  const page = browser?.contexts()[0]?.pages()[0];
-  await page?.screenshot({ path: join(evidence, 'failure.png') }).catch(() => {});
-  if (page) await writeFile(join(evidence, 'failure.aria.txt'), await page.locator('body').ariaSnapshot().catch(() => ''));
+  if (page && isSpaceLessPage(page)) {
+    await page.screenshot({ path: join(evidence, 'failure.png') }).catch(() => {});
+    await writeFile(join(evidence, 'failure.aria.txt'), await page.locator('body').ariaSnapshot().catch(() => ''));
+  }
   throw error;
 } finally {
   releaseDmPreview?.();

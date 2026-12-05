@@ -8,4 +8,5 @@
 - [Hợp đồng API MVP v1](rust-server-api.md): đường dẫn REST, payload và sự kiện WebSocket đối chiếu với đặc tả.
 - [Chạy máy chủ Rust](rust-server-run.md): cấu hình PostgreSQL, SMTP, kho tệp, LiveKit và kiểm thử API.
 
-Các quy tắc cho agent nằm tại `../AGENTS.md`. Thông tin sản phẩm ở `../PRODUCT.md`; các hướng thiết kế ở `../DESIGN.md`.
+- [QA Desktop](desktop-qa.md): chạy các bộ kiểm tra WebView2, kết nối và tệp đính kèm.
+- [Tổng hợp nhánh frontend so với main](current-working-frontend-changes.md).

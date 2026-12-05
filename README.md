@@ -37,7 +37,7 @@ Sau `npm run desktop:build`, mở trực tiếp `src-tauri/target/release/spacel
 - `src/lib/utils.ts`: helper `cn`; `components.json` cấu hình đường dẫn shadcn + Tailwind 4.
 - `src-tauri/`: shell Rust/Tauri 2.
 - `docs/`: đặc tả gốc và tài liệu dự án.
-- `AGENTS.md`, `PRODUCT.md`, `DESIGN.md`: quy tắc agent, thông tin sản phẩm và định hướng thị giác.
+- `scripts/qa/`: runner kiểm thử dùng chung; xem [hướng dẫn QA](docs/desktop-qa.md).
 
 Thêm component shadcn bằng `npx shadcn@latest add <component>` khi cần. Thư mục chuẩn của dự án là `src/components/ui/` qua alias `@/components/ui`, không cần tạo thêm thư mục `/components/ui` trùng lặp.
 

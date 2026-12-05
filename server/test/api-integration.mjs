@@ -17,10 +17,16 @@ const [binary, psqlPath, evidenceDir] = process.argv.slice(2);
 assert(binary && psqlPath && evidenceDir,
   'Run from the repository root: node server/test/api-integration.mjs <binary> <psql> <evidence directory>');
 const database = new URL(process.env.DATABASE_URL);
+const desktopDm = process.env.SPACELESS_TEST_DESKTOP_DM === '1';
 assert(database.protocol === 'postgresql:' || database.protocol === 'postgres:');
 assert.equal(database.hostname, '127.0.0.1', 'Use an isolated IPv4 loopback database');
 assert.match(database.pathname, /^\/spaceless_test_[a-z0-9_]+$/, 'Use a disposable spaceless_test_* database');
 const liveWebRisk = process.env.SPACELESS_TEST_WEB_RISK_LIVE === '1';
+if (desktopDm) {
+  assert.equal(database.port, '55639');
+  assert.match(database.pathname, /^\/spaceless_test_desktop_dm_[a-z0-9_]+$/);
+  assert(!liveWebRisk);
+}
 const webRiskKey = process.env.APP_WEB_RISK_API_KEY?.trim();
 assert(!liveWebRisk || webRiskKey, 'Live Web Risk QA requires APP_WEB_RISK_API_KEY in the launch environment');
 const workDir = resolve(evidenceDir);
@@ -217,8 +223,8 @@ try {
   assert.equal(await psql("SELECT count(*) FROM pg_collation WHERE collname='und-x-icu'"), '1', 'ICU collation is required');
   store = await objectStore();
   provider = await liveKit(secret());
-  const apiPort = await freePort();
-  const gatewayPort = await freePort();
+  const apiPort = desktopDm ? 55640 : await freePort();
+  const gatewayPort = desktopDm ? 55642 : await freePort();
   const smtpPort = await freePort();
   api = `http://127.0.0.1:${apiPort}/api/v1`;
   gateway = `http://127.0.0.1:${gatewayPort}`;
@@ -256,7 +262,12 @@ try {
       assert.equal(await lookup('https://example.com/#qa'), 'unverified');
     });
   }
-  for (const suite of [accounts, channels, messaging, files, voice]) await suite(context);
+  if (desktopDm) {
+    const { desktopDmCases } = await import('./desktop-dm.mjs');
+    await desktopDmCases({ ...context, workDir });
+  } else {
+    for (const suite of [accounts, channels, messaging, files, voice]) await suite(context);
+  }
 } catch (error) {
   setupError = String(error.message);
   console.error(setupError);
@@ -291,4 +302,4 @@ const summary = { startedAt, finishedAt: new Date().toISOString(), node: process
   externalSuccessNotTested, uncovered, setupError };
 console.log(JSON.stringify(summary));
 await writeFile(join(workDir, 'result.json'), JSON.stringify({ summary, coverage, cases }, null, 2) + '\n');
-if (setupError || summary.failed || uncovered.length) process.exitCode = 1;
+if (setupError || summary.failed || (!desktopDm && uncovered.length)) process.exitCode = 1;

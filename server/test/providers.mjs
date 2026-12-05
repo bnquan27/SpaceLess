@@ -25,7 +25,8 @@ function storageError(response, status, code, sendBody = true) {
 
 export async function objectStore() {
   const objects = new Map();
-  return listen(async (request, response) => {
+  let armed;
+  const fixture = await listen(async (request, response) => {
     const path = new URL(request.url, 'http://127.0.0.1').pathname;
     const object = objects.get(path);
     if (request.method === 'PUT') {
@@ -60,8 +61,36 @@ export async function objectStore() {
     response.setHeader('etag', object.etag);
     response.setHeader('content-type', object.mime);
     response.setHeader('content-length', bytes.length);
+    if (armed?.etag === object.etag && request.method === 'GET' && !range) {
+      const fault = armed;
+      armed = undefined;
+      const closed = once(response, 'close');
+      fault.hit();
+      if (fault.partial) response.write(bytes.subarray(0, 128 * 1024));
+      const outcome = await Promise.race([fault.command, closed.then(() => 'closed')]);
+      if (outcome === 'cut') response.destroy();
+      if (outcome === 'resume') response.end(fault.partial ? bytes.subarray(128 * 1024) : bytes);
+      return;
+    }
     return response.end(request.method === 'HEAD' ? undefined : bytes);
   });
+  return { ...fixture, holdGet(bytes, { partial = false } = {}) {
+    if (armed) throw new Error('Object GET fault already armed');
+    if (partial && bytes.length <= 128 * 1024) throw new Error('Partial GET needs a larger fixture');
+    const etag = '"' + createHash('md5').update(bytes).digest('hex') + '"';
+    let hit, release;
+    const started = new Promise(resolve => { hit = resolve; });
+    const command = new Promise(resolve => { release = resolve; });
+    const fault = { etag, partial, hit, command };
+    armed = fault;
+    const timer = setTimeout(() => finish('cut'), 20_000);
+    function finish(action) {
+      clearTimeout(timer);
+      if (armed === fault) armed = undefined;
+      release(action);
+    }
+    return { started, resume: () => finish('resume'), cut: () => finish('cut') };
+  } };
 }
 
 export async function liveKit(secret) {

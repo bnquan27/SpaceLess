@@ -9,8 +9,9 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
+import { attachDesktop, desktopEnvironment, isSpaceLessPage } from './desktop-target.mjs';
 
-const root = fileURLToPath(new URL('../../../../', import.meta.url));
+const root = fileURLToPath(new URL('../../', import.meta.url));
 const [surface, feature, width = '1280'] = process.argv.slice(2);
 const routes = { 'sign-in': '/', 'sign-up': '/', recovery: '/', workspace: '/preview', design: '/design', live: '/' };
 assert(['desktop', 'web'].includes(surface) && Object.hasOwn(routes, feature),
@@ -171,10 +172,7 @@ async function doctor() {
 
 try {
   if (surface === 'desktop') {
-    child = spawn(executable, [], { cwd: root, windowsHide: true, env: {
-      ...process.env, WEBVIEW2_USER_DATA_FOLDER: scratch,
-      WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port} --remote-debugging-address=127.0.0.1`,
-    } });
+    child = spawn(executable, [], { cwd: root, windowsHide: true, env: desktopEnvironment(scratch, port) });
   } else {
     child = spawn(process.execPath, [executable, ...(process.env.SPACELESS_VERIFY_VITE_DEV === '1' ? [] : ['preview']), '--host', '127.0.0.1', '--port', String(port), '--strictPort'],
       { cwd: root, windowsHide: true });
@@ -184,20 +182,20 @@ try {
   child.stdout?.pipe(log, { end: false });
   child.stderr?.pipe(log, { end: false });
   result.pid = child.pid;
-  await doctor();
   if (surface === 'desktop') {
     result.buildSha256 = createHash('sha256').update(await readFile(executable)).digest('hex');
-    browser = await chromium.connectOverCDP(origin, { timeout: 10_000 });
-    const [context] = browser.contexts();
-    page = context.pages()[0] || await context.waitForEvent('page', { timeout: 10_000 });
+    const attached = await attachDesktop({ chromium, child, port, profile: scratch });
+    ({ browser, page } = attached);
+    result.desktopTarget = attached.target;
   } else {
+    await doctor();
     browser = await chromium.launch();
     page = await browser.newPage({ viewport: { width: Number(width), height: 820 }, reducedMotion: 'reduce' });
     await page.goto(origin + routes[feature], { waitUntil: 'domcontentloaded', timeout: 12_000 });
   }
   page.setDefaultTimeout(8_000);
   page.on('pageerror', error => result.pageErrors.push(error.stack || error.message));
-  if (surface === 'desktop') await page.waitForURL(url => url.hostname === 'tauri.localhost');
+  if (surface === 'desktop') assert(isSpaceLessPage(page));
   else assert.equal(await page.getByRole('group', { name: 'Điều khiển cửa sổ' }).count(), 0);
   const noSampleLink = async () => assert.equal(await page.getByRole('link', { name: 'Mở không gian mẫu' }).count(), 0);
   if (feature === 'design') {
@@ -1077,7 +1075,7 @@ try {
   }
 } catch (error) {
   failure = error;
-  if (page && !page.isClosed()) await capture('failure').catch(() => {});
+  if (page && !page.isClosed() && (surface !== 'desktop' || isSpaceLessPage(page))) await capture('failure').catch(() => {});
 } finally {
   try {
     await browser?.close();

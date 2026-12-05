@@ -16,3 +16,12 @@ BAO_CAO_HIEN_TRANG_MVP.md
 .dev.vars.*
 !.dev.vars.example
 .wrangler/
+
+.agents/
+.cursor/
+.impeccable/
+AGENTS.md
+start_backend.ps1
+DESIGN.md
+PRODUCT.md
+CHANGELOG.md

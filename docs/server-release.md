@@ -2,7 +2,7 @@
 
 | Bản | EXE tính từ gốc repo | API | Dữ liệu |
 | --- | --- | --- | --- |
-| Ổn định | `server/target/server-stable/spaceless-server.exe` | `127.0.0.1:55440` | DB và cấu hình local hiện có; mở bằng `start_backend.ps1`. |
+| Ổn định | `server/target/server-stable/spaceless-server.exe` | `127.0.0.1:55440` | DB và cấu hình local hiện có; `start_backend.ps1` là launcher riêng của máy, không có trong checkout mới. |
 | Thử nghiệm | `server/target/server-test/spaceless-server.exe` | `127.0.0.1:55640` | PostgreSQL QA tại `127.0.0.1:55639`, DB `spaceless_test_server`, khóa JWT riêng. |
 
 Không dùng chung DB, khóa phiên, bucket hay cấu hình nhà cung cấp giữa hai bản. Server chạy migration khi khởi động, trước khi báo sẵn sàng. Các EXE trong `target/debug` và `target/release` là file build nội bộ, không phải bản bàn giao. Không thay đổi Cloudflare staging trong quy trình này.

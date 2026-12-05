@@ -96,7 +96,7 @@ try {
         throw 'Candidate API or application identifier does not match the release channel.'
     }
     $env:SPACELESS_VERIFY_EXE = $candidate
-    node .cursor/skills/verify-spacelessapp/scripts/verify-ui.mjs desktop sign-in
+    node scripts/qa/verify-ui.mjs desktop sign-in
     if ($LASTEXITCODE -ne 0) { throw 'Desktop sign-in smoke failed; the published EXE is unchanged.' }
 
     if ($clean) { Assert-SameSource }
