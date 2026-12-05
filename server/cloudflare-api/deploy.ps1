@@ -16,6 +16,7 @@ $workerName = 'spaceless-staging-api'
 $bindings = @{
     SPACELESS_PUBLIC_API = @{ type = 'text'; value = 'true' }
     DB = @{ type = 'hyperdrive'; id = $HyperdriveId }
+    DB_CACHED = @{ type = 'hyperdrive'; id = '0ecc51d213b3438daefc8d1110fe2ff2' }
     AUTH_API = @{ type = 'durable-object'; worker = $workerName; exportName = 'AuthApi' }
     USER_SOCKETS = @{ type = 'durable-object'; worker = $workerName; exportName = 'UserSockets' }
     MESSAGE_OUTBOX = @{ type = 'durable-object'; worker = $workerName; exportName = 'MessageOutbox' }

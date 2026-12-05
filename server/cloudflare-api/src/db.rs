@@ -4,7 +4,15 @@ use worker::{Env, SecureTransport, Socket, State, postgres_tls::PassthroughTls};
 use crate::auth::ApiError;
 
 pub async fn connect(env: &Env, state: &State) -> Result<tokio_postgres::Client, ()> {
-    let hyperdrive = env.hyperdrive("DB").map_err(|_| ())?;
+    connect_binding(env, state, "DB").await
+}
+
+pub(crate) async fn connect_history_cache(env: &Env, state: &State) -> Result<tokio_postgres::Client, ()> {
+    connect_binding(env, state, "DB_CACHED").await
+}
+
+async fn connect_binding(env: &Env, state: &State, binding: &str) -> Result<tokio_postgres::Client, ()> {
+    let hyperdrive = env.hyperdrive(binding).map_err(|_| ())?;
     let socket = Socket::builder()
         .secure_transport(SecureTransport::StartTls)
         .connect(hyperdrive.host(), hyperdrive.port())

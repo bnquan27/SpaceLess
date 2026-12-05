@@ -38,3 +38,9 @@ DB staging cần migration 1–11 của `server/migrations`. Sau migration, áp 
 Kiểm chứng media thật bằng `verify-livekit-cloud.mjs` với `SPACELESS_PUBLIC_CLIENT_SMOKE=1`. Runner dùng cấu hình DB/LiveKit staging hiện có, truyền âm thanh hai chiều và video thử giữa hai máy khách Cloud, rồi thu hồi phiên và dọn dữ liệu. Không dùng kết quả cấp token đơn thuần để kết luận media hoạt động.
 
 Cấu hình `wrangler.jsonc` ở gốc repo phục vụ frontend `spaceless`. Không dùng cấu hình đó cho Worker API. Không đánh dấu ba Durable Object là `deleted` để xử lý lỗi deploy nhầm frontend.
+
+## Cache lịch sử và tác vụ nền
+
+`DB` tiếp tục tắt cache. `DB_CACHED` trỏ tới `spaceless-staging-history-cache`, chỉ đọc nội dung lịch sử có khóa room revision; TTL 60 giây và không trả stale. Tài khoản kết nối riêng dùng quyền trong `history-cache-role.sql`; không cấp quyền auth hoặc ghi. Hai pool có origin connection limit 5 mỗi pool. Giữ cả hai binding khi cập nhật Build Output hoặc deploy bằng PowerShell.
+
+Cron kiểm tra voice và thử lại outbox mỗi phút; dọn tệp mỗi 10 phút theo thời điểm tick được cung cấp. Chi tiết thiết kế, phiên bản kiểm chứng và cách kiểm tra số query origin nằm trong [hyperdrive-optimization.md](hyperdrive-optimization.md).

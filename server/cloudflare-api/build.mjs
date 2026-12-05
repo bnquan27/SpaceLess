@@ -28,6 +28,7 @@ save(join(worker, 'worker.config.json'), {
   env: {
     SPACELESS_PUBLIC_API: { type: 'text', value: 'true' },
     DB: { type: 'hyperdrive', id: 'c641ba4a4eda487fb16178160eb9c2bf' },
+    DB_CACHED: { type: 'hyperdrive', id: '0ecc51d213b3438daefc8d1110fe2ff2' },
     AUTH_API: { type: 'durable-object', worker: 'spaceless-staging-api', exportName: 'AuthApi' },
     USER_SOCKETS: { type: 'durable-object', worker: 'spaceless-staging-api', exportName: 'UserSockets' },
     MESSAGE_OUTBOX: { type: 'durable-object', worker: 'spaceless-staging-api', exportName: 'MessageOutbox' },

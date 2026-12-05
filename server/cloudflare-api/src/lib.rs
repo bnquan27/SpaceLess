@@ -5,6 +5,7 @@ mod db;
 mod events;
 mod files;
 mod google;
+mod history_cache;
 mod messages;
 mod notifications;
 mod outbox;
@@ -223,7 +224,7 @@ impl AuthApi {
                 }
             }
             ApiRoute::Messages(route) => {
-                match messages::handle(route, req, &mut client, secret.as_bytes(), &self.env).await
+                match messages::handle(route, req, &mut client, secret.as_bytes(), &self.env, &self.state).await
                 {
                     Ok(outcome) => self.wake_if_mutated(Ok(outcome.response), outcome.wake),
                     Err(error) => error.response(),

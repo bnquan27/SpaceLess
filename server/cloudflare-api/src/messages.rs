@@ -2,7 +2,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use tokio_postgres::{Client, GenericClient, IsolationLevel, types::Type};
-use worker::{Env, Method, Request, Response};
+use worker::{Env, Method, Request, Response, State};
 
 use crate::{
     auth::{self, Actor, ApiError},
@@ -509,6 +509,8 @@ async fn history(
     client: &mut Client,
     actor: &Actor,
     room: i64,
+    env: &Env,
+    state: &State,
 ) -> Result<MessageResponse> {
     let query = history_query(&req)?;
     let tx = client
@@ -528,19 +530,37 @@ async fn history(
     }
     let limit = query.limit.unwrap_or(50);
     let fetch_limit = limit + 1;
-    let rows = if let Some(after) = query.after {
+    let stream = format!("room:{room}");
+    let revision = tx
+        .query_typed(
+            "SELECT revision FROM stream_revisions WHERE stream=$1",
+            &[(&stream, Type::TEXT)],
+        )
+        .await?
+        .pop()
+        .map(|row| row.get::<_, i64>(0))
+        .unwrap_or(0);
+    let cached = if let Ok(cache) = db::connect_history_cache(env, state).await {
+        match crate::history_cache::load(&cache, crate::history_cache::Page {
+            user: actor.user_id, room, before: query.before, after: query.after,
+            through: high, limit: fetch_limit, revision,
+        }).await {
+            Ok(items) => items,
+            Err(_) => { worker::console_warn!("History cache unavailable; using fresh snapshot."); None }
+        }
+    } else { None };
+    let mut items = if let Some(items) = cached { items } else {
+        let rows = if let Some(after) = query.after {
         tx.query_typed(&format!("{MESSAGE_VIEW} WHERE m.room_id=$2 AND m.sequence>$3 AND m.sequence<=$4 ORDER BY m.sequence LIMIT $5"),
             &[(&actor.user_id, Type::INT8), (&room, Type::INT8), (&after, Type::INT8), (&high, Type::INT8), (&fetch_limit, Type::INT8)]).await?
     } else {
         tx.query_typed(&format!("{MESSAGE_VIEW} WHERE m.room_id=$2 AND ($3::bigint IS NULL OR m.sequence<$3) ORDER BY m.sequence DESC LIMIT $4"),
             &[(&actor.user_id, Type::INT8), (&room, Type::INT8), (&query.before, Type::INT8), (&fetch_limit, Type::INT8)]).await?
     };
-    let has_more = rows.len() > limit as usize;
-    let items: Vec<Value> = rows
-        .into_iter()
-        .take(limit as usize)
-        .map(|row| row.get(0))
-        .collect();
+        rows.into_iter().map(|row| row.get::<_,Value>(0)).collect()
+    };
+    let has_more = items.len() > limit as usize;
+    items.truncate(limit as usize);
     let cursor = if query.after.is_some() && !has_more {
         json!(high.to_string())
     } else {
@@ -555,16 +575,6 @@ async fn history(
          FROM message_reads WHERE room_id=$1 AND user_id=ANY($2) ORDER BY user_id",
         &[(&room, Type::INT8), (&viewers, Type::INT8_ARRAY)],
     ).await?.into_iter().map(|row| row.get(0)).collect();
-    let stream = format!("room:{room}");
-    let revision = tx
-        .query_typed(
-            "SELECT revision FROM stream_revisions WHERE stream=$1",
-            &[(&stream, Type::TEXT)],
-        )
-        .await?
-        .pop()
-        .map(|row| row.get::<_, i64>(0))
-        .unwrap_or(0);
     let response = Response::from_json(
         &json!({"items": items, "last_message_sequence": room_access.last_sequence.to_string(),
         "through_sequence": high.to_string(), "next_cursor": cursor, "has_more": has_more,
@@ -584,6 +594,7 @@ pub(crate) async fn handle(
     client: &mut Client,
     secret: &[u8],
     env: &Env,
+    state: &State,
 ) -> Result<MessageResponse> {
     if secret.len() < 32 {
         return Err(ApiError::unavailable());
@@ -591,7 +602,7 @@ pub(crate) async fn handle(
     let actor = auth::actor(&req, secret)?;
     match route {
         MessagesRoute::Send(room) => send(req, client, &actor, room, env).await,
-        MessagesRoute::History(room) => history(req, client, &actor, room).await,
+        MessagesRoute::History(room) => history(req, client, &actor, room, env, state).await,
         route => action(route, req, client, &actor).await,
     }
 }

@@ -21,6 +21,8 @@ const db=new Client({host:url.hostname,port:Number(url.port),user:decodeURICompo
 const mark='publicqa_'+randomBytes(6).toString('hex');
 const users=[0,1,2].map(n=>({username:mark+'_'+n,password:randomBytes(24).toString('base64url'),full_name:'Kiểm thử Cloud '+n,date_of_birth:'2000-01-01',phone:'+84900000000',email:mark+'_'+n+'@example.invalid'}));
 const checks=[],roomIds=[],voiceSessions=[];
+const cacheRole=process.env.SPACELESS_VERIFY_HISTORY_CACHE_ROLE;
+async function cacheCalls(){return Number((await db.query("SELECT COALESCE(sum(calls),0)::bigint calls FROM extensions.pg_stat_statements WHERE userid=(SELECT oid FROM pg_roles WHERE rolname=$1) AND query LIKE 'WITH version AS%'",[cacheRole])).rows[0].calls);}
 const check=name=>{checks.push(name);console.log(JSON.stringify({check:name,outcome:'passed'}));};
 let step='configuration',channelId,browser,child,page,profile,socket;
 async function request(path,method='GET',body,token,status=200){
@@ -79,14 +81,52 @@ try{
  const message=await send(text,body);
  await waitFor(()=>events.some(e=>e.type==='MESSAGE_CREATE'&&e.data?.message_id===message.message_id));
  const retry=await (page?own('/rooms/'+text+'/messages','POST',body):request('/rooms/'+text+'/messages','POST',body,users[0].token));assert.equal(retry.message_id,message.message_id);
- assert((await request('/rooms/'+text+'/messages','GET',undefined,users[1].token)).items.some(m=>m.message_id===message.message_id));
+ let attachment;
+ if(cacheRole){
+  const upload=(randomBytes(8).readBigUInt64BE()&((1n<<60n)-1n)).toString();
+  const attachmentId=(BigInt(upload)+1n).toString();
+  attachment={attachment_id:attachmentId,file_name:'cache-fixture.txt',mime_type:'text/plain',file_size_bytes:42};
+  await db.query('BEGIN');
+  try{
+   await db.query("INSERT INTO file_uploads(id,owner_id,room_id,purpose,storage_key,status,file_name,mime_type,size_bytes,expires_at,put_expires_at) VALUES($1,$2,$3,'ATTACHMENT',$4,'ATTACHED',$5,$6,$7,now()+interval '1 hour',now()+interval '1 hour')",[upload,users[0].id,text,'uploads/worker/final/'+mark,attachment.file_name,attachment.mime_type,attachment.file_size_bytes]);
+   await db.query('INSERT INTO message_attachments(id,message_id,upload_id) VALUES($1,$2,$3)',[attachmentId,message.message_id,upload]);
+   await db.query('UPDATE stream_revisions SET revision=revision+1 WHERE stream=$1',['room:'+text]);
+   await db.query('COMMIT');
+  }catch(e){await db.query('ROLLBACK');throw e;}
+ }
+ const initialHistory=await request('/rooms/'+text+'/messages','GET',undefined,users[1].token);
+ assert(initialHistory.items.some(m=>m.message_id===message.message_id));
+ if(attachment)assert.deepEqual(initialHistory.items.find(m=>m.message_id===message.message_id).attachments,[attachment]);
+ if(cacheRole){
+  step='history_cache_hits';
+  const cold=await cacheCalls();assert(cold>0,'Cached history must reach the dedicated origin role at least once');
+  for(let n=0;n<5;n++)assert((await request('/rooms/'+text+'/messages','GET',undefined,users[1].token)).items.some(m=>m.message_id===message.message_id));
+  const originQueries=(await cacheCalls())-cold;
+  assert(originQueries<5,'Repeated history must avoid origin queries');
+  console.log(JSON.stringify({check:'history_cache_origin_queries',requests:5,originQueries}));
+  check('history_cache_serves_repeated_reads_without_origin_queries');
+ }
  await own('/rooms/'+text+'/messages/'+message.message_id,'PATCH',{content:'Đã sửa'});
+ assert.equal((await request('/rooms/'+text+'/messages','GET',undefined,users[1].token)).items.find(m=>m.message_id===message.message_id).content,'Đã sửa');
  await request('/rooms/'+text+'/messages/'+message.message_id,'PATCH',{content:'Trái quyền'},users[1].token,403);
  await request('/rooms/'+text+'/messages/'+message.message_id+'/reactions/me','PUT',{reaction_type:'👍'},users[1].token,204);
  assert.equal((await own('/rooms/'+text+'/messages/'+message.message_id+'/reactions?limit=25')).items[0].user_id,users[1].id);
+ const reacted=(await request('/rooms/'+text+'/messages','GET',undefined,users[1].token)).items.find(m=>m.message_id===message.message_id);
+ assert.equal(reacted.my_reaction,'👍');assert.equal(reacted.reaction_counts['👍'],1);
+ assert.equal((await own('/rooms/'+text+'/messages')).items.find(m=>m.message_id===message.message_id).my_reaction,null);
+ check('history_edits_and_reactions_are_fresh_and_isolated_by_user');
  await request('/rooms/'+text+'/read-state','PUT',{last_read_sequence:message.room_sequence},users[1].token);
  const inbox=await request('/notifications','GET',undefined,users[1].token);assert(inbox.items.some(item=>item.id===message.message_id&&!item.unread));
  check('channel_chat_delivery_retry_history_edit_reaction_and_read_state');
+ if(attachment){
+  await db.query('BEGIN');
+  try{
+   const removed=await db.query('DELETE FROM message_attachments WHERE id=$1 RETURNING upload_id',[attachment.attachment_id]);
+   await db.query('DELETE FROM file_uploads WHERE id=$1',[removed.rows[0].upload_id]);
+   await db.query('UPDATE stream_revisions SET revision=revision+1 WHERE stream=$1',['room:'+text]);
+   await db.query('COMMIT');
+  }catch(e){await db.query('ROLLBACK');throw e;}
+ }
  step='message_context';
  const replyBody={client_id:randomBytes(16).toString('hex'),content:'Trả lời',upload_ids:[],reply_to:message.message_id};
  const reply=await send(text,replyBody);assert.equal(reply.reply_context.message_id,message.message_id);
@@ -96,6 +136,15 @@ try{
  await request('/rooms/'+text+'/messages','POST',{client_id:randomBytes(16).toString('hex'),forward_from:{room_id:text,message_id:message.message_id}},users[2].token,404);
  await own('/rooms/'+text+'/messages/'+message.message_id,'DELETE');
  assert(!(await request('/rooms/'+text+'/messages','GET',undefined,users[1].token)).items.some(item=>item.message_id===message.message_id));
+ const recent=await request('/rooms/'+text+'/messages?limit=1','GET',undefined,users[1].token);
+ assert.equal(recent.items[0].message_id,forward.message_id);assert.equal(recent.has_more,true);
+ const older=await request('/rooms/'+text+'/messages?limit=1&before_sequence='+recent.next_cursor,'GET',undefined,users[1].token);
+ assert.equal(older.items[0].message_id,reply.message_id);
+ const incremental=await request('/rooms/'+text+'/messages?after_sequence='+reply.room_sequence+'&through_sequence='+forward.room_sequence,'GET',undefined,users[1].token);
+ assert.deepEqual(incremental.items.map(m=>m.message_id),[forward.message_id]);
+ assert.equal(incremental.items[0].forward_context.message_id,message.message_id);
+ assert.equal(older.items[0].reply_context.message_id,message.message_id);
+ check('history_pagination_and_message_context_are_preserved');
  check('reply_forward_deduplication_delete_and_source_permissions');
  step='dm';
  const friend=page?await own('/friends/requests','POST',{target_user_id:users[1].id}):await request('/friends/requests','POST',{target_user_id:users[1].id},users[0].token,201);
@@ -117,6 +166,8 @@ try{
  await request('/rooms/'+dm.room_id+'/messages','GET',undefined,users[0].token);
  await request('/auth/logout','POST',undefined,users[2].token,204);
  await request('/rooms/'+text+'/messages/'+reply.message_id,'PATCH',{content:'Revoked session'},users[2].token,401);
+ await request('/auth/logout','POST',undefined,users[1].token,204);
+ await request('/rooms/'+text+'/messages','GET',undefined,users[1].token,401);
  check('blocked_dm_and_revoked_sessions_take_effect_immediately');
  if(page){await page.screenshot({path:join(profile,'workspace.png')});await mkdir('docs/qa/public-client',{recursive:true});await page.screenshot({path:'docs/qa/public-client/desktop-workspace.png'});await ipc('auth_logout');check('desktop_logout');}
  check('all_public_client_requests_use_account_auth_without_shared_gate');
@@ -132,6 +183,7 @@ try{
  const streams=[...ids.map(id=>'user:'+id),...rooms.map(id=>'room:'+id),...sessions.map(id=>'voice-session:'+id),...(channelId?['channel:'+channelId]:[])];
  for(const table of ['outbox_events','stream_revisions'])await db.query('DELETE FROM '+table+' WHERE stream=ANY($1::text[])',[streams]);
  for(const table of ['media_jobs','voice_sessions','message_reads','message_send_receipts','messages','room_members','dm_pairs'])await db.query('DELETE FROM '+table+' WHERE room_id=ANY($1::bigint[])',[rooms]);
+ await db.query('DELETE FROM file_uploads WHERE room_id=ANY($1::bigint[]) AND owner_id=ANY($2::bigint[])',[rooms,ids]);
  await db.query('DELETE FROM rooms WHERE id=ANY($1::bigint[])',[rooms]);
  if(channelId){await db.query('DELETE FROM channel_members WHERE channel_id=$1',[channelId]);await db.query('DELETE FROM channels WHERE id=$1 AND creator_id=ANY($2::bigint[]) AND name=$3',[channelId,ids,mark]);}
  await db.query('DELETE FROM user_blocks WHERE blocker_id=ANY($1::bigint[]) AND blocked_id=ANY($1::bigint[])',[ids]);
