@@ -20,6 +20,8 @@ cargo run --manifest-path server/Cargo.toml --locked
 
 Máy chủ áp dụng migration khi khởi động. REST có tiền tố `http://127.0.0.1:8080/api/v1` và WebSocket dùng `ws://127.0.0.1:8080/api/v1/ws`. Dùng `SERVER_BIND` để đổi địa chỉ lắng nghe. API giữ một lease PostgreSQL để chặn replica thứ hai cùng sử dụng outbox. Đặt `SNOWFLAKE_WORKER_ID` từ `0` đến `1023` nếu cần cấu hình worker ID. Khi triển khai, đặt API và cổng tải sau TLS.
 
+Trước khi nâng cấp từ nhánh frontend cũ, kiểm tra version `8` trong `_sqlx_migrations`. Nếu mô tả là `message context`, cơ sở dữ liệu đó cần quy trình nâng cấp riêng trước khi khởi động API mới. Chuỗi migration hiện tại giữ version `8` cho `message send windows` của `main` và dùng version `9` đến `11` cho ngữ cảnh tin nhắn và thông báo.
+
 ## Nâng cấp cơ sở dữ liệu lên MVP v1.1
 
 1. Sao lưu cơ sở dữ liệu và thử nâng cấp trên bản sao.
@@ -32,6 +34,8 @@ Giữ nguyên `APP_JWT_SECRET` để các JWT v1 còn hạn tiếp tục dùng �
 ## Triển khai API staging trên Cloudflare
 
 [Worker staging](https://spaceless-staging-api.whgaming200.workers.dev) dùng Hyperdrive để kết nối PostgreSQL của Supabase. Vai trò PostgreSQL của Worker chỉ có quyền cần cho các route staging. Worker dùng schema hiện có và không tự chạy migration.
+
+Trước khi triển khai Worker có giới hạn gửi tin, áp dụng migration `server/migrations/0008_message_send_windows.sql` và cập nhật quyền bằng `server/cloudflare-api/worker-role.sql`.
 
 Bản staging phục vụ đăng nhập bằng mật khẩu và Google, làm mới phiên, đăng xuất, hồ sơ, bootstrap, kênh, bạn bè, nhắn tin, WebSocket, tệp trên R2 và phòng thoại LiveKit Cloud. Các route của staging yêu cầu header `X-SpaceLess-Staging-Token`. Webhook LiveKit xác thực bằng chữ ký và hash của nội dung. Giữ giá trị header staging trong môi trường kiểm thử đáng tin cậy. Ứng dụng desktop và frontend hiện dùng API riêng.
 

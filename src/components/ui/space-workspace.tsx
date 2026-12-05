@@ -31,6 +31,7 @@ import {
 } from "./workspace/types";
 import { OverviewView } from "./workspace/overview-view";
 import { ChannelChatView } from "./workspace/channel-chat-view";
+import { useMessageSendLimit } from "@/lib/use-message-send-limit";
 import { DirectMessageView } from "./workspace/direct-message-view";
 import { VoiceStageView } from "./workspace/voice-stage-view";
 import { ScreenShareView } from "./workspace/screen-share-view";
@@ -87,6 +88,7 @@ function Workspace({
 }: SpaceWorkspaceProps) {
   const backend = useBackend();
   const [lobbyRequested, setLobbyRequested] = useState(true);
+  const sendLimit = useMessageSendLimit();
   const [activeTab, setActiveTab] = useState<WorkspaceTab>("overview");
   // DM không dùng kênh đang được giữ trong state làm ngữ cảnh.
   const [activeServerId, setActiveServerId] = useState<string>(backend?.data.channels[0]?.channel_id || "uiux");
@@ -830,6 +832,7 @@ function Workspace({
           />
         ) : activeTab === "dm" ? (
           <DirectMessageView
+            sendLimit={sendLimit}
             currentUser={currentUser}
             friendId={dmFriendId}
             onSelectFriend={setDmFriendId}
@@ -870,6 +873,7 @@ function Workspace({
                 chatChannels={chatChannels}
                 roomId={backend ? (chatChannels.some(room => room.id === noticeRoomId) ? noticeRoomId : chatChannels.find(room => room.name === selectedChatChannel)?.id) : undefined}
                 channelId={backend ? currentServer.id : undefined}
+                sendLimit={sendLimit}
                 currentUser={currentUser}
                 onNavigate={(tab) =>
                   navigate(false, tab)

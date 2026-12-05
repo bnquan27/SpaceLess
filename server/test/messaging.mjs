@@ -138,7 +138,7 @@ export async function messaging({ run, request, account, connect, psql }) {
         assert.equal(await events(), before);
         await psql(`UPDATE message_notifications SET read_at=NULL WHERE message_id=${id}`);
         assert.equal((await state())[id], true);
-        await psql(await readFile(new URL('../migrations/0010_sync_notification_read_state.sql', import.meta.url), 'utf8'));
+        await psql(await readFile(new URL('../migrations/0011_sync_notification_read_state.sql', import.meta.url), 'utf8'));
         assert.deepEqual(await state(), { [id]: false, [second.message_id]: true, [third.message_id]: true });
         const [, fourth] = await Promise.all([read(second.room_sequence), sendMessage(request, room, sender.token, 'sync-concurrent')]);
         assert.deepEqual(await state(), { [id]: false, [second.message_id]: false, [third.message_id]: true, [fourth.message_id]: true });
@@ -177,6 +177,32 @@ export async function messaging({ run, request, account, connect, psql }) {
         } finally {
             socket.close();
         }
+    });
+
+    await run('The sixth send across a TEXT room and DM is blocked until the sender window expires', async () => {
+        const owner = await account();
+        const member = await account();
+        const first = await textRoom(request, owner, member);
+        const { body: pending } = await request('POST', '/friends/requests', { token: owner.token, body: { target_user_id: member.id }, status: 201 });
+        await request('PATCH', '/friends/requests/{request_id}', { token: member.token, params: { request_id: pending.request_id }, body: { decision: 'ACCEPT' } });
+        const { body: { room_id } } = await request('POST', '/dms', { token: owner.token, body: { target_user_id: member.id }, status: 201 });
+        const second = { room_id };
+        const burst = await Promise.all(Array.from({ length: 5 }, (_, index) =>
+            sendMessage(request, index % 2 === 0 ? first : second, owner.token, `burst-${index}`)));
+        const sixth = { params: second, token: owner.token, body: { client_id: 'sixth', content: 'sixth' } };
+        const blocked = await request('POST', messages, {
+            ...sixth, status: 429, code: 'MESSAGE_RATE_LIMITED',
+        });
+        assert.equal(blocked.body.error.message, 'NÀY BÌNH TĨNH, BẠN ĐANG GỬI TIN NHẮN QUÁ NHANH');
+        assert.equal(blocked.headers.get('retry-after'), '2');
+        const retry = await request('POST', messages, {
+            params: first, token: owner.token, body: { client_id: 'burst-0', content: 'burst-0' },
+        });
+        assert.equal(retry.body.message_id, burst[0].message_id);
+        await sendMessage(request, first, member.token, 'independent');
+        await delay(2_000);
+        const accepted = await request('POST', messages, { ...sixth, status: 201 });
+        assert.equal(accepted.body.room_sequence, '3');
     });
 
     await run('Message retries preserve identity and edits, and deletion preserves the retry receipt', async () => {

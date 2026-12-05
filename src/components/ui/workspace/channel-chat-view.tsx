@@ -25,6 +25,7 @@ import { MessageHistoryStatus } from '@/components/ui/app-status-screen';
 import { BackendAttachments, BackendFilePicker } from "./backend-files";
 import { useScrollAfterSend } from '@/lib/use-scroll-after-send';
 import { JumpToLatest, OlderChatMessages } from './chat-history-controls';
+import { messageRateWarning, type MessageSendLimit } from "@/lib/use-message-send-limit";
 
 const CHANNEL_METADATA: Record<
   string,
@@ -52,7 +53,8 @@ const CHANNEL_METADATA: Record<
   },
 };
 
-export const ChannelChatView: React.FC<ViewProps> = ({
+export const ChannelChatView: React.FC<ViewProps & { sendLimit: MessageSendLimit }> = ({
+  sendLimit,
   currentUser,
   onNavigate,
   selectedChatChannel = "chung",
@@ -164,6 +166,7 @@ export const ChannelChatView: React.FC<ViewProps> = ({
       if (sent) { setMsgInput(''); setFiles([]); setReply(null); scrollAfterSend(sent.message_id); }
       return;
     }
+    if (!msgInput.trim() || !sendLimit.trySend()) return;
     const newMsg = {
       id: Date.now(),
       sender: `Bạn (${currentUser})`,
@@ -376,12 +379,18 @@ export const ChannelChatView: React.FC<ViewProps> = ({
               value={msgInput}
               maxLength={4000}
               disabled={!!backend && (!roomId || live.loading || live.sending || !!live.error)}
+              aria-describedby={!backend && sendLimit.blocked ? "message-rate-warning" : undefined}
               aria-label={`Nhắn tin tới #${activeChannel}`}
               onChange={(e) => setMsgInput(e.target.value)}
               placeholder={reply ? `Nhắn @${reply.sender}` : `Nhắn tin tới #${activeChannel}...`}
               className="w-full bg-[#15121d]/80 border border-white/10 workspace-corner-control px-4 py-2.5 text-sm text-[#f4effa] placeholder-[#b7aabe] focus:border-[#c8b2f1] transition"
             />
 
+            {!backend && sendLimit.blocked && (
+              <p id="message-rate-warning" role="alert" className="text-xs font-semibold text-[#ffc5b5]">
+                {messageRateWarning}
+              </p>
+            )}
             <div className="flex items-center justify-between pt-1">
               <div className="flex items-center gap-1 text-[#b7aabe]">
                 {backend && <BackendFilePicker files={files} onChange={setFiles} disabled={!roomId || live.loading || live.sending}/>}
@@ -397,8 +406,8 @@ export const ChannelChatView: React.FC<ViewProps> = ({
               </div>
               <button
                 type="submit"
-                disabled={!!backend && (!roomId || live.loading || live.sending || !!live.error || (!msgInput.trim() && !files.length))}
-                className="workspace-action px-4 py-2 rounded-xl bg-[#c8b2f1] hover:bg-[#d8c7f7] text-[#271737] font-bold flex items-center gap-1.5 transition shadow"
+                disabled={backend ? (!roomId || live.loading || live.sending || !!live.error || (!msgInput.trim() && !files.length)) : sendLimit.blocked}
+                className="workspace-action px-4 py-2 rounded-xl bg-[#c8b2f1] hover:bg-[#d8c7f7] text-[#271737] font-bold flex items-center gap-1.5 transition shadow disabled:opacity-50"
               >
                 Gửi <Send className="w-3.5 h-3.5 shrink-0" />
               </button>

@@ -11,6 +11,7 @@ import {
 import { ViewProps } from "./types";
 import { ForwardDialog, ReplyBanner, MessageQuote, type ComposeMessage } from './message-context';
 import { MessageActions } from "./message-actions";
+import { messageRateWarning, type MessageSendLimit } from "@/lib/use-message-send-limit";
 import { PreviewAvatar } from "./preview-images";
 import { useBackend, useRoomMessages, messageView, initials } from "@/lib/workspace-backend";
 import { MessageHistoryStatus } from '@/components/ui/app-status-screen';
@@ -45,7 +46,9 @@ function PresenceDot({ online }: { online: boolean | undefined }) {
 export const DirectMessageView: React.FC<Pick<ViewProps, 'currentUser'> & {
   friendId?: string;
   onSelectFriend: (id?: string) => void;
+  sendLimit: MessageSendLimit;
 }> = ({
+  sendLimit,
   currentUser,
   friendId,
   onSelectFriend,
@@ -316,6 +319,7 @@ export const DirectMessageView: React.FC<Pick<ViewProps, 'currentUser'> & {
       }
       return;
     }
+    if (!dmInput.trim() || !sendLimit.trySend()) return;
     const id = Date.now();
     setMessagesByFriend(previous => ({ ...previous, [selectedFriendId]: [
       ...(previous[selectedFriendId] || []),
@@ -790,14 +794,19 @@ export const DirectMessageView: React.FC<Pick<ViewProps, 'currentUser'> & {
             {!composerDisabled && <DmLinkPreview key={`preview-${activeFriend.id}`} content={dmInput} draft/>}
             {overLimit && <p id="dm-length-error" role="alert" className="text-xs text-[#ffa8b5]">Tin nhắn vượt quá 4.000 ký tự.</p>}
 
+            {!backend && sendLimit.blocked && (
+              <p role="alert" className="text-xs font-semibold text-[#ffc5b5]">
+                {messageRateWarning}
+              </p>
+            )}
             <div className="flex items-center justify-between pt-1">
               <div className="flex items-center gap-2.5">
                 {backend && <BackendFilePicker files={files} onChange={setFiles} disabled={composerDisabled}/>}
               </div>
               <button
                 type="submit"
-                disabled={composerDisabled || overLimit || (!dmInput.trim() && !files.length)}
-                className="workspace-action px-4 py-2 workspace-corner-control bg-[#c8b2f1] hover:bg-[#d8c7f7] text-[#271737] font-bold flex items-center gap-1.5 shadow transition"
+                disabled={composerDisabled || overLimit || (!dmInput.trim() && !files.length) || (!backend && sendLimit.blocked)}
+                className="workspace-action px-4 py-2 workspace-corner-control bg-[#c8b2f1] hover:bg-[#d8c7f7] text-[#271737] font-bold flex items-center gap-1.5 shadow transition disabled:opacity-50"
               >
                 Gửi <Send size={13} />
               </button>
