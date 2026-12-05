@@ -703,14 +703,16 @@ async fn action(
         _ => return Err(ApiError::internal()),
     };
     let tx = client.transaction().await?;
-    auth::lock_session(&tx, actor, false).await?;
-    if !lock_read(&tx, actor.user_id, room).await? {
-        return Err(not_found());
+    if matches!(route, MessagesRoute::Read(_) | MessagesRoute::Reactions(_, _)) {
+        auth::lock_session(&tx, actor, false).await?;
+        if !lock_read(&tx, actor.user_id, room).await? {
+            return Err(not_found());
+        }
+        let access = access(&tx, actor.user_id, room).await?.ok_or_else(not_found)?;
+        text_room(&access)?;
+    } else {
+        lock_write(&tx, actor, room).await?;
     }
-    let access = access(&tx, actor.user_id, room)
-        .await?
-        .ok_or_else(not_found)?;
-    text_room(&access)?;
     let response = match route {
         MessagesRoute::Read(_) => {
             let input: ReadState = auth::json_body(req).await?;
@@ -751,7 +753,6 @@ async fn action(
             Response::from_json(&json!({"items":items,"next_cursor":next,"has_more":more}))
         }
         route => {
-            lock_write(&tx,actor,room).await?;
             let message=match route { MessagesRoute::Edit(_,id)|MessagesRoute::Remove(_,id)|MessagesRoute::React(_,id)|MessagesRoute::Unreact(_,id)=>id,_=>return Err(ApiError::internal()) };
             let row=tx.query_typed_opt("SELECT sender_id,sequence FROM messages WHERE room_id=$1 AND id=$2 FOR UPDATE", &[(&room,Type::INT8),(&message,Type::INT8)]).await?.ok_or_else(not_found)?;
             let author:i64=row.get(0);

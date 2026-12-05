@@ -111,6 +111,13 @@ try{
  assert.match(grant.livekit_url,/^wss:\/\/[^/]+\.livekit\.cloud/);assert.equal(typeof grant.livekit_token,'string');
  await own('/rooms/'+voice+'/voice/leave?voice_session_id='+grant.voice_session_id,'DELETE');voiceSessions.length=0;
  check('desktop_voice_join_and_leave_with_authorization');
+ step='fresh_authorization';
+ await request('/blocks','POST',{target_user_id:users[0].id},users[1].token,204);
+ await request('/rooms/'+dm.room_id+'/messages','POST',{client_id:randomBytes(16).toString('hex'),content:'Blocked DM'},users[0].token,403);
+ await request('/rooms/'+dm.room_id+'/messages','GET',undefined,users[0].token);
+ await request('/auth/logout','POST',undefined,users[2].token,204);
+ await request('/rooms/'+text+'/messages/'+reply.message_id,'PATCH',{content:'Revoked session'},users[2].token,401);
+ check('blocked_dm_and_revoked_sessions_take_effect_immediately');
  if(page){await page.screenshot({path:join(profile,'workspace.png')});await mkdir('docs/qa/public-client',{recursive:true});await page.screenshot({path:'docs/qa/public-client/desktop-workspace.png'});await ipc('auth_logout');check('desktop_logout');}
  check('all_public_client_requests_use_account_auth_without_shared_gate');
 }catch(e){console.error(JSON.stringify({outcome:'failed',step,code:e.code||e.name,status:e.status,expected:e.expected}));process.exitCode=1;
@@ -127,6 +134,7 @@ try{
  for(const table of ['media_jobs','voice_sessions','message_reads','message_send_receipts','messages','room_members','dm_pairs'])await db.query('DELETE FROM '+table+' WHERE room_id=ANY($1::bigint[])',[rooms]);
  await db.query('DELETE FROM rooms WHERE id=ANY($1::bigint[])',[rooms]);
  if(channelId){await db.query('DELETE FROM channel_members WHERE channel_id=$1',[channelId]);await db.query('DELETE FROM channels WHERE id=$1 AND creator_id=ANY($2::bigint[]) AND name=$3',[channelId,ids,mark]);}
+ await db.query('DELETE FROM user_blocks WHERE blocker_id=ANY($1::bigint[]) AND blocked_id=ANY($1::bigint[])',[ids]);
  await db.query('DELETE FROM relations WHERE lo=ANY($1::bigint[]) AND hi=ANY($1::bigint[])',[ids]);
  for(const table of ['revoked_tokens','auth_sessions','user_details'])await db.query('DELETE FROM '+table+' WHERE user_id=ANY($1::bigint[])',[ids]);
  const removed=await db.query('DELETE FROM users WHERE id=ANY($1::bigint[]) AND username=ANY($2::text[])',[ids,users.map(u=>u.username)]);assert.equal(removed.rowCount,ids.length);await db.query('COMMIT');
