@@ -1,5 +1,7 @@
 mod auth;
 mod oauth_return;
+#[cfg(windows)]
+mod save_dialog;
 #[cfg(all(windows, not(debug_assertions)))]
 mod windows_webview;
 
@@ -66,6 +68,7 @@ pub fn run() {
             auth::workspace::workspace_expiry,
             auth::workspace::workspace_upload,
             auth::workspace::workspace_download,
+            auth::workspace::workspace_save_attachment,
         ])
         .run(tauri::generate_context!())
         .expect("error while running SpaceLessApp");

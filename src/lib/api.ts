@@ -133,6 +133,11 @@ export class ApiClient {
     return workspaceInvoke('workspace_upload', { input: { roomId, fileName: file.name, mimeType: file.type || 'application/octet-stream', encoded: btoa(binary) } });
   }
 
+  async saveAttachment(attachmentId: string, suggestedName: string) {
+    await this.refreshing;
+    return workspaceInvoke<'saved' | 'cancelled'>('workspace_save_attachment', { attachmentId, suggestedName });
+  }
+
   async download(path: string): Promise<Blob> {
     await this.refreshing;
     const bytes = await workspaceInvoke<ArrayBuffer>('workspace_download', { path });

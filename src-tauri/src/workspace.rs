@@ -214,18 +214,22 @@ pub fn workspace_socket_open(
     }
     tauri::async_runtime::spawn(async move {
         let run = async {
-            let (mut socket, _) = match tokio::time::timeout(Duration::from_secs(12), connect_async(request)).await {
-                Ok(Ok(connection)) => connection,
-                result => {
-                    let (reason, status) = match result {
-                        Ok(Err(tokio_tungstenite::tungstenite::Error::Http(response))) => ("handshake", Some(response.status().as_u16())),
-                        Err(_) => ("timeout", None),
-                        _ => ("transport", None),
-                    };
-                    let _ = events.send(json!({"kind":"closed", "reason":reason, "status":status}));
-                    return None;
-                }
-            };
+            let (mut socket, _) =
+                match tokio::time::timeout(Duration::from_secs(12), connect_async(request)).await {
+                    Ok(Ok(connection)) => connection,
+                    result => {
+                        let (reason, status) = match result {
+                            Ok(Err(tokio_tungstenite::tungstenite::Error::Http(response))) => {
+                                ("handshake", Some(response.status().as_u16()))
+                            }
+                            Err(_) => ("timeout", None),
+                            _ => ("transport", None),
+                        };
+                        let _ =
+                            events.send(json!({"kind":"closed", "reason":reason, "status":status}));
+                        return None;
+                    }
+                };
             events.send(json!({"kind":"open"})).ok()?;
             let mut tick = tokio::time::interval(Duration::from_secs(5));
             tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
@@ -254,15 +258,23 @@ pub fn workspace_socket_open(
                     Message::Text(text) => {
                         if let Ok(data) = serde_json::from_str::<Value>(&text) {
                             if data["type"] == "PRESENCE_UPDATE" {
-                                events.send(json!({"kind":"presence", "data":data["data"]})).ok()?;
+                                events
+                                    .send(json!({"kind":"presence", "data":data["data"]}))
+                                    .ok()?;
                             } else {
                                 events.send(json!({"kind":"event", "data":data})).ok()?;
                             }
                         }
                     }
-                    Message::Ping(_) => if socket.flush().await.is_err() { break; },
+                    Message::Ping(_) => {
+                        if socket.flush().await.is_err() {
+                            break;
+                        }
+                    }
                     Message::Pong(payload) => {
-                        if let Some((_, sent)) = pending.filter(|(expected, _)| payload.as_ref() == expected) {
+                        if let Some((_, sent)) =
+                            pending.filter(|(expected, _)| payload.as_ref() == expected)
+                        {
                             pending = None;
                             events.send(json!({"kind":"latency", "ms":sent.elapsed().as_millis() as u64})).ok()?;
                         }
@@ -378,16 +390,11 @@ pub async fn workspace_upload(state: State<'_, AuthState>, input: Upload) -> Res
     tokio::select! { _ = session.cancel.cancelled() => Err(WorkspaceError::expired()), result = run => result }
 }
 
-#[tauri::command]
-pub async fn workspace_download(
-    state: State<'_, AuthState>,
-    path: String,
-) -> Result<tauri::ipc::Response> {
-    let session = session(&state)?;
+fn download_request(session: &Session, path: &str) -> Result<reqwest::RequestBuilder> {
     let url = session
         .api
         .base
-        .join(&path)
+        .join(path)
         .map_err(|_| WorkspaceError::invalid())?;
     let same_api = url.origin() == session.api.base.origin();
     let gateway = option_env!("VITE_SPACELESS_FILE_URL").unwrap_or("http://127.0.0.1:8081");
@@ -413,6 +420,16 @@ pub async fn workspace_download(
             request = request.header(STAGING_HEADER, gate.clone());
         }
     }
+    Ok(request)
+}
+
+#[tauri::command]
+pub async fn workspace_download(
+    state: State<'_, AuthState>,
+    path: String,
+) -> Result<tauri::ipc::Response> {
+    let session = session(&state)?;
+    let request = download_request(&session, &path)?;
     let run = async {
         let mut response = checked(
             request
@@ -435,6 +452,164 @@ pub async fn workspace_download(
         Ok(tauri::ipc::Response::new(bytes))
     };
     tokio::select! { _ = session.cancel.cancelled() => Err(WorkspaceError::expired()), result = run => result }
+}
+
+#[cfg(windows)]
+fn suggested_filename(name: &str) -> String {
+    let name: String = name
+        .chars()
+        .take(180)
+        .map(|c| {
+            if c.is_control() || "<>:\"/\\|?*".contains(c) {
+                '_'
+            } else {
+                c
+            }
+        })
+        .collect();
+    let name = name.trim().trim_end_matches(['.', ' ']);
+    let stem = name
+        .split('.')
+        .next()
+        .unwrap_or_default()
+        .trim_end()
+        .to_ascii_uppercase();
+    if name.is_empty()
+        || matches!(stem.as_str(), "CON" | "PRN" | "AUX" | "NUL")
+        || ["COM", "LPT"].iter().any(|prefix| {
+            stem.strip_prefix(prefix).is_some_and(|suffix| {
+                matches!(suffix.as_bytes(), [b'0'..=b'9']) || matches!(suffix, "¹" | "²" | "³")
+            })
+        })
+    {
+        "tep-dinh-kem".into()
+    } else {
+        name.into()
+    }
+}
+
+#[cfg(windows)]
+fn save_io(error: std::io::Error) -> WorkspaceError {
+    if error.kind() == std::io::ErrorKind::AlreadyExists {
+        WorkspaceError::new(
+            409,
+            "SAVE_EXISTS",
+            "Tệp đã tồn tại. Vui lòng chọn tên khác.",
+        )
+    } else {
+        WorkspaceError::new(422, "SAVE_IO", "Không thể lưu tệp vào vị trí đã chọn.")
+    }
+}
+
+#[cfg(windows)]
+#[tauri::command]
+pub async fn workspace_save_attachment(
+    window: tauri::WebviewWindow,
+    state: State<'_, AuthState>,
+    attachment_id: String,
+    suggested_name: String,
+) -> Result<&'static str> {
+    use std::io::Write;
+    if window.label() != "main"
+        || attachment_id
+            .parse::<u64>()
+            .ok()
+            .filter(|id| *id > 0)
+            .is_none()
+        || !attachment_id.bytes().all(|byte| byte.is_ascii_digit())
+    {
+        return Err(WorkspaceError::invalid());
+    }
+    let session = session(&state)?;
+    let (send, receive) = tokio::sync::oneshot::channel();
+    let dialog_error =
+        || WorkspaceError::new(422, "SAVE_DIALOG", "Không thể mở hộp thoại lưu tệp.");
+    let owner = window.clone();
+    let suggested = suggested_filename(&suggested_name);
+    window
+        .run_on_main_thread(move || {
+            let result = owner.hwnd().map_err(|_| ()).and_then(|hwnd| {
+                crate::save_dialog::choose(windows::Win32::Foundation::HWND(hwnd.0), &suggested)
+                    .map_err(|_| ())
+            });
+            let _ = send.send(result);
+        })
+        .map_err(|_| dialog_error())?;
+    let Some(destination) = receive
+        .await
+        .map_err(|_| dialog_error())?
+        .map_err(|_| dialog_error())?
+    else {
+        return Ok("cancelled");
+    };
+    if session.cancel.is_cancelled() {
+        return Err(WorkspaceError::expired());
+    }
+    let run = async {
+        let folder = destination.parent().ok_or_else(WorkspaceError::invalid)?;
+        if destination.symlink_metadata().is_ok() {
+            return Err(save_io(std::io::ErrorKind::AlreadyExists.into()));
+        }
+        let grant = json_response(
+            session
+                .api
+                .request(Method::GET, &format!("attachments/{attachment_id}/url"))
+                .bearer_auth(&session.token)
+                .send()
+                .await
+                .map_err(|_| WorkspaceError::network())?,
+        )
+        .await?;
+        let path = grant["url"].as_str().ok_or_else(WorkspaceError::invalid)?;
+        let mut response = checked(
+            download_request(&session, path)?
+                .send()
+                .await
+                .map_err(|_| WorkspaceError::network())?,
+        )
+        .await?;
+        if response.status() != StatusCode::OK {
+            return Err(WorkspaceError::invalid());
+        }
+        let expected = response.content_length();
+        let mut temp = tempfile::NamedTempFile::new_in(folder).map_err(save_io)?;
+        let mut size = 0;
+        while let Some(chunk) = response
+            .chunk()
+            .await
+            .map_err(|_| WorkspaceError::network())?
+        {
+            size += chunk.len();
+            if size > MAX_FILE {
+                return Err(WorkspaceError::invalid());
+            }
+            temp.write_all(&chunk).map_err(save_io)?;
+        }
+        if size == 0 || expected.is_some_and(|length| length != size as u64) {
+            return Err(WorkspaceError::invalid());
+        }
+        temp.as_file().sync_all().map_err(save_io)?;
+        if session.cancel.is_cancelled() {
+            return Err(WorkspaceError::expired());
+        }
+        temp.persist_noclobber(destination)
+            .map_err(|error| save_io(error.error))?;
+        Ok("saved")
+    };
+    tokio::select! { biased; _ = session.cancel.cancelled() => Err(WorkspaceError::expired()), result = run => result }
+}
+
+#[cfg(not(windows))]
+#[tauri::command]
+pub async fn workspace_save_attachment(
+    _attachment_id: String,
+    _suggested_name: String,
+) -> Result<&'static str> {
+    Err(WorkspaceError::new(
+        422,
+        "SAVE_UNSUPPORTED",
+        "Lưu tệp đính kèm hiện chỉ hỗ trợ Windows.",
+    ))
 }
 
 #[cfg(test)]

@@ -3773,11 +3773,13 @@ dependencies = [
  "tauri-plugin-deep-link",
  "tauri-plugin-opener",
  "tauri-plugin-single-instance",
+ "tempfile",
  "tokio",
  "tokio-tungstenite",
  "tokio-util",
  "url",
  "webview2-com",
+ "windows",
  "windows-core",
  "windows-registry",
 ]
