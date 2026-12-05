@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHash, randomBytes } from 'node:crypto';
 
-export async function accounts({ run, observe, request, account, psql }) {
+export async function accounts({ run, observe, request, account, psql, connect }) {
     const login = ({ username, password }) => request('POST', '/auth/login', { body: { username, password } });
     async function resetFixture(userId, minutes = 15) {
         assert.match(userId, /^[1-9]\d*$/);
@@ -149,15 +149,21 @@ export async function accounts({ run, observe, request, account, psql }) {
     });
 
     await social({ run, request, account });
+    await nativeSocial({ run, request, account, connect });
 }
 
-export async function social({ run, request, account }) {
+function friendActions(request) {
     const requestFriend = async (sender, recipient) => (await request('POST', '/friends/requests', {
         token: sender.token, body: { target_user_id: recipient.id }, status: 201,
     })).body;
     const resolveFriend = async (recipient, friendRequest, decision) => (await request('PATCH', '/friends/requests/{request_id}', {
         token: recipient.token, params: { request_id: friendRequest.request_id }, body: { decision },
     })).body;
+    return { requestFriend, resolveFriend };
+}
+
+export async function social({ run, request, account }) {
+    const { requestFriend, resolveFriend } = friendActions(request);
 
     await run('User search paginates public profiles using decimal string cursors', async () => {
         const name = `Search_${randomBytes(8).toString('hex')}`;
@@ -244,4 +250,87 @@ export async function social({ run, request, account }) {
         await unblock(second, first);
         assert.equal((await requestFriend(first, second)).status, 'PENDING');
     });
+}
+
+async function nativeSocial({ run, request, account, connect }) {
+    const { requestFriend, resolveFriend } = friendActions(request);
+    await run('Only the sender cancels a pending request; both peers receive updates', async () => {
+        const sender = await account();
+        const recipient = await account();
+        const stranger = await account();
+        const sockets = [];
+        try {
+            for (const user of [sender, recipient]) sockets.push(await connect(user.token));
+            const pending = await requestFriend(sender, recipient);
+            const path = '/friends/requests/{request_id}';
+            const params = { request_id: pending.request_id };
+            const wait = (type, status, id) => Promise.all(sockets.map(socket => socket.wait(type, data => data.request_id === id && data.status === status)));
+            await wait('FRIEND_REQUEST', 'PENDING', pending.request_id);
+            for (const user of [recipient, stranger]) await request('DELETE', path, { token: user.token, params, status: 404 });
+            await request('PATCH', path, { token: sender.token, params, body: { decision: 'DECLINE' }, status: 404 });
+            await request('DELETE', path, { token: sender.token, params, status: 204 });
+            await wait('FRIEND_REQUEST_UPDATE', 'CANCELLED', pending.request_id);
+            await request('DELETE', path, { token: sender.token, params, status: 404 });
+            const resent = await requestFriend(sender, recipient);
+            assert.notEqual(resent.request_id, pending.request_id);
+            await resolveFriend(recipient, resent, 'DECLINE');
+            await wait('FRIEND_REQUEST_UPDATE', 'DECLINED', resent.request_id);
+            for (const user of [sender, recipient]) assert.deepEqual((await request('GET', '/bootstrap', { token: user.token })).body.friend_requests, []);
+        } finally { sockets.forEach(socket => socket.close()); }
+    });
+
+    await run('Concurrent accept and cancel leave exactly one outcome', async () => {
+        const sender = await account();
+        const recipient = await account();
+        const path = '/friends/requests/{request_id}';
+        const pending = await requestFriend(sender, recipient);
+        const params = { request_id: pending.request_id };
+        const [cancel, accept] = await Promise.all([
+            request('DELETE', path, { token: sender.token, params, status: [204, 409] }),
+            request('PATCH', path, { token: recipient.token, params, body: { decision: 'ACCEPT' }, status: [200, 404, 409] }),
+        ]);
+        assert.notEqual(cancel.status === 204, accept.status === 200);
+        for (const user of [sender, recipient]) {
+            const { body } = await request('GET', '/bootstrap', { token: user.token });
+            assert.deepEqual(body.friend_requests, []);
+            assert.equal(body.friends.length, accept.status === 200 ? 1 : 0);
+        }
+    });
+
+    await run('Presence is scoped to friends and reflects the first and last authenticated socket', async () => {
+        const viewer = await account();
+        const peer = await account();
+        const stranger = await account();
+        const snapshot = async user => (await request('GET', '/bootstrap', { token: user.token })).body.friend_presence;
+        await resolveFriend(peer, await requestFriend(viewer, peer), 'ACCEPT');
+        const sockets = [];
+        try {
+            const open = async user => { const socket = await connect(user.token); sockets.push(socket); return socket; };
+            const observer = await open(viewer);
+            const outsider = await open(stranger);
+            assert.equal((await snapshot(viewer))[peer.id].online, false);
+            const first = await open(peer);
+            const matchPeer = data => data.user_id === peer.id;
+            const online = await observer.wait('PRESENCE_UPDATE', matchPeer);
+            assert.equal(online.data.online, true);
+            const second = await open(peer);
+            first.close(); await first.closed;
+            assert.equal((await snapshot(viewer))[peer.id].online, true);
+            second.close(); await second.closed;
+            const offline = await observer.wait('PRESENCE_UPDATE', matchPeer);
+            assert.equal(offline.data.online, false);
+            assert(BigInt(offline.data.version) > BigInt(online.data.version));
+            assert(!outsider.has('PRESENCE_UPDATE', matchPeer));
+            assert.deepEqual(await snapshot(stranger), {});
+            await request('DELETE', '/friends/{target_user_id}', { token: viewer.token, params: { target_user_id: peer.id }, status: 204 });
+            await observer.wait('FRIEND_REMOVE', () => true);
+            await open(peer);
+            // A subsequent scoped event proves both receiver loops had a chance to process the presence signal.
+            const pending = await requestFriend(peer, viewer);
+            await observer.wait('FRIEND_REQUEST', data => data.request_id === pending.request_id);
+            assert(!observer.has('PRESENCE_UPDATE', matchPeer));
+            assert.deepEqual(await snapshot(viewer), {});
+        } finally { sockets.forEach(socket => socket.close()); }
+    });
+
 }

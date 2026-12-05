@@ -2,6 +2,12 @@
 
 Crate `server/` cung cấp REST và WebSocket cho desktop. Xem [hợp đồng API](rust-server-api.md) để tra đường dẫn và [thiết kế](rust-server-design.md) để xem quyền truy cập cùng các giao dịch. PostgreSQL cần có collation ICU `und-x-icu` để xử lý tên tiếng Việt nhất quán.
 
+## Trạng thái kết nối desktop
+
+`GET /api/v1/status` không cần phiên người dùng. Rust API trả `200` với `status: ready` khi kiểm tra PostgreSQL thành công; nếu DB không phản hồi trong ngân sách kiểm tra, trả `503` với mã `SERVICE_UNAVAILABLE`.
+
+Để thông báo bảo trì có chủ đích, khởi động tiến trình API với `SPACELESS_MAINTENANCE=1`. API đang chạy trả `503` với mã `MAINTENANCE` cho endpoint trạng thái và các route API hiện có. Sau bảo trì, bỏ biến này và khởi động lại. Trong thời gian tiến trình không lắng nghe, desktop chỉ có thể báo không tới được máy chủ. Biến này không điều khiển file gateway hay Cloudflare staging.
+
 ## Khởi động API cục bộ
 
 Tạo một cơ sở dữ liệu PostgreSQL riêng. Trong PowerShell, đặt `DATABASE_URL` thành URL kết nối của cơ sở dữ liệu đó và tạo bí mật ngẫu nhiên cho phiên local.
@@ -13,6 +19,8 @@ cargo run --manifest-path server/Cargo.toml --locked
 ```
 
 Máy chủ áp dụng migration khi khởi động. REST có tiền tố `http://127.0.0.1:8080/api/v1` và WebSocket dùng `ws://127.0.0.1:8080/api/v1/ws`. Dùng `SERVER_BIND` để đổi địa chỉ lắng nghe. API giữ một lease PostgreSQL để chặn replica thứ hai cùng sử dụng outbox. Đặt `SNOWFLAKE_WORKER_ID` từ `0` đến `1023` nếu cần cấu hình worker ID. Khi triển khai, đặt API và cổng tải sau TLS.
+
+Trước khi nâng cấp từ nhánh frontend cũ, kiểm tra version `8` trong `_sqlx_migrations`. Nếu mô tả là `message context`, cơ sở dữ liệu đó cần quy trình nâng cấp riêng trước khi khởi động API mới. Chuỗi migration hiện tại giữ version `8` cho `message send windows` của `main` và dùng version `9` đến `11` cho ngữ cảnh tin nhắn và thông báo.
 
 ## Nâng cấp cơ sở dữ liệu lên MVP v1.1
 
@@ -64,6 +72,7 @@ Dùng `-DryRun` với `deploy.ps1` để kiểm tra gói triển khai. Trước 
 | Kho đối tượng | `S3_BUCKET`, `AWS_REGION`, và thông tin xác thực qua chuỗi cấu hình chuẩn của AWS SDK. Đặt `S3_ENDPOINT` để dùng kho tương thích S3 có path-style và conditional PUT. |
 | Cổng tải tệp | `FILE_GATEWAY_PUBLIC_URL`, `FILE_GATEWAY_SECRET` tối thiểu 32 byte. Cổng và API dùng cùng `DATABASE_URL`, `APP_JWT_SECRET` và `FILE_GATEWAY_SECRET`. |
 | Voice | `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`, `LIVEKIT_CLOUD_REVOCATION=true`. Cấu hình webhook nhà cung cấp trỏ tới `POST /api/v1/webhooks/livekit` với cùng khóa ký. |
+| Danh tiếng URL trong DM (tùy chọn, Rust native) | `APP_WEB_RISK_API_KEY`. Không dùng khóa Google Sign-In. |
 
 Chạy cổng tải sau khi API đã áp dụng migration. Mở một tiến trình riêng với các biến cơ sở dữ liệu và kho tệp ở trên, sau đó đặt `SERVER_MODE=gateway`.
 
@@ -75,7 +84,33 @@ cargo run --manifest-path server/Cargo.toml --locked
 
 Client gửi Bearer khi dùng URL tải do API cấp. Cổng xác minh lại phiên và quyền ở mỗi GET hoặc Range request. URL PUT ký trước ghi vào khóa staging. API chốt tệp vào khóa riêng và xác minh bản chốt trước khi gắn. Tài khoản truy cập kho của API cần quyền đọc, ghi và xóa các object dưới tiền tố upload.
 
+## Bật Google Web Risk cho bản xem trước liên kết DM
+
+**Tạm hoãn:** Chưa chạy QA với Google thật và chưa bật Web Risk cho bản phát hành Windows hiện tại. Tính năng nhận diện URL và xem trước vẫn được giữ; không có kết quả tra cứu thì giao diện không báo liên kết đã được xác minh. Khi tiếp tục, dùng khóa QA và chạy các bước dưới đây trước khi cân nhắc bật cho người dùng.
+
+1. [Bật Web Risk API và billing](https://docs.cloud.google.com/web-risk/docs/detect-malicious-urls) trong dự án Google Cloud dành cho QA hoặc triển khai. Dùng khóa riêng, giới hạn khóa cho Web Risk API và giới hạn IP nguồn nếu backend có IP tĩnh. Kiểm tra hạn mức và cảnh báo chi phí.
+2. Nạp `APP_WEB_RISK_API_KEY` từ nơi quản lý bí mật vào môi trường của **tiến trình Rust API**, rồi khởi động lại bằng binary server mới. Không đưa khóa vào Git, `VITE_*`, lệnh có khóa dạng văn bản hay EXE. API cần kết nối HTTPS trực tiếp tới `webrisk.googleapis.com`. Log `Web Risk configuration` chỉ cho biết có cấu hình, không chứng minh khóa hợp lệ.
+3. Kiểm tra trên PostgreSQL QA được cô lập, với `DATABASE_URL` trỏ tới DB trống `spaceless_test_*`. Chạy từ thư mục gốc repo; lệnh dưới đây chỉ build backend debug. Nạp khóa QA qua môi trường trước khi chạy:
+
+   ```powershell
+   $env:SPACELESS_TEST_WEB_RISK_LIVE = '1'
+   try {
+       cargo build --manifest-path server/Cargo.toml --locked --target-dir "$env:TEMP/spaceless-web-risk-target"
+       if ($LASTEXITCODE -ne 0) { throw 'Backend build failed' }
+       node server/test/api-integration.mjs "$env:TEMP/spaceless-web-risk-target/debug/spaceless-server.exe" (Get-Command psql.exe).Source docs/qa/web-risk-live
+       if ($LASTEXITCODE -ne 0) { throw 'Web Risk QA failed' }
+   } finally {
+       Remove-Item Env:SPACELESS_TEST_WEB_RISK_LIVE -ErrorAction SilentlyContinue
+   }
+   ```
+
+   Lượt này gọi `/api/v1/link-previews` bằng tài khoản QA: `example.com` phải trả `not_listed`, URL [thử nghiệm của Google](https://docs.cloud.google.com/web-risk/docs/lookup-api) phải trả `blocked`, và link có fragment phải trả `unverified` nếu tải được preview. Không chạy trên DB người dùng. Suite mặc định không truyền khóa cho backend QA. Để chẩn đoán ở môi trường riêng, đặt `RUST_LOG=info,spaceless_server::link_preview=debug`; mã chỉ ghi nhóm lỗi như `permission_denied`, `rate_limited` hoặc `timeout`, không ghi key, URL hay nội dung phản hồi.
+
+Web Risk Lookup gửi URL cho Google. Backend bỏ qua tra cứu với URL có query hoặc fragment và không coi kết quả thiếu là xác minh thành công. Tiêu đề hoặc ảnh vẫn có thể được lấy từ website khi tra cứu bị bỏ qua. URL không có query/fragment vẫn có thể chứa dữ liệu riêng tư trong đường dẫn. Trước khi bật cho người dùng thật, cần duyệt chính sách chia sẻ URL và bổ sung [cache kết quả cảnh báo theo `expireTime`](https://docs.cloud.google.com/web-risk/docs/caching) ở backend; đợt này chỉ chuẩn bị kiểm thử QA. `not_listed` nghĩa là không khớp danh sách cảnh báo, không phải chứng nhận an toàn. `/preview` vẫn chỉ dùng dữ liệu mẫu.
+
 ## Chạy kiểm thử
+
+Với QA Sảnh chờ, chạy `node scripts/qa/verify-ui.mjs web workspace <chiều-rộng>` ở 390, 760 và 1280 px. Luồng `node scripts/qa/verify-ui.mjs desktop live` cần EXE QA riêng, `SPACELESS_VERIFY_API_URL` trỏ đến API loopback dùng DB QA riêng, và tài khoản thử nghiệm do script tạo. Không chạy luồng này với EXE hoặc DB của người dùng.
 
 ```powershell
 cargo test --manifest-path server/Cargo.toml --locked

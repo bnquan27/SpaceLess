@@ -76,7 +76,7 @@ export async function channels({ run, request, account }) {
         const visitorChannel = (await snapshot(visitor)).channels.find((item) => item.channel_id === channel.channel_id);
         assert.equal(visitorChannel.role, 'MEMBER');
         assert.deepEqual(visitorChannel.members.filter((member) => member.user_id === visitor.id), [
-            { user_id: visitor.id, role: 'MEMBER' },
+            { user_id: visitor.id, role: 'MEMBER', username: visitor.username, full_name: 'Test account', avatar_url: null },
         ]);
 
         const { body: cleared } = await request('PATCH', '/channels/{channel_id}', {

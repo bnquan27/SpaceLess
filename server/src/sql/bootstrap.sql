@@ -12,7 +12,13 @@ WITH my_channels AS (
     'last_read_sequence',coalesce(mr.last_sequence,0)::text,
     'unread_count',(SELECT count(*) FROM (SELECT 1 FROM messages m WHERE m.room_id=r.id AND m.sequence>coalesce(mr.last_sequence,0) AND m.sender_id<>$1 LIMIT 100) unread),
     'is_read_only',r.kind='DM' AND NOT EXISTS(SELECT 1 FROM relations f WHERE f.lo=r.lo AND f.hi=r.hi AND f.status='FRIEND'),
-    'member_ids',CASE WHEN r.kind='DM' THEN jsonb_build_array(r.lo::text,r.hi::text) END) AS view
+    'member_ids',CASE WHEN r.kind='DM' THEN jsonb_build_array(r.lo::text,r.hi::text) END) ||
+    CASE WHEN r.kind='DM' THEN jsonb_build_object('last_message',(
+      SELECT jsonb_build_object('message_id',m.id::text,'room_sequence',m.sequence::text,'sender_id',m.sender_id::text,
+        'time_created',m.created_at,'content',m.content,'is_forwarded',m.forward_context IS NOT NULL,
+        'has_attachments',EXISTS(SELECT 1 FROM message_attachments ma WHERE ma.message_id=m.id))
+      FROM messages m WHERE m.room_id=r.id ORDER BY m.sequence DESC LIMIT 1
+    )) ELSE '{}'::jsonb END AS view
   FROM visible r LEFT JOIN message_reads mr ON mr.room_id=r.id AND mr.user_id=$1
 ), pair_people AS (
   SELECT f.id,f.requester_id,f.status,f.created_at,CASE WHEN f.lo=$1 THEN f.hi ELSE f.lo END AS peer
@@ -30,9 +36,11 @@ SELECT jsonb_build_object(
     'invite_code',CASE WHEN c.role IN ('CREATOR','MODERATOR') AND c.join_mode='PUBLIC_LINK' THEN c.invite_code END,
     'icon_url',CASE WHEN c.icon_upload_id IS NOT NULL THEN '/api/v1/images/'||c.icon_upload_id||'/url' END,
     'background_url',CASE WHEN c.background_upload_id IS NOT NULL THEN '/api/v1/images/'||c.background_upload_id||'/url' END,
-    'members',coalesce((SELECT jsonb_agg(jsonb_build_object('user_id',m.user_id::text,'role',d.role_type) ORDER BY m.user_id)
+     'members',coalesce((SELECT jsonb_agg(jsonb_build_object('user_id',m.user_id::text,'role',d.role_type,
+       'username',u.username,'full_name',u.full_name,
+       'avatar_url',CASE WHEN ud.avatar_upload_id IS NOT NULL THEN '/api/v1/images/'||ud.avatar_upload_id||'/url' END) ORDER BY m.user_id)
       FROM channel_members m JOIN role_definitions d ON d.role_id=m.role_id
-      JOIN users u ON u.id=m.user_id AND u.is_available WHERE m.channel_id=c.id),'[]')) ORDER BY c.id) FROM my_channels c),'[]'),
+       JOIN users u ON u.id=m.user_id AND u.is_available JOIN user_details ud ON ud.user_id=u.id WHERE m.channel_id=c.id),'[]')) ORDER BY c.id) FROM my_channels c),'[]'),
   'categories',coalesce((SELECT jsonb_agg(jsonb_build_object('category_id',g.id::text,'channel_id',g.channel_id::text,
     'category_name',g.name,'position',g.position) ORDER BY g.channel_id,g.position,g.id) FROM room_categories g JOIN my_channels c ON c.id=g.channel_id),'[]'),
   'rooms',coalesce((SELECT jsonb_agg(view ORDER BY channel_id,category_id,position,id) FROM room_views WHERE kind<>'DM'),'[]'),

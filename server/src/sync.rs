@@ -1,4 +1,8 @@
-use std::{sync::Arc, time::Duration};
+use std::{
+    collections::{HashMap, HashSet},
+    sync::{Arc, Mutex},
+    time::Duration,
+};
 
 use axum::{
     Json, Router,
@@ -44,14 +48,72 @@ enum Signal {
     Event(Arc<Event>),
     Disconnect(Id, Option<Uuid>),
     DisconnectToken(Id, Uuid),
+    Presence {
+        user: Id,
+        online: bool,
+        version: u64,
+    },
 }
 
 #[derive(Clone)]
-pub struct Realtime(broadcast::Sender<Signal>);
+pub struct Realtime(broadcast::Sender<Signal>, Arc<Mutex<Presence>>);
+
+#[derive(Default)]
+struct Presence {
+    sockets: HashMap<i64, HashSet<Uuid>>,
+    version: u64,
+}
+
+struct PresenceSocket {
+    realtime: Realtime,
+    user: Id,
+    socket: Uuid,
+}
 
 impl Default for Realtime {
     fn default() -> Self {
-        Self(broadcast::channel(512).0)
+        Self(broadcast::channel(512).0, Arc::default())
+    }
+}
+
+impl Presence {
+    fn publish(&mut self, sender: &broadcast::Sender<Signal>, user: Id, online: bool) {
+        self.version += 1;
+        let _ = sender.send(Signal::Presence {
+            user,
+            online,
+            version: self.version,
+        });
+    }
+}
+
+impl Realtime {
+    fn connect_presence(&self, user: Id) -> PresenceSocket {
+        let socket = Uuid::new_v4();
+        let mut presence = self.1.lock().unwrap();
+        let sockets = presence.sockets.entry(user.0).or_default();
+        sockets.insert(socket);
+        if sockets.len() == 1 {
+            presence.publish(&self.0, user, true);
+        }
+        PresenceSocket {
+            realtime: self.clone(),
+            user,
+            socket,
+        }
+    }
+}
+
+impl Drop for PresenceSocket {
+    fn drop(&mut self) {
+        let mut presence = self.realtime.1.lock().unwrap();
+        if let Some(sockets) = presence.sockets.get_mut(&self.user.0) {
+            sockets.remove(&self.socket);
+            if sockets.is_empty() {
+                presence.sockets.remove(&self.user.0);
+                presence.publish(&self.realtime.0, self.user, false);
+            }
+        }
     }
 }
 
@@ -180,6 +242,7 @@ async fn socket_loop(
     mut rx: broadcast::Receiver<Signal>,
 ) -> Result<()> {
     auth::session_valid(state, &actor).await?;
+    let presence = state.realtime.connect_presence(actor.user_id);
     let ping = Duration::from_secs(25);
     let mut tick = tokio::time::interval_at(tokio::time::Instant::now() + ping, ping);
     let expiry = tokio::time::sleep(Duration::from_secs(
@@ -209,10 +272,23 @@ async fn socket_loop(
                         if !send(&mut socket, Message::Text(value.to_string().into())).await { break; }
                     }
                 }
+                Ok(Signal::Presence { user, online, version }) if user != actor.user_id => {
+                    let friends: bool = sqlx::query_scalar(
+                        "SELECT EXISTS (SELECT 1 FROM relations r JOIN users u ON u.id = $2 \
+                         WHERE r.lo = least($1,$2) AND r.hi = greatest($1,$2) AND r.status = 'FRIEND' AND u.is_available)",
+                    ).bind(actor.user_id.0).bind(user.0).fetch_one(&state.pool).await?;
+                    if friends {
+                        auth::session_valid(state, &actor).await?;
+                        let value = json!({"type":"PRESENCE_UPDATE","data":{"user_id":user,"online":online,"version":version.to_string()}});
+                        if !send(&mut socket, Message::Text(value.to_string().into())).await { break; }
+                    }
+                }
+                Ok(Signal::Presence { .. }) => {},
                 Err(_) => break,
             },
         }
     }
+    drop(presence);
     let _ = send(&mut socket, Message::Close(None)).await;
     Ok(())
 }
@@ -290,6 +366,23 @@ async fn bootstrap(State(state): State<AppState>, actor: Actor) -> Result<Json<V
         .await?;
     value["profile"] = profile;
     tx.commit().await?;
+    let mut friends = serde_json::Map::new();
+    {
+        let presence = state.realtime.1.lock().unwrap();
+        let version = presence.version.to_string();
+        for friend in value["friends"].as_array().into_iter().flatten() {
+            if let Some(id) = friend["user_id"]
+                .as_str()
+                .and_then(|id| id.parse::<i64>().ok())
+            {
+                friends.insert(
+                    id.to_string(),
+                    json!({"online":presence.sockets.contains_key(&id),"version":version}),
+                );
+            }
+        }
+    }
+    value["friend_presence"] = Value::Object(friends);
     Ok(Json(value))
 }
 

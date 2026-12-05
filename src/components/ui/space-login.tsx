@@ -1,14 +1,20 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useId, useRef, useState, type FormEvent, type MouseEvent } from 'react'
 import { ArrowLeft, ArrowUpRight, Check, Eye, EyeOff, LoaderCircle, MessageCircle, Mic, MoveUpRight, Pause, Play } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { SpaceSignup } from '@/components/ui/space-signup'
+import { AuthNoticeDialog } from '@/components/ui/auth-notice-dialog'
+import type { AuthProfile, Registration } from '@/lib/auth'
 
 export type DesignDirection = 'orbit' | 'deep-space' | 'signal' | 'daylight'
 export interface SpaceLoginProps {
   direction?: DesignDirection
   onSubmit?: (data: { username: string; password: string; rememberMe: boolean }) => Promise<void> | void
+  onRegister?: (input: Registration) => Promise<AuthProfile>
   googleAuth?: { enabled: boolean; message: string; onLogin: () => Promise<void>; onCancel: () => Promise<void> }
   className?: string
+  desktopLayout?: boolean
+  sessionNotice?: string
+  onDismissSessionNotice?: () => void
 }
 
 export function SpaceLessMark({ className }: { className?: string }) {
@@ -38,19 +44,22 @@ function SpaceArtwork({ direction, paused }: { direction: DesignDirection; pause
   </div>
 }
 
-export function SpaceLogin({ direction = 'orbit', onSubmit, googleAuth, className }: SpaceLoginProps) {
+export function SpaceLogin({ direction = 'orbit', onSubmit, onRegister, googleAuth, className, desktopLayout, sessionNotice, onDismissSessionNotice }: SpaceLoginProps) {
   const id = useId()
   const [mode, setMode] = useState<'login' | 'reset' | 'register'>('login')
   const [showPassword, setShowPassword] = useState(false)
   const [pending, setLoading] = useState<'password' | 'google' | null>(null)
   const loading = pending !== null
   const [notice, setNotice] = useState('')
+  const [registeredUsername, setRegisteredUsername] = useState('')
+  const [registerPending, setRegisterPending] = useState(false)
   const [error, setError] = useState('')
   const [fieldErrors, setFieldErrors] = useState<{ username?: string; password?: string }>({})
   const usernameRef = useRef<HTMLInputElement>(null)
   const passwordRef = useRef<HTMLInputElement>(null)
+  const noticeTrigger = useRef<HTMLElement | null>(null)
   const [motionPaused, setMotionPaused] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches)
-  const googleHelp = pending === 'google' ? 'Đang chờ Google trong trình duyệt. Hoàn tất đăng nhập trong 3 phút rồi quay lại ứng dụng.' : googleAuth && !googleAuth.enabled ? googleAuth.message : ''
+  const googleHelp = pending === 'google' ? 'Đang chờ Google trong trình duyệt. Hoàn tất đăng nhập trong 3 phút rồi quay lại ứng dụng.' : ''
   useEffect(() => {
     const preference = window.matchMedia('(prefers-reduced-motion: reduce)')
     const update = () => setMotionPaused(preference.matches)
@@ -63,6 +72,8 @@ export function SpaceLogin({ direction = 'orbit', onSubmit, googleAuth, classNam
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (loading) return
+    noticeTrigger.current = document.activeElement instanceof HTMLElement && event.currentTarget.contains(document.activeElement)
+      ? document.activeElement : event.currentTarget.querySelector('button[type="submit"]')
     const data = new FormData(event.currentTarget)
     setError(''); setNotice('')
     const username = usernameRef.current!
@@ -83,8 +94,9 @@ export function SpaceLogin({ direction = 'orbit', onSubmit, googleAuth, classNam
     } finally { setLoading(null) }
   }
 
-  async function signInWithGoogle() {
+  async function signInWithGoogle(event: MouseEvent<HTMLButtonElement>) {
     if (!googleAuth?.enabled || loading) return
+    noticeTrigger.current = event.currentTarget
     setError(''); setNotice(''); setLoading('google')
     try { await googleAuth.onLogin() }
     catch (error) { setError(error instanceof Error ? error.message : 'Không thể đăng nhập Google. Vui lòng thử lại.') }
@@ -106,16 +118,20 @@ export function SpaceLogin({ direction = 'orbit', onSubmit, googleAuth, classNam
     </div>
     <div className="login-form-area">
       <div className="login-form-inner">
-        {mode !== 'login' && <button className="back-link" onClick={() => changeMode('login')}><ArrowLeft size={15} /> Quay lại đăng nhập</button>}
+        {mode !== 'login' && <button className="back-link" disabled={registerPending} onClick={() => changeMode('login')}><ArrowLeft size={15} /> Quay lại đăng nhập</button>}
         <div className="form-symbol"><MessageCircle size={24} strokeWidth={1.6} /><span /></div>
         <h2>{mode === 'login' ? 'Kết nối lại nhé.' : mode === 'reset' ? 'Tìm lại kết nối.' : 'Bắt đầu kết nối.'}</h2>
         <p className="form-intro">{mode === 'login' ? 'Đăng nhập và tiếp nối những câu chuyện.' : mode === 'reset' ? 'Nhập email đã đăng ký để khôi phục mật khẩu.' : 'Tạo tài khoản để bắt đầu những cuộc trò chuyện.'}</p>
-        {mode === 'register' ? <SpaceSignup onBack={() => changeMode('login')} /> : <form onSubmit={submit} noValidate>
-          <div className="field"><label htmlFor={`${id}-username`}>{mode === 'reset' ? 'Email' : 'Tên đăng nhập'}</label><input ref={usernameRef} id={`${id}-username`} key={mode} name={mode === 'reset' ? 'email' : 'username'} type={mode === 'reset' ? 'email' : 'text'} placeholder={mode === 'reset' ? 'ban@example.com' : 'Tên đăng nhập của bạn'} required maxLength={mode === 'reset' ? 100 : 50} autoComplete={mode === 'reset' ? 'email' : 'username'} disabled={loading} aria-invalid={!!fieldErrors.username} aria-describedby={fieldErrors.username ? `${id}-username-error` : undefined} onChange={() => { setError(''); setNotice(''); setFieldErrors(prev => ({ ...prev, username: undefined })) }} />{fieldErrors.username && <p id={`${id}-username-error`} className="field-error" role="alert">{fieldErrors.username}</p>}</div>
+        {mode === 'register' ? <SpaceSignup onBack={() => changeMode('login')} onRegister={onRegister} onPending={setRegisterPending} onCreated={username => {
+          setRegisteredUsername(username)
+          setShowPassword(false)
+          changeMode('login')
+          noticeTrigger.current = null
+          setNotice('Đã tạo tài khoản. Bạn có thể đăng nhập.')
+        }} /> : <form onSubmit={submit} noValidate>
+          <div className="field"><label htmlFor={`${id}-username`}>{mode === 'reset' ? 'Email' : 'Tên đăng nhập'}</label><input ref={usernameRef} id={`${id}-username`} key={mode} name={mode === 'reset' ? 'email' : 'username'} type={mode === 'reset' ? 'email' : 'text'} defaultValue={mode === 'login' ? registeredUsername : undefined} placeholder={mode === 'reset' ? 'ban@example.com' : 'Tên đăng nhập của bạn'} required maxLength={mode === 'reset' ? 100 : 50} autoComplete={mode === 'reset' ? 'email' : 'username'} disabled={loading} aria-invalid={!!fieldErrors.username} aria-describedby={fieldErrors.username ? `${id}-username-error` : undefined} onChange={() => { setError(''); setNotice(''); setFieldErrors(prev => ({ ...prev, username: undefined })) }} />{fieldErrors.username && <p id={`${id}-username-error`} className="field-error" role="alert">{fieldErrors.username}</p>}</div>
           {mode === 'login' && <><div className="field"><label htmlFor={`${id}-password`}>Mật khẩu</label><div className="password-field"><input ref={passwordRef} id={`${id}-password`} name="password" type={showPassword ? 'text' : 'password'} placeholder="Nhập mật khẩu" autoComplete="current-password" required maxLength={128} disabled={loading} aria-invalid={!!fieldErrors.password} aria-describedby={fieldErrors.password ? `${id}-password-error` : undefined} onChange={() => { setError(''); setNotice(''); setFieldErrors(prev => ({ ...prev, password: undefined })) }} /><button type="button" className="password-toggle" onClick={() => setShowPassword(v => !v)} aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'} aria-pressed={showPassword}>{showPassword ? <EyeOff size={18} /> : <Eye size={18} />}</button></div>{fieldErrors.password && <p id={`${id}-password-error`} className="field-error" role="alert">{fieldErrors.password}</p>}</div><div className="form-options">{!onSubmit && <label><input type="checkbox" name="remember" disabled={loading} />Ghi nhớ đăng nhập</label>}<button type="button" disabled={loading} onClick={() => changeMode('reset')}>Quên mật khẩu?</button></div></>}
-          {error && <p className="form-error" role="alert">{error}</p>}
           <button className="login-submit" type="submit" disabled={loading}>{loading ? <><LoaderCircle className="spin" size={18} /> Đang đăng nhập…</> : <>{mode === 'login' ? 'Đăng nhập' : 'Gửi yêu cầu khôi phục'}<ArrowUpRight size={18} /></>}</button>
-          {notice && <p className="form-notice" role="status">{notice}</p>}
           {mode === 'login' && googleAuth && <div className="google-auth">
             <div className="auth-divider"><span />hoặc<span /></div>
             <button type="button" className="google-signin" disabled={!googleAuth.enabled || loading} onClick={signInWithGoogle} aria-describedby={googleHelp ? `${id}-google-help` : undefined}>
@@ -127,8 +143,16 @@ export function SpaceLogin({ direction = 'orbit', onSubmit, googleAuth, classNam
           {mode === 'login' && <p className="signup-prompt">Chưa có tài khoản? <button type="button" disabled={loading} onClick={() => changeMode('register')}>Tạo tài khoản <ArrowUpRight size={13} /></button></p>}
         </form>}
         <div className="form-bottom"><span /><SpaceLessMark /><span /></div><p className="form-bottom-copy">Cuộc trò chuyện hay bắt đầu từ đây.</p>
+        {desktopLayout && <p className="form-bottom-copy">Không gian của bạn, kết nối của bạn.</p>}
       </div>
     </div>
-    <div className="login-footer"><span>© {new Date().getFullYear()} SpaceLessApp</span><span>Không gian của bạn, kết nối của bạn.</span></div>
+    <div className="login-footer"><span>© {new Date().getFullYear()} SpaceLessApp</span>{!desktopLayout && <span>Không gian của bạn, kết nối của bạn.</span>}</div>
+    {(sessionNotice || error || notice) && <AuthNoticeDialog
+      title={sessionNotice ? 'Thông báo phiên đăng nhập' : error ? 'Chưa thể đăng nhập' : 'Thông báo'}
+      message={sessionNotice || error || notice}
+      returnFocus={sessionNotice ? null : noticeTrigger.current}
+      fallbackFocus={usernameRef}
+      onDismiss={() => { if (sessionNotice) onDismissSessionNotice?.(); else { setError(''); setNotice('') } }}
+    />}
   </section>
 }

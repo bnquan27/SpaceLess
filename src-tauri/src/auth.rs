@@ -31,7 +31,7 @@ const STAGING_ACCESS_ERROR: &str =
     "Máy chủ staging từ chối quyền truy cập. Hãy kiểm tra khóa staging và mở lại ứng dụng.";
 
 #[derive(Default)]
-pub struct AuthState(Mutex<AuthInner>);
+pub struct AuthState(Mutex<AuthInner>, tokio::sync::Mutex<()>);
 
 #[derive(Default)]
 struct AuthInner {
@@ -40,9 +40,13 @@ struct AuthInner {
     session: Option<Session>,
 }
 
+#[derive(Clone)]
 struct Session {
     token: String,
+    expires_at: String,
     api: Api,
+    cancel: CancellationToken,
+    socket: Option<(String, CancellationToken)>,
 }
 
 struct Attempt<'a> {
@@ -144,7 +148,7 @@ impl Api {
         })
     }
 
-    fn request(&self, method: Method, endpoint: &'static str) -> reqwest::RequestBuilder {
+    fn request(&self, method: Method, endpoint: &str) -> reqwest::RequestBuilder {
         let request = self
             .client
             .request(method, self.base.join(endpoint).unwrap());
@@ -207,17 +211,53 @@ pub fn auth_availability() -> Availability {
         google,
         message: match api {
             Err(error) if staging_mode() => error,
-            Err(_) => "Chưa cấu hình máy chủ. Đây là bản xem thử, chưa thể đăng nhập.".into(),
-            Ok(_) if !google => "Đăng nhập Google chưa được cấu hình trên bản desktop này.".into(),
+            Err(_) => "Hiện chưa thể đăng nhập. Vui lòng thử lại sau.".into(),
+            Ok(_) if !google => "Đăng nhập bằng Google hiện không khả dụng.".into(),
             Ok(_) => "Google mở trong trình duyệt mặc định. Lần đầu đăng nhập sẽ tạo tài khoản SpaceLessApp."
                 .into()
         },
     }
 }
 
+#[derive(Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ConnectionStatus {
+    Ready,
+    Unreachable,
+    Unavailable,
+    Maintenance,
+    ConfigurationError,
+}
+
+#[tauri::command]
+pub async fn app_connection_status() -> ConnectionStatus {
+    use ConnectionStatus::*;
+    let Ok(api) = config() else { return ConfigurationError };
+    let probe = async {
+        let Ok(mut response) = api.request(Method::GET, "status").send().await else { return Unreachable };
+        let legacy = response.status() == StatusCode::NOT_FOUND;
+        if legacy {
+            let Ok(fallback) = api.request(Method::GET, "users/me").send().await else { return Unreachable };
+            response = fallback;
+        }
+        let status = response.status();
+        if status == StatusCode::FORBIDDEN && api.staging_gate.is_some() { return ConfigurationError; }
+        let body: serde_json::Value = response.json().await.unwrap_or_default();
+        match (status, body["error"]["code"].as_str()) {
+            (StatusCode::SERVICE_UNAVAILABLE, Some("MAINTENANCE")) => Maintenance,
+            (StatusCode::UNAUTHORIZED, Some("UNAUTHORIZED")) if legacy => Ready,
+            (StatusCode::OK, _) if !legacy && body["status"] == "ready" => Ready,
+            (status, _) if status.is_server_error() => Unavailable,
+            _ => Unreachable,
+        }
+    };
+    tokio::time::timeout(Duration::from_secs(4), probe).await.unwrap_or(Unreachable)
+}
+
 #[derive(Deserialize)]
 struct TokenResponse {
     access_token: String,
+    expires_at: String,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -281,7 +321,10 @@ async fn establish(
         }
         attempt.commit(Session {
             token: token.access_token.clone(),
+            expires_at: token.expires_at.clone(),
             api: api.clone(),
+            cancel: CancellationToken::new(),
+            socket: None,
         })?;
         Ok(profile)
     }
@@ -321,6 +364,30 @@ pub async fn auth_password_login(
         return Err("Tài khoản hoặc mật khẩu không khớp. Vui lòng kiểm tra lại".into());
     }
     establish(api, response, &attempt).await
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Registration {
+    username: String,
+    password: String,
+    full_name: String,
+    date_of_birth: String,
+    email: String,
+    phone: String,
+}
+
+#[tauri::command]
+pub async fn auth_register(input: Registration) -> Result<Profile, String> {
+    let api = config().map_err(|_| "Hiện chưa thể tạo tài khoản. Vui lòng thử lại sau.".to_string())?;
+    let response = api.request(Method::POST, "auth/register").json(&input).send().await
+        .map_err(|_| "Không thể tạo tài khoản. Kiểm tra kết nối rồi thử lại.".to_string())?;
+    match response.status() {
+        StatusCode::CREATED => response.json().await.map_err(|_| INVALID_RESPONSE.into()),
+        StatusCode::CONFLICT => Err("Tên đăng nhập hoặc email đã được sử dụng.".into()),
+        StatusCode::BAD_REQUEST | StatusCode::UNPROCESSABLE_ENTITY => Err("Thông tin đăng ký không hợp lệ. Vui lòng kiểm tra lại.".into()),
+        _ => Err("Không thể tạo tài khoản. Vui lòng thử lại sau.".into()),
+    }
 }
 
 struct OAuthRequest {
@@ -613,8 +680,10 @@ pub fn auth_cancel(state: tauri::State<'_, AuthState>) {
 
 #[tauri::command]
 pub async fn auth_logout(state: tauri::State<'_, AuthState>) -> Result<(), String> {
+    let _guard = state.1.lock().await;
     let session = state.0.lock().unwrap().session.take();
     if let Some(session) = session {
+        session.cancel.cancel();
         let response = session
             .api
             .request(Method::POST, "auth/logout")
@@ -633,6 +702,9 @@ pub async fn auth_logout(state: tauri::State<'_, AuthState>) -> Result<(), Strin
     }
     Ok(())
 }
+
+#[path = "workspace.rs"]
+pub mod workspace;
 
 #[cfg(test)]
 mod tests {
@@ -742,7 +814,10 @@ mod tests {
         assert!(attempt
             .commit(Session {
                 token: "test".into(),
-                api: Api::new(api_url("https://example.com/api/v1/").unwrap(), None).unwrap()
+                expires_at: String::new(),
+                api: Api::new(api_url("https://example.com/api/v1/").unwrap(), None).unwrap(),
+                cancel: CancellationToken::new(),
+                socket: None,
             })
             .is_err());
         drop(attempt);
@@ -918,7 +993,7 @@ mod tests {
                     get(|| async {
                         (
                             [(header::CONTENT_TYPE, "application/json")],
-                            r#"{"access_token":"fixture-session"}"#,
+                            r#"{"access_token":"fixture-session","expires_at":"2030-01-01T00:00:00Z"}"#,
                         )
                     }),
                 )

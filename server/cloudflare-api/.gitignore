@@ -5,3 +5,5 @@
 /.env
 /.env.*
 /.wrangler/
+!/.env.example
+!/.dev.vars.example

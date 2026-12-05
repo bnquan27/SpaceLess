@@ -1,4 +1,6 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
+import { ForwardDialog, ReplyBanner, MessageQuote, type ComposeMessage } from './message-context';
+import { MessageActions } from "./message-actions";
 import { PreviewAvatar } from "./preview-images";
 import {
   Hash,
@@ -13,12 +15,16 @@ import {
   AtSign,
   List,
   Link2,
-  Info,
   PanelRightClose,
   PanelRightOpen,
   ArrowLeft,
 } from "lucide-react";
 import { ViewProps } from "./types";
+import { useBackend, useRoomMessages, messageView, initials } from "@/lib/workspace-backend";
+import { MessageHistoryStatus } from '@/components/ui/app-status-screen';
+import { BackendAttachments, BackendFilePicker } from "./backend-files";
+import { useScrollAfterSend } from '@/lib/use-scroll-after-send';
+import { JumpToLatest, OlderChatMessages } from './chat-history-controls';
 import { messageRateWarning, type MessageSendLimit } from "@/lib/use-message-send-limit";
 
 const CHANNEL_METADATA: Record<
@@ -26,7 +32,7 @@ const CHANNEL_METADATA: Record<
   { tag: string; desc: string; notice: string }
 > = {
   chung: {
-    tag: "Kênh chính",
+    tag: "Phòng chính",
     desc: "Không gian thảo luận chung và cập nhật tiến độ của cả nhóm",
     notice: "Họp tổng kết thiết kế giao diện vào 14:00 chiều nay.",
   },
@@ -53,15 +59,25 @@ export const ChannelChatView: React.FC<ViewProps & { sendLimit: MessageSendLimit
   onNavigate,
   selectedChatChannel = "chung",
   onSelectChatChannel,
+  roomId,
+  channelId,
+  chatChannels = [],
 }) => {
+  const backend = useBackend();
+  const live = useRoomMessages(roomId);
+  const [files,setFiles] = useState<File[]>([]);
   const [showRightPanel, setShowRightPanel] = useState(true);
   const [showCompactMembers, setShowCompactMembers] = useState(false);
   const [msgInput, setMsgInput] = useState("");
+  const [reply, setReply] = useState<ComposeMessage | null>(null);
+  const [forward, setForward] = useState<ComposeMessage | null>(null);
+  const composer = useRef<HTMLInputElement>(null);
+  useEffect(() => { if (backend) { setFiles([]); setMsgInput(''); } },[roomId]);
 
-  const activeChannel = CHANNEL_METADATA[selectedChatChannel]
+  const activeChannel = backend ? selectedChatChannel : CHANNEL_METADATA[selectedChatChannel]
     ? selectedChatChannel
     : "chung";
-  const channelInfo = CHANNEL_METADATA[activeChannel];
+  const channelInfo = backend ? {tag:"Phòng trò chuyện",desc:"",notice:""} : CHANNEL_METADATA[activeChannel];
 
   const [messagesByChannel, setMessagesByChannel] = useState<
     Record<string, any[]>
@@ -70,7 +86,6 @@ export const ChannelChatView: React.FC<ViewProps & { sendLimit: MessageSendLimit
       {
         id: 1,
         sender: "Minh Anh",
-        role: "Quản trị viên",
         time: "10:14 SA",
         isMe: false,
         text: "Chào mọi người, mình gửi file đóng gói toàn bộ giao diện bản hoàn chỉnh nhé. Các bạn kiểm tra trước buổi họp chiều nay.",
@@ -82,7 +97,6 @@ export const ChannelChatView: React.FC<ViewProps & { sendLimit: MessageSendLimit
       {
         id: 2,
         sender: `Bạn (${currentUser})`,
-        role: "Chủ kênh",
         time: "10:18 SA",
         isMe: true,
         text: "Cảm ơn Minh Anh! Mình đã đồng bộ luôn phần tin nhắn trong nhóm giống với phần tin nhắn trực tiếp (DM) cho dễ nhìn rồi nhé.",
@@ -90,7 +104,6 @@ export const ChannelChatView: React.FC<ViewProps & { sendLimit: MessageSendLimit
       {
         id: 3,
         sender: "Quốc Bảo",
-        role: "Trưởng nhóm",
         time: "10:22 SA",
         isMe: false,
         text: "Giao diện nhìn thoáng và gọn hơn hẳn rồi đấy. Nhớ kiểm tra thêm phần thông báo góc phải nhé!",
@@ -100,7 +113,6 @@ export const ChannelChatView: React.FC<ViewProps & { sendLimit: MessageSendLimit
       {
         id: 101,
         sender: "Thu Hà",
-        role: "UI Designer",
         time: "09:50 SA",
         isMe: false,
         text: "Em vừa chỉnh lại thanh Dock ẩn xuống dưới đáy, khi nào bấm nút mũi tên mới hiện lên để không che thanh chat ạ.",
@@ -108,7 +120,6 @@ export const ChannelChatView: React.FC<ViewProps & { sendLimit: MessageSendLimit
       {
         id: 102,
         sender: `Bạn (${currentUser})`,
-        role: "Chủ kênh",
         time: "09:55 SA",
         isMe: true,
         text: "Chuẩn luôn Hà ơi, nhìn gọn gàng hơn rất nhiều!",
@@ -118,7 +129,6 @@ export const ChannelChatView: React.FC<ViewProps & { sendLimit: MessageSendLimit
       {
         id: 201,
         sender: "Hoàng Long",
-        role: "Frontend",
         time: "09:00 SA",
         isMe: false,
         text: "Đã hoàn thành tính năng kết bạn và danh sách chờ phản hồi trong trang DM.",
@@ -128,7 +138,6 @@ export const ChannelChatView: React.FC<ViewProps & { sendLimit: MessageSendLimit
       {
         id: 301,
         sender: "Minh Anh",
-        role: "Design Lead",
         time: "Hôm qua",
         isMe: false,
         text: "Gửi mọi người bộ Icon & Hình nền phi hành gia Space Orbit.",
@@ -140,28 +149,43 @@ export const ChannelChatView: React.FC<ViewProps & { sendLimit: MessageSendLimit
     ],
   });
 
-  const currentMessages = messagesByChannel[activeChannel] || [];
+  useEffect(() => { setReply(null); setForward(null); }, [activeChannel]);
 
-  const handleSend = (e: React.FormEvent) => {
+  const currentMessages = backend ? live.items.map(item => messageView(item, backend)) : messagesByChannel[activeChannel] || [];
+  const chatHistory = useScrollAfterSend(roomId ?? activeChannel, currentMessages, {
+    ...live, ready: !backend || live.ready,
+    autoOlder: live.hasMore && !live.olderError ? live.older : undefined,
+  });
+  const { history, scrollAfterSend } = chatHistory;
+
+  const handleSend = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!msgInput.trim() && !files.length) return;
+    if (backend) {
+      const sent = await live.send(msgInput, files, reply ? String(reply.id) : undefined);
+      if (sent) { setMsgInput(''); setFiles([]); setReply(null); scrollAfterSend(sent.message_id); }
+      return;
+    }
     if (!msgInput.trim() || !sendLimit.trySend()) return;
     const newMsg = {
       id: Date.now(),
       sender: `Bạn (${currentUser})`,
-      role: "Chủ kênh",
       time: "Vừa xong",
       isMe: true,
       text: msgInput,
+        reply: reply ? {message_id:String(reply.id),room_id:'preview',sender_name:reply.sender,text:reply.text} : undefined,
     };
     setMessagesByChannel((prev) => ({
       ...prev,
       [activeChannel]: [...(prev[activeChannel] || []), newMsg],
     }));
     setMsgInput("");
+    scrollAfterSend(newMsg.id);
   };
 
   return (
     <div className="relative flex-1 min-h-0 flex overflow-hidden">
+      {forward && <ForwardDialog message={forward} sourceRoom={roomId} onClose={() => setForward(null)} previewTargets={Object.keys(CHANNEL_METADATA).map(name => ({id:name,name,detail:'Nhóm Đồ Án - UI/UX'}))} onPreviewSend={(target, message, note) => setMessagesByChannel(previous => ({...previous,[target]:[...(previous[target] || []),{id:Date.now(),sender:currentUser,isMe:true,time:'Vừa xong',text:note,forwarded:message.forwarded || {message_id:String(message.id),room_id:'preview',sender_name:message.sender,text:message.text}}]}))}/>}
       <div className="flex-1 min-w-0 flex flex-col bg-[#15121d] overflow-hidden">
         {/* Subheader của Kênh */}
         <div className="min-h-15 px-4 xl:px-6 py-2 border-b border-white/10 bg-[#15121d]/90 flex flex-wrap items-center justify-between gap-2 shrink-0">
@@ -187,15 +211,15 @@ export const ChannelChatView: React.FC<ViewProps & { sendLimit: MessageSendLimit
                   {channelInfo.tag}
                 </span>
               </div>
-              <p className="text-xs text-[#b7aabe] truncate max-w-lg">
+              {channelInfo.desc && <p className="text-xs text-[#b7aabe] truncate max-w-lg">
                 {channelInfo.desc}
-              </p>
+              </p>}
             </div>
           </div>
 
           <div className="flex min-w-0 items-center gap-2">
             <div className="hidden lg:flex items-center overflow-x-auto gap-1 bg-[#1c172c] p-1 rounded-xl border border-white/10">
-              {Object.keys(CHANNEL_METADATA).map((chKey) => (
+              {(backend ? chatChannels.map(room => room.name) : Object.keys(CHANNEL_METADATA)).map((chKey) => (
                 <button
                   key={chKey}
                   onClick={() => onSelectChatChannel?.(chKey)}
@@ -238,7 +262,7 @@ export const ChannelChatView: React.FC<ViewProps & { sendLimit: MessageSendLimit
         </div>
 
         {/* Thanh Thông báo Ghim */}
-        <div className="bg-[#1c172c]/90 border-b border-white/10 px-4 lg:px-8 py-2 flex items-center justify-between text-xs shrink-0">
+        <div className={`${backend ? 'hidden' : ''} bg-[#1c172c]/90 border-b border-white/10 px-4 lg:px-8 py-2 flex items-center justify-between text-xs shrink-0`}>
           <span className="text-[#f4effa] flex items-center gap-2">
             <Pin className="w-3.5 h-3.5 text-[#c8b2f1] shrink-0" />
             <strong>Ghim:</strong> {channelInfo.notice}
@@ -246,43 +270,47 @@ export const ChannelChatView: React.FC<ViewProps & { sendLimit: MessageSendLimit
         </div>
 
         {/* Danh sách Tin nhắn (Đồng bộ kiểu bong bóng trái/phải giống hệt trang DM) */}
-        <div className="flex-1 min-h-0 overflow-y-auto px-4 lg:px-8 py-4 sm:py-6">
+        <div ref={history} data-chat-history tabIndex={0} role="region" aria-label="Lịch sử tin nhắn" onScroll={chatHistory.onScroll} className="flex-1 min-h-0 overflow-y-auto [overflow-anchor:none] px-4 lg:px-8 py-4 sm:py-6">
           <div className="max-w-3xl mx-auto space-y-5">
             <div className="flex items-center gap-4 text-xs text-[#b7aabe] uppercase tracking-wider">
               <div className="h-[1px] flex-1 bg-white/10" />
               <span className="px-3.5 py-1 rounded-full bg-[#1c172c] border border-white/10 font-semibold">
-                KÊNH #{activeChannel.toUpperCase()}
+                PHÒNG #{activeChannel.toUpperCase()}
               </span>
               <div className="h-[1px] flex-1 bg-white/10" />
             </div>
 
+            {backend && <MessageHistoryStatus {...live} />}
+            {backend && live.hasMore && <OlderChatMessages loading={live.loadingOlder} error={live.olderError} onLoad={() => void live.older()} />}
             {currentMessages.map((m) => (
-              <div
+              <MessageActions
                 key={m.id}
-                className={`flex flex-col ${
-                  m.isMe ? "items-end" : "items-start"
-                }`}
+                messageId={String(m.id)}
+                isMe={m.isMe}
+                onDelete={() => backend ? void live.remove(String(m.id)) : setMessagesByChannel(previous => ({ ...previous, [activeChannel]: previous[activeChannel].filter(message => message.id !== m.id) }))}
+                onReaction={backend ? emoji => live.react(String(m.id), emoji) : undefined}
+                reactionCounts={backend ? live.items.find(item => item.message_id === m.id)?.reaction_counts : undefined}
+                myReaction={backend ? live.items.find(item => item.message_id === m.id)?.my_reaction : undefined}
+                text={m.text} onReply={() => { setReply(m); composer.current?.focus(); }} onForward={() => setForward(m)}
               >
                 <div className="text-xs text-[#b7aabe] mb-1.5 px-1 flex items-center gap-1.5">
                   <strong className="text-[#f4effa]">{m.sender}</strong>
-                  {m.role && (
-                    <span className="text-xs px-1.5 py-0.5 rounded bg-white/5 text-[#c8b2f1]">
-                      {m.role}
-                    </span>
-                  )}
                   <span>• {m.time}</span>
                 </div>
 
                 <div
-                  className={`w-fit max-w-full lg:max-w-xl p-4 rounded-2xl text-sm leading-relaxed wrap-anywhere ${
+                    className={`w-fit max-w-full lg:max-w-xl p-4 workspace-corner-card text-sm leading-relaxed wrap-anywhere ${
                     m.isMe
                       ? "bg-[#c8b2f1] text-[#271737] font-medium rounded-br-none shadow-lg"
                       : "bg-[#1c172c] border border-white/10 text-[#f4effa] rounded-bl-none"
                   }`}
                 >
-                  {m.text}
+                  <MessageQuote context={m.reply}/>
+                  <MessageQuote context={m.forwarded} forwarded/>
+                  <span className="whitespace-pre-wrap">{m.text}</span>
+                  {backend && <BackendAttachments attachments={live.items.find(item => item.message_id === m.id)?.attachments || []}/>}
 
-                  {m.file && (
+                  {!backend && m.file && (
                     <div className="mt-3 p-3 rounded-xl bg-[#15121d] border border-white/10 flex items-center justify-between gap-4">
                       <div className="flex items-center gap-2.5">
                         <FolderGit2 className="w-4 h-4 text-[#c8b2f1] shrink-0" />
@@ -307,17 +335,19 @@ export const ChannelChatView: React.FC<ViewProps & { sendLimit: MessageSendLimit
                     ✓ Đã gửi
                   </span>
                 )}
-              </div>
+              </MessageActions>
             ))}
           </div>
         </div>
 
+        {chatHistory.showJump && <JumpToLatest hasNew={chatHistory.hasNew} onJump={() => { live.showLatest(); chatHistory.jumpToLatest(); }} />}
         {/* Khung Soạn thảo Tin nhắn (Đã bỏ chữ P2P Stream / kỹ thuật thừa) */}
         <form
           onSubmit={handleSend}
           className="px-3 lg:px-8 py-2 sm:py-4 border-t border-white/10 bg-[#120f19] shrink-0"
         >
-          <div className="max-w-3xl mx-auto rounded-2xl bg-[#1c172c] border border-white/15 p-3 space-y-2 shadow-lg">
+          <div className="max-w-3xl mx-auto workspace-corner-panel bg-[#1c172c] border border-white/15 p-3 space-y-2 shadow-lg">
+            {reply && <ReplyBanner message={reply} onCancel={() => {setReply(null);composer.current?.focus();}}/>}
             <div className="flex flex-wrap items-center justify-between gap-x-2 text-xs text-[#b7aabe]">
               <div className="flex items-center gap-1">
                 <button
@@ -345,22 +375,26 @@ export const ChannelChatView: React.FC<ViewProps & { sendLimit: MessageSendLimit
 
             <input
               type="text"
+              ref={composer}
               value={msgInput}
-              aria-describedby={sendLimit.blocked ? "message-rate-warning" : undefined}
+              maxLength={4000}
+              disabled={!!backend && (!roomId || live.loading || live.sending || !!live.error)}
+              aria-describedby={!backend && sendLimit.blocked ? "message-rate-warning" : undefined}
               aria-label={`Nhắn tin tới #${activeChannel}`}
               onChange={(e) => setMsgInput(e.target.value)}
-              placeholder={`Nhắn tin tới #${activeChannel}...`}
-              className="w-full bg-[#15121d]/80 border border-white/10 rounded-xl px-4 py-2.5 text-sm text-[#f4effa] placeholder-[#b7aabe] focus:border-[#c8b2f1] transition"
+              placeholder={reply ? `Nhắn @${reply.sender}` : `Nhắn tin tới #${activeChannel}...`}
+              className="w-full bg-[#15121d]/80 border border-white/10 workspace-corner-control px-4 py-2.5 text-sm text-[#f4effa] placeholder-[#b7aabe] focus:border-[#c8b2f1] transition"
             />
 
-            {sendLimit.blocked && (
+            {!backend && sendLimit.blocked && (
               <p id="message-rate-warning" role="alert" className="text-xs font-semibold text-[#ffc5b5]">
                 {messageRateWarning}
               </p>
             )}
             <div className="flex items-center justify-between pt-1">
               <div className="flex items-center gap-1 text-[#b7aabe]">
-                <button type="button" aria-label="Đính kèm tệp" className="workspace-icon-button rounded-md hover:bg-white/10 hover:text-[#c8b2f1]">
+                {backend && <BackendFilePicker files={files} onChange={setFiles} disabled={!roomId || live.loading || live.sending}/>}
+                <button hidden={!!backend} type="button" aria-label="Đính kèm tệp" className="workspace-icon-button rounded-md hover:bg-white/10 hover:text-[#c8b2f1]">
                   <Paperclip className="w-4 h-4 shrink-0" />
                 </button>
                 <button type="button" aria-label="Chèn biểu cảm" className="workspace-icon-button rounded-md hover:bg-white/10 hover:text-[#c8b2f1]">
@@ -372,7 +406,7 @@ export const ChannelChatView: React.FC<ViewProps & { sendLimit: MessageSendLimit
               </div>
               <button
                 type="submit"
-                disabled={sendLimit.blocked}
+                disabled={backend ? (!roomId || live.loading || live.sending || !!live.error || (!msgInput.trim() && !files.length)) : sendLimit.blocked}
                 className="workspace-action px-4 py-2 rounded-xl bg-[#c8b2f1] hover:bg-[#d8c7f7] text-[#271737] font-bold flex items-center gap-1.5 transition shadow disabled:opacity-50"
               >
                 Gửi <Send className="w-3.5 h-3.5 shrink-0" />
@@ -388,7 +422,7 @@ export const ChannelChatView: React.FC<ViewProps & { sendLimit: MessageSendLimit
           <div className="space-y-4">
             <div className="flex items-center justify-between">
               <h4 className="text-xs font-bold uppercase tracking-wider text-[#a2d9d3]">
-                TRỰC TUYẾN (5)
+                {backend ? `THÀNH VIÊN (${backend.data.channels.find(channel => channel.channel_id === channelId)?.members.length || 0})` : 'TRỰC TUYẾN (5)'}
               </h4>
               <Users className="hidden xl:block w-3.5 h-3.5 text-[#b7aabe] shrink-0" />
               <button onClick={() => setShowCompactMembers(false)} aria-label="Đóng danh sách thành viên" className="xl:hidden p-2 rounded-lg hover:bg-white/10">
@@ -397,18 +431,17 @@ export const ChannelChatView: React.FC<ViewProps & { sendLimit: MessageSendLimit
             </div>
 
             <div className="space-y-2.5">
-              {[
-                { init: "TH", name: "Thu Hà", role: "UI Designer" },
-                { init: "QB", name: "Quốc Bảo", role: "Trưởng nhóm" },
-                { init: "HL", name: "Hoàng Long", role: "Frontend" },
-                { init: "MA", name: "Minh Anh", role: "Quản trị viên" },
+              {(backend ? (backend.data.channels.find(channel => channel.channel_id === channelId)?.members || []).map(member => ({init:initials(member.full_name),name:member.full_name,highlight:member.user_id === backend.data.profile.user_id})) : [
+                { init: "TH", name: "Thu Hà" },
+                { init: "QB", name: "Quốc Bảo" },
+                { init: "HL", name: "Hoàng Long" },
+                { init: "MA", name: "Minh Anh" },
                 {
                   init: "NM",
                   name: `${currentUser} (Bạn)`,
-                  role: "Chủ kênh",
                   highlight: true,
                 },
-              ].map((u, i) => (
+              ]).map((u, i) => (
                 <div
                   key={i}
                   className={`p-3 rounded-xl border flex items-center justify-between ${
@@ -420,14 +453,11 @@ export const ChannelChatView: React.FC<ViewProps & { sendLimit: MessageSendLimit
                   <div className="flex items-center gap-2.5 min-w-0">
                     <div className="w-8 h-8 rounded-full bg-[#2a223d] text-[#c8b2f1] text-xs font-bold grid place-items-center shrink-0 relative">
                       <PreviewAvatar name={u.name} initials={u.init} />
-                      <span className="w-2 h-2 rounded-full bg-[#a2d9d3] absolute bottom-0 right-0" />
+                      <span hidden={!!backend} className="w-2 h-2 rounded-full bg-[#a2d9d3] absolute bottom-0 right-0" />
                     </div>
                     <div className="min-w-0">
                       <div className="text-xs font-semibold text-[#f4effa] truncate">
                         {u.name}
-                      </div>
-                      <div className="text-xs text-[#b7aabe] truncate">
-                        {u.role}
                       </div>
                     </div>
                   </div>
@@ -436,21 +466,6 @@ export const ChannelChatView: React.FC<ViewProps & { sendLimit: MessageSendLimit
             </div>
           </div>
 
-          <div className="p-4 rounded-2xl bg-[#1c172c] border border-white/10 space-y-3 mt-6">
-            <h4 className="text-xs font-bold flex items-center gap-1.5 text-[#a2d9d3]">
-              <Info className="w-3.5 h-3.5 shrink-0" /> Tài nguyên ghim
-            </h4>
-            <div className="space-y-2 text-xs text-[#b7aabe]">
-              <div className="flex justify-between">
-                <span>Bộ Icon Hệ Thống</span>
-                <span className="text-[#f4effa] font-semibold">12 tệp</span>
-              </div>
-              <div className="flex justify-between">
-                <span>Lịch trình bảo vệ đồ án</span>
-                <span className="text-[#f4effa] font-semibold">Tuần 16</span>
-              </div>
-            </div>
-          </div>
         </aside>
       )}
     </div>

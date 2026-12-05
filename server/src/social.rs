@@ -19,7 +19,10 @@ pub fn routes() -> Router<AppState> {
     Router::new()
         .route("/users/search", get(search))
         .route("/friends/requests", post(request_friend))
-        .route("/friends/requests/{request_id}", patch(resolve_request))
+        .route(
+            "/friends/requests/{request_id}",
+            patch(resolve_request).delete(cancel_request),
+        )
         .route("/friends/{target_user_id}", delete(remove_friend))
         .route("/blocks", post(block))
         .route("/blocks/{target_user_id}", delete(unblock))
@@ -190,13 +193,7 @@ async fn request_friend(
     .await?
     .ok_or_else(pair_conflict)?;
     let view = request.view(pair, "PENDING");
-    sync::emit(
-        &mut tx,
-        Scope::Users(vec![input.target_user_id]),
-        "FRIEND_REQUEST",
-        view.clone(),
-    )
-    .await?;
+    sync::emit(&mut tx, pair.scope(), "FRIEND_REQUEST", view.clone()).await?;
     tx.commit().await?;
     Ok((StatusCode::CREATED, Json(view)))
 }
@@ -268,6 +265,57 @@ async fn resolve_request(
     };
     tx.commit().await?;
     Ok(Json(response))
+}
+
+async fn cancel_request(
+    State(state): State<AppState>,
+    actor: Actor,
+    Path(request_id): Path<Id>,
+) -> Result<StatusCode> {
+    let mut tx = state.pool.begin().await?;
+    db::lock_session(&mut tx, &actor).await?;
+    let (lo, hi) = sqlx::query_as::<_, (i64, i64)>(
+        "SELECT lo, hi FROM relations WHERE id = $1 AND requester_id = $2",
+    )
+    .bind(request_id.0)
+    .bind(actor.user_id.0)
+    .fetch_optional(&mut *tx)
+    .await?
+    .ok_or_else(ApiError::not_found)?;
+    let pair = Pair {
+        lo: Id(lo),
+        hi: Id(hi),
+    };
+    db::lock_pair(&mut tx, pair.lo, pair.hi).await?;
+    let removed = sqlx::query_as::<_, Relation>(
+        "DELETE FROM relations WHERE id = $1 AND requester_id = $2 AND status = 'PENDING' \
+         RETURNING id, requester_id, status, created_at",
+    )
+    .bind(request_id.0)
+    .bind(actor.user_id.0)
+    .fetch_optional(&mut *tx)
+    .await?;
+    let Some(request) = removed else {
+        let remains: bool =
+            sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM relations WHERE id = $1)")
+                .bind(request_id.0)
+                .fetch_one(&mut *tx)
+                .await?;
+        return Err(if remains {
+            pair_conflict()
+        } else {
+            ApiError::not_found()
+        });
+    };
+    sync::emit(
+        &mut tx,
+        pair.scope(),
+        "FRIEND_REQUEST_UPDATE",
+        request.view(pair, "CANCELLED"),
+    )
+    .await?;
+    tx.commit().await?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 async fn remove_friend(

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { setTimeout as delay } from 'node:timers/promises';
 
 const messages = '/rooms/{room_id}/messages';
@@ -45,12 +46,147 @@ function closedWithin(socket) {
     ]);
 }
 
-export async function messaging({ run, request, account, connect }) {
-    await run('The sixth send across rooms is blocked until the sender window expires', async () => {
+export async function messaging({ run, request, account, connect, psql }) {
+    await run('Bootstrap recent DM summarizes the latest surviving message for both participants', async () => {
+        const a = await account();
+        const b = await account();
+        const outsider = await account();
+        const { body: pending } = await request('POST', '/friends/requests', { token: a.token, body: { target_user_id: b.id }, status: 201 });
+        await request('PATCH', '/friends/requests/{request_id}', { token: b.token, params: { request_id: pending.request_id }, body: { decision: 'ACCEPT' } });
+        const { body: { room_id } } = await request('POST', '/dms', { token: a.token, body: { target_user_id: b.id }, status: 201 });
+        const room = { room_id };
+        const dm = async token => (await request('GET', '/bootstrap', { token })).body.dms.find(item => item.room_id === room_id);
+        assert.equal((await dm(a.token)).last_message, null);
+        const first = await sendMessage(request, room, a.token, 'dm-preview-a');
+        const second = await sendMessage(request, room, b.token, 'dm-preview-b');
+        for (const { token } of [a, b]) {
+            const { last_message } = await dm(token);
+            assert.equal(last_message.message_id, second.message_id);
+            assert.equal(last_message.sender_id, b.id);
+            assert.equal(last_message.content, second.content);
+            assert.equal(last_message.has_attachments, false);
+        }
+        assert.equal(await dm(outsider.token), undefined);
+        const params = { ...room, message_id: second.message_id };
+        await request('PATCH', message, { token: b.token, params, body: { content: 'Edited DM summary' } });
+        assert.equal((await dm(a.token)).last_message.content, 'Edited DM summary');
+        await request('DELETE', message, { token: b.token, params, status: 204 });
+        const restored = await dm(a.token);
+        assert.equal(restored.last_message.message_id, first.message_id);
+        assert.equal(restored.last_message_sequence, second.room_sequence);
+    });
+    await run('Notification inbox is durable, permission scoped and independent of messages', async () => {
+        const owner = await account();
+        const receiver = await account();
+        const outsider = await account();
+        const room = await textRoom(request, owner, receiver);
+        const list = async token => (await request('GET', '/notifications', { token })).body;
+        const change = (token, body) => request('PATCH', '/notifications', { token, body });
+        assert.deepEqual((await list(receiver.token)).items, []);
+        const socket = await connect(receiver.token);
+        let first;
+        try {
+            first = await sendMessage(request, room, owner.token, 'notice-first', 'https://example.com/');
+            await socket.wait('NOTIFICATIONS_CHANGED', () => true);
+        } finally { socket.close(); }
+        await request('POST', messages, { params: room, token: owner.token, body: { client_id: 'notice-first', content: 'https://example.com/' } });
+        const snapshot = await list(receiver.token);
+        assert.deepEqual(snapshot.items.map(item => item.id), [first.message_id]);
+        assert.equal(snapshot.items[0].room_id, room.room_id);
+        assert.equal(snapshot.items[0].text, 'https://example.com/');
+        assert.equal(snapshot.unread_count, 1);
+        assert.deepEqual((await list(owner.token)).items, []);
+        await change(outsider.token, { action: 'dismiss', ids: [first.message_id] });
+        assert.equal((await list(receiver.token)).unread_count, 1);
+        const second = await sendMessage(request, room, owner.token, 'notice-second');
+        await change(receiver.token, { action: 'read_all', through: snapshot.through });
+        assert.deepEqual((await list(receiver.token)).items.map(({ id, unread }) => [id, unread]), [[second.message_id, true], [first.message_id, false]]);
+        await change(receiver.token, { action: 'dismiss', ids: [first.message_id, second.message_id] });
+        assert.deepEqual(await list(receiver.token), { items: [], unread_count: 0, through: null });
+        const history = await request('GET', messages, { params: room, token: receiver.token });
+        assert.equal(history.body.items.length, 2);
+        const isolated = await textRoom(request, owner);
+        await sendMessage(request, isolated, owner.token, 'inaccessible-notice');
+        assert.deepEqual((await list(receiver.token)).items, []);
+        const rejected = await request('POST', '/link-previews', { token: receiver.token, body: { url: 'http://localhost/' } });
+        assert.equal(rejected.body.status, 'unavailable');
+    });
+    await run('Room read state syncs scoped notifications, including existing inconsistent rows', async () => {
+        const sender = await account();
+        const receiver = await account();
+        const other = await account();
+        const room = await textRoom(request, sender, receiver);
+        const separate = await textRoom(request, other, receiver);
+        const list = async () => (await request('GET', '/notifications', { token: receiver.token })).body;
+        const read = last_read_sequence => request('PUT', readState, { params: room, token: receiver.token, body: { last_read_sequence } });
+        const first = await sendMessage(request, room, sender.token, 'sync-first');
+        const second = await sendMessage(request, room, sender.token, 'sync-second');
+        const third = await sendMessage(request, separate, other.token, 'sync-other-room');
+        assert.equal((await list()).unread_count, 3);
+        const socket = await connect(receiver.token);
+        try {
+            await read(first.room_sequence);
+            await socket.wait('NOTIFICATIONS_CHANGED', () => true);
+        } finally { socket.close(); }
+        const state = async () => Object.fromEntries((await list()).items.map(({ id, unread }) => [id, unread]));
+        assert.deepEqual(await state(), { [first.message_id]: false, [second.message_id]: true, [third.message_id]: true });
+        const id = String(first.message_id);
+        assert.match(id, /^\d+$/);
+        const events = () => psql("SELECT count(*) FROM outbox_events WHERE kind='NOTIFICATIONS_CHANGED'");
+        const before = await events();
+        await read(first.room_sequence);
+        assert.equal(await events(), before);
+        await psql(`UPDATE message_notifications SET read_at=NULL WHERE message_id=${id}`);
+        assert.equal((await state())[id], true);
+        await psql(await readFile(new URL('../migrations/0011_sync_notification_read_state.sql', import.meta.url), 'utf8'));
+        assert.deepEqual(await state(), { [id]: false, [second.message_id]: true, [third.message_id]: true });
+        const [, fourth] = await Promise.all([read(second.room_sequence), sendMessage(request, room, sender.token, 'sync-concurrent')]);
+        assert.deepEqual(await state(), { [id]: false, [second.message_id]: false, [third.message_id]: true, [fourth.message_id]: true });
+    });
+    await run('Reply and forward persist across REST and WebSocket without duplicate sends', async () => {
+        const owner = await account();
+        const member = await account();
+        const source = await textRoom(request, owner, member);
+        const target = await textRoom(request, owner, member);
+        const original = await sendMessage(request, source, owner.token, 'context-original', 'Original message');
+        const socket = await connect(owner.token);
+        try {
+            const replyBody = { client_id: 'context-reply', content: 'Reply', reply_to: original.message_id };
+            const { body: reply } = await request('POST', messages, { params: source, token: member.token, body: replyBody, status: 201 });
+            assert.equal(reply.reply_context.text, original.content);
+            assert.deepEqual((await waitForMessage(socket, 'MESSAGE_CREATE', reply.message_id)).data.reply_context, reply.reply_context);
+            const { body: retry } = await request('POST', messages, { params: source, token: member.token, body: replyBody });
+            assert.equal(retry.message_id, reply.message_id);
+            await request('POST', messages, { params: source, token: member.token, body: { ...replyBody, reply_to: reply.message_id }, status: 409, code: 'CLIENT_ID_REUSED' });
+            await request('POST', messages, { params: target, token: member.token, body: replyBody, status: 404 });
+
+            const body = { client_id: 'context-forward', forward_from: { ...source, message_id: original.message_id } };
+            const { body: forward } = await request('POST', messages, { params: target, token: member.token, body, status: 201 });
+            assert.equal(forward.forward_context.text, original.content);
+            assert.deepEqual((await waitForMessage(socket, 'MESSAGE_CREATE', forward.message_id)).data.forward_context, forward.forward_context);
+            const { body: forwardRetry } = await request('POST', messages, { params: target, token: member.token, body });
+            assert.equal(forwardRetry.message_id, forward.message_id);
+            const { body: history } = await request('GET', messages, { params: target, token: owner.token });
+            assert.deepEqual(history.items.map(item => item.message_id), [forward.message_id]);
+            assert.deepEqual(history.items[0].forward_context, forward.forward_context);
+
+            const privateRoom = await textRoom(request, owner);
+            const hidden = await sendMessage(request, privateRoom, owner.token, 'hidden');
+            await request('POST', messages, { params: target, token: member.token, status: 404,
+                body: { client_id: 'inaccessible-forward', forward_from: { ...privateRoom, message_id: hidden.message_id } } });
+        } finally {
+            socket.close();
+        }
+    });
+
+    await run('The sixth send across a TEXT room and DM is blocked until the sender window expires', async () => {
         const owner = await account();
         const member = await account();
         const first = await textRoom(request, owner, member);
-        const second = await textRoom(request, owner);
+        const { body: pending } = await request('POST', '/friends/requests', { token: owner.token, body: { target_user_id: member.id }, status: 201 });
+        await request('PATCH', '/friends/requests/{request_id}', { token: member.token, params: { request_id: pending.request_id }, body: { decision: 'ACCEPT' } });
+        const { body: { room_id } } = await request('POST', '/dms', { token: owner.token, body: { target_user_id: member.id }, status: 201 });
+        const second = { room_id };
         const burst = await Promise.all(Array.from({ length: 5 }, (_, index) =>
             sendMessage(request, index % 2 === 0 ? first : second, owner.token, `burst-${index}`)));
         const sixth = { params: second, token: owner.token, body: { client_id: 'sixth', content: 'sixth' } };
