@@ -23,5 +23,6 @@
 ## Bằng chứng và giới hạn
 
 - QA Desktop local: ca foreground Edge → Brave → Edge đạt (`f72f7377`), gồm gửi hai chiều, lưu native khớp SHA-256 và từ chối cổng CDP lạ trước khi attach. DM-01 từng timeout ở thao tác đưa tệp fixture vào input; không tái hiện ở lượt hồi quy `3ef02efa` cùng EXE QA, nơi DM-01/02/03 và cả hai ca lỗi lưu đều đạt.
+- Kiểm tra trước khi push: checkout sạch `f1f1d39` không cần `.cursor/` để chạy runner. Web, hai EXE Tauri QA và Rust server build thành công; unit test Tauri đạt 12, server đạt 13 và bỏ qua 1 ca. Hồi quy DM local `2e45ba29` đạt 6/6 (gồm readiness, DM-01/02/03 và hai ca lỗi lưu), không chạy lại ca foreground tương tác. DB tạm đã dọn và không còn listener QA.
 - R2 staging: tạm hoãn; binding đang chạy, R2 TEXT, DM và độ bền chưa xác minh. Kho RAM local không chứng minh độ bền. Không deploy hoặc thay đổi billing, và không thay EXE Stable trong lượt QA.
 - Log, ảnh, DB thử và binary không đưa vào Git.
