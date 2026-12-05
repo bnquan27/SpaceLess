@@ -9,13 +9,13 @@ Các bản build mới trỏ đến `https://spaceless-staging-api.whgaming200.w
 
 ## Cập nhật bản Thử nghiệm
 
-Từ gốc repo, cài phụ thuộc npm nếu cần và cấu hình `SPACELESS_PLAYWRIGHT` trỏ tới thư mục package Playwright để chạy smoke test desktop. Giữ Cloudflare API ở trạng thái sẵn sàng, đóng bản Thử nghiệm, rồi chạy:
+Từ gốc repo, cài phụ thuộc npm nếu cần và cấu hình `SPACELESS_PLAYWRIGHT` trỏ tới thư mục package Playwright để chạy smoke test desktop. Đặt `VITE_GOOGLE_CLIENT_ID` thành OAuth Client ID công khai của ứng dụng Desktop đã cấu hình trên server (hoặc cung cấp `GOOGLE_OAUTH_CLIENT_ID` trong môi trường chạy script). Giữ Client Secret trên server; không đưa `GOOGLE_OAUTH_CLIENT_SECRET` vào bất kỳ biến `VITE_*` nào. Giữ Cloudflare API ở trạng thái sẵn sàng, đóng bản Thử nghiệm, rồi chạy:
 
 ```powershell
 .\scripts\desktop-release.ps1
 ```
 
-Script build Tauri, xác minh API và mã định danh, rồi chạy smoke test màn hình đăng nhập với hồ sơ tạm. Chỉ khi đạt mới thay đúng `SpaceLessApp-Test.exe` và ghi hash, commit, trạng thái checkout vào `build.json`. Script không thay bản Ổn định và không gửi tin hay đăng nhập tự động vào API Cloudflare. Nếu muốn đưa lên Ổn định, phải build và nghiệm thu bản Thử nghiệm từ **checkout Git sạch**; bản build từ thay đổi chưa commit chỉ dùng thử.
+Script từ chối phát hành nếu thiếu Google Client ID. Sau khi build Tauri, script xác minh API, mã định danh và Client ID trong EXE, rồi chạy smoke test với hồ sơ tạm để kiểm tra `auth_availability` và nút Google đã bật. Smoke test này không thay thế việc đăng nhập và xác nhận quyền Google bằng tài khoản thật. Chỉ khi đạt mới thay đúng `SpaceLessApp-Test.exe` và ghi hash, commit, trạng thái checkout vào `build.json`. Script không thay bản Ổn định và không gửi tin hay đăng nhập tự động vào API Cloudflare. Nếu muốn đưa lên Ổn định, phải build và nghiệm thu bản Thử nghiệm từ **checkout Git sạch**; bản build từ thay đổi chưa commit chỉ dùng thử.
 
 ## Đưa bản Thử nghiệm lên Ổn định
 

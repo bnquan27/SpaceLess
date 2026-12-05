@@ -8,6 +8,12 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $target = Join-Path $root 'src-tauri/target'
 $api = 'https://spaceless-staging-api.whgaming200.workers.dev/api/v1'
+$googleClientId = $env:VITE_GOOGLE_CLIENT_ID
+if (!$googleClientId) { $googleClientId = $env:GOOGLE_OAUTH_CLIENT_ID }
+if (!$googleClientId -or !$googleClientId.EndsWith('.apps.googleusercontent.com') -or
+    $googleClientId.Length -gt 255 -or $googleClientId -match '\s') {
+    throw 'Set VITE_GOOGLE_CLIENT_ID (public OAuth Client ID) before releasing desktop. Never put GOOGLE_OAUTH_CLIENT_SECRET in VITE_*.'
+}
 $stable = $Channel -eq 'Stable'
 $testExe = Join-Path $target 'desktop-test/SpaceLessApp-Test.exe'
 $testRecord = Join-Path $target 'desktop-test/build.json'
@@ -50,7 +56,7 @@ function Publish-File([string]$Source, [string]$Destination) {
 New-Item -ItemType Directory -Path $target, (Split-Path -Parent $output) -Force | Out-Null
 $lock = [IO.File]::Open((Join-Path $target 'desktop-release.lock'), 'OpenOrCreate', 'ReadWrite', 'None')
 $scratch = Join-Path ([IO.Path]::GetTempPath()) ('spaceless-desktop-release-' + [guid]::NewGuid())
-$settings = @('VITE_SPACELESS_API_URL', 'CARGO_TARGET_DIR', 'SPACELESS_VERIFY_EXE', 'SPACELESS_DESKTOP_STAGING', 'SPACELESS_DESKTOP_STAGING_TOKEN')
+$settings = @('VITE_SPACELESS_API_URL', 'VITE_GOOGLE_CLIENT_ID', 'CARGO_TARGET_DIR', 'SPACELESS_VERIFY_EXE', 'SPACELESS_VERIFY_GOOGLE_AUTH', 'SPACELESS_DESKTOP_STAGING', 'SPACELESS_DESKTOP_STAGING_TOKEN')
 $previous = @{}
 foreach ($name in $settings) { $previous[$name] = [Environment]::GetEnvironmentVariable($name, 'Process') }
 Push-Location -LiteralPath $root
@@ -77,6 +83,7 @@ try {
     $config = Join-Path $scratch 'tauri.release.json'
     @{ identifier = $identifier } | ConvertTo-Json -Compress | Set-Content -LiteralPath $config -Encoding ASCII
     $env:VITE_SPACELESS_API_URL = $api
+    $env:VITE_GOOGLE_CLIENT_ID = $googleClientId
     $env:CARGO_TARGET_DIR = Join-Path $target 'windows-release-qa'
     [Environment]::SetEnvironmentVariable('SPACELESS_DESKTOP_STAGING', $null, 'Process')
     [Environment]::SetEnvironmentVariable('SPACELESS_DESKTOP_STAGING_TOKEN', $null, 'Process')
@@ -95,7 +102,11 @@ try {
     if (!$binaryText.Contains($api) -or !$binaryText.Contains($identifier)) {
         throw 'Candidate API or application identifier does not match the release channel.'
     }
+    if (!$binaryText.Contains($googleClientId)) {
+        throw 'Candidate is missing the public Google Client ID; refusing to publish.'
+    }
     $env:SPACELESS_VERIFY_EXE = $candidate
+    $env:SPACELESS_VERIFY_GOOGLE_AUTH = '1'
     node scripts/qa/verify-ui.mjs desktop sign-in
     if ($LASTEXITCODE -ne 0) { throw 'Desktop sign-in smoke failed; the published EXE is unchanged.' }
 

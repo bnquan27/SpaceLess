@@ -806,6 +806,12 @@ try {
   if (feature !== 'live') await capture('before');
 
   if (feature === 'sign-in') {
+    if (surface === 'desktop' && process.env.SPACELESS_VERIFY_GOOGLE_AUTH === '1') {
+      const availability = await page.evaluate(() => window.__TAURI_INTERNALS__.invoke('auth_availability'));
+      assert.equal(availability.google, true, 'Release desktop must have a Google Client ID');
+      assert(await button('Đăng nhập bằng Google').isEnabled(), 'Google sign-in must be enabled');
+      result.steps.push('Google auth is available through Tauri and the Google sign-in button is enabled.');
+    }
     await button('Đăng nhập').click();
     await textVisible('Vui lòng nhập tên đăng nhập.');
     await textVisible('Vui lòng nhập mật khẩu.');
