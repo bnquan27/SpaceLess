@@ -94,12 +94,13 @@ try{
    await db.query('COMMIT');
   }catch(e){await db.query('ROLLBACK');throw e;}
  }
+ const beforeHistory=cacheRole?await cacheCalls():0;
  const initialHistory=await request('/rooms/'+text+'/messages','GET',undefined,users[1].token);
  assert(initialHistory.items.some(m=>m.message_id===message.message_id));
  if(attachment)assert.deepEqual(initialHistory.items.find(m=>m.message_id===message.message_id).attachments,[attachment]);
  if(cacheRole){
   step='history_cache_hits';
-  const cold=await cacheCalls();assert(cold>0,'Cached history must reach the dedicated origin role at least once');
+  const cold=await cacheCalls();assert(cold>beforeHistory,'This fixture must reach the dedicated cache origin role before repeated reads');
   for(let n=0;n<5;n++)assert((await request('/rooms/'+text+'/messages','GET',undefined,users[1].token)).items.some(m=>m.message_id===message.message_id));
   const originQueries=(await cacheCalls())-cold;
   assert(originQueries<5,'Repeated history must avoid origin queries');
@@ -116,6 +117,8 @@ try{
  assert.equal((await own('/rooms/'+text+'/messages')).items.find(m=>m.message_id===message.message_id).my_reaction,null);
  check('history_edits_and_reactions_are_fresh_and_isolated_by_user');
  await request('/rooms/'+text+'/read-state','PUT',{last_read_sequence:message.room_sequence},users[1].token);
+ const readHistory=await request('/rooms/'+text+'/messages','GET',undefined,users[1].token);
+ assert.equal(readHistory.read_state.find(r=>r.user_id===users[1].id).last_read_sequence,message.room_sequence);
  const inbox=await request('/notifications','GET',undefined,users[1].token);assert(inbox.items.some(item=>item.id===message.message_id&&!item.unread));
  check('channel_chat_delivery_retry_history_edit_reaction_and_read_state');
  if(attachment){
