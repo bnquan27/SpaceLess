@@ -8,6 +8,45 @@ import { VoiceJoinSound } from './voice-join-sound';
 import { isTauri } from '@tauri-apps/api/core';
 
 const voiceCertificateAlgorithm: EcKeyGenParams = { name: 'ECDSA', namedCurve: 'P-256' };
+const certificatePreparationRetryMs = 5_000;
+
+type CertificateState =
+  | { kind: 'preparing'; retryAfter: number; refillRequested: boolean }
+  | { kind: 'ready'; certificate: RTCCertificate };
+type CertificatePreparation = { state?: CertificateState; timer?: number };
+
+function prepareCertificate(preparation: CertificatePreparation) {
+  if (preparation.timer !== undefined) return;
+  const state = preparation.state;
+  if (state?.kind === 'ready' && state.certificate.expires > Date.now()) return;
+  if (state?.kind === 'preparing' && state.retryAfter > performance.now()) {
+    state.refillRequested = true;
+    return;
+  }
+
+  // WebView2 can initialize WebRTC synchronously. Schedule this outside the join transition.
+  preparation.state = undefined;
+  preparation.timer = window.setTimeout(() => {
+    preparation.timer = undefined;
+    const attempt: CertificateState = { kind: 'preparing', retryAfter: performance.now() + certificatePreparationRetryMs, refillRequested: false };
+    preparation.state = attempt;
+    void Promise.resolve().then(() => RTCPeerConnection.generateCertificate(voiceCertificateAlgorithm)).then(
+      certificate => { if (preparation.state === attempt) preparation.state = { kind: 'ready', certificate }; },
+      () => {
+        if (preparation.state !== attempt) return;
+        preparation.state = undefined;
+        if (attempt.refillRequested) prepareCertificate(preparation);
+      },
+    );
+  }, 0);
+}
+
+function takeCertificate(preparation: CertificatePreparation | undefined) {
+  const state = preparation?.state;
+  if (!preparation || state?.kind !== 'ready') return;
+  preparation.state = undefined;
+  return state.certificate.expires > Date.now() ? state.certificate : undefined;
+}
 
 export type VoiceConnection = { kind: 'idle' } | { kind: 'joining' | 'connected' | 'reconnecting'; roomId: string };
 type JoinIntent = { roomId: string };
@@ -17,7 +56,7 @@ export function useBackendVoice(api: ApiClient, data: Bootstrap | null, subscrib
   const active = useRef<ActiveVoice | null>(null);
   const intent = useRef<JoinIntent | null>(null);
   const transitions = useRef(Promise.resolve());
-  const preparedCertificate = useRef<Promise<RTCCertificate | undefined> | undefined>(undefined);
+  const certificatePreparation = useRef<CertificatePreparation | undefined>(undefined);
   const sound = useRef(new VoiceJoinSound());
   const latest = useRef({ data, report }); latest.current = { data, report };
   const [connection, setConnection] = useState<VoiceConnection>({ kind: 'idle' });
@@ -34,13 +73,16 @@ export function useBackendVoice(api: ApiClient, data: Bootstrap | null, subscrib
   const [participants, setParticipants] = useState<VoiceParticipant[]>([]);
   const [collaboration, setCollaboration] = useState<VoiceRoomCollaboration>();
   useEffect(() => {
-    if (!data || preparedCertificate.current || !isTauri() || !/Windows/i.test(navigator.userAgent)) return;
-    const timer = window.setTimeout(() => {
-      void import('livekit-client').catch(() => {});
-      // WebView2 initializes WebRTC synchronously. Prepare during workspace idle time.
-      preparedCertificate.current = Promise.resolve().then(() => RTCPeerConnection.generateCertificate(voiceCertificateAlgorithm)).catch(() => undefined);
-    }, 0);
-    return () => window.clearTimeout(timer);
+    if (!data || !isTauri() || !/Windows/i.test(navigator.userAgent)) return;
+    const preparation: CertificatePreparation = {};
+    certificatePreparation.current = preparation;
+    void import('livekit-client').catch(() => {});
+    prepareCertificate(preparation);
+    return () => {
+      window.clearTimeout(preparation.timer);
+      preparation.state = undefined;
+      certificatePreparation.current = undefined;
+    };
   }, [data?.profile.user_id]);
   const clearMedia = () => { setShares([]); setParticipants([]); setCollaboration(undefined); setMicMuted(true); setCameraOn(false); };
   const queue = (transition: () => Promise<void>) => {
@@ -85,6 +127,7 @@ export function useBackendVoice(api: ApiClient, data: Bootstrap | null, subscrib
     detach(); clearMedia();
     return queue(async () => {
       if (intent.current !== request) return;
+      const preparation = certificatePreparation.current;
       let previous = active.current;
       active.current = null;
       let issued: ActiveVoice | null = null;
@@ -92,10 +135,7 @@ export function useBackendVoice(api: ApiClient, data: Bootstrap | null, subscrib
       try {
         const sdk = await import('livekit-client');
         if (intent.current !== request) return;
-        const grantRequest = api.request<{voice_session_id:string;livekit_url:string;livekit_token:string}>(`/rooms/${target}/voice/join`, 'POST');
-        const certificate = preparedCertificate.current;
-        preparedCertificate.current = undefined;
-        const grant = await grantRequest;
+        const grant = await api.request<{voice_session_id:string;livekit_url:string;livekit_token:string}>(`/rooms/${target}/voice/join`, 'POST');
         // The join endpoint revokes the previous identity before issuing this grant.
         previous = null;
         let deleting: Promise<void> | undefined;
@@ -223,8 +263,8 @@ export function useBackendVoice(api: ApiClient, data: Bootstrap | null, subscrib
         live.on(sdk.RoomEvent.Reconnecting, () => { if (currentSession()) changeConnection({ kind: 'reconnecting', roomId: target }); });
         live.on(sdk.RoomEvent.Reconnected, () => { if (currentSession()) { rememberParticipants(); changeConnection({ kind: 'connected', roomId: target }); syncCollaboration(); update(); } });
         try {
-          const prepared = await certificate;
           if (!currentSession()) { await issued.revoke(); if (active.current === issued) active.current = null; return; }
+          const prepared = preparation === certificatePreparation.current ? takeCertificate(preparation) : undefined;
           await live.connect(grant.livekit_url, grant.livekit_token, prepared ? { rtcConfig: { certificates: [prepared] } } : undefined);
         } catch (error) {
           let message = 'Không thể kết nối phòng thoại. Hãy kiểm tra mạng rồi thử tham gia lại.';
@@ -245,7 +285,8 @@ export function useBackendVoice(api: ApiClient, data: Bootstrap | null, subscrib
                 break;
             }
           }
-          throw new Error(message, { cause: { code: 'LIVEKIT_CONNECT', reason: error instanceof sdk.ConnectionError ? sdk.ConnectionErrorReason[error.reason] : 'UNKNOWN' } });
+          const reason = error instanceof sdk.ConnectionError ? sdk.ConnectionErrorReason[error.reason] : undefined;
+          throw new Error(message, { cause: { code: 'LIVEKIT_CONNECT', reason: typeof reason === 'string' ? reason : 'UNKNOWN' } });
         }
         if (!currentSession()) { await issued.revoke(); if (active.current === issued) active.current = null; return; }
         established = true;
@@ -259,6 +300,7 @@ export function useBackendVoice(api: ApiClient, data: Bootstrap | null, subscrib
         else if (revokeGrant) await revokeGrant().catch(() => {});
       } finally {
         if (previous) try { await previous.revoke(); } catch (error) { latest.current.report(error); }
+        if (preparation && certificatePreparation.current === preparation) prepareCertificate(preparation);
       }
     });
   }

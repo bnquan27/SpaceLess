@@ -40,7 +40,8 @@ const fixture = {
         on(event, callback) { this.callbacks.set(event, [...(this.callbacks.get(event) || []), callback]); }
         emit(event) { for (const callback of this.callbacks.get(event) || []) callback(); }
         registerTextStreamHandler() {}
-        connect() {
+        connect(_url, _token, options) {
+          this.certificate = options?.rtcConfig?.certificates?.[0]?.marker;
           this.state = 'connecting';
           return new Promise((resolve, reject) => {
             this.accept = () => { this.state = 'connected'; resolve(); };
@@ -92,14 +93,16 @@ try {
     } };
     const subscribe = () => () => {};
     const data = { profile: { full_name: 'QA' }, friends: [], channels: [], voice_states: [] };
-    function Client() {
-      const voice = useBackendVoice(api, data, subscribe, error => { voiceQa.reports.push(error.message); voiceQa.details.push(error.cause); });
+    function Client({ userId }) {
+      const workspace = userId ? { ...data, profile: { ...data.profile, user_id: userId } } : data;
+      const voice = useBackendVoice(api, workspace, subscribe, error => { voiceQa.reports.push(error.message); voiceQa.details.push(error.cause); });
       voiceQa.voice = voice;
       return React.createElement('output', null, voice.connection.kind + ':' + voice.roomId);
     }
     document.body.replaceChildren(document.createElement('div'));
     voiceQa.root = createRoot(document.body.firstChild);
-    voiceQa.root.render(React.createElement(Client));
+    voiceQa.setWorkspaceUser = userId => voiceQa.root.render(React.createElement(Client, { userId }));
+    voiceQa.setWorkspaceUser(undefined);
   });
   await page.waitForFunction(() => voiceQa.voice);
   const start = async roomId => {
@@ -264,9 +267,98 @@ try {
   await page.evaluate(() => voiceQa.voice.leave());
   assert.deepEqual(await page.evaluate(() => voiceQa.serverSessions), [lost.unknownSession], 'Unknown issued grants remain for the existing server expiry or subsequent replacement mechanism');
   assert.equal(await page.evaluate(() => voiceQa.reports.length), 1);
+  for (const { method, args, reason, pattern } of [
+    { method: 'serverUnreachable', args: [503], reason: 'ServerUnreachable', pattern: /liên lạc/ },
+    { method: 'websocket', args: [], reason: 'WebSocket', pattern: /liên lạc/ },
+    { method: 'serviceNotFound', args: ['v0-rtc'], reason: 'ServiceNotFound', pattern: /dịch vụ media/ },
+    { method: 'internal', args: [], reason: 'InternalError', pattern: /Không thể kết nối/ },
+    { method: 'internal', args: [], reason: 'UNKNOWN', pattern: /Không thể kết nối/ },
+  ]) {
+    await page.evaluate(() => { voiceQa.grantResponseError = undefined; voiceQa.reports = []; });
+    await start(`error-${reason}`);
+    await page.evaluate(({ method, args, reason }) => {
+      const error = voiceQa.ConnectionError[method]('private-token wss://private.invalid', ...args);
+      if (reason === 'UNKNOWN') error.reason = -1;
+      voiceQa.rooms.at(-1).reject(error);
+    }, { method, args, reason });
+    await page.evaluate(() => voiceQa.pending);
+    assert.match(await page.evaluate(() => voiceQa.reports[0]), pattern);
+    assert.doesNotMatch(await page.evaluate(() => voiceQa.reports[0]), /private|wss:/);
+    assert.deepEqual(await page.evaluate(() => voiceQa.details.at(-1)), { code: 'LIVEKIT_CONNECT', reason });
+  }
+
+  await page.evaluate(() => {
+    window.isTauri = true;
+    Object.defineProperty(navigator, 'userAgent', { configurable: true, value: 'Windows WebView2 QA' });
+    voiceQa.preparations = [];
+    RTCPeerConnection.generateCertificate = () => new Promise((resolve, reject) => {
+      const marker = voiceQa.preparations.length + 1;
+      voiceQa.preparations.push({ ready: () => resolve({ expires: Date.now() + 60_000, marker }), reject });
+    });
+    voiceQa.setWorkspaceUser('windows-user');
+  });
+  await page.waitForFunction(() => voiceQa.preparations.length === 1);
+  await start('pending-certificate');
+  await page.waitForFunction(() => voiceQa.rooms.at(-1).accept, undefined, { timeout: 3000 });
+  assert.equal(await page.evaluate(() => voiceQa.rooms.at(-1).certificate), undefined, 'A pending certificate must not delay connecting after issuance');
+  await page.evaluate(() => {
+    voiceQa.preparations[0].reject(new Error('Certificate generation failed'));
+    voiceQa.rooms.at(-1).accept();
+  });
+  await page.evaluate(() => voiceQa.pending);
+  await page.waitForFunction(() => voiceQa.preparations.length === 2);
+  await page.evaluate(() => voiceQa.preparations[1].ready());
+  await page.evaluate(async () => {
+    voiceQa.grantError = new voiceQa.ApiError('rejected grant', 503, 'UNAVAILABLE');
+    await voiceQa.voice.join('rejected-grant');
+    voiceQa.grantError = undefined;
+  });
+  await connect('after-rejected-grant');
+  assert.equal(await page.evaluate(() => voiceQa.rooms.at(-1).certificate), 2, 'A failed grant must preserve the prepared certificate');
+
+  await page.waitForFunction(() => voiceQa.preparations.length === 3);
+  await page.evaluate(() => {
+    voiceQa.preparations[2].ready();
+    voiceQa.holdGrant = true;
+    voiceQa.finishGrant = undefined;
+    voiceQa.pending = voiceQa.voice.join('certificate-superseded');
+    voiceQa.roomCountBeforeSupersede = voiceQa.rooms.length;
+  });
+  await page.waitForFunction(() => voiceQa.finishGrant);
+  await page.evaluate(() => {
+    voiceQa.pending = voiceQa.voice.join('certificate-latest');
+    voiceQa.holdGrant = false;
+    voiceQa.finishGrant();
+  });
+  await page.waitForFunction(() => voiceQa.rooms.length === voiceQa.roomCountBeforeSupersede + 1 && voiceQa.rooms.at(-1).accept);
+  assert.equal(await page.evaluate(() => voiceQa.rooms.at(-1).certificate), 3, 'The actual replacement connection owns the prepared certificate');
+  assert.equal(await page.evaluate(() => voiceQa.requests.at(-2).path.startsWith('/rooms/certificate-superseded/voice/leave?')), true);
+  await page.evaluate(() => voiceQa.rooms.at(-1).accept());
+  await page.evaluate(() => voiceQa.pending);
+
+  await page.waitForFunction(() => voiceQa.preparations.length === 4);
+  await page.evaluate(() => voiceQa.preparations[3].ready());
+  await connect('fresh-certificate');
+  assert.equal(await page.evaluate(() => voiceQa.rooms.at(-1).certificate), 4, 'A certificate handed to a connection is replaced for the next join');
+
+  await page.waitForFunction(() => voiceQa.preparations.length === 5);
+  await page.evaluate(() => {
+    const now = performance.now.bind(performance);
+    Object.defineProperty(performance, 'now', { configurable: true, value: () => now() + 6_000 });
+  });
+  await connect('retry-stalled-certificate');
+  assert.equal(await page.evaluate(() => voiceQa.rooms.at(-1).certificate), undefined);
+  await page.waitForFunction(() => voiceQa.preparations.length === 6);
+  await page.evaluate(() => {
+    voiceQa.preparations[5].ready();
+    voiceQa.preparations[4].ready();
+  });
+  await connect('after-stalled-certificate');
+  assert.equal(await page.evaluate(() => voiceQa.rooms.at(-1).certificate), 6, 'A stale generator cannot overwrite its replacement');
+  await page.evaluate(() => voiceQa.voice.leave());
   assert.deepEqual(errors, []);
   await page.evaluate(() => voiceQa.root.unmount());
-  console.log('Passed voice join and switch regression. Errors stay actionable, local media clears promptly, successful replacements skip old DELETE, A-to-B-to-C retains ownership, failed and lost responses clean exact known identities without retry.');
+  console.log('Passed certificate failure, fallback and ownership checks, LiveKit SDK error labels, and voice join and switch regression. Errors stay actionable, local media clears promptly, successful replacements skip old DELETE, A-to-B-to-C retains ownership, failed and lost responses clean exact known identities without retry.');
 } finally {
   await browser?.close();
   await server.close();

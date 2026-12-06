@@ -15,11 +15,13 @@ const { values } = parseArgs({ options: {
   iterations: { type: 'string', default: '5' }, output: { type: 'string', default: 'docs/qa/native-voice-measurement' },
   network: { type: 'string', default: 'direct' }, help: { type: 'boolean', default: false },
   'preflight-native': { type: 'boolean', default: false },
+  'relay-switch-peer': { type: 'boolean', default: false },
   'check-room-isolation': { type: 'boolean', default: false },
 } });
 if (values.help) {
   console.log('node scripts/qa/measure-desktop-voice.mjs --exe BASELINE.exe --peer-exe PEER.exe [--candidate-exe AFTER.exe] [--iterations 5] [--network direct|tcp-only] [--output DIR]');
   console.log('Uses two native Windows apps with distinct Tauri identifiers, fresh isolated receiver profiles, normal native login/IPC, and synthetic microphone input. Only run against authorized disposable staging fixtures.');
+  console.log('--relay-switch-peer verifies microphone republish in the same peer process after a forced-relay room switch.');
   console.log('--preflight-native attaches both owned native apps without creating a staging fixture or logging in.');
   process.exit(0);
 }
@@ -37,12 +39,12 @@ const { createNativeVoiceFixture } = await import('./native-voice-fixture.mjs');
 const { installObserver } = await import('./desktop-voice-observer.mjs');
 const report = {
   mode: values['preflight-native'] ? 'native-preflight' : 'benchmark',
-  startedAt: new Date().toISOString(), network: values.network, iterations,
+  startedAt: new Date().toISOString(), network: values.network, iterations, relaySwitchPeer: values['relay-switch-peer'],
   measurement: 'Actual room click or switch-confirm click to connected UI and advancing decoded remote audio. Fresh receiver process/profile for each first join. Peer already publishes a synthetic microphone tone in the destination room.',
   limitations: ['Audio evidence proves RTP decode and unmuted media playback progression, not physical loudspeaker output.', 'Audio readiness is polled every 50 ms; successful readiness is verified with a second advancing sample.'],
   system: { platform: process.platform, arch: process.arch, logicalCpus: cpus().length, availableParallelism: availableParallelism() },
   builds: await Promise.all([...variants, { label: 'peer', exe: peerExe }].map(async variant => ({ label: variant.label, file: basename(variant.exe), sha256: createHash('sha256').update(await readFile(variant.exe)).digest('hex') }))),
-  samples: [], failures: [],
+  samples: [], peerMedia: [], failures: [],
 };
 if (values.network === 'tcp-only') report.limitations.push('The QA observer requires relay ICE and retains only TURN TCP or TLS servers in these two WebViews. Each successful sample must prove a TCP or TLS client first hop. This tests relay connectivity without a machine firewall change.');
 await mkdir(output, { recursive: true });
@@ -130,18 +132,29 @@ async function chooseRoom(page, room, switching = false) {
   await page.getByRole('heading', { name: room.name, exact: true }).waitFor();
 }
 
-async function publish(page) {
+async function publish(page, firstPeer = 0) {
   const mic = button(page, 'Tắt mic');
   if (await mic.getAttribute('aria-pressed') === 'true') await mic.click();
   await page.waitForFunction(() => document.querySelector('[aria-label="Tắt mic"]')?.getAttribute('aria-pressed') === 'false');
-  await page.waitForFunction(async () => {
-    for (const pc of window.__voiceMeasure.pcs) {
-      if (pc.connectionState === 'closed') continue;
+
+  const deadline = Date.now() + 30_000;
+  while (Date.now() < deadline) {
+    const outgoing = await page.evaluate(firstPeer => Promise.all(window.__voiceMeasure.pcs.slice(firstPeer).map(async pc => {
+      if (pc.connectionState !== 'connected') return undefined;
       const stats = await pc.getStats();
-      for (const row of stats.values()) if (row.type === 'outbound-rtp' && row.kind === 'audio' && row.packetsSent > 0) return true;
-    }
-    return false;
-  }, undefined, { polling: 50, timeout: 30_000 });
+      for (const row of stats.values()) {
+        if (row.type !== 'outbound-rtp' || row.kind !== 'audio' || !row.packetsSent) continue;
+        const transport = stats.get(row.transportId);
+        const pair = transport && stats.get(transport.selectedCandidatePairId);
+        const local = pair && stats.get(pair.localCandidateId);
+        return { packets: row.packetsSent, protocol: local?.relayProtocol || local?.protocol };
+      }
+    })), firstPeer);
+    const active = outgoing.find(media => media && (values.network !== 'tcp-only' || ['tcp', 'tls'].includes(media.protocol)));
+    if (active) return active;
+    await sleep(50);
+  }
+  assert.fail('The peer did not publish audio on the expected transport in the target room');
 }
 
 async function checkRoomIsolation(peer, receiver) {
@@ -277,12 +290,14 @@ try {
         stage = `${variant.label}/${iteration}/peer-first-join`;
         await chooseRoom(peer.page, fixture.rooms[0]);
         stage = `${variant.label}/${iteration}/peer-first-publish`;
-        await publish(peer.page);
+        const initialPeerMedia = await publish(peer.page);
         stage = `${variant.label}/${iteration}/receiver-login`;
         receiver = await launch(variant.exe, fixture.accounts[0]);
         await measure(receiver.page, fixture.rooms[0], 'first_join', variant.label, iteration);
         stage = `${variant.label}/${iteration}/peer-switch`;
-        if (values.network === 'tcp-only') {
+        const restartPeer = values.network === 'tcp-only' && !values['relay-switch-peer'];
+        const firstPeer = restartPeer ? 0 : await peer.page.evaluate(() => window.__voiceMeasure.pcs.length);
+        if (restartPeer) {
           await close(peer);
           peer = await launch(peerExe, fixture.accounts[1]);
           await chooseRoom(peer.page, fixture.rooms[1]);
@@ -290,7 +305,8 @@ try {
           await chooseRoom(peer.page, fixture.rooms[1], true);
         }
         stage = `${variant.label}/${iteration}/peer-switch-publish`;
-        await publish(peer.page);
+        const switchedPeerMedia = await publish(peer.page, firstPeer);
+        report.peerMedia.push({ variant: variant.label, iteration, restarted: restartPeer, initial: initialPeerMedia, switched: switchedPeerMedia });
         await measure(receiver.page, fixture.rooms[1], 'switch', variant.label, iteration);
         if (values['check-room-isolation'] && iteration === iterations && variant === variants.at(-1)) {
           stage = 'room-isolation';

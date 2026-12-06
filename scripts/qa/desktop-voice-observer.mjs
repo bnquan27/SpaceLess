@@ -48,6 +48,7 @@ export async function installObserver(page, tcpOnly = false) {
     };
     window.RTCPeerConnection = class extends NativePeer {
       constructor(...args) {
+        if (args[0]?.certificates?.length) mark('ice-using-prepared-certificate');
         mark('ice-create-start');
         super(configuration(args[0]));
         pcs.push(this);

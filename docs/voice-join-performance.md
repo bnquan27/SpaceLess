@@ -8,7 +8,7 @@ The benchmark alternates baseline and candidate order. It measures the real room
 
 ## Findings and changes
 
-The diagnostic trace identified approximately 0.6 seconds inside the first native RTCPeerConnection constructor. A separate fresh-process probe found certificate generation performs the same synchronous initialization. Preparing a certificate after authenticated workspace data arrives moves that initialization ahead of the room click. The candidate also loads the SDK then. Preparation requests no microphone access, room grant or media connection. Initialization can briefly occupy the WebView2 UI thread after login. Subsequent media connections use SDK defaults.
+The diagnostic trace identified approximately 0.6 seconds inside the first native RTCPeerConnection constructor. A separate fresh-process probe found certificate generation performs the same synchronous initialization. Preparing a certificate after authenticated workspace data arrives moves that initialization ahead of the room click. The candidate also loads the SDK then. Preparation requests no microphone access, room grant or media connection. Initialization can briefly occupy the WebView2 UI thread after login. The workspace retains a ready certificate through failed or superseded grants and hands it out once when the current intent calls `Room.connect()`. Media connections proceed with SDK defaults whenever a ready certificate is unavailable. The workspace prepares a replacement after the transition, retries failed generation if a completed transition requested a replacement, and ignores late results from superseded preparation attempts.
 
 The diagnostic switch spent approximately 1.3 seconds waiting for the previous-room DELETE. The replacement POST already revokes the previous server identity before issuing a new token. The candidate delegates successful replacement to that endpoint. Failed or superseded operations still clean up known identities by exact session ID. The server revocation barrier remains part of the measured replacement POST.
 
@@ -44,6 +44,7 @@ Run from the repository root on an unlocked Windows desktop.
 ```powershell
 node scripts/qa/measure-desktop-voice.mjs --exe BASELINE.exe --peer-exe SENDER.exe --candidate-exe CANDIDATE.exe --iterations 5 --network direct --check-room-isolation --output docs/qa/native-voice-join/prepared
 node scripts/qa/measure-desktop-voice.mjs --exe BASELINE.exe --peer-exe SENDER.exe --candidate-exe CANDIDATE.exe --iterations 1 --network tcp-only --output docs/qa/native-voice-join/tcp-relay
+node scripts/qa/measure-desktop-voice.mjs --exe AFTER_RECEIVER.exe --peer-exe AFTER_SENDER.exe --iterations 3 --network tcp-only --relay-switch-peer --output docs/qa/native-voice-join/tcp-relay-peer-switch
 node scripts/qa/verify-voice-join-errors.mjs
 ```
 
@@ -51,7 +52,7 @@ SPACELESS_QA_CHROMIUM_EXE can select an installed Chromium browser for the hook 
 
 ## Final direct-network results
 
-First-join audio readiness improved by 568 ms at the median, approximately 32%. Both builds completed all ten measured joins and switches. This sample establishes a speed improvement for this machine and network. It does not establish a lower field failure rate.
+First-join audio readiness improved by 568 ms at the median, approximately 32%. Both builds completed all ten measured joins and switches. These timings were recorded on the original PR revision with native Windows release builds on one Windows/WebView2 host and one local network route. The measurements describe that configuration. Field reliability and performance across different networks need separate measurements.
 
 | Build | Flow | Successes | UI median s | Audio median s | Audio range s | Audio P95 s |
 | --- | --- | --- | --- | --- | --- | --- |
