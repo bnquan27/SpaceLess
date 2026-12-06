@@ -3,19 +3,16 @@ import { getVersion } from "@tauri-apps/api/app";
 import { isTauri } from "@tauri-apps/api/core";
 import {
   Bell,
-  MessageSquare,
   ChevronDown,
   Search,
   Users,
   LayoutGrid,
-  Compass,
   Plus,
   X,
   Code2,
   ShieldAlert,
   Gamepad2,
   UserPlus,
-  Settings,
   Shield,
   LogOut as LeaveIcon,
   Copy,
@@ -28,24 +25,34 @@ import {
   WorkspaceTab,
   ChatChannelItem,
   VoiceRoomItem,
+  VoiceRoomMember,
 } from "./workspace/types";
 import { OverviewView } from "./workspace/overview-view";
 import { ChannelChatView } from "./workspace/channel-chat-view";
+import { ChannelSidebar } from "./workspace/channel-sidebar";
+import { ChannelMemberSidebar, previewChannelMembers } from "./workspace/channel-member-sidebar";
+import { LiveChannelAdminView } from "./workspace/live-channel-admin-view";
 import { useMessageSendLimit } from "@/lib/use-message-send-limit";
 import { DirectMessageView } from "./workspace/direct-message-view";
-import { VoiceStageView } from "./workspace/voice-stage-view";
-import { ScreenShareView } from "./workspace/screen-share-view";
+import { getPreviewVoiceRoom, VoiceStageView } from "./workspace/voice-stage-view";
+import { VoiceBoardInvitationNotice } from "./workspace/voice-collaboration-panel";
+import type { VoiceRoomCollaboration } from "@/lib/voice-collaboration";
 import { AdminRolesView } from "./workspace/admin-roles-view";
 import { UserSettingsView } from "./workspace/user-settings-view";
 import { HomeHubView, HomeServerItem } from "./workspace/home-hub-view";
-import { JoinChannelDialog } from "./workspace/join-channel-dialog";
 import { readRecentChannels, recentChannelsKey, writeRecentChannels } from "@/lib/recent-channels";
 import { PreviewAvatar } from "./workspace/preview-images";
-import { ChannelMark } from "./workspace/channel-mark";
+import { WorkspaceDock } from "./workspace/workspace-dock";
+import { WorkspacePreferences } from "./workspace/personal-settings-pages";
 import { duplicateChannelCodes } from "@/lib/channel-appearance";
 import { ShareVideo } from "./workspace/share-video";
 import { useScreenShare } from "@/lib/use-screen-share";
 import { useBackend, initials } from "@/lib/workspace-backend";
+import { useSpellcheck } from "@/lib/spellcheck";
+import { channelInviteUrl } from "@/lib/channel-invite";
+import { VoiceSwitchDialog } from "./workspace/voice-switch-dialog";
+
+type VoiceDestination = { roomId: string; channelId: string; name: string };
 
 export interface SpaceWorkspaceProps {
   currentUser?: string;
@@ -87,6 +94,7 @@ function Workspace({
   onLogout,
 }: SpaceWorkspaceProps) {
   const backend = useBackend();
+  const [spellcheck] = useSpellcheck();
   const [lobbyRequested, setLobbyRequested] = useState(true);
   const sendLimit = useMessageSendLimit();
   const [activeTab, setActiveTab] = useState<WorkspaceTab>("overview");
@@ -100,8 +108,6 @@ function Workspace({
   const [recentServerIds, setRecentServerIds] = useState(() => recentKey ? readRecentChannels(recentKey) : []);
   useEffect(() => { if (recentKey) writeRecentChannels(recentKey, recentServerIds); }, [recentKey, recentServerIds]);
 
-  // State ẩn/hiện thanh Dock bằng nút mũi tên (Mặc định ẩn để không che thanh chat)
-
   const [previewServers, setJoinedServers] = useState<ServerExtendedItem[]>([
     {
       id: "uiux",
@@ -113,7 +119,7 @@ function Workspace({
       onlineDot: true,
       icon: LayoutGrid,
       serverCode: "WS-8849-VN",
-      inviteLink: "https://meet.space.vn/inv/ui-ux-k21-992a",
+      inviteLink: channelInviteUrl("ui-ux-k21-992a"),
       isOwner: true,
     },
     {
@@ -126,7 +132,7 @@ function Workspace({
       badge: 3,
       icon: Code2,
       serverCode: "WS-7102-DEV",
-      inviteLink: "https://meet.space.vn/inv/spaceless-dev-02",
+      inviteLink: channelInviteUrl("spaceless-dev-02"),
       isOwner: true,
     },
     {
@@ -139,7 +145,7 @@ function Workspace({
       onlineDot: true,
       icon: ShieldAlert,
       serverCode: "WS-9011-SEC",
-      inviteLink: "https://meet.space.vn/inv/crypto-lab-sec",
+      inviteLink: channelInviteUrl("crypto-lab-sec"),
       isOwner: false,
     },
     {
@@ -151,7 +157,7 @@ function Workspace({
       onlineCount: 11,
       icon: Gamepad2,
       serverCode: "WS-5540-GG",
-      inviteLink: "https://meet.space.vn/inv/gaming-chill-gg",
+      inviteLink: channelInviteUrl("gaming-chill-gg"),
       isOwner: false,
     },
   ]);
@@ -199,25 +205,36 @@ function Workspace({
       sub: "Cần quyền quản trị",
       locked: true,
     },
+    {
+      id: "v4",
+      name: "Phòng Họp Nhóm",
+      sub: "Thảo luận chung toàn nhóm",
+    },
   ]);
 
   const [selectedChatChannel, setSelectedChatChannel] =
     useState<string>("chung");
-  const [selectedVoiceRoom, setSelectedVoiceRoom] =
-    useState<string>("Phòng Họp Nhóm");
-  const sharing = useScreenShare(activeServerId, selectedVoiceRoom);
-  const [viewedShareOwner, setViewedShareOwner] = useState(currentUser);
-  const screenShares = backend ? backend.voice.shares : sharing.stream ? [{ owner: currentUser, stream: sharing.stream, isLocal: true }] : [];
+  const [selectedChatRoomIds, setSelectedChatRoomIds] = useState<Record<string, string>>({});
+  const [selectedVoiceRoomIds, setSelectedVoiceRoomIds] = useState<Record<string, string>>({});
+  const [previewCall, setPreviewCall] = useState<{ channelId: string; roomId: string }>();
+  const [pendingVoiceDestination, setPendingVoiceDestination] = useState<VoiceDestination>();
+  const voiceSwitchPreferenceKey = `spaceless:voice-switch-confirmation:${backend?.data.profile.user_id ?? 'preview'}`;
+  const [skipVoiceSwitchConfirmation, setSkipVoiceSwitchConfirmation] = useState(() => {
+    try { return localStorage.getItem(voiceSwitchPreferenceKey) === 'skip'; }
+    catch { return false; }
+  });
+  const [boardFocusRequest, setBoardFocusRequest] = useState<{ roomId: string; collaboration: VoiceRoomCollaboration }>();
 
   // States điều khiển Dropdown & Popup
   const [serverDropdownOpen, setServerDropdownOpen] = useState(false);
   const [notifDropdownOpen, setNotifDropdownOpen] = useState(false);
   const [inviteModalOpen, setInviteModalOpen] = useState(false);
   const [settingsModalOpen, setSettingsModalOpen] = useState(false);
-  const [settingsInitialMenu, setSettingsInitialMenu] = useState<number>(0);
+  const [settingsInitialMenu, setSettingsInitialMenu] = useState<0 | 1 | 2>(0);
   const [createChannelModal, setCreateChannelModal] = useState<
     "chat" | "voice" | null
   >(null);
+  const [creatingRoom, setCreatingRoom] = useState(false);
   const [quickPopupType, setQuickPopupType] = useState<
     "notifications" | "privacy" | "leave" | null
   >(null);
@@ -255,6 +272,7 @@ function Workspace({
   const [friendSearch, setFriendSearch] = useState("");
   const [invitedIds, setInvitedIds] = useState<string[]>([]);
   const [copiedInviteLink, setCopiedInviteLink] = useState(false);
+  const [inviteCopyError, setInviteCopyError] = useState('');
   const [copiedServerId, setCopiedServerId] = useState(false);
   const [newChannelName, setNewChannelName] = useState("");
   const [newChannelDesc, setNewChannelDesc] = useState("");
@@ -279,12 +297,13 @@ function Workspace({
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  const joinedServers: ServerExtendedItem[] = backend ? backend.data.channels.map(channel => ({ id: channel.channel_id, name: channel.channel_name, shortName: initials(channel.channel_name), category: "Kênh của bạn", desc: channel.description || "", membersCount: channel.members.length, onlineCount: 0, icon: LayoutGrid, serverCode: channel.channel_id, inviteLink: channel.invite_code || "", isOwner: channel.role === "CREATOR" || channel.role === "MODERATOR" })) : previewServers;
+  const joinedServers: ServerExtendedItem[] = backend ? backend.data.channels.map(channel => ({ id: channel.channel_id, name: channel.channel_name, shortName: initials(channel.channel_name), category: "Kênh của bạn", desc: channel.description || "", membersCount: channel.members.length, onlineCount: 0, icon: LayoutGrid, serverCode: channel.channel_id, inviteLink: channelInviteUrl(channel.invite_code), isOwner: channel.role === "CREATOR" || channel.role === "MODERATOR" })) : previewServers;
   const channelsById = new Map(joinedServers.map(channel => [channel.id, channel]));
   const channelCodes = duplicateChannelCodes(joinedServers);
   const currentServer: ServerExtendedItem = joinedServers.find(s => s.id === activeServerId) || { id: "", name: "Chưa có kênh", shortName: "", category: "", membersCount: 0, onlineCount: 0, icon: LayoutGrid, serverCode: "", inviteLink: "", isOwner: false };
   const isInLobby = lobbyRequested || (activeTab !== "dm" && !currentServer.id);
   const isInDm = !isInLobby && activeTab === "dm";
+  const voiceVisible = !isInLobby && activeTab === "voice";
   const channelContextId = !isInLobby && !isInDm ? currentServer.id : "";
   useEffect(() => {
     if (!channelContextId) return;
@@ -292,8 +311,68 @@ function Workspace({
   }, [channelContextId]);
   const showChannelControls = Boolean(channelContextId);
   const chatChannels: ChatChannelItem[] = backend ? backend.data.rooms.filter(room => room.channel_id === currentServer.id && room.type === "TEXT").map(room => ({ id: room.room_id, name: room.room_name, sub: room.unread_count ? `${room.unread_count} tin chưa đọc` : "Phòng trò chuyện", badge: room.unread_count ? String(room.unread_count) : undefined })) : previewChatChannels;
-  const voiceRooms: VoiceRoomItem[] = backend ? backend.data.rooms.filter(room => room.channel_id === currentServer.id && room.type === "VOICE").map(room => ({ id: room.room_id, name: room.room_name, sub: `${backend.data.voice_states.filter(state => state.room_id === room.room_id && state.state === "CONNECTED").length} người trong phòng` })) : previewVoiceRooms;
-  const isCreator = currentServer.isOwner;
+  const activeVoiceRoomId = backend ? backend.voice.roomId
+    : previewCall?.channelId === currentServer.id ? previewCall?.roomId : undefined;
+  const connectingVoiceRoomId = backend && backend.voice.connection.kind !== 'idle' && backend.voice.connection.kind !== 'connected'
+    ? backend.voice.connection.roomId : undefined;
+  const voiceMembersByRoom = new Map<string, Map<string, VoiceRoomMember>>();
+  const addVoiceMember = (roomId: string, member: VoiceRoomMember) => {
+    const members = voiceMembersByRoom.get(roomId) ?? new Map<string, VoiceRoomMember>();
+    members.set(member.id, member);
+    voiceMembersByRoom.set(roomId, members);
+  };
+  if (backend) {
+    const { profile, voice_states } = backend.data;
+    for (const state of voice_states) {
+      if (state.state !== "CONNECTED" || state.user_id === profile.user_id) continue;
+      addVoiceMember(state.room_id, { id: state.user_id, name: backend.nameOf(state.user_id) });
+    }
+    if (activeVoiceRoomId) {
+      addVoiceMember(activeVoiceRoomId, { id: profile.user_id, name: profile.full_name, isSelf: true });
+    }
+  } else {
+    for (const room of previewVoiceRooms) {
+      getPreviewVoiceRoom(room.name)?.participants.forEach((person, index) => {
+        addVoiceMember(room.id, { id: 'preview-voice-' + index, name: person.name });
+      });
+    }
+    if (activeVoiceRoomId) {
+      addVoiceMember(activeVoiceRoomId, { id: 'preview-voice-self', name: currentUser, isSelf: true });
+    }
+  }
+  const voiceRooms: VoiceRoomItem[] = backend
+    ? backend.data.rooms.filter(room => room.channel_id === currentServer.id && room.type === "VOICE").map(room => ({
+      id: room.room_id,
+      name: room.room_name,
+      sub: `${voiceMembersByRoom.get(room.room_id)?.size ?? 0} người trong phòng`,
+    }))
+    : previewVoiceRooms;
+  const selectedChatRoom = chatChannels.find(room => room.id === noticeRoomId)
+    ?? chatChannels.find(room => room.id === selectedChatRoomIds[currentServer.id])
+    ?? chatChannels[0];
+  const selectChatRoom = (id: string) => {
+    const room = chatChannels.find(candidate => candidate.id === id);
+    if (!room) return;
+    setNoticeRoomId(undefined);
+    setSelectedChatRoomIds(ids => ({ ...ids, [currentServer.id]: room.id }));
+    setSelectedChatChannel(room.name);
+  };
+  const selectChatChannel = (name: string) => {
+    const room = chatChannels.find(candidate => candidate.name === name);
+    if (room) selectChatRoom(room.id);
+  };
+  const currentChannel = backend?.data.channels.find(channel => channel.channel_id === currentServer.id);
+  const channelMembers = backend
+    ? (currentChannel?.members ?? []).map(member => ({ id: member.user_id, name: member.full_name, role: member.role }))
+    : previewChannelMembers;
+  const currentRole = currentChannel?.role ?? (currentServer.isOwner ? 'CREATOR' : 'MEMBER');
+  const isCreator = currentRole === 'CREATOR' || currentRole === 'MODERATOR';
+  const currentRoleLabel = currentRole === 'CREATOR' ? 'Chủ kênh' : currentRole === 'MODERATOR' ? 'Điều hành viên' : 'Thành viên';
+  const selectedVoiceRoomItem = voiceRooms.find(room => room.id === selectedVoiceRoomIds[currentServer.id])
+    ?? voiceRooms[0];
+  const sharing = useScreenShare(previewCall?.channelId ?? "", previewCall?.roomId ?? "");
+  const screenShares = backend ? backend.voice.shares : sharing.stream ? [{ owner: currentUser, stream: sharing.stream, isLocal: true }] : [];
+  const localShare = screenShares.find(share => share.isLocal);
 
   useEffect(() => {
     setServerDropdownOpen(false);
@@ -331,6 +410,56 @@ function Workspace({
     setActiveServerId(nextServerId);
   };
 
+  const voiceDestination = (roomId: string, channelId: string): VoiceDestination | undefined => {
+    if (backend) {
+      const room = backend.data.rooms.find(candidate => candidate.room_id === roomId && candidate.channel_id === channelId && candidate.type === 'VOICE');
+      return room ? { roomId, channelId, name: room.room_name } : undefined;
+    }
+    const room = previewVoiceRooms.find(candidate => candidate.id === roomId);
+    return room && channelsById.has(channelId) ? { roomId: room.id, channelId, name: room.name } : undefined;
+  };
+
+  const joinVoiceDestination = ({ roomId, channelId }: VoiceDestination) => {
+    setPendingVoiceDestination(undefined);
+    setSelectedVoiceRoomIds(ids => ({ ...ids, [channelId]: roomId }));
+    if (backend) void backend.voice.join(roomId);
+    else setPreviewCall({ channelId, roomId });
+    navigate(false, "voice", channelId);
+  };
+
+  const openVoiceRoom = (roomId: string, channelId = currentServer.id) => {
+    const destination = voiceDestination(roomId, channelId);
+    if (!destination) return;
+    const switchingCall = backend
+      ? (backend.voice.connection.kind === 'connected' || backend.voice.connection.kind === 'reconnecting') && backend.voice.connection.roomId !== roomId
+      : previewCall && (previewCall.roomId !== roomId || previewCall.channelId !== channelId);
+    if (switchingCall && !skipVoiceSwitchConfirmation) {
+      setPendingVoiceDestination(destination);
+      return;
+    }
+    joinVoiceDestination(destination);
+  };
+
+  const confirmVoiceSwitch = (skipConfirmation: boolean) => {
+    if (!pendingVoiceDestination) return;
+    const destination = voiceDestination(pendingVoiceDestination.roomId, pendingVoiceDestination.channelId);
+    if (!destination) { setPendingVoiceDestination(undefined); return; }
+    if (skipConfirmation) {
+      setSkipVoiceSwitchConfirmation(true);
+      try { localStorage.setItem(voiceSwitchPreferenceKey, 'skip'); } catch {}
+    }
+    joinVoiceDestination(destination);
+  };
+
+  const leaveVoiceRoom = () => {
+    setPendingVoiceDestination(undefined);
+    if (backend) void backend.voice.leave();
+    else {
+      setPreviewCall(undefined);
+      sharing.stop();
+    }
+  };
+
   const handleGoBack = () => {
     if (isInLobby) return;
     if (isInDm && dmFriendId) setDmFriendId(undefined);
@@ -364,13 +493,25 @@ function Workspace({
 
   const handleCreateChannelOrRoom = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!isCreator || !newChannelName.trim() || !createChannelModal) return;
+    if (creatingRoom || !isCreator || !newChannelName.trim() || !createChannelModal) return;
     if (backend) {
       if (newChannelPrivate) { backend.report(new Error("Phòng riêng cần danh sách thành viên. Hãy tạo phòng công khai trước.")); return; }
+      setCreatingRoom(true);
       try {
-        await backend.api.request(`/channels/${currentServer.id}/rooms`, "POST", { room_name: newChannelName.trim(), type: createChannelModal === "chat" ? "TEXT" : "VOICE", is_private: false });
-        await backend.refresh(); setNewChannelName(""); setNewChannelDesc(""); setCreateChannelModal(null);
-      } catch (error) { backend.report(error); }
+        await backend.api.request(`/channels/${currentServer.id}/rooms`, "POST", {
+          room_name: newChannelName.trim(),
+          type: createChannelModal === "chat" ? "TEXT" : "VOICE",
+          is_private: false,
+        });
+        await backend.refresh();
+        setNewChannelName("");
+        setNewChannelDesc("");
+        setCreateChannelModal(null);
+      } catch (error) {
+        backend.report(error);
+      } finally {
+        setCreatingRoom(false);
+      }
       return;
     }
 
@@ -403,8 +544,9 @@ function Workspace({
     setCreateChannelModal(null);
   };
 
-  const openChannelSettings = () => {
-    if (backend) { backend.report(new Error("Trang quản trị kênh chưa được nối đầy đủ với API. Hồ sơ cá nhân có thể sửa trong cài đặt người dùng.")); return; }
+  const openChannelSettings = (section: 0 | 1 | 2) => {
+    if (!isCreator || !showChannelControls) return;
+    setSettingsInitialMenu(section);
     setSettingsModalOpen(true);
   };
 
@@ -464,7 +606,20 @@ function Workspace({
   };
 
   return (
-    <div className="space-workspace flex flex-col h-dvh w-full bg-[#15121d] text-[#f4effa] font-sans antialiased overflow-hidden relative">
+    <div spellCheck={spellcheck} className="space-workspace flex flex-col h-dvh w-full bg-[#15121d] text-[#f4effa] font-sans antialiased overflow-hidden relative">
+      <WorkspacePreferences />
+      {pendingVoiceDestination && <VoiceSwitchDialog
+        roomName={pendingVoiceDestination.name}
+        onCancel={() => setPendingVoiceDestination(undefined)}
+        onConfirm={confirmVoiceSwitch}
+      />}
+      {backend?.voice.collaboration && <VoiceBoardInvitationNotice collaboration={backend.voice.collaboration} onJoin={() => {
+        const collaboration = backend.voice.collaboration;
+        const room = backend.data.rooms.find(candidate => candidate.room_id === backend.voice.roomId);
+        if (!room?.channel_id || !collaboration) return;
+        openVoiceRoom(room.room_id, room.channel_id);
+        setBoardFocusRequest({ roomId: room.room_id, collaboration });
+      }} />}
       {/* POPUP TOAST THÔNG BÁO NỔI KHI CÓ TIN NHẮN MỚI */}
       {toastPopup && (
         <div className="fixed top-16 right-3 sm:right-6 z-50 w-80 max-w-[calc(100%-1.5rem)] p-3.5 rounded-2xl bg-[#1c172c]/95 backdrop-blur-xl border border-[#c8b2f1]/50 shadow-[0_15px_40px_rgba(0,0,0,0.8)] flex items-start gap-3">
@@ -551,8 +706,8 @@ function Workspace({
                         : "bg-white/10 text-[#b7aabe]"
                     }`}
                   >
-                    {isCreator && <Crown className="w-3 h-3 shrink-0" />}
-                    {isCreator ? "Chủ kênh (Creator)" : "Thành viên"}
+                    {currentRole === 'CREATOR' ? <Crown className="w-3 h-3 shrink-0" /> : currentRole === 'MODERATOR' ? <Shield className="w-3 h-3 shrink-0" /> : null}
+                    {currentRoleLabel}
                   </span>
                 </div>
 
@@ -567,18 +722,6 @@ function Workspace({
                   <UserPlus className="w-4 h-4 shrink-0" />
                 </button>
 
-                <button
-                  onClick={() => {
-                    setServerDropdownOpen(false);
-                    setSettingsInitialMenu(0);
-                    openChannelSettings();
-                  }}
-                  className="w-full px-3 py-2.5 rounded-xl text-xs font-medium text-[#f4effa] hover:bg-white/10 flex items-center justify-between transition"
-                >
-                  <span>Cài đặt kênh</span>
-                  <Settings className="w-4 h-4 text-[#b7aabe] shrink-0" />
-                </button>
-
                 {isCreator && (
                   <>
                     <button
@@ -590,17 +733,6 @@ function Workspace({
                     >
                       <span>Tạo Kênh / Phòng mới</span>
                       <Plus className="w-4 h-4 text-[#a2d9d3] shrink-0" />
-                    </button>
-                    <button
-                      onClick={() => {
-                        setServerDropdownOpen(false);
-                        setSettingsInitialMenu(2);
-                        openChannelSettings();
-                      }}
-                      className="w-full px-3 py-2 rounded-xl text-xs font-medium text-[#f4effa] hover:bg-white/10 flex items-center justify-between transition"
-                    >
-                      <span>Quản lý Phân quyền</span>
-                      <Users className="w-4 h-4 text-[#c8b2f1] shrink-0" />
                     </button>
                   </>
                 )}
@@ -684,99 +816,20 @@ function Workspace({
           </nav>
         </div>
 
-        <nav aria-label="Điều hướng kênh và tin nhắn" className="order-last flex min-w-0 max-w-full basis-full justify-center sm:order-none sm:flex-1">
-          <div className="flex min-w-0 max-w-full items-center gap-1.5 px-1 py-2">
-            {/* ĐẦU THANH DOCK: ICON TIN NHẮN TRỰC TIẾP (DM) */}
-            <button
-              onClick={() => {
-                setDmFriendId(undefined);
-                navigate(false, "dm");
-              }}
-              title="Tin nhắn trực tiếp (DM)"
-              aria-label="Tin nhắn trực tiếp"
-              aria-current={isInDm ? "page" : undefined}
-              className={`w-10 h-10 shrink-0 rounded-xl flex items-center justify-center transition relative ${
-                isInDm
-                  ? "bg-[#c8b2f1] text-[#271737] shadow-[0_0_15px_rgba(200,178,241,0.45)]"
-                  : "bg-[#1c172c] hover:bg-[#261e3a] text-[#c8b2f1] border border-white/10"
-              }`}
-            >
-              <MessageSquare className="w-4 h-4 shrink-0" />
-              {(!backend || backend.data.dms.some(dm => dm.unread_count > 0)) && <span className="w-4 h-4 rounded-full bg-[#a2d9d3] text-[#15121d] text-xs font-bold grid place-items-center absolute -top-1 -right-1 border border-[#120f19]">
-                {backend ? backend.data.dms.reduce((total, dm) => total + dm.unread_count, 0) : 2}
-              </span>}
-            </button>
-
-            <div aria-label="Danh sách kênh" className="flex min-w-0 items-center gap-1.5 overflow-x-auto p-1">
-            {joinedServers.map((srv) => {
-              const code = channelCodes.get(srv.id);
-              const isViewingServer = channelContextId === srv.id;
-              return (
-                <button
-                  key={srv.id}
-                  onClick={() => {
-                    navigate(false, "overview", srv.id);
-                      }}
-                  title={`Kênh: ${srv.name}${code ? ` (${code})` : ''}`}
-                  aria-current={isViewingServer ? "location" : undefined}
-                  className={`w-10 h-10 shrink-0 rounded-xl flex items-center justify-center font-bold text-xs transition relative ${
-                    isViewingServer
-                      ? "ring-2 ring-[#c8b2f1]"
-                       : "hover:ring-1 hover:ring-white/40"
-                  }`}
-                >
-                  <ChannelMark id={srv.id} initials={srv.shortName} className="size-full rounded-[inherit]" />
-                  {srv.onlineDot && (
-                    <span className="w-2.5 h-2.5 rounded-full bg-[#a2d9d3] border-2 border-[#120f19] absolute -top-0.5 -right-0.5" />
-                  )}
-                </button>
-              );
-            })}
-            </div>
-
-            <JoinChannelDialog />
-
-            {/* Nút về Sảnh chờ */}
-            <button
-              onClick={() => {
-                navigate(true, "overview");
-              }}
-              title="Sảnh chờ"
-              aria-current={isInLobby ? "page" : undefined}
-              className={`w-10 h-10 shrink-0 rounded-xl flex items-center justify-center transition ${
-                isInLobby
-                  ? "bg-[#a2d9d3] text-[#15121d]"
-                  : "bg-[#1c172c]/70 hover:bg-[#1c172c] text-[#b7aabe] hover:text-[#f4effa]"
-              }`}
-            >
-              <Compass className="w-4 h-4 shrink-0" />
-            </button>
-          </div>
-        </nav>
-
         {/* Right Controls */}
         <div className="flex shrink-0 items-center gap-2">
           {showChannelControls && <button
             disabled={!!backend}
             onClick={toggleRoleForDemo}
-            title="Chuyển thử nghiệm Chủ kênh / Thành viên"
+            title={backend ? currentRoleLabel : "Chuyển thử nghiệm Chủ kênh / Thành viên"}
             className={`hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold transition ${
               isCreator
                 ? "bg-[#a2d9d3]/15 border-[#a2d9d3]/40 text-[#a2d9d3]"
                 : "bg-white/5 border-white/15 text-[#b7aabe]"
             }`}
           >
-            {isCreator ? (
-              <>
-                <Crown className="w-3.5 h-3.5 shrink-0" />
-                <span>Chủ kênh</span>
-              </>
-            ) : (
-              <>
-                <Users className="w-3.5 h-3.5 shrink-0" />
-                <span>Thành viên</span>
-              </>
-            )}
+            {currentRole === 'CREATOR' ? <Crown className="w-3.5 h-3.5 shrink-0" /> : currentRole === 'MODERATOR' ? <Shield className="w-3.5 h-3.5 shrink-0" /> : <Users className="w-3.5 h-3.5 shrink-0" />}
+            <span>{currentRoleLabel}</span>
           </button>}
 
           {/* NÚT CHUÔNG THÔNG BÁO + THANH THẢ XUỐNG CỠ BÉ */}
@@ -804,16 +857,14 @@ function Workspace({
             {notifDropdownOpen && <WorkspaceNotifications state={notificationState} onOpen={openNotification}/>}
           </div>
 
-          <button type="button" onClick={() => setUserSettingsOpen(true)} aria-label={`Cài đặt người dùng ${currentUser}`} title="Cài đặt người dùng" aria-haspopup="dialog" className="relative ml-1 block h-9 w-9 shrink-0 rounded-full bg-[#30243f] hover:ring-2 hover:ring-[#c8b2f1]">
-            <PreviewAvatar name={currentUser} initials={currentUser.slice(0, 2)} />
-          </button>
+
         </div>
       </header>
 
       {userSettingsOpen && <UserSettingsView currentUser={currentUser} onClose={() => setUserSettingsOpen(false)} onLogout={onLogout} />}
 
       {/* 2. DYNAMIC PAGE VIEW */}
-      <div className="flex-1 flex flex-col overflow-hidden relative">
+      <div className="flex-1 min-h-0 flex flex-col overflow-hidden relative">
         {isInLobby ? (
           <HomeHubView
             channelCodes={channelCodes}
@@ -826,8 +877,10 @@ function Workspace({
               navigate(false, "dm");
             }}
             onQuickJoinVoice={(srvId, roomName) => {
-              setSelectedVoiceRoom(roomName);
-              navigate(false, "voice", srvId);
+              const roomId = backend
+                ? backend.data.rooms.find(room => room.channel_id === srvId && room.type === 'VOICE' && room.room_name === roomName)?.room_id
+                : previewVoiceRooms.find(room => room.name === roomName)?.id;
+              if (roomId) openVoiceRoom(roomId, srvId);
             }}
           />
         ) : activeTab === "dm" ? (
@@ -838,10 +891,29 @@ function Workspace({
             onSelectFriend={setDmFriendId}
           />
         ) : (
-          <>
+          <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
+            <ChannelSidebar
+              channelId={currentServer.id}
+              channelName={currentServer.name}
+              activeTab={activeTab}
+              chatRooms={chatChannels}
+              voiceRooms={voiceRooms}
+              selectedChatRoomId={selectedChatRoom?.id}
+              selectedVoiceRoomId={selectedVoiceRoomItem?.id}
+              activeVoiceRoomId={activeVoiceRoomId}
+              connectingVoiceRoomId={connectingVoiceRoomId}
+              voiceMembersByRoom={voiceMembersByRoom}
+              onOverview={() => navigate(false, "overview")}
+              onChatRoom={id => { selectChatRoom(id); navigate(false, "chat"); }}
+              onVoiceRoom={openVoiceRoom}
+              onCreateRoom={isCreator ? setCreateChannelModal : undefined}
+            />
             {activeTab === "overview" && (
               <OverviewView
-                channelId={backend ? currentServer.id : undefined}
+                channelId={currentServer.id}
+                serverName={currentServer.name}
+                serverDescription={currentServer.desc}
+                memberCount={channelMembers.length}
                 currentUser={currentUser}
                 isCreator={isCreator}
                 onNavigate={(tab) =>
@@ -849,92 +921,65 @@ function Workspace({
                 }
                 chatChannels={chatChannels}
                 voiceRooms={voiceRooms}
-                selectedChatChannel={selectedChatChannel}
+                selectedChatChannel={selectedChatRoom?.name ?? selectedChatChannel}
+                onSelectChatRoom={id => { selectChatRoom(id); navigate(false, "chat"); }}
                 onSelectChatChannel={(chName) => {
-                  setNoticeRoomId(undefined);
-                  setSelectedChatChannel(chName);
+                  selectChatChannel(chName);
                   navigate(false, "chat");
                 }}
-                selectedVoiceRoom={selectedVoiceRoom}
-                onSelectVoiceRoom={(rName) => {
-                  setSelectedVoiceRoom(rName);
-                  navigate(false, "voice");
-                }}
+                onSelectVoiceRoomId={openVoiceRoom}
                 onOpenInviteModal={() => setInviteModalOpen(true)}
-                onOpenSettingsModal={(menuIdx = 0) => {
-                  setSettingsInitialMenu(menuIdx);
-                  openChannelSettings();
+                onOpenSettingsModal={(section = 0) => {
+                  if (section === 0 || section === 1 || section === 2) openChannelSettings(section);
                 }}
                 onOpenCreateModal={(type) => setCreateChannelModal(type)}
               />
             )}
-            {activeTab === "chat" && (
-              <ChannelChatView
-                chatChannels={chatChannels}
-                roomId={backend ? (chatChannels.some(room => room.id === noticeRoomId) ? noticeRoomId : chatChannels.find(room => room.name === selectedChatChannel)?.id) : undefined}
-                channelId={backend ? currentServer.id : undefined}
-                sendLimit={sendLimit}
-                currentUser={currentUser}
-                onNavigate={(tab) =>
-                  navigate(false, tab)
-                }
-                selectedChatChannel={selectedChatChannel}
-                onSelectChatChannel={(chName) => {
-                  setNoticeRoomId(undefined);
-                  setSelectedChatChannel(chName);
-                  navigate(false, "chat");
-                }}
-              />
+            {(activeTab === "chat" || voiceVisible) && (
+              <section aria-label="Phòng chat" hidden={voiceVisible} className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
+                <ChannelChatView
+                  visible={!voiceVisible}
+                  chatChannels={chatChannels}
+                  roomId={backend ? selectedChatRoom?.id : undefined}
+                  sendLimit={sendLimit}
+                  currentUser={currentUser}
+                  selectedChatChannel={selectedChatRoom?.name ?? selectedChatChannel}
+                />
+              </section>
             )}
-            {activeTab === "voice" && (
-              <VoiceStageView
-                roomId={backend ? voiceRooms.find(room => room.name === selectedVoiceRoom)?.id : undefined}
-                voiceRooms={voiceRooms}
-                currentUser={currentUser}
-                onOpenInviteModal={() => setInviteModalOpen(true)}
-                screenShares={screenShares}
-                onShareStarted={stream => {
-                  if (backend) void backend.voice.publishScreen(stream); else sharing.start(stream);
-                  setViewedShareOwner(currentUser);
-                  navigate(false, "screen");
-                }}
-                onWatchShare={owner => {
-                  setViewedShareOwner(owner);
-                  navigate(false, "screen");
-                }}
-                onStopSharing={backend ? () => void backend.voice.stopScreen() : sharing.stop}
-                onLeaveVoice={backend ? () => void backend.voice.leave() : sharing.stop}
-                onNavigate={(tab) =>
-                  navigate(false, tab)
-                }
-                selectedVoiceRoom={selectedVoiceRoom}
-                onSelectVoiceRoom={(rName) => {
-                  setSelectedVoiceRoom(rName);
-                  navigate(false, "voice");
-                }}
-              />
+            {(voiceVisible || (!backend && activeVoiceRoomId)) && (
+              <section aria-label="Phòng đàm thoại" hidden={!voiceVisible} className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
+                <VoiceStageView
+                  key={selectedVoiceRoomItem?.id}
+                  visible={voiceVisible}
+                  boardFocusRequest={boardFocusRequest?.roomId === selectedVoiceRoomItem?.id ? boardFocusRequest?.collaboration : undefined}
+                  onBoardFocused={() => setBoardFocusRequest(undefined)}
+                  roomId={selectedVoiceRoomItem?.id}
+                  currentUser={currentUser}
+                  onOpenInviteModal={() => setInviteModalOpen(true)}
+                  screenShares={screenShares}
+                  onShareStarted={backend ? backend.voice.publishScreen : sharing.start}
+                  onStopSharing={backend ? () => void backend.voice.stopScreen() : sharing.stop}
+                  onLeaveVoice={leaveVoiceRoom}
+                  onNavigate={() => navigate(false, selectedChatRoom ? "chat" : "overview")}
+                  selectedVoiceRoom={selectedVoiceRoomItem?.name}
+                />
+              </section>
             )}
-            {activeTab === "screen" && (
-              <ScreenShareView
-                currentUser={currentUser}
-                screenShares={screenShares}
-                viewedOwner={viewedShareOwner}
-                onWatchShare={setViewedShareOwner}
-                onStopSharing={backend ? () => void backend.voice.stopScreen() : sharing.stop}
-                onNavigate={(tab) =>
-                  navigate(false, tab)
-                }
-                selectedVoiceRoom={selectedVoiceRoom}
-              />
-            )}
-          </>
+            {!voiceVisible && <ChannelMemberSidebar
+              members={channelMembers}
+              currentUserId={backend?.data.profile.user_id}
+              onOpenDm={id => { setDmFriendId(id); navigate(false, "dm"); }}
+            />}
+          </div>
         )}
       </div>
 
-      {screenShares.find(share => share.isLocal) && (isInLobby || activeTab !== "screen" || viewedShareOwner !== currentUser) && <aside aria-label="Màn hình chia sẻ thu nhỏ" className="fixed bottom-9 right-4 z-40 w-64 max-w-[calc(100vw-32px)] shadow-xl">
-        <ShareVideo compact share={screenShares.find(share => share.isLocal)!} onStop={backend ? () => void backend.voice.stopScreen() : sharing.stop} onOpen={() => {
-          setViewedShareOwner(currentUser);
-          navigate(false, "screen");
+      {localShare && (!voiceVisible || activeVoiceRoomId !== selectedVoiceRoomItem?.id) && <aside aria-label="Màn hình chia sẻ thu nhỏ" className="fixed bottom-28 right-4 z-40 w-64 max-w-[calc(100vw-32px)] shadow-xl">
+        <ShareVideo compact share={localShare} onStop={backend ? () => void backend.voice.stopScreen() : sharing.stop} onOpen={() => {
+          const room = backend?.data.rooms.find(room => room.room_id === backend.voice.roomId);
+          if (room?.channel_id) openVoiceRoom(room.room_id, room.channel_id);
+          else if (previewCall) openVoiceRoom(previewCall.roomId, previewCall.channelId);
         }} />
       </aside>}
 
@@ -953,6 +998,7 @@ function Workspace({
                 Mời bạn bè vào {currentServer.name}
               </h3>
               <button
+                aria-label="Đóng lời mời"
                 onClick={() => setInviteModalOpen(false)}
                 className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-[#b7aabe]"
               >
@@ -1020,22 +1066,29 @@ function Workspace({
                 </label>
                 <div className="flex items-center gap-2">
                   <input
+                    aria-label="Đường dẫn mời của máy chủ"
                     type="text"
                     readOnly
                     value={currentServer.inviteLink}
                     className="flex-1 bg-[#15121d] border border-white/10 rounded-xl px-3 py-2 text-xs font-mono text-[#a2d9d3] outline-none"
                   />
                   <button
-                    onClick={() => {
-                      navigator.clipboard?.writeText(currentServer.inviteLink);
-                      setCopiedInviteLink(true);
-                      setTimeout(() => setCopiedInviteLink(false), 1800);
+                    disabled={!currentServer.inviteLink}
+                    onClick={async () => {
+                      setInviteCopyError('');
+                      try {
+                        await navigator.clipboard.writeText(currentServer.inviteLink);
+                        setCopiedInviteLink(true);
+                        setTimeout(() => setCopiedInviteLink(false), 1800);
+                      } catch { setInviteCopyError('Không sao chép được. Hãy chọn và sao chép liên kết trong ô bên cạnh.'); }
                     }}
                     className="px-4 py-2 rounded-xl bg-[#c8b2f1] text-[#271737] text-xs font-bold shrink-0"
                   >
                     {copiedInviteLink ? "Đã chép" : "Sao chép"}
                   </button>
                 </div>
+                {!currentServer.inviteLink && <p role="status" className="text-xs text-[#b7aabe]">Chưa có liên kết mời công khai cho kênh này.</p>}
+                {inviteCopyError && <p role="alert" className="text-xs text-[#ffa8b5]">{inviteCopyError}</p>}
               </div>
             </div>
           </div>
@@ -1043,24 +1096,28 @@ function Workspace({
       )}
 
       {/* POPUP 2: TẠO KÊNH / PHÒNG */}
-      {showChannelControls && createChannelModal && (
+      {showChannelControls && isCreator && createChannelModal && (
         <div
           className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
-          onClick={() => setCreateChannelModal(null)}
+          onClick={() => { if (!creatingRoom) setCreateChannelModal(null); }}
         >
           <div
-              className="w-full max-w-md workspace-corner-dialog bg-[#1c172c] border border-white/15 shadow-2xl overflow-hidden"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="create-room-title"
+            className="w-full max-w-md workspace-corner-dialog bg-[#1c172c] border border-white/15 shadow-2xl overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-5 py-4 bg-[#120f19] border-b border-white/10 flex items-center justify-between">
-              <h3 className="text-sm font-bold text-[#f4effa]">
-                {createChannelModal === "chat"
-                  ? "Tạo Phòng Trò Chuyện"
-                  : "Tạo Phòng Đàm Thoại"}
+              <h3 id="create-room-title" className="text-sm font-bold text-[#f4effa]">
+                {createChannelModal === "chat" ? "Tạo phòng chat" : "Tạo phòng thoại"}
               </h3>
               <button
+                type="button"
+                aria-label="Đóng tạo phòng"
+                disabled={creatingRoom}
                 onClick={() => setCreateChannelModal(null)}
-                className="p-1.5 rounded-lg bg-white/5 text-[#b7aabe]"
+                className="p-1.5 rounded-lg bg-white/5 text-[#b7aabe] disabled:opacity-50"
               >
                 <X className="w-4 h-4 shrink-0" />
               </button>
@@ -1097,23 +1154,13 @@ function Workspace({
                 />
               </div>
 
-              <div className="flex items-center justify-between pt-2 border-t border-white/10">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setCreateChannelModal(null);
-                    setSettingsInitialMenu(2);
-                    openChannelSettings();
-                  }}
-                  className="text-xs font-semibold text-[#a2d9d3] hover:underline"
-                >
-                  Quản lý phân quyền →
-                </button>
+              <div className="flex items-center justify-end pt-2 border-t border-white/10">
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-xl bg-[#c8b2f1] text-[#271737] text-xs font-bold"
+                  disabled={creatingRoom}
+                  className="px-4 py-2 rounded-xl bg-[#c8b2f1] text-[#271737] text-xs font-bold disabled:opacity-50"
                 >
-                  Tạo ngay
+                  {creatingRoom ? "Đang tạo…" : "Tạo ngay"}
                 </button>
               </div>
             </form>
@@ -1214,7 +1261,7 @@ function Workspace({
       )}
 
       {/* POPUP 4: HỒ SƠ MÁY CHỦ & QUẢN LÝ PHÂN QUYỀN */}
-      {showChannelControls && settingsModalOpen && (
+      {showChannelControls && isCreator && settingsModalOpen && (
         <div
           className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 md:p-8"
           onClick={() => setSettingsModalOpen(false)}
@@ -1240,7 +1287,12 @@ function Workspace({
             </div>
 
             <div className="flex-1 flex overflow-hidden">
-              <AdminRolesView
+              {backend && currentChannel ? <LiveChannelAdminView
+                channel={currentChannel}
+                rooms={backend.data.rooms.filter(room => room.channel_id === currentServer.id)}
+                section={settingsInitialMenu}
+                onCreateRoom={type => { setSettingsModalOpen(false); setCreateChannelModal(type); }}
+              /> : <AdminRolesView
                 currentUser={currentUser}
                 isCreator={isCreator}
                 initialMenu={settingsInitialMenu}
@@ -1257,13 +1309,27 @@ function Workspace({
                   setSettingsModalOpen(false);
                   navigate(false, tab);
                 }}
-              />
+              />}
             </div>
           </div>
         </div>
       )}
 
       {/* 5. DOWN-BAR (Đã xóa phần không gian làm việc, chỉ hiện icon mạng + số ping và số phiên bản) */}
+      <WorkspaceDock
+        servers={joinedServers}
+        channelCodes={channelCodes}
+        currentChannelId={channelContextId}
+        inLobby={isInLobby}
+        inDm={isInDm}
+        currentUser={currentUser}
+        unreadDms={backend ? backend.data.dms.reduce((total, dm) => total + dm.unread_count, 0) : 2}
+        previewSharingChannelId={!backend && sharing.stream ? previewCall?.channelId : undefined}
+        onHome={() => navigate(true, "overview")}
+        onDm={() => { setDmFriendId(undefined); navigate(false, "dm"); }}
+        onChannel={id => navigate(false, "overview", id)}
+        onSettings={() => setUserSettingsOpen(true)}
+      />
       <WorkspaceFooter pingMs={backend?.pingMs ?? null} />
     </div>
   );

@@ -40,11 +40,11 @@ export function PreviewServerPhoto({ id }: { id: string }) {
   return tile === undefined ? null : <PreviewPhoto sheet="servers" index={tile} />;
 }
 
-export function PreviewAvatar({ name, initials }: { name: string; initials: string }) {
+export function PreviewAvatar({ name, initials, userId }: { name: string; initials: string; userId?: string }) {
   const backend = useBackend();
   if (backend) {
     const clean = name.replace(/ \(Bạn\)$/,'');
-    const person = [backend.data.profile,...backend.data.friends,...backend.data.channels.flatMap(channel => channel.members)].find(person => person.full_name === clean);
+    const person = [backend.data.profile,...backend.data.friends,...backend.data.channels.flatMap(channel => channel.members)].find(person => userId ? person.user_id === userId : person.full_name === clean);
     return <span aria-hidden="true" className="absolute inset-0 grid place-items-center rounded-[inherit]">{initials}<BackendPhoto path={person?.avatar_url}/></span>;
   }
   const tile = portraitTiles.get(name.replace(/ \(Bạn\)$/, ""));

@@ -9,9 +9,10 @@
     "preview": "vite preview --host 127.0.0.1",
     "tauri": "tauri",
     "desktop:dev": "tauri dev",
-    "desktop:build": "tauri build"
+    "desktop:build": "node scripts/desktop-build.mjs"
   },
   "dependencies": {
+    "@excalidraw/excalidraw": "0.18.0",
     "@fontsource/be-vietnam-pro": "^5.2.8",
     "@tauri-apps/api": "^2.0.0",
     "clsx": "^2.1.1",
@@ -24,6 +25,7 @@
   "devDependencies": {
     "@tailwindcss/vite": "^4.0.0",
     "@tauri-apps/cli": "^2.0.0",
+    "@types/node": "24.10.1",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "@vitejs/plugin-react": "^4.3.4",

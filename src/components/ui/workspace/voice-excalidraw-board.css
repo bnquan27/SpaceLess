@@ -1,0 +1,9 @@
+[data-excalidraw-board] {
+  container-type: size;
+}
+
+[data-excalidraw-board] .excalidraw .dropdown-menu > .dropdown-menu-container {
+  max-height: max(0px, calc(100cqh - 72px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}

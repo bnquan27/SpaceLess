@@ -1,9 +1,13 @@
-export type WorkspaceTab = "overview" | "chat" | "dm" | "voice" | "screen";
+import type { LocalVideoTrack, RemoteVideoTrack } from "livekit-client";
+
+export type WorkspaceTab = "overview" | "chat" | "dm" | "voice";
 
 export interface ScreenShareSession {
   owner: string;
+  participantId?: string;
   stream: MediaStream;
   isLocal: boolean;
+  videoTrack?: LocalVideoTrack | RemoteVideoTrack;
 }
 
 export interface ChatChannelItem {
@@ -13,6 +17,12 @@ export interface ChatChannelItem {
   tag?: string;
   badge?: string;
   dot?: boolean;
+}
+
+export interface VoiceRoomMember {
+  id: string;
+  name: string;
+  isSelf?: boolean;
 }
 
 export interface VoiceRoomItem {
@@ -32,6 +42,7 @@ export interface ViewProps {
   isCreator?: boolean;
   selectedChatChannel?: string;
   onSelectChatChannel?: (channelName: string) => void;
+  onSelectChatRoom?: (roomId: string) => void;
   selectedVoiceRoom?: string;
   onSelectVoiceRoom?: (roomName: string) => void;
   chatChannels?: ChatChannelItem[];
@@ -40,8 +51,7 @@ export interface ViewProps {
   onOpenSettingsModal?: (initialMenu?: number) => void;
   onOpenCreateModal?: (type: "chat" | "voice") => void;
   screenShares?: ScreenShareSession[];
-  onShareStarted?: (stream: MediaStream) => void;
-  onWatchShare?: (owner: string) => void;
+  onShareStarted?: (stream: MediaStream, signal: AbortSignal) => void | Promise<void>;
   onStopSharing?: () => void;
   onLeaveVoice?: () => void;
 }

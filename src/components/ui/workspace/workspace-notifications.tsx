@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useBackend } from '@/lib/workspace-backend';
 import { visibleMessageText } from '@/lib/message-format';
+import { ApiError, errorText } from '@/lib/api';
 
 export type Notice = { id: string; type: 'DM' | 'TEXT'; room_id?: string; channel_id?: string; sender_id?: string; sender: string; target: string; text: string; time: string; unread: boolean };
 type Inbox = { items: Notice[]; unread_count: number; through: string | null };
 type Change = { action: 'read' | 'dismiss'; ids: string[] } | { action: 'read_all'; through: string };
+type PendingInvitation = { kind: 'friend'; id: string; name: string } | { kind: 'channel'; id: string; name: string };
 
 const samples: Notice[] = [
   { id: 'n1', type: 'DM', sender_id: 'f1', sender: 'Hoàng Đạt', target: 'Tin nhắn trực tiếp', text: 'Chào Minh! Mình vừa gửi tài liệu giao diện mới.', time: '1 phút trước', unread: true },
@@ -16,8 +18,18 @@ export function useNotifications(open: boolean) {
   const api = backend?.api;
   const [snapshot, setSnapshot] = useState<Inbox>();
   const [demo, setDemo] = useState(samples);
+  const [demoInvitations, setDemoInvitations] = useState<PendingInvitation[]>([
+    { kind: 'friend', id: 'sample-friend', name: 'Ngọc Anh' },
+    { kind: 'channel', id: 'sample-channel', name: 'Câu lạc bộ thiết kế' },
+  ]);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [resolving, setResolving] = useState<string[]>([]);
+  const pending = useRef(new Set<string>());
+  const invitations: PendingInvitation[] = backend ? [
+    ...backend.data.friend_requests.filter(request => request.requester_id !== backend.data.profile.user_id).map(request => ({ kind: 'friend' as const, id: request.request_id, name: request.user.full_name })),
+    ...backend.data.invitations.filter(invite => invite.invitee_id === backend.data.profile.user_id).map(invite => ({ kind: 'channel' as const, id: invite.invitation_id, name: invite.channel_name })),
+  ] : demoInvitations;
   const version = useRef(0);
   const refresh = useCallback(async () => {
     if (!api) return;
@@ -45,7 +57,22 @@ export function useNotifications(open: boolean) {
     catch { setError('Không cập nhật được thông báo. Vui lòng thử lại.'); return false; }
     finally { setBusy(false); }
   }
-  return { items: api ? snapshot?.items ?? [] : demo, unread: api ? snapshot?.unread_count ?? 0 : demo.filter(item => item.unread).length, through: api ? snapshot?.through : 'sample', loading: Boolean(api && !snapshot && !error), error, busy, change, refresh };
+  async function resolve(invite: PendingInvitation, decision: 'ACCEPT' | 'DECLINE') {
+    const key = `${invite.kind}:${invite.id}`;
+    if (!backend) { setDemoInvitations(items => items.filter(item => item.kind !== invite.kind || item.id !== invite.id)); return; }
+    if (pending.current.has(key)) return;
+    pending.current.add(key); setResolving([...pending.current]); setError('');
+    try {
+      await backend.api.request(invite.kind === 'friend' ? `/friends/requests/${invite.id}` : `/invitations/${invite.id}`, 'PATCH', { decision });
+      await backend.refresh();
+    } catch (cause) {
+      if (cause instanceof ApiError && [404, 409].includes(cause.status)) {
+        await backend.refresh().catch(backend.report);
+        setError('Lời mời đã thay đổi hoặc không còn chờ xử lý.');
+      } else { setError(errorText(cause)); backend.report(cause); }
+    } finally { pending.current.delete(key); setResolving([...pending.current]); }
+  }
+  return { items: api ? snapshot?.items ?? [] : demo, invitations, resolving, resolve, unread: (api ? snapshot?.unread_count ?? 0 : demo.filter(item => item.unread).length) + invitations.length, through: api ? snapshot?.through : 'sample', loading: Boolean(api && !snapshot && !error), error, busy, change, refresh };
 }
 
 export function WorkspaceNotifications({ state, onOpen }: { state: ReturnType<typeof useNotifications>; onOpen: (notice: Notice) => void }) {
@@ -56,13 +83,26 @@ export function WorkspaceNotifications({ state, onOpen }: { state: ReturnType<ty
   const checkbox = useRef<HTMLInputElement>(null);
   useEffect(() => { if (checkbox.current) checkbox.current.indeterminate = !all && selected.length > 0; }, [all, selected.length]);
   const buttonStyle = 'rounded-md px-2 py-1.5 text-xs font-semibold hover:bg-white/10 disabled:opacity-50';
-  return <section aria-label="Thông báo mới nhất" className="fixed right-3 sm:right-6 top-16 mt-2 [[data-workspace-preview]_&]:top-28 w-96 max-w-[calc(100%-1.5rem)] rounded-2xl bg-[#110e18] border border-white/15 shadow-xl p-3 z-50 space-y-2.5">
+  return <section aria-label="Thông báo mới nhất" className="fixed right-3 sm:right-6 top-16 mt-2 [[data-workspace-preview]_&]:top-28 w-96 max-w-[calc(100%-1.5rem)] max-h-[calc(100dvh-8rem)] overflow-auto rounded-2xl bg-[#110e18] border border-white/15 shadow-xl p-3 z-50 space-y-2.5">
     <div className="flex flex-wrap items-center justify-between gap-1"><h2 className="text-sm font-bold">Thông báo mới nhất</h2>
-      {state.unread > 0 && state.through && <button type="button" className={buttonStyle} disabled={state.busy} onClick={() => void state.change({ action: 'read_all', through: state.through! })}>Đánh dấu tất cả đã đọc</button>}
+      {state.items.some(item => item.unread) && state.through && <button type="button" className={buttonStyle} disabled={state.busy} onClick={() => void state.change({ action: 'read_all', through: state.through! })}>Đánh dấu tất cả đã đọc</button>}
     </div>
     {state.error && <p role="alert" className="text-xs text-[#ffa8b5]">{state.error} <button type="button" onClick={() => void state.refresh()} className="underline">Thử lại</button></p>}
     {state.loading && <p role="status" className="text-xs text-[#b7aabe]">Đang tải thông báo…</p>}
-    {!state.items.length && !state.loading && !state.error && <p className="py-4 text-sm text-[#b7aabe]">Tin nhắn mới nhất sẽ xuất hiện ở đây.</p>}
+    {state.invitations.length > 0 && <section aria-label="Lời mời đang chờ" className="border-b border-white/10 pb-3">
+      <h3 className="mb-2 text-xs font-semibold text-[#b7aabe]">Lời mời đang chờ ({state.invitations.length})</h3>
+      <ul className="max-h-[min(16rem,35vh)] space-y-2 overflow-auto">{state.invitations.map(invite => {
+        const resolving = state.resolving.includes(`${invite.kind}:${invite.id}`);
+        return <li key={`${invite.kind}:${invite.id}`} className="rounded-lg bg-[#1c172c] p-3 text-sm">
+          <p className="wrap-anywhere">{invite.kind === 'friend' ? <><strong>{invite.name}</strong> đã gửi lời mời kết bạn.</> : <>Lời mời tham gia kênh <strong>{invite.name}</strong>.</>}</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <button type="button" disabled={resolving} onClick={() => void state.resolve(invite, 'ACCEPT')} className={`${buttonStyle} bg-[#c8b2f1] text-[#271737] hover:bg-[#d8c7f7]`}>{resolving ? 'Đang xử lý…' : 'Chấp nhận'}</button>
+            <button type="button" disabled={resolving} onClick={() => void state.resolve(invite, 'DECLINE')} className={`${buttonStyle} text-[#d4c9dd]`}>Từ chối</button>
+          </div>
+        </li>;
+      })}</ul>
+    </section>}
+    {!state.items.length && !state.invitations.length && !state.loading && !state.error && <p className="py-4 text-sm text-[#b7aabe]">Tin nhắn và lời mời mới nhất sẽ xuất hiện ở đây.</p>}
     {state.items.length > 0 && <>
       <div className="flex flex-wrap items-center justify-between gap-1 border-b border-white/10 pb-1 text-xs">
         <label className="flex items-center gap-2"><input ref={checkbox} type="checkbox" checked={all} onChange={() => setSelection(all ? [] : ids)}/> Chọn tất cả</label>

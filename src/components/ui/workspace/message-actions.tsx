@@ -5,9 +5,10 @@ import { SmilePlus, MoreHorizontal, Copy, Reply, Forward, Pin, Bookmark, Bell, H
 
 const reactions = ["❤️", "👍", "😂", "🔥"];
 
-export function MessageActions({ text, messageId, isMe, onReply, onForward, onPin, onDelete, children, onReaction, reactionCounts, myReaction, readOnly = false, liveDm = false, onEdit, onViewReactions, hasAttachments }: {
+export function MessageActions({ text, messageId, historyId = messageId, isMe, onReply, onForward, onPin, onDelete, children, onReaction, reactionCounts, myReaction, readOnly = false, liveDm = false, onEdit, onViewReactions, hasAttachments }: {
   text: string;
   messageId: string;
+  historyId?: string;
   isMe: boolean;
   onReply: (text: string) => void;
   onForward?: () => void;
@@ -83,7 +84,7 @@ export function MessageActions({ text, messageId, isMe, onReply, onForward, onPi
   };
   const itemClass = "flex w-full items-center gap-3 rounded-md px-2.5 py-2 text-left text-sm hover:bg-[#55416d] focus-visible:bg-[#55416d] disabled:cursor-default disabled:opacity-50";
 
-  return <div data-message-frame data-history-message={messageId} className={`group relative flex flex-col rounded-xl px-2 py-3 hover:bg-white/5 focus-within:bg-white/5 ${isMe ? "items-end" : "items-start"}`}
+  return <div data-message-frame data-history-message={historyId} className={`workspace-message group relative flex flex-col rounded-xl px-2 py-3 hover:bg-white/5 focus-within:bg-white/5 ${isMe ? "items-end" : "items-start"}`}
     onContextMenu={event => { if (event.target instanceof Element && event.target.closest('[data-dm-editor][contenteditable="true"]')) return; event.preventDefault(); setPopup({ x: event.clientX, y: event.clientY, picker: false }); }}>
     {children}
     <div role="toolbar" aria-label="Tương tác tin nhắn" className="absolute right-2 top-0 z-10 flex items-center gap-0.5 rounded-lg border border-white/15 bg-[#2b2338] p-1 shadow-lg opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:pointer-events-auto max-sm:opacity-100 max-sm:pointer-events-auto">

@@ -123,14 +123,22 @@ export class ApiClient {
       .finally(() => { this.refreshing = undefined; });
   }
 
-  async upload(roomId: string, file: File): Promise<string> {
-    const bytes = new Uint8Array(await file.arrayBuffer());
-    let binary = '';
-    for (let offset = 0; offset < bytes.length; offset += 32768) {
-      binary += String.fromCharCode(...bytes.subarray(offset, offset + 32768));
-    }
+  async upload(roomId: string, file: File, signal?: AbortSignal): Promise<string> {
+    signal?.throwIfAborted();
+    const encoded = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      const abort = () => reader.abort();
+      signal?.addEventListener('abort', abort, { once: true });
+      reader.onloadend = () => {
+        signal?.removeEventListener('abort', abort);
+        if (typeof reader.result !== 'string') { reject(reader.error ?? signal?.reason ?? new Error('Không đọc được tệp đính kèm.')); return; }
+        resolve(reader.result.slice(reader.result.indexOf(',') + 1));
+      };
+      reader.readAsDataURL(file);
+    });
     await this.refreshing;
-    return workspaceInvoke('workspace_upload', { input: { roomId, fileName: file.name, mimeType: file.type || 'application/octet-stream', encoded: btoa(binary) } });
+    signal?.throwIfAborted();
+    return workspaceInvoke('workspace_upload', { input: { roomId, fileName: file.name, mimeType: file.type || 'application/octet-stream', encoded } });
   }
 
   async saveAttachment(attachmentId: string, suggestedName: string) {

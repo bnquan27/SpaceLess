@@ -162,7 +162,7 @@ export const AdminRolesView: React.FC<AdminExtendedProps> = ({
           <div className="max-w-[1250px] mx-auto space-y-6">
             <div>
               <h2 className="text-2xl font-bold text-[#f4effa]">
-                Cài đặt Không gian làm việc
+                {activeMenu === 0 ? "Cài đặt Không gian làm việc" : "Quản lý phòng"}
               </h2>
               <p className="text-xs text-[#b7aabe] mt-1">
                 Quản lý thông tin máy chủ và danh sách các kênh trong{" "}
@@ -170,9 +170,9 @@ export const AdminRolesView: React.FC<AdminExtendedProps> = ({
               </p>
             </div>
 
-            <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+            <div className="grid grid-cols-1 gap-6 items-start">
               {/* CỘT TRÁI (5/12): Hồ sơ Workspace */}
-              <div className="xl:col-span-5 space-y-5">
+              {activeMenu === 0 && <div className="space-y-5">
                 <div className="p-6 rounded-2xl bg-[#1c172c] border border-white/10 space-y-5 shadow-lg">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
@@ -282,10 +282,10 @@ export const AdminRolesView: React.FC<AdminExtendedProps> = ({
                     <div className="w-[35%] bg-[#c8b2f1] h-full" />
                   </div>
                 </div>
-              </div>
+              </div>}
 
               {/* CỘT PHẢI (7/12): Bảng Quản lý Kênh & Phòng (Đã bỏ cột Mã hóa E2E) */}
-              <div className="xl:col-span-7 p-6 rounded-2xl bg-[#1c172c] border border-white/10 space-y-5 shadow-lg">
+              {activeMenu === 1 && <div className="p-6 rounded-2xl bg-[#1c172c] border border-white/10 space-y-5 shadow-lg">
                 <div className="flex flex-wrap items-center justify-between gap-4">
                   <div className="flex items-center gap-3">
                     <div className="w-10 h-10 rounded-xl bg-[#a2d9d3]/15 border border-[#a2d9d3]/30 text-[#a2d9d3] grid place-items-center">
@@ -383,7 +383,7 @@ export const AdminRolesView: React.FC<AdminExtendedProps> = ({
                     </div>
                   ))}
                 </div>
-              </div>
+              </div>}
             </div>
           </div>
         )}

@@ -1,0 +1,243 @@
+use std::{cell::Cell, net::IpAddr};
+
+use futures_util::StreamExt;
+use serde::{Deserialize, Serialize};
+use tokio_postgres::Client;
+use worker::{
+    AbortSignal, Fetch, Headers, Request, RequestInit, RequestRedirect, Response, Url, web_sys,
+};
+
+use crate::auth::{self, ApiError};
+
+#[path = "../../src/link_preview_content.rs"]
+mod content;
+use content::{allowed_url, metadata, public_ip, thumbnail_png};
+type PreviewUrl = Url;
+
+const HTML_LIMIT: usize = 384 * 1024;
+const IMAGE_LIMIT: usize = 1024 * 1024;
+
+thread_local! {
+    static ACTIVE_PREVIEWS: Cell<u8> = const { Cell::new(0) };
+}
+
+struct PreviewPermit;
+impl PreviewPermit {
+    fn acquire() -> Option<Self> {
+        ACTIVE_PREVIEWS.with(|count| {
+            if count.get() >= 4 {
+                return None;
+            }
+            count.set(count.get() + 1);
+            Some(Self)
+        })
+    }
+}
+impl Drop for PreviewPermit {
+    fn drop(&mut self) {
+        ACTIVE_PREVIEWS.with(|count| count.set(count.get() - 1));
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Input {
+    url: String,
+}
+
+#[derive(Serialize)]
+#[serde(tag = "status", rename_all = "snake_case")]
+enum Preview {
+    Unavailable,
+    Unverified {
+        title: Option<String>,
+        thumbnail: Option<String>,
+    },
+}
+
+pub(crate) async fn handle(
+    req: Request,
+    client: &mut Client,
+    secret: &[u8],
+) -> Result<Response, ApiError> {
+    let actor = auth::actor(&req, secret)?;
+    auth::validate_session(client, &actor).await?;
+    let input: Input = auth::json_body(req).await?;
+    let result = match (
+        Url::parse(&input.url).ok().filter(allowed_url),
+        PreviewPermit::acquire(),
+    ) {
+        (Some(url), Some(_permit)) => {
+            let signal = AbortSignal::from(web_sys::AbortSignal::timeout_with_u32(7_000));
+            inspect(url, &signal).await.unwrap_or(Preview::Unavailable)
+        }
+        _ => Preview::Unavailable,
+    };
+    Response::from_json(&result).map_err(|_| ApiError::internal())
+}
+
+async fn bounded(mut response: Response, limit: usize) -> Option<Vec<u8>> {
+    if response
+        .headers()
+        .get("Content-Length")
+        .ok()
+        .flatten()
+        .and_then(|value| value.parse::<usize>().ok())
+        .is_some_and(|length| length > limit)
+    {
+        return None;
+    }
+    let mut bytes = Vec::new();
+    let mut stream = response.stream().ok()?;
+    while let Some(chunk) = stream.next().await {
+        let chunk = chunk.ok()?;
+        if chunk.len() > limit - bytes.len() {
+            return None;
+        }
+        bytes.extend_from_slice(&chunk);
+    }
+    Some(bytes)
+}
+
+async fn send(url: &Url, accept: &str, signal: &AbortSignal) -> Option<Response> {
+    let headers = Headers::new();
+    headers.set("Accept", accept).ok()?;
+    headers
+        .set("User-Agent", "SpaceLessApp link preview")
+        .ok()?;
+    let request = Request::new_with_init(
+        url.as_str(),
+        RequestInit::new()
+            .with_headers(headers)
+            .with_redirect(RequestRedirect::Manual),
+    )
+    .ok()?;
+    Fetch::Request(request).send_with_signal(signal).await.ok()
+}
+
+#[derive(Deserialize)]
+struct DnsResponse {
+    #[serde(rename = "Status")]
+    status: u32,
+    #[serde(rename = "Answer", default)]
+    answers: Vec<DnsAnswer>,
+}
+#[derive(Deserialize)]
+struct DnsAnswer {
+    #[serde(rename = "type")]
+    kind: u32,
+    data: String,
+}
+
+async fn public_host(host: &str, signal: &AbortSignal) -> Option<()> {
+    let mut addresses = 0;
+    for kind in ["A", "AAAA"] {
+        let mut endpoint = Url::parse("https://cloudflare-dns.com/dns-query").ok()?;
+        endpoint
+            .query_pairs_mut()
+            .append_pair("name", host)
+            .append_pair("type", kind);
+        let response = send(&endpoint, "application/dns-json", signal).await?;
+        if response.status_code() != 200 {
+            return None;
+        }
+        let dns: DnsResponse = serde_json::from_slice(&bounded(response, 16 * 1024).await?).ok()?;
+        if dns.status != 0 || dns.answers.len() > 64 {
+            return None;
+        }
+        for answer in dns.answers {
+            if matches!(answer.kind, 1 | 28) {
+                if !public_ip(answer.data.parse::<IpAddr>().ok()?) {
+                    return None;
+                }
+                addresses += 1;
+                if addresses > 32 {
+                    return None;
+                }
+            }
+        }
+    }
+    (addresses > 0).then_some(())
+}
+
+async fn fetch(mut url: Url, image: bool, signal: &AbortSignal) -> Option<(Url, Vec<u8>)> {
+    for hop in 0..=3 {
+        if !allowed_url(&url) {
+            return None;
+        }
+        public_host(url.host_str()?, signal).await?;
+        url.set_fragment(None);
+        let response = send(
+            &url,
+            if image {
+                "image/png,image/jpeg,image/webp"
+            } else {
+                "text/html,application/xhtml+xml"
+            },
+            signal,
+        )
+        .await?;
+        if matches!(response.status_code(), 301 | 302 | 303 | 307 | 308) {
+            if hop == 3 {
+                return None;
+            }
+            url = url.join(&response.headers().get("Location").ok()??).ok()?;
+            continue;
+        }
+        let mime = response.headers().get("Content-Type").ok()??;
+        let mime = mime.split(';').next()?.trim();
+        if !(200..300).contains(&response.status_code())
+            || !(if image {
+                matches!(mime, "image/png" | "image/jpeg" | "image/webp")
+            } else {
+                matches!(mime, "text/html" | "application/xhtml+xml")
+            })
+        {
+            return None;
+        }
+        let bytes = bounded(response, if image { IMAGE_LIMIT } else { HTML_LIMIT }).await?;
+        return Some((url, bytes));
+    }
+    None
+}
+
+async fn inspect(url: Url, signal: &AbortSignal) -> Option<Preview> {
+    let (page, bytes) = fetch(url, false, signal).await?;
+    let (title, image) = metadata(&String::from_utf8_lossy(&bytes));
+    let thumbnail = match image.and_then(|src| page.join(&src).ok()) {
+        Some(src) => fetch(src, true, signal)
+            .await
+            .and_then(|(_, bytes)| thumbnail_png(&bytes)),
+        None => None,
+    };
+    Some(Preview::Unverified { title, thumbnail })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn preview_contract_never_implies_a_reputation_check() {
+        let value = Preview::Unverified {
+            title: Some("Example Domain".into()),
+            thumbnail: None,
+        };
+        assert_eq!(
+            serde_json::to_value(value).unwrap(),
+            serde_json::json!({
+                "status": "unverified", "title": "Example Domain", "thumbnail": null,
+            })
+        );
+    }
+
+    #[test]
+    fn preview_slots_release_after_completion() {
+        let permits = (0..4)
+            .map(|_| PreviewPermit::acquire().unwrap())
+            .collect::<Vec<_>>();
+        assert!(PreviewPermit::acquire().is_none());
+        drop(permits);
+        assert!(PreviewPermit::acquire().is_some());
+    }
+}

@@ -1,334 +1,70 @@
 import React from "react";
-import { PreviewAvatar } from "./preview-images";
-import {
-  Hash,
-  Volume2,
-  Plus,
-  Settings,
-  Info,
-  ArrowRight,
-  Sparkles,
-  Lock,
-  Users,
-  MessageSquare,
-  Headphones,
-  Shield,
-  Crown,
-} from "lucide-react";
-import { ViewProps } from "./types";
+import { ArrowRight, Crown, Hash, Plus, Settings, Shield, UserPlus, Users, Volume2 } from "lucide-react";
+import { ChannelMark } from "./channel-mark";
 import { useBackend, initials } from "@/lib/workspace-backend";
+import type { ChatChannelItem, ViewProps } from "./types";
 
-export const OverviewView: React.FC<ViewProps> = ({
-  onNavigate,
-  isCreator = true,
-  chatChannels = [],
-  voiceRooms = [],
-  onSelectChatChannel,
-  onSelectVoiceRoom,
-  onOpenInviteModal,
-  onOpenSettingsModal,
-  onOpenCreateModal,
-  channelId,
+interface OverviewViewProps extends ViewProps {
+  serverName?: string;
+  serverDescription?: string;
+  memberCount: number;
+  onSelectVoiceRoomId?: (id: string) => void;
+}
+
+export const OverviewView: React.FC<OverviewViewProps> = ({
+  onNavigate, isCreator = true, chatChannels = [], voiceRooms = [], onSelectChatChannel,
+  onSelectVoiceRoom, onSelectChatRoom, onOpenInviteModal, onOpenSettingsModal, onOpenCreateModal,
+  channelId, serverName, serverDescription, memberCount, onSelectVoiceRoomId,
 }) => {
   const backend = useBackend();
-  const channel = backend?.data.channels.find(channel => channel.channel_id === channelId);
-  const openChannel = (channelName: string) => {
-    if (onSelectChatChannel) {
-      onSelectChatChannel(channelName);
-    } else {
-      onNavigate("chat");
-    }
-  };
-
-  const openVoice = (roomName: string) => {
-    if (onSelectVoiceRoom) {
-      onSelectVoiceRoom(roomName);
-    } else {
-      onNavigate("voice");
-    }
-  };
-
-  return (
-    <div className="flex-1 w-full h-full overflow-y-auto px-6 md:px-10 xl:px-14 pt-6 pb-16">
-      <div className="max-w-[1400px] mx-auto flex flex-col gap-6">
-        {/* 1. HERO BANNER CARD */}
-        <section className="w-full bg-gradient-to-r from-[#1c172c] via-[#231c36] to-[#1c172c] border border-white/10 workspace-corner-panel p-6 md:p-7 flex flex-col md:flex-row items-start md:items-center justify-between gap-6 shadow-xl">
-          <div className="space-y-3">
-            {(!backend || isCreator) && <div className="flex flex-wrap items-center gap-2 text-xs font-semibold tracking-wider uppercase">
-              {!backend && <span className="px-2.5 py-1 rounded-full bg-[#a2d9d3]/15 border border-[#a2d9d3]/30 text-[#a2d9d3]">• TRỰC TUYẾN</span>}
-              {isCreator && (
-                <span className="px-2.5 py-1 rounded-full bg-[#c8b2f1]/15 border border-[#c8b2f1]/30 text-[#c8b2f1] flex items-center gap-1">
-                  <Crown size={11} /> Chủ kênh (Creator)
-                </span>
-              )}
-            </div>}
-
-            <div className="flex items-center gap-3">
-              <h1 className="text-2xl md:text-[28px] font-bold tracking-tight text-[#f4effa]">
-                {backend ? channel?.channel_name || 'Chưa có kênh' : 'Nhóm Đồ Án - UI/UX'}
-              </h1>
-              <span className="w-6 h-6 rounded-full bg-[#c8b2f1]/15 border border-[#c8b2f1]/30 text-[#c8b2f1] grid place-items-center text-xs">
-                <Sparkles className="w-3.5 h-3.5" />
-              </span>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2.5 pt-1">
-              <button
-                onClick={() => onOpenInviteModal?.()}
-                className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#c8b2f1] hover:bg-[#d8c7f7] text-[#271737] text-xs font-bold transition shadow-md"
-              >
-                <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
-                <span>Mời cộng tác</span>
-              </button>
-
-              <button
-                onClick={() => onOpenSettingsModal?.(0)}
-                className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#15121d]/80 hover:bg-white/10 text-xs text-[#f4effa] transition border border-white/10"
-              >
-                <Settings className="w-3.5 h-3.5 text-[#b7aabe]" />
-                <span>Hồ sơ & Cài đặt</span>
-              </button>
-
-              {isCreator && (
-                <button
-                  onClick={() => onOpenSettingsModal?.(2)}
-                  className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#15121d]/80 hover:bg-[#c8b2f1]/15 text-xs text-[#c8b2f1] transition border border-[#c8b2f1]/30"
-                >
-                  <Shield className="w-3.5 h-3.5" />
-                  <span>Quản lý Phân quyền</span>
-                </button>
-              )}
-
-              <button
-                onClick={() => onOpenSettingsModal?.(0)}
-                title="Thông tin Kênh"
-                className="p-2 rounded-xl bg-[#15121d]/80 hover:bg-white/10 text-[#b7aabe] hover:text-[#f4effa] transition border border-white/10"
-              >
-                <Info className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          </div>
-
-          {/* Members Metric Badge */}
-          <div className="bg-[#15121d]/90 border border-white/10 rounded-2xl p-4 min-w-[280px] shadow-inner">
-            <div className="flex items-center justify-between mb-3">
-              <span className="text-xs text-[#f4effa] flex items-center gap-1.5 font-semibold">
-                <Users className="w-3.5 h-3.5 text-[#a2d9d3]" /> Thành viên
-              </span>
-              <span className="px-2.5 py-0.5 rounded-full text-xs bg-[#a2d9d3]/15 text-[#a2d9d3] font-semibold">
-                {backend ? channel?.members.length || 0 : 12} Thành viên
-              </span>
-            </div>
-
-            <div className="flex items-center justify-between mb-3">
-              <div className="flex items-center -space-x-1.5">
-                {(backend ? (channel?.members || []).slice(0,4).map(member => {
-                  const name = backend.nameOf(member.user_id);
-                  return [name, initials(name)];
-                }) : [["Quốc Bảo", "QB"], ["Minh Anh", "MA"], ["Thu Hà", "TH"], ["Hoàng Long", "HL"]]).map(([name, initials]) => (
-                  <div
-                    key={name}
-                    className="w-8 h-8 rounded-full bg-[#261e3a] border-2 border-[#15121d] text-xs font-bold flex items-center justify-center text-[#f4effa] relative"
-                  >
-                    <PreviewAvatar name={name} initials={initials} />
-                    <span hidden={!!backend} className="w-2 h-2 rounded-full bg-[#a2d9d3] absolute bottom-0 right-0 border border-[#15121d]" />
-                  </div>
-                ))}
-                <div className="w-8 h-8 rounded-full bg-[#1c172c] border-2 border-[#15121d] text-xs font-bold flex items-center justify-center text-[#b7aabe]">
-                  +{backend ? Math.max(0,(channel?.members.length || 0)-4) : 8}
-                </div>
-              </div>
-              <button
-                onClick={() => onOpenInviteModal?.()}
-                className="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-medium text-[#f4effa] transition"
-              >
-                + Thêm
-              </button>
-            </div>
-
-            <div className="flex items-center justify-between text-xs text-[#b7aabe] pt-2.5 border-t border-white/10">
-              <span className="text-[#a2d9d3] font-medium">{backend ? 'Thành viên trong kênh' : '• 4 trực tuyến'}</span>
-              <span>{backend ? 'Không công bố trạng thái hiện diện' : '• 8 ngoại tuyến'}</span>
-            </div>
-          </div>
-        </section>
-
-        {/* 2. BENTO WORKSPACE GRID */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
-          {/* LEFT COLUMN: PHÒNG TRÒ CHUYỆN */}
-          <div className="bg-[#1c172c]/70 border border-white/10 workspace-corner-panel p-6 flex flex-col gap-5 shadow-lg">
-            <div className="flex items-center justify-between">
-              <div>
-                <div className="flex items-center gap-2">
-                  <MessageSquare className="w-4 h-4 text-[#a2d9d3]" />
-                  <h2 className="text-xs font-bold uppercase tracking-wider text-[#f4effa]">
-                    PHÒNG TRÒ CHUYỆN
-                  </h2>
-                </div>
-                <p className="text-xs text-[#b7aabe] mt-0.5">
-                  {chatChannels.length} phòng văn bản đang hoạt động
-                </p>
-              </div>
-
-              {isCreator ? (
-                <button
-                  onClick={() => onOpenCreateModal?.("chat")}
-                  className="flex items-center gap-1.5 text-xs text-[#f4effa] px-3 py-1.5 rounded-xl bg-white/5 hover:bg-[#c8b2f1] hover:text-[#271737] border border-white/10 font-semibold transition"
-                >
-                  <Plus className="w-3.5 h-3.5 text-[#c8b2f1]" />
-                  <span>Tạo phòng</span>
-                </button>
-              ) : (
-                <span className="flex items-center gap-1 text-xs text-[#b7aabe]/60 px-2.5 py-1 rounded-lg bg-[#15121d]/60 border border-white/5">
-                  <Lock className="w-3 h-3 shrink-0" /> Chỉ Chủ kênh
-                </span>
-              )}
-            </div>
-
-            <div className="space-y-3">
-              {chatChannels.map((ch, idx) => {
-                const isMain = idx === 0;
-                return (
-                  <button
-                    key={ch.id}
-                    type="button"
-                    aria-label={`Mở phòng ${ch.name}`}
-                    onClick={() => openChannel(ch.name)}
-                    className={`w-full text-left flex items-center justify-between gap-2 px-4 py-3.5 rounded-xl border transition group ${
-                      isMain
-                        ? "bg-[#261e3a]/90 border-[#c8b2f1]/45 hover:border-[#c8b2f1]"
-                        : "bg-[#15121d]/75 hover:bg-[#15121d] border-white/10 hover:border-[#c8b2f1]/40"
-                    }`}
-                  >
-                    <span className="min-w-0 flex items-center gap-3.5">
-                      <span
-                        className={`w-9 h-9 shrink-0 rounded-xl border border-white/10 flex items-center justify-center font-bold transition ${
-                          isMain
-                            ? "bg-[#15121d] text-[#a2d9d3]"
-                            : "bg-[#1c172c] text-[#b7aabe] group-hover:text-[#c8b2f1]"
-                        }`}
-                      >
-                        <Hash size={16} />
-                      </span>
-                      <span className="min-w-0">
-                        <span className="flex flex-wrap items-center gap-x-2">
-                          <span className="font-bold text-sm text-[#f4effa] wrap-anywhere">
-                            {ch.name}
-                          </span>
-                          {ch.tag && (
-                            <span className="text-xs px-2 py-0.5 rounded bg-[#a2d9d3]/20 text-[#a2d9d3] font-bold">
-                              {ch.tag}
-                            </span>
-                          )}
-                          {ch.dot && (
-                            <span hidden={!!backend} className="w-2 h-2 rounded-full bg-[#a2d9d3]" />
-                          )}
-                        </span>
-                        <span className="block text-xs text-[#b7aabe] mt-0.5">
-                          {ch.sub}
-                        </span>
-                      </span>
-                    </span>
-                    <span className="flex items-center gap-2.5 shrink-0">
-                      {ch.badge && (
-                        <span className="px-2.5 py-0.5 rounded-full bg-[#a2d9d3] text-[#15121d] text-xs font-bold">
-                          {ch.badge}
-                        </span>
-                      )}
-                      <span className="w-7 h-7 rounded-lg bg-white/5 group-hover:bg-[#c8b2f1]/20 grid place-items-center text-xs text-[#b7aabe] group-hover:text-[#c8b2f1] transition">
-                        <ArrowRight size={14} />
-                      </span>
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* RIGHT COLUMN: PHÒNG ĐÀM THOẠI */}
-          <div className="bg-[#1c172c]/70 border border-white/10 rounded-2xl p-6 flex flex-col gap-5 shadow-lg">
-            <div className="flex items-center justify-between">
-              <div>
-                <div className="flex items-center gap-2">
-                  <Volume2 className="w-4 h-4 text-[#a2d9d3]" />
-                  <h2 className="text-xs font-bold uppercase tracking-wider text-[#f4effa]">
-                    PHÒNG ĐÀM THOẠI
-                  </h2>
-                </div>
-                <p className="text-xs text-[#b7aabe] mt-0.5">
-                  {voiceRooms.length + 1} phòng đàm thoại
-                </p>
-              </div>
-
-              {isCreator ? (
-                <button
-                  onClick={() => onOpenCreateModal?.("voice")}
-                  className="flex items-center gap-1.5 text-xs text-[#f4effa] px-3 py-1.5 rounded-xl bg-white/5 hover:bg-[#a2d9d3] hover:text-[#15121d] border border-white/10 font-semibold transition"
-                >
-                  <Plus className="w-3.5 h-3.5 text-[#a2d9d3]" />
-                  <span>Tạo phòng</span>
-                </button>
-              ) : (
-                <span className="flex items-center gap-1 text-xs text-[#b7aabe]/60 px-2.5 py-1 rounded-lg bg-[#15121d]/60 border border-white/5">
-                  <Lock className="w-3 h-3 shrink-0" /> Chỉ Chủ kênh
-                </span>
-              )}
-            </div>
-
-            {/* Other Voice Rooms */}
-            <div className="space-y-2.5">
-              {(backend ? voiceRooms : [{ id: "preview-meeting", name: "Phòng Họp Nhóm", sub: "3 người trong phòng", locked: false }, ...voiceRooms]).map((vr) =>
-                vr.locked && !isCreator ? (
-                  <div
-                    key={vr.id}
-                    className="flex items-center justify-between px-4 py-3 rounded-xl bg-[#15121d]/40 opacity-55 border border-white/10 cursor-not-allowed"
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className="w-9 h-9 rounded-xl bg-[#1c172c] border border-white/10 text-[#b7aabe] flex items-center justify-center">
-                        <Lock className="w-4 h-4" />
-                      </div>
-                      <div>
-                        <span className="font-semibold text-sm text-[#b7aabe]">
-                          {vr.name}
-                        </span>
-                        <p className="text-xs text-[#b7aabe] mt-0.5">
-                          {vr.sub}
-                        </p>
-                      </div>
-                    </div>
-                    <Lock className="w-3.5 h-3.5 text-[#b7aabe]" />
-                  </div>
-                ) : (
-                  <button
-                    key={vr.id}
-                    type="button"
-                    aria-label={`Vào phòng ${vr.name}`}
-                    onClick={() => openVoice(vr.name)}
-                    className="w-full text-left flex items-center justify-between gap-2 px-4 py-3 rounded-xl bg-[#15121d]/75 hover:bg-[#15121d] border border-white/10 hover:border-[#a2d9d3]/40 transition"
-                  >
-                    <span className="min-w-0 flex items-center gap-3">
-                      <span className="w-9 h-9 shrink-0 rounded-xl bg-[#1c172c] border border-white/10 text-[#a2d9d3] flex items-center justify-center">
-                        <Headphones className="w-4 h-4" />
-                      </span>
-                      <span>
-                        <span className="font-semibold text-sm text-[#f4effa]">
-                          {vr.name}
-                        </span>
-                        <span className="block text-xs text-[#b7aabe] mt-0.5">
-                          {vr.sub}
-                        </span>
-                      </span>
-                    </span>
-                    <span className="shrink-0 rounded-lg text-sm font-semibold text-[#a2d9d3]">
-                      Vào phòng
-                    </span>
-                  </button>
-                ),
-              )}
-            </div>
+  const channel = backend?.data.channels.find(item => item.channel_id === channelId);
+  const name = channel?.channel_name || serverName || 'Nhóm Đồ Án - UI/UX';
+  const description = channel?.description || serverDescription;
+  const role = channel?.role ?? (isCreator ? 'CREATOR' : 'MEMBER');
+  const roleLabel = role === 'CREATOR' ? 'Chủ kênh' : role === 'MODERATOR' ? 'Điều hành viên' : 'Thành viên';
+  const openChat = (room: ChatChannelItem) => onSelectChatRoom ? onSelectChatRoom(room.id) : onSelectChatChannel ? onSelectChatChannel(room.name) : onNavigate('chat');
+  const openVoice = (room: { id: string; name: string }) => onSelectVoiceRoomId ? onSelectVoiceRoomId(room.id) : onSelectVoiceRoom ? onSelectVoiceRoom(room.name) : onNavigate('voice');
+  const rooms = [
+    ...chatChannels.map(room => ({ ...room, kind: 'chat' as const })),
+    ...voiceRooms.map(room => ({ ...room, kind: 'voice' as const })),
+  ];
+  return <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto px-3 py-3 sm:overflow-hidden sm:px-7 xl:px-12">
+    <div className="mx-auto flex min-h-max w-full max-w-[1370px] flex-1 flex-col gap-3 sm:min-h-0">
+      <div className="flex shrink-0 items-center justify-between gap-3">
+        <h2 className="text-base font-semibold text-[#f4effa]">Hồ sơ kênh</h2>
+      </div>
+      <section className="shrink-0 rounded-2xl border border-[#49395e] bg-[#231a32] p-4 sm:p-5">
+        <div className="flex items-start gap-3">
+          <ChannelMark id={channelId || 'uiux'} initials={initials(name)} className="size-11 rounded-xl text-sm" />
+          <div className="min-w-0">
+            <h1 className="text-xl font-bold tracking-tight text-[#f4effa] [overflow-wrap:anywhere] sm:text-2xl">{name}</h1>
+            {description && <p className="mt-1 max-w-[65ch] text-sm leading-relaxed text-[#d8c7e6] [overflow-wrap:anywhere]">{description}</p>}
+            <p className="mt-1 flex items-center gap-1.5 text-xs text-[#c5b5cf]"><Users className="size-3.5" />{memberCount} thành viên<><span aria-hidden="true" className="mx-1 h-3 w-px bg-white/15" />{role === 'CREATOR' ? <Crown className="size-3 text-[#c8b2f1]" /> : <Shield className="size-3 text-[#a2d9d3]" />}{roleLabel}</></p>
           </div>
         </div>
-      </div>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {isCreator && <>
+            <button onClick={() => onOpenSettingsModal?.(0)} className="workspace-action flex items-center gap-2 rounded-lg bg-[#c8b2f1] px-3 py-2 text-xs font-semibold text-[#271737] hover:bg-[#ded0fa]"><Settings className="size-4" />Cài đặt kênh</button>
+            <button onClick={() => onOpenSettingsModal?.(1)} className="workspace-action flex items-center gap-2 rounded-lg border border-white/15 bg-[#21192c] px-3 py-2 text-xs font-semibold text-[#e2d7eb] hover:bg-white/5"><Hash className="size-4 text-[#c8b2f1]" />Quản lý phòng</button>
+            <button onClick={() => onOpenSettingsModal?.(2)} className="workspace-action flex items-center gap-2 rounded-lg border border-white/15 bg-[#21192c] px-3 py-2 text-xs font-semibold text-[#e2d7eb] hover:bg-white/5"><Shield className="size-4 text-[#a2d9d3]" />Thành viên &amp; phân quyền</button>
+          </>}
+          <button onClick={() => onOpenInviteModal?.()} className="workspace-action flex items-center gap-2 rounded-lg border border-white/15 px-3 py-2 text-xs font-semibold text-[#e2d7eb] hover:bg-white/5"><UserPlus className="size-4 text-[#c8b2f1]" />Mời vào kênh</button>
+        </div>
+      </section>
+      <section aria-labelledby="profile-rooms-title" className="flex min-h-40 flex-1 flex-col sm:min-h-0">
+        <div className="mb-2 flex shrink-0 flex-wrap items-center justify-between gap-2">
+          <h2 id="profile-rooms-title" className="text-sm font-semibold">Phòng trong kênh <span className="ml-1 text-xs font-normal text-[#b7aabe]">{rooms.length}</span></h2>
+          {isCreator && <div className="flex items-center gap-3 text-xs text-[#c8b2f1]"><button onClick={() => onOpenCreateModal?.('chat')} className="flex min-h-8 items-center gap-1 hover:underline"><Plus className="size-3" />Phòng chat</button><button onClick={() => onOpenCreateModal?.('voice')} className="flex min-h-8 items-center gap-1 hover:underline"><Plus className="size-3" />Phòng thoại</button></div>}
+        </div>
+        <ul tabIndex={0} aria-labelledby="profile-rooms-title" data-profile-room-list className="min-h-0 overflow-y-auto overscroll-contain rounded-xl border border-white/10 bg-[#1c172c]/60 [scrollbar-color:#78648e_transparent]">
+          {!rooms.length && <li className="p-4 text-sm text-[#b7aabe]">Chưa có phòng trong kênh.{isCreator ? ' Tạo phòng để bắt đầu trò chuyện.' : ''}</li>}
+          {rooms.map(room => <li key={room.id} className="border-b border-white/10 last:border-0"><button type="button" aria-label={`Mở phòng ${room.name}`} onClick={() => room.kind === 'chat' ? openChat(room) : openVoice(room)} className="group flex w-full items-center gap-3 px-3 py-2.5 text-left hover:bg-[#30243f] focus-visible:-outline-offset-2">
+            <span className={`grid size-8 shrink-0 place-items-center rounded-lg ${room.kind === 'voice' ? 'bg-[#a2d9d3]/10 text-[#a2d9d3]' : 'bg-[#c8b2f1]/10 text-[#c8b2f1]'}`}>{room.kind === 'voice' ? <Volume2 className="size-4" /> : <Hash className="size-4" />}</span>
+            <span className="min-w-0 flex-1"><span className="block text-sm font-semibold [overflow-wrap:anywhere]">{room.name}</span><span className="mt-0.5 block truncate text-xs text-[#b7aabe]">{room.sub}</span></span>
+            {room.kind === 'chat' && room.badge && <span className="rounded-full bg-[#a2d9d3] px-2 py-0.5 text-xs font-bold text-[#15121d]">{room.badge}</span>}<ArrowRight className="size-3.5 shrink-0 text-[#b7aabe] group-hover:text-[#c8b2f1]" />
+          </button></li>)}
+        </ul>
+      </section>
     </div>
-  );
+  </main>;
 };

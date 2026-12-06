@@ -1,8 +1,9 @@
-import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { ApiClient, ApiError, errorText, orderedMessages, type ApiEvent, type ApiMessage, type Bootstrap, type FriendPresence, type History } from './api';
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { ApiClient, ApiError, errorText, orderedMessages, type ApiEvent, type ApiMessage, type Bootstrap, type FriendPresence, type History, type MessageContext } from './api';
 import { useApiWorkspace } from './use-api-workspace';
 import { useBackendVoice } from './use-backend-voice';
 import { AppStatusScreen } from '@/components/ui/app-status-screen';
+import { MessageOutbox, type OutboxRow } from './message-outbox';
 
 export interface WorkspaceBackend {
   api: ApiClient;
@@ -17,6 +18,7 @@ export interface WorkspaceBackend {
   subscribe: (listener: (event: ApiEvent) => void) => () => void;
   nameOf: (id: string) => string;
   voice: ReturnType<typeof useBackendVoice>;
+  outbox: MessageOutbox;
 }
 const Context = createContext<WorkspaceBackend | null>(null);
 export const useBackend = () => useContext(Context);
@@ -25,7 +27,17 @@ export const initials = (name: string) => name.trim().split(/\s+/).slice(-2).map
 export function BackendProvider({ api, onExpired, onLogout, children }: { api: ApiClient; onExpired: () => void; onLogout: () => void; children: ReactNode }) {
   const listeners = useRef(new Set<(event: ApiEvent) => void>());
   const subscribe = useCallback((listener: (event: ApiEvent) => void) => { listeners.current.add(listener); return () => { listeners.current.delete(listener); }; }, []);
-  const { data, error, pingMs, friendPresence, historyEpoch, refresh, retry, reportConnection, connection, recoveryEpoch } = useApiWorkspace(api, onExpired, event => listeners.current.forEach(listener => listener(event)));
+  const sendIssue = useRef<(error: ApiError) => void>(() => {});
+  const ownId = useRef<string | undefined>(undefined);
+  const outbox = useMemo(() => new MessageOutbox(api, error => sendIssue.current(error)), [api]);
+  useEffect(() => { outbox.open(); return () => outbox.close(); }, [outbox]);
+  const { data, error, pingMs, friendPresence, historyEpoch, refresh, retry, reportConnection, connection, recoveryEpoch } = useApiWorkspace(api, onExpired, event => {
+    listeners.current.forEach(listener => listener(event));
+    const { room_id, sender_id, client_id } = event.data;
+    if (event.type === 'MESSAGE_CREATE' && room_id && client_id && sender_id === ownId.current) outbox.observe(room_id, new Set([client_id]));
+  });
+  ownId.current = data?.profile.user_id;
+  sendIssue.current = error => { if (error.status === 401) onExpired(); else reportConnection(error); };
   const [notice, setNotice] = useState('');
   const [history, setHistory] = useState<Map<symbol, number | null>>(() => new Map());
   const [settledRecovery, setSettledRecovery] = useState<number | null>(null);
@@ -47,10 +59,10 @@ export function BackendProvider({ api, onExpired, onLogout, children }: { api: A
     if (blocked) content.current?.querySelectorAll<HTMLDialogElement>('dialog[open]').forEach(dialog => dialog.close());
   }, [blocked]);
   if (!data) return <AppStatusScreen issue={issue} loading="Đang mở không gian của bạn…" error={error && !issue ? error : undefined} onRetry={retry} onLogout={onLogout} />;
-  return <Context.Provider value={{ api, data, epoch: historyEpoch, refresh, report, subscribe, pingMs, connected: !blocked, friendPresence, nameOf, voice, trackHistory }}>
+  return <Context.Provider value={{ api, data, epoch: historyEpoch, refresh, report, subscribe, pingMs, connected: !blocked, friendPresence, nameOf, voice, trackHistory, outbox }}>
     <div className="workspace-connection-shell">
     <div ref={content} inert={blocked} data-workspace-content>
-    {notice && <div role="alert" className="fixed bottom-12 left-1/2 z-[150] flex max-w-[90vw] -translate-x-1/2 items-center gap-3 rounded-xl border border-[#c8b2f1]/40 bg-[#261e3a] p-4 text-sm text-[#f4effa]"><span>{notice}</span><button onClick={() => { setNotice(''); void refresh(); }}>Thử lại</button><button aria-label="Ẩn thông báo" onClick={() => setNotice('')}>×</button></div>}
+    {notice && <div role="alert" className="fixed bottom-[calc(env(safe-area-inset-bottom)+6.25rem)] left-1/2 z-[150] flex max-w-[90vw] -translate-x-1/2 items-center gap-3 rounded-xl border border-[#c8b2f1]/40 bg-[#261e3a] p-4 text-sm text-[#f4effa]"><span>{notice}</span><button onClick={() => { setNotice(''); void refresh(); }}>Thử lại</button><button aria-label="Ẩn thông báo" onClick={() => setNotice('')}>×</button></div>}
     {children}
     <div id="workspace-popups" />
     </div>
@@ -76,7 +88,11 @@ export function useRoomMessages(roomId?: string) {
   const api = backend?.api;
   const subscribe = backend?.subscribe;
   const epoch = backend?.epoch;
+  const outbox = backend?.outbox;
+  const ownId = backend?.data.profile.user_id;
+  const outgoing = useSyncExternalStore(outbox?.subscribe ?? subscribeToNoOutbox, () => outbox?.rows(roomId) ?? emptyOutbox);
   const [items, setItems] = useState<ApiMessage[]>([]);
+  const [removed, setRemoved] = useState<ReadonlySet<string>>(() => new Set());
   const [readState, setReadState] = useState<Record<string, string>>({});
   const [request, setRequest] = useState<{ roomId: string; generation: number; state: 'loading' | 'loaded' | 'error'; epoch: number; error?: string }>();
   const [retryCount, setRetryCount] = useState(0);
@@ -96,8 +112,6 @@ export function useRoomMessages(roomId?: string) {
   useLayoutEffect(() => {
     if (roomId) return trackHistory?.(historyId, completedEpoch);
   }, [roomId, trackHistory, historyId, completedEpoch]);
-  const [sending, setSending] = useState(false);
-  const sendPending = useRef<symbol | null>(null);
   const [hasMore, setHasMore] = useState(false);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [olderError, setOlderError] = useState('');
@@ -105,8 +119,6 @@ export function useRoomMessages(roomId?: string) {
   const viewportAtEnd = useRef(true);
   const pagination = useRef<{ cursor: string | null; detached: boolean; more: boolean }>({ cursor: null, detached: false, more: false });
   const olderRequest = useRef<{ abort: AbortController; events: ApiEvent[] } | null>(null);
-  const receipt = useRef<{ client_id: string; content: string; upload_ids: string[]; reply_to?: string } | null>(null);
-  const uploaded = useRef(new Map<File,string>());
   const loaded = useRef<{ generation?: number; snapshot?: History }>({});
   const latestItems = useRef(items);
   latestItems.current = items;
@@ -119,7 +131,7 @@ export function useRoomMessages(roomId?: string) {
   useEffect(() => {
     const loadGeneration = generation.current;
     if (loaded.current.generation !== loadGeneration) {
-      loaded.current = { generation: loadGeneration }; setItems([]); setReadState({}); setHasMore(false);
+      loaded.current = { generation: loadGeneration }; setItems([]); setRemoved(new Set()); setReadState({}); setHasMore(false);
       pagination.current = { cursor: null, detached: false, more: false }; viewportAtEnd.current = true;
       setTail(undefined); setLatestSequence('0'); setIncomingSequence('0'); liveSequence.current = '0'; setOlderError('');
     }
@@ -192,6 +204,7 @@ export function useRoomMessages(roomId?: string) {
       setReadState(Object.fromEntries((value.read_state ?? []).map(state => [state.user_id, state.last_read_sequence])));
       waiting = false; queued.forEach(apply); queued = [];
       setRequest({ roomId, generation: loadGeneration, state: 'loaded', epoch });
+      outbox?.observe(roomId, new Set(sorted.filter(item => item.sender_id === ownId).map(item => item.client_id)), value.last_message_sequence);
     }).catch(error => {
       if (abort.signal.aborted) return;
       waiting = false; queued = [];
@@ -199,8 +212,7 @@ export function useRoomMessages(roomId?: string) {
       if (error instanceof ApiError && (error.status === 401 || error.status >= 500 || error.code === 'NETWORK_ERROR')) current.current?.report(error);
     });
     return () => { abort.abort(); unsubscribe(); olderRequest.current?.abort.abort(); olderRequest.current = null; setLoadingOlder(false); };
-  }, [api, roomId, subscribe, epoch, retryCount]);
-  useEffect(() => { receipt.current=null; uploaded.current.clear(); sendPending.current=null; setSending(false); setLoadingOlder(false); },[roomId]);
+  }, [api, roomId, subscribe, epoch, retryCount, outbox, ownId]);
   const markLatestRead = () => {
     if (document.hidden || !api || !roomId || !loadedRoom || epoch !== completedEpoch || !current.current?.connected || pagination.current.detached) return;
     const own = current.current.data.profile.user_id;
@@ -222,25 +234,10 @@ export function useRoomMessages(roomId?: string) {
     pagination.current = { cursor: tail.next_cursor, more: tail.has_more, detached: false };
     setItems(orderedMessages(tail.items)); setHasMore(tail.has_more); setTail(undefined); setLoadingOlder(false); setOlderError('');
   }
-  async function send(content: string, files: File[] = [], replyTo?: string) {
-    if (!api || !roomId || sendPending.current || loading || error) return null;
-    const operation = Symbol();
-    const roomGeneration = generation.current;
-    sendPending.current = operation;
-    const uploadCache = uploaded.current;
-    setSending(true);
-    try {
-      const uploads = await Promise.all(files.map(async file => {const cached=uploadCache.get(file);if(cached)return cached;const id=await api.upload(roomId,file);if(sendPending.current===operation)uploadCache.set(file,id);return id;}));
-      if (sendPending.current !== operation || generation.current !== roomGeneration) return null;
-      if (!receipt.current || receipt.current.content !== content || receipt.current.reply_to !== replyTo || receipt.current.upload_ids.join(',') !== uploads.join(',')) receipt.current = { client_id: crypto.randomUUID(), content, upload_ids: uploads, ...(replyTo ? {reply_to: replyTo} : {}) };
-      const value = await api.request<ApiMessage>(`/rooms/${roomId}/messages`, 'POST', receipt.current);
-      if (sendPending.current !== operation || generation.current !== roomGeneration) return null;
-      showLatest();
-      setItems(previous => previous.some(item => item.message_id === value.message_id) ? previous : orderedMessages([...previous, value]));
-      receipt.current = null; uploaded.current.clear();
-      return value;
-    } catch (error) { current.current?.report(error); return null; }
-    finally { if (sendPending.current === operation) { sendPending.current = null; setSending(false); } }
+  function send(content: string, files: File[], reply?: MessageContext) {
+    if (!outbox || !roomId || !loadedRoom || !current.current?.connected) return;
+    showLatest();
+    return outbox.enqueue(roomId, content, files, reply);
   }
   async function edit(id: string, content: string) {
     if (!api || !roomId) throw new Error('Hội thoại không còn khả dụng.');
@@ -249,12 +246,13 @@ export function useRoomMessages(roomId?: string) {
   }
   async function remove(id: string) {
     if (!api || !roomId) return;
-    try { await api.request(`/rooms/${roomId}/messages/${id}`, 'DELETE'); if (activeRoom.current === roomId) setItems(previous => previous.filter(item => item.message_id !== id)); }
+    const roomGeneration = generation.current;
+    try { await api.request(`/rooms/${roomId}/messages/${id}`, 'DELETE'); if (generation.current === roomGeneration) setRemoved(previous => new Set(previous).add(id)); }
     catch (error) { current.current?.report(error); }
   }
   async function react(id: string, emoji: string) {
     if (!api || !roomId) return;
-    const item = items.find(item => item.message_id === id);
+    const item = merged.find(item => item.message_id === id);
     if (!item) return;
     try {
       await api.request(`/rooms/${roomId}/messages/${id}/reactions/me`, item.my_reaction === emoji ? 'DELETE' : 'PUT', item.my_reaction === emoji ? undefined : { reaction_type: emoji });
@@ -285,8 +283,22 @@ export function useRoomMessages(roomId?: string) {
       if (olderRequest.current === pageRequest) { olderRequest.current = null; setLoadingOlder(false); }
     }
   }
-  return { items: requestMatches ? items : [], readState: requestMatches ? readState : {}, loading, ready: !!loadedRoom, error, empty: loadedRoom && !items.length, retry: () => setRetryCount(value => value + 1), sending, send, edit, remove, react, older, hasMore: requestMatches && hasMore, loadingOlder, olderError, incomingSequence: requestMatches ? incomingSequence : '0', latestSequence: requestMatches ? latestSequence : '0', detached: requestMatches && !!tail, showLatest, markLatestRead, viewportAtEnd };
+  const visible = requestMatches ? items : [];
+  const seenIds = new Set(visible.filter(item => item.sender_id === ownId).map(item => item.client_id));
+  const through = requestMatches ? loaded.current.snapshot?.last_message_sequence ?? '0' : '0';
+  const confirmed = outgoing.flatMap(row => row.status === 'confirmed' && !seenIds.has(row.id) && BigInt(row.message.room_sequence) > BigInt(through) ? [row.message] : []);
+  const pending = outgoing.filter(row => row.status !== 'confirmed').filter(row => !seenIds.has(row.id));
+  const ordered = confirmed.length && !tail ? orderedMessages([...confirmed, ...visible]) : visible;
+  const merged = removed.size ? ordered.filter(item => !removed.has(item.message_id)) : ordered;
+  const retrySend = (id: string) => { if (outbox && roomId && current.current?.connected) outbox.retry(roomId, id); };
+  const discardSend = (id: string) => { if (outbox && roomId) outbox.discard(roomId, id); };
+  return { items: merged, pending, retrySend, discardSend, readState: requestMatches ? readState : {}, loading, ready: !!loadedRoom, error, empty: loadedRoom && !merged.length && !pending.length, retry: () => setRetryCount(value => value + 1), send, edit, remove, react, older, hasMore: requestMatches && hasMore, loadingOlder, olderError, incomingSequence: requestMatches ? incomingSequence : '0', latestSequence: requestMatches ? latestSequence : '0', detached: requestMatches && !!tail, showLatest, markLatestRead, viewportAtEnd };
 }
+
+const emptyOutbox: readonly OutboxRow[] = [];
+const subscribeToNoOutbox = () => () => {};
+
+export const messageHistoryKey = (clientId: string) => `outbox:${clientId}`;
 
 export function messageView(message: ApiMessage, backend: WorkspaceBackend) {
   return { reply: message.reply_context, forwarded: message.forward_context, id: message.message_id, sender: backend.nameOf(message.sender_id), isMe: message.sender_id === backend.data.profile.user_id, text: message.content, time: new Date(message.time_created).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }), file: message.attachments[0] ? { name: message.attachments[0].file_name, size: `${(message.attachments[0].file_size_bytes / 1024).toLocaleString('vi-VN')} KB`, id: message.attachments[0].attachment_id } : undefined };

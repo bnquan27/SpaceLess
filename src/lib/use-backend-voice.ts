@@ -1,91 +1,255 @@
 import { useEffect, useRef, useState } from 'react';
-import type { Room, Participant } from 'livekit-client';
+import type { Room, Participant, LocalVideoTrack, RemoteVideoTrack } from 'livekit-client';
 import { ApiError, type ApiClient, type ApiEvent, type Bootstrap } from './api';
 import type { ScreenShareSession } from '@/components/ui/workspace/types';
+import { observeLocalSpeech } from './local-speaking';
+import { VoiceRoomCollaboration, voiceEventTopic, voicePacketLimit, voiceSnapshotLimit, voiceSnapshotTopic } from './voice-collaboration';
+import { VoiceJoinSound } from './voice-join-sound';
 
-type ActiveVoice = { roomId: string; sessionId: string; live: Room };
+export type VoiceConnection = { kind: 'idle' } | { kind: 'joining' | 'connected' | 'reconnecting'; roomId: string };
+type JoinIntent = { roomId: string };
+type ActiveVoice = { roomId: string; sessionId: string; live: Room; intent: JoinIntent; audio: Set<HTMLMediaElement>; dispose: () => void; disconnect: () => Promise<void>; revoke: () => Promise<void> };
+export type VoiceParticipant = { id: string; init: string; name: string; badge: string; speaking: boolean; sub: string; isLocal: boolean; cameraTrack: LocalVideoTrack | RemoteVideoTrack | null };
 export function useBackendVoice(api: ApiClient, data: Bootstrap | null, subscribe: (listener: (event: ApiEvent) => void) => () => void, report: (error: unknown) => void) {
   const active = useRef<ActiveVoice | null>(null);
-  const generation = useRef(0);
+  const intent = useRef<JoinIntent | null>(null);
+  const transitions = useRef(Promise.resolve());
+  const sound = useRef(new VoiceJoinSound());
   const latest = useRef({ data, report }); latest.current = { data, report };
-  const [roomId, setRoomId] = useState('');
-  const [connected, setConnected] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [connection, setConnection] = useState<VoiceConnection>({ kind: 'idle' });
+  const connectionRef = useRef(connection);
+  const changeConnection = (next: VoiceConnection) => { connectionRef.current = next; setConnection(next); };
+  const roomId = connection.kind === 'idle' ? '' : connection.roomId;
+  const connected = connection.kind === 'connected';
+  const busy = connection.kind === 'joining';
   const [micMuted, setMicMuted] = useState(true);
   const [cameraOn, setCameraOn] = useState(false);
+  const [deafened, setDeafened] = useState(false);
+  const audioMuted = useRef(false);
   const [shares, setShares] = useState<ScreenShareSession[]>([]);
-  const [participants, setParticipants] = useState<{init:string;name:string;badge:string;speaking:boolean;sub:string}[]>([]);
-  const audio = useRef(new Set<HTMLMediaElement>());
-  const audioCleanup = () => { audio.current.forEach(element => element.remove()); audio.current.clear(); };
-  const clear = () => { setRoomId(''); setConnected(false); setBusy(false); setShares([]); setParticipants([]); setMicMuted(true); setCameraOn(false); audioCleanup(); };
-  const revoke = async (voice: ActiveVoice) => {
-    await voice.live.disconnect();
-    await api.request(`/rooms/${voice.roomId}/voice/leave?voice_session_id=${voice.sessionId}`, 'DELETE');
+  const [participants, setParticipants] = useState<VoiceParticipant[]>([]);
+  const [collaboration, setCollaboration] = useState<VoiceRoomCollaboration>();
+  const clearMedia = () => { setShares([]); setParticipants([]); setCollaboration(undefined); setMicMuted(true); setCameraOn(false); };
+  const queue = (transition: () => Promise<void>) => {
+    const pending = transitions.current.then(transition);
+    transitions.current = pending.catch(() => {});
+    return pending;
   };
-  async function leave() {
-    generation.current++;
-    const previous = active.current; active.current = null; clear();
-    if (previous) try { await revoke(previous); } catch (error) { latest.current.report(error); }
+  const detach = () => {
+    const voice = active.current;
+    if (voice) { voice.dispose(); void voice.disconnect().catch(() => {}); }
+  };
+  function leave() {
+    intent.current = null;
+    changeConnection({ kind: 'idle' });
+    detach(); clearMedia();
+    audioMuted.current = false; setDeafened(false); sound.current.setMuted(false);
+    return queue(async () => {
+      const voice = active.current;
+      if (!voice) return;
+      active.current = null;
+      try { await voice.revoke(); } catch (error) { latest.current.report(error); }
+    });
   }
   useEffect(() => {
     const unsubscribe = subscribe(event => {
       const voice = active.current;
-      if (voice && event.type === 'VOICE_STATE_UPDATE' && event.data.voice_session_id === voice.sessionId && ['ENDED','REVOKING'].includes(event.data.state || '')) {
-        active.current = null; generation.current++; clear(); void voice.live.disconnect();
+      if (voice && voice.intent === intent.current && event.type === 'VOICE_STATE_UPDATE' && event.data.voice_session_id === voice.sessionId && ['ENDED','REVOKING'].includes(event.data.state || '')) {
+        void leave();
       }
     });
-    return () => { unsubscribe(); generation.current++; const voice = active.current; active.current = null; audioCleanup(); if (voice) void revoke(voice).catch(() => {}); };
+    return () => {
+      unsubscribe(); intent.current = null; detach(); sound.current.dispose();
+      void queue(async () => { const voice = active.current; active.current = null; if (voice) await voice.revoke().catch(() => {}); });
+    };
   }, [api, subscribe]);
-  async function join(target: string) {
-    if (busy || (active.current?.roomId === target && connected)) return;
-    await leave(); const version = ++generation.current; setBusy(true);
-    let issued: ActiveVoice | null = null;
-    try {
-      const sdk = await import('livekit-client');
-      if (version !== generation.current) return;
-      const grant = await api.request<{voice_session_id:string;livekit_url:string;livekit_token:string}>(`/rooms/${target}/voice/join`, 'POST');
-      const live = new sdk.Room({ adaptiveStream:true, dynacast:true });
-      issued = {roomId:target,sessionId:grant.voice_session_id,live};
-      if (version !== generation.current) { await revoke(issued); return; }
-      active.current = issued;
-      const nameOf = (person: Participant) => {
-        const snapshot = latest.current.data;
-        if (person === live.localParticipant) return snapshot?.profile.full_name || 'Bạn';
-        const state = snapshot?.voice_states.find(state => person.identity === `voice-${state.voice_session_id}`);
-        return snapshot?.friends.find(friend => friend.user_id === state?.user_id)?.full_name || snapshot?.channels.flatMap(channel => channel.members).find(member => member.user_id === state?.user_id)?.full_name || 'Người tham gia';
-      };
-      const update = () => {
-        if (active.current?.sessionId !== grant.voice_session_id) return;
-        const people = [live.localParticipant, ...live.remoteParticipants.values()];
-        setParticipants(people.map(person => ({init:nameOf(person).split(/\s+/).slice(-2).map(part => Array.from(part)[0]).join(''),name:nameOf(person),speaking:person.isSpeaking,badge:person.isMicrophoneEnabled ? 'Mic đang bật' : 'Đã tắt mic',sub:person === live.localParticipant ? 'Bạn' : ''})));
-        setMicMuted(!live.localParticipant.isMicrophoneEnabled); setCameraOn(live.localParticipant.isCameraEnabled);
-        setShares(people.flatMap(person => { const publication = person.getTrackPublication(sdk.Track.Source.ScreenShare); const video = publication?.track?.mediaStreamTrack; if (!video) return []; return [{owner:nameOf(person),isLocal:person === live.localParticipant,stream:new MediaStream([video])}]; }));
-      };
-      live.on(sdk.RoomEvent.TrackSubscribed, track => { if (track.kind === sdk.Track.Kind.Audio && active.current?.sessionId === grant.voice_session_id) { const element = track.attach(); element.style.display='none'; document.body.appendChild(element); audio.current.add(element); } update(); });
-      live.on(sdk.RoomEvent.TrackUnsubscribed, track => { track.detach().forEach(element => { audio.current.delete(element); element.remove(); }); update(); });
-      [sdk.RoomEvent.LocalTrackPublished,sdk.RoomEvent.LocalTrackUnpublished,sdk.RoomEvent.ParticipantConnected,sdk.RoomEvent.ParticipantDisconnected,sdk.RoomEvent.ActiveSpeakersChanged,sdk.RoomEvent.TrackMuted,sdk.RoomEvent.TrackUnmuted].forEach(event => live.on(event,update));
-      live.on(sdk.RoomEvent.Disconnected, () => { if (active.current?.sessionId === grant.voice_session_id) { active.current=null; clear(); latest.current.report(new Error('Phòng thoại đã ngắt kết nối. Vui lòng tham gia lại.')); } });
-      live.on(sdk.RoomEvent.Reconnecting, () => { if (active.current?.sessionId === grant.voice_session_id) setConnected(false); });
-      live.on(sdk.RoomEvent.Reconnected, () => { if (active.current?.sessionId === grant.voice_session_id) setConnected(true); });
-      await live.connect(grant.livekit_url, grant.livekit_token);
-      if (version !== generation.current) { await revoke(issued); return; }
-      setRoomId(target); setConnected(true); update();
-    } catch (error) {
-      if (issued) { if (active.current?.sessionId === issued.sessionId) active.current=null; await revoke(issued).catch(() => {}); }
-      if (version === generation.current) { clear(); latest.current.report(error instanceof ApiError && error.code === 'UNAVAILABLE' ? new Error('LiveKit chưa sẵn sàng. Hãy kiểm tra cấu hình máy chủ media trước khi gọi thoại hoặc chia sẻ màn hình.') : error); }
-    } finally { if (version === generation.current) setBusy(false); }
+  function join(target: string) {
+    sound.current.unlock();
+    if (intent.current?.roomId === target) return transitions.current;
+    const request = { roomId: target };
+    intent.current = request;
+    changeConnection({ kind: 'joining', roomId: target });
+    detach(); clearMedia();
+    return queue(async () => {
+      if (intent.current !== request) return;
+      const previous = active.current;
+      active.current = null;
+      if (previous) try { await previous.revoke(); } catch (error) { latest.current.report(error); }
+      if (intent.current !== request) return;
+      let issued: ActiveVoice | null = null;
+      let revokeGrant: (() => Promise<void>) | undefined;
+      try {
+        const sdk = await import('livekit-client');
+        if (intent.current !== request) return;
+        const grant = await api.request<{voice_session_id:string;livekit_url:string;livekit_token:string}>(`/rooms/${target}/voice/join`, 'POST');
+        let deleting: Promise<void> | undefined;
+        const deleteGrant = () => deleting ??= api.request<void>(`/rooms/${target}/voice/leave?voice_session_id=${grant.voice_session_id}`, 'DELETE');
+        revokeGrant = deleteGrant;
+        if (intent.current !== request) { await revokeGrant(); return; }
+        const live = new sdk.Room({
+          adaptiveStream: true,
+          dynacast: true,
+          dataStream: { maxPayloadByteLength: voiceSnapshotLimit, maxOpenStreamsPerParticipant: 4 },
+        });
+        const collaborationLifetime = new AbortController();
+        const encoder = new TextEncoder();
+        const decoder = new TextDecoder();
+        const currentSession = () => active.current === issued && intent.current === request;
+        const roomCollaboration = new VoiceRoomCollaboration(latest.current.data?.profile.full_name || 'Bạn', {
+          send: async (data, reliable) => {
+            if (!currentSession()) throw new Error('Phòng thoại đã thay đổi.');
+            await live.localParticipant.publishData(encoder.encode(data), { reliable, topic: voiceEventTopic });
+          },
+          sendSnapshot: async (data, identity) => {
+            if (!currentSession()) return;
+            await live.localParticipant.sendText(data, { destinationIdentities: identity ? [identity] : undefined, topic: voiceSnapshotTopic, compress: false });
+          },
+        });
+        const audio = new Set<HTMLMediaElement>();
+        let stopSpeaking = () => {};
+        let disposed = false;
+        let disconnecting: Promise<void> | undefined;
+        let revoking: Promise<void> | undefined;
+        const dispose = () => {
+          if (disposed) return;
+          disposed = true;
+          stopSpeaking();
+          audio.forEach(element => element.remove()); audio.clear();
+          collaborationLifetime.abort();
+          roomCollaboration.dispose();
+        };
+        const disconnect = () => disconnecting ??= live.disconnect();
+        const revoke = () => revoking ??= (async () => { dispose(); try { await disconnect(); } finally { await deleteGrant(); } })();
+        issued = { roomId: target, sessionId: grant.voice_session_id, live, intent: request, audio, dispose, disconnect, revoke };
+        active.current = issued;
+        const nameOf = (person: Participant) => {
+          const snapshot = latest.current.data;
+          if (person === live.localParticipant) return snapshot?.profile.full_name || 'Bạn';
+          const state = snapshot?.voice_states.find(state => person.identity === `voice-${state.voice_session_id}`);
+          return snapshot?.friends.find(friend => friend.user_id === state?.user_id)?.full_name || snapshot?.channels.flatMap(channel => channel.members).find(member => member.user_id === state?.user_id)?.full_name || 'Người tham gia';
+        };
+        const syncCollaboration = () => {
+          roomCollaboration.setPublishAllowed(live.localParticipant.permissions?.canPublishData !== false);
+          roomCollaboration.requestSync();
+        };
+        live.on(sdk.RoomEvent.DataReceived, (payload, participant, _kind, topic) => {
+          if (!currentSession() || topic !== voiceEventTopic || !participant || payload.byteLength > voicePacketLimit) return;
+          roomCollaboration.receive(decoder.decode(payload), { id: participant.identity, name: nameOf(participant) });
+        });
+        live.registerTextStreamHandler(voiceSnapshotTopic, async reader => {
+          if (!currentSession()) return;
+          try {
+            const signal = AbortSignal.any([collaborationLifetime.signal, AbortSignal.timeout(15000)]);
+            const snapshot = await reader.readAll({ signal });
+            if (currentSession()) roomCollaboration.receiveSnapshot(snapshot);
+          } catch {
+            return;
+          }
+        });
+        live.on(sdk.RoomEvent.ParticipantDisconnected, participant => { if (currentSession()) roomCollaboration.removePeer(participant.identity); });
+        let localSpeaking = false;
+        let measuredTrack: MediaStreamTrack | undefined;
+        let stopMeter = () => {};
+        const streams = new WeakMap<MediaStreamTrack, MediaStream>();
+        const streamFor = (track: MediaStreamTrack) => { let stream = streams.get(track); if (!stream) { stream = new MediaStream([track]); streams.set(track, stream); } return stream; };
+        const speakingOf = (person: Participant) => person.isMicrophoneEnabled && (person === live.localParticipant && measuredTrack ? localSpeaking : person.isSpeaking);
+        const updateSpeaking = () => {
+          if (!currentSession()) return;
+          setParticipants(previous => previous.map(person => {
+            const participant = person.isLocal ? live.localParticipant : live.remoteParticipants.get(person.id);
+            const speaking = participant ? speakingOf(participant) : false;
+            return speaking === person.speaking ? person : { ...person, speaking, badge: speaking ? 'Đang nói' : participant?.isMicrophoneEnabled ? 'Mic đang bật' : 'Đã tắt mic' };
+          }));
+        };
+        const syncMeter = () => {
+          const publication = live.localParticipant.getTrackPublication(sdk.Track.Source.Microphone);
+          const track = publication?.audioTrack;
+          const next = track && !publication.isMuted ? track.mediaStreamTrack : undefined;
+          if (next === measuredTrack) return;
+          stopMeter(); measuredTrack = undefined; localSpeaking = false;
+          if (!next) return;
+          try {
+            measuredTrack = next;
+            stopMeter = observeLocalSpeech(next, speaking => {
+              if (currentSession() && measuredTrack === next) { localSpeaking = speaking; updateSpeaking(); }
+            }, () => {
+              if (currentSession() && measuredTrack === next) { measuredTrack = undefined; localSpeaking = false; updateSpeaking(); }
+            });
+          } catch { measuredTrack = undefined; }
+        };
+        const observed = new Set<Participant>();
+        const update = () => {
+          if (!currentSession()) return;
+          const people = [live.localParticipant, ...live.remoteParticipants.values()];
+          for (const person of observed) if (!people.some(current => current === person)) { person.off(sdk.ParticipantEvent.IsSpeakingChanged, updateSpeaking); observed.delete(person); }
+          for (const person of people) if (!observed.has(person)) { person.on(sdk.ParticipantEvent.IsSpeakingChanged, updateSpeaking); observed.add(person); }
+          syncMeter();
+          setParticipants(people.map(person => { const camera = person.getTrackPublication(sdk.Track.Source.Camera); return {id:person.identity,init:nameOf(person).split(/\s+/).slice(-2).map(part => Array.from(part)[0]).join(''),name:nameOf(person),speaking:speakingOf(person),badge:speakingOf(person) ? 'Đang nói' : person.isMicrophoneEnabled ? 'Mic đang bật' : 'Đã tắt mic',sub:person === live.localParticipant ? 'Bạn' : '',isLocal:person === live.localParticipant,cameraTrack:camera && !camera.isMuted ? camera.videoTrack ?? null : null}; }));
+          setMicMuted(!live.localParticipant.isMicrophoneEnabled); setCameraOn(live.localParticipant.isCameraEnabled);
+          setShares(people.flatMap(person => { const publication = person.getTrackPublication(sdk.Track.Source.ScreenShare); const videoTrack = publication?.videoTrack; const video = videoTrack?.mediaStreamTrack; if (!video || publication?.isMuted) return []; return [{owner:nameOf(person),participantId:person.identity,isLocal:person === live.localParticipant,stream:streamFor(video),videoTrack}]; }));
+        };
+        stopSpeaking = () => { stopMeter(); observed.forEach(person => person.off(sdk.ParticipantEvent.IsSpeakingChanged, updateSpeaking)); observed.clear(); };
+        live.on(sdk.RoomEvent.TrackSubscribed, track => { if (!currentSession()) return; if (track.kind === sdk.Track.Kind.Audio) { const element = track.attach(); element.style.display='none'; element.muted = audioMuted.current; document.body.appendChild(element); audio.add(element); } update(); });
+        live.on(sdk.RoomEvent.TrackUnsubscribed, track => { if (!currentSession()) return; if (track.kind === sdk.Track.Kind.Audio) track.detach().forEach(element => { audio.delete(element); element.remove(); }); update(); });
+        const knownParticipants = new Set<string>();
+        const rememberParticipants = () => live.remoteParticipants.forEach(person => knownParticipants.add(person.identity));
+        live.on(sdk.RoomEvent.ParticipantConnected, participant => {
+          if (!currentSession()) return;
+          const known = knownParticipants.has(participant.identity);
+          knownParticipants.add(participant.identity);
+          if (!known && connectionRef.current.kind === 'connected') sound.current.play();
+          update();
+        });
+        [sdk.RoomEvent.LocalTrackPublished,sdk.RoomEvent.LocalTrackUnpublished,sdk.RoomEvent.ParticipantDisconnected,sdk.RoomEvent.TrackMuted,sdk.RoomEvent.TrackUnmuted].forEach(event => live.on(event,update));
+        live.on(sdk.RoomEvent.ActiveSpeakersChanged, updateSpeaking);
+        live.on(sdk.RoomEvent.Disconnected, () => { if (currentSession()) { void leave(); latest.current.report(new Error('Phòng thoại đã ngắt kết nối. Vui lòng tham gia lại.')); } });
+        live.on(sdk.RoomEvent.Reconnecting, () => { if (currentSession()) changeConnection({ kind: 'reconnecting', roomId: target }); });
+        live.on(sdk.RoomEvent.Reconnected, () => { if (currentSession()) { rememberParticipants(); changeConnection({ kind: 'connected', roomId: target }); syncCollaboration(); update(); } });
+        await live.connect(grant.livekit_url, grant.livekit_token);
+        if (!currentSession()) { await issued.revoke(); if (active.current === issued) active.current = null; return; }
+        rememberParticipants();
+        changeConnection({ kind: 'connected', roomId: target });
+        setCollaboration(roomCollaboration); syncCollaboration(); update(); sound.current.play();
+      } catch (error) {
+        if (issued) { if (active.current === issued) active.current = null; await issued.revoke().catch(() => {}); }
+        else if (revokeGrant) await revokeGrant().catch(() => {});
+        if (intent.current === request) { intent.current = null; changeConnection({ kind: 'idle' }); clearMedia(); latest.current.report(error instanceof ApiError && error.code === 'UNAVAILABLE' ? new Error('LiveKit chưa sẵn sàng. Hãy kiểm tra cấu hình máy chủ media trước khi gọi thoại hoặc chia sẻ màn hình.') : error); }
+      }
+    });
   }
-  async function mic() { const voice = active.current; if (!voice || !connected) return; try { await voice.live.localParticipant.setMicrophoneEnabled(!voice.live.localParticipant.isMicrophoneEnabled); setMicMuted(!voice.live.localParticipant.isMicrophoneEnabled); } catch (error) { latest.current.report(error); } }
-  async function camera() { const voice = active.current; if (!voice || !connected) return; try { await voice.live.localParticipant.setCameraEnabled(!voice.live.localParticipant.isCameraEnabled); setCameraOn(voice.live.localParticipant.isCameraEnabled); } catch (error) { latest.current.report(error); } }
-  async function listen(muted: boolean) { audio.current.forEach(element => { element.muted = muted; }); if (!muted) await active.current?.live.startAudio().catch(error => latest.current.report(error)); }
-  async function publishScreen(stream: MediaStream) {
+  async function mic() { const voice = active.current; if (!voice || connectionRef.current.kind !== 'connected') return; try { await voice.live.localParticipant.setMicrophoneEnabled(!voice.live.localParticipant.isMicrophoneEnabled); if (active.current === voice && intent.current === voice.intent) setMicMuted(!voice.live.localParticipant.isMicrophoneEnabled); } catch (error) { if (active.current === voice && intent.current === voice.intent) latest.current.report(error); } }
+  async function camera() { const voice = active.current; if (!voice || connectionRef.current.kind !== 'connected') return; try { await voice.live.localParticipant.setCameraEnabled(!voice.live.localParticipant.isCameraEnabled); if (active.current === voice && intent.current === voice.intent) setCameraOn(voice.live.localParticipant.isCameraEnabled); } catch (error) { if (active.current === voice && intent.current === voice.intent) latest.current.report(error); } }
+  async function listen(muted: boolean) {
+    audioMuted.current = muted;
+    setDeafened(muted);
+    sound.current.setMuted(muted);
+    active.current?.audio.forEach(element => { element.muted = muted; });
+    if (!muted) { sound.current.unlock(); await active.current?.live.startAudio().catch(error => latest.current.report(error)); }
+  }
+  async function publishScreen(stream: MediaStream, signal: AbortSignal) {
     const voice = active.current;
-    if (!voice || !connected) { stream.getTracks().forEach(track => track.stop()); return; }
+    if (!voice || connectionRef.current.kind !== 'connected') throw new Error('Phòng thoại đã mất kết nối. Hãy tham gia lại rồi chia sẻ màn hình.');
+    const participant = voice.live.localParticipant;
+    const video = stream.getVideoTracks()[0];
+    const published: MediaStreamTrack[] = [];
+    const check = () => {
+      signal.throwIfAborted();
+      if (active.current !== voice || intent.current !== voice.intent || voice.live.state !== 'connected') throw new Error('Mất kết nối phòng thoại khi đang bắt đầu chia sẻ.');
+      if (video?.readyState !== 'live') throw new Error('Nguồn chia sẻ đã dừng. Hãy chọn lại cửa sổ hoặc màn hình.');
+    };
     try {
       const { Track } = await import('livekit-client');
-      for (const track of stream.getTracks()) { if (active.current?.sessionId !== voice.sessionId) { stream.getTracks().forEach(track => track.stop()); return; } await voice.live.localParticipant.publishTrack(track, {source:track.kind === 'video' ? Track.Source.ScreenShare : Track.Source.ScreenShareAudio}); }
-    } catch (error) { stream.getTracks().forEach(track => track.stop()); latest.current.report(error); }
+      for (const track of stream.getTracks()) {
+        check();
+        await participant.publishTrack(track, {source: track.kind === 'video' ? Track.Source.ScreenShare : Track.Source.ScreenShareAudio});
+        published.push(track);
+      }
+      check();
+    } catch (error) {
+      await Promise.allSettled(published.map(track => participant.unpublishTrack(track)));
+      throw error;
+    }
   }
   async function stopScreen() { try { await active.current?.live.localParticipant.setScreenShareEnabled(false); } catch (error) { latest.current.report(error); } }
-  return {roomId,connected,busy,micMuted,cameraOn,shares,participants,join,leave,mic,camera,listen,publishScreen,stopScreen};
+  return {connection,roomId,connected,busy,micMuted,cameraOn,deafened,shares,participants,collaboration,join,leave,mic,camera,listen,publishScreen,stopScreen};
 }
