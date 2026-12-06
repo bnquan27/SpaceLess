@@ -1,0 +1,30 @@
+{
+  "marker": "nativevoiceqa_bedafe78a8c34ec8",
+  "channelId": "387968121958297600",
+  "userIds": [
+    "387968106703613952",
+    "387968115503263744"
+  ],
+  "roomIds": [
+    "387968124089004032",
+    "387968125657673728"
+  ],
+  "recoveredAt": "2026-12-06T14:09:34.716Z",
+  "cause": "SQLSTATE 42P01: cleanup referenced deleted_message_keys, dropped by migration 0005",
+  "result": {
+    "name": "nativevoiceqa_bedafe78a8c34ec8",
+    "removedUserIds": [
+      "387968106703613952",
+      "387968115503263744"
+    ]
+  },
+  "remaining": {
+    "users": 0,
+    "channels": 0,
+    "rooms": 0,
+    "voice_sessions": 0,
+    "media_jobs": 0,
+    "auth_sessions": 0,
+    "channel_members": 0
+  }
+}
