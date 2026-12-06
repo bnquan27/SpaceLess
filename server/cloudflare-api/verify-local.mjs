@@ -237,6 +237,25 @@ try {
     assert.equal(target.origin,api.origin);
     return call('GET',target,{...options,asBytes:true});
   }};
+  await run('An idle WebSocket and completed cron release their PostgreSQL connections', async () => {
+    const user = await account();
+    const socket = await connect(user.token);
+    try {
+      const worker = await mf.getWorker(name);
+      assert.equal((await worker.scheduled({ cron: '* * * * *' })).outcome, 'ok');
+      const deadline = Date.now() + 5000;
+      for (;;) {
+        const sessions = await query('SELECT pid FROM pg_stat_activity WHERE datname=$1 AND usename=$2', [dbName, role]);
+        if (!sessions.rowCount) break;
+        assert(Date.now() < deadline, 'Worker database sessions remained open after cron');
+        await delay(50);
+      }
+      assert.equal(sockets.at(-1).readyState, WebSocket.OPEN);
+    } finally {
+      socket.close();
+      await socket.closed;
+    }
+  });
   await social(context);
   await verifyChannels(context);
   const { verifyFiles }=await import('./verify-files.mjs');

@@ -13,7 +13,7 @@ import { ForwardDialog, ReplyBanner, MessageQuote, type ComposeMessage } from '.
 import { MessageActions } from "./message-actions";
 import { messageRateWarning, type MessageSendLimit } from "@/lib/use-message-send-limit";
 import { PreviewAvatar } from "./preview-images";
-import { useBackend, useRoomMessages, messageView, initials } from "@/lib/workspace-backend";
+import { useBackend, useRoomMessages, messageView, messageHistoryKey, initials } from "@/lib/workspace-backend";
 import { MessageHistoryStatus } from '@/components/ui/app-status-screen';
 import { BackendAttachments, BackendFilePicker } from "./backend-files";
 import { ApiError, errorText } from "@/lib/api";
@@ -26,6 +26,7 @@ import { FormattedMessageText } from './formatted-message-text';
 import { MessageReactionsDialog } from './message-reactions-dialog';
 import { useScrollAfterSend } from '@/lib/use-scroll-after-send';
 import { JumpToLatest, OlderChatMessages } from './chat-history-controls';
+import { PendingMessage } from './pending-message';
 
 interface FriendContact {
   id: string;
@@ -247,7 +248,7 @@ export const DirectMessageView: React.FC<Pick<ViewProps, 'currentUser'> & {
   const dmRoom = backend?.data.dms.find(room => room.member_ids?.includes(activeFriend.id));
   const live = useRoomMessages(dmRoom?.room_id);
   const locked = !!backend && (!dmRoom || dmRoom.is_read_only || !backend.connected || live.loading || !!live.error);
-  const composerDisabled = locked || live.sending;
+  const composerDisabled = locked;
   const overLimit = dmContentLength(dmInput) > DM_CONTENT_LIMIT;
   useEffect(() => {
     setReply(null); setForward(null); setEdit(null); setReactionMessage(null); setMessageSearch('');
@@ -274,12 +275,18 @@ export const DirectMessageView: React.FC<Pick<ViewProps, 'currentUser'> & {
   const searchTerm = messageSearch.trim().toLocaleLowerCase('vi');
   const matchesSearch = (text: string) => visibleMessageText(text).toLocaleLowerCase('vi').includes(searchTerm);
   const visibleMessages = dmMessages.filter(message => matchesSearch(message.text));
-  const chatHistory = useScrollAfterSend(dmRoom?.room_id ?? activeFriend.id, visibleMessages, {
+  const rawMessages = new Map(live.items.map(item => [item.message_id, item]));
+  const historyKey = (id: string | number) => {
+    const raw = rawMessages.get(String(id));
+    return raw?.client_id && raw.sender_id === backend?.data.profile.user_id ? messageHistoryKey(raw.client_id) : String(id);
+  };
+  const pendingMessages = live.pending.filter(row => matchesSearch(row.content));
+  const historyRows = [...visibleMessages.map(message => ({ id: historyKey(message.id) })), ...pendingMessages.map(row => ({ id: messageHistoryKey(row.id) }))];
+  const chatHistory = useScrollAfterSend(dmRoom?.room_id ?? activeFriend.id, historyRows, {
     ...live, ready: !backend || live.ready, filtered: !!searchTerm,
     autoOlder: live.hasMore && !live.olderError ? live.older : undefined,
   });
   const { history, scrollAfterSend } = chatHistory;
-  const rawMessages = new Map(live.items.map(item => [item.message_id, item]));
   const peerRead = live.readState[activeFriend.id];
   const seenId = peerRead && peerRead !== '0' ? live.items.filter(item => BigInt(item.room_sequence) <= BigInt(peerRead)).at(-1)?.message_id : undefined;
   const presenceKnown = !backend || (backend.connected && backend.data.friends.every(person => backend.friendPresence[person.user_id] !== undefined));
@@ -307,15 +314,16 @@ export const DirectMessageView: React.FC<Pick<ViewProps, 'currentUser'> & {
   const displayedFriends =
     dmFilter === "online" ? friends.filter((f) => f.online && (!backend || backend.connected)) : friends;
 
-  const handleSendDm = async (e?: React.FormEvent) => {
+  const handleSendDm = (e?: React.FormEvent) => {
     e?.preventDefault();
     if (composerDisabled || overLimit || (!dmInput.trim() && !files.length)) return;
     if (backend) {
-      const sent = await live.send(dmInput, files, reply ? String(reply.id) : undefined);
+      if (!dmRoom) return;
+      const sent = live.send(dmInput, files, reply ? { message_id: String(reply.id), room_id: dmRoom.room_id, sender_name: reply.sender, text: reply.text, has_attachments: !!reply.file } : undefined);
       if (sent) {
         setDmInput(''); setFiles([]); setReply(null);
-        setMessageSearch(current => visibleMessageText(sent.content).toLocaleLowerCase('vi').includes(current.trim().toLocaleLowerCase('vi')) ? current : '');
-        scrollAfterSend(sent.message_id);
+        if (!matchesSearch(dmInput)) setMessageSearch('');
+        scrollAfterSend(messageHistoryKey(sent));
       }
       return;
     }
@@ -678,15 +686,7 @@ export const DirectMessageView: React.FC<Pick<ViewProps, 'currentUser'> & {
 
         {/* Lịch sử Tin nhắn 1-1 */}
         <div ref={history} data-chat-history tabIndex={0} role="region" aria-label="Lịch sử tin nhắn" onScroll={chatHistory.onScroll} className="flex-1 min-h-0 overflow-y-auto [overflow-anchor:none] px-4 lg:px-8 py-4 sm:py-6">
-          <div className="max-w-3xl mx-auto space-y-5">
-            <div className="flex items-center gap-4 text-xs text-[#b7aabe] uppercase tracking-wider">
-              <div className="h-[1px] flex-1 bg-white/10" />
-              <span className="px-3.5 py-1 rounded-full bg-[#1c172c] border border-white/10 font-semibold">
-                HÔM NAY
-              </span>
-              <div className="h-[1px] flex-1 bg-white/10" />
-            </div>
-
+          <div className="mx-auto max-w-3xl space-y-2">
             {backend && <MessageHistoryStatus {...live} />}
             {backend && dmRoom?.is_read_only && <p role="status" className="rounded-xl bg-[#261e3a] p-3 text-sm text-[#c8b2f1]">DM đang ở chế độ chỉ đọc. Cần kết bạn để tiếp tục nhắn tin.</p>}
             {backend && live.hasMore && !searchTerm && <OlderChatMessages loading={live.loadingOlder} error={live.olderError} onLoad={() => void live.older()} />}
@@ -697,12 +697,13 @@ export const DirectMessageView: React.FC<Pick<ViewProps, 'currentUser'> & {
               <MessageActions
                 key={dm.id}
                 messageId={String(dm.id)}
+                historyId={historyKey(dm.id)}
                 isMe={dm.isMe}
                 onDelete={() => { if (backend) { void live.remove(String(dm.id)); return; } setMessagesByFriend(previous => ({ ...previous, [selectedFriendId]: (previous[selectedFriendId] || []).filter(message => message.id !== dm.id) })); setPinnedMessages(previous => ({ ...previous, [selectedFriendId]: (previous[selectedFriendId] || []).filter(text => text !== dm.text) })); }}
                 onReaction={backend ? emoji => live.react(String(dm.id), emoji) : undefined}
                 reactionCounts={raw?.reaction_counts}
                 myReaction={raw?.my_reaction}
-                readOnly={locked || live.sending}
+                readOnly={locked}
                 liveDm={!!backend}
                 hasAttachments={!!raw?.attachments.length}
                 onEdit={raw && dm.isMe ? () => { editRequest.current = null; setEdit({ id: raw.message_id, text: raw.content, busy: false, error: '' }); } : undefined}
@@ -714,7 +715,7 @@ export const DirectMessageView: React.FC<Pick<ViewProps, 'currentUser'> & {
                   {dm.time}{raw?.time_edited && ' · Đã chỉnh sửa'}
                 </div>
                 <div
-                  className={`w-fit max-w-full lg:max-w-xl p-4 workspace-corner-card text-sm leading-relaxed wrap-anywhere ${
+                  className={`workspace-message-bubble w-fit max-w-full lg:max-w-xl p-4 workspace-corner-card text-sm leading-relaxed wrap-anywhere ${
                     dm.isMe
                       ? "bg-[#c8b2f1] text-[#271737] font-medium rounded-br-none shadow-lg"
                       : "bg-[#1c172c] border border-white/10 text-[#f4effa] rounded-bl-none"
@@ -729,7 +730,7 @@ export const DirectMessageView: React.FC<Pick<ViewProps, 'currentUser'> & {
                     <DmLinkPreview content={editing.text} draft/>
                     {(editing.error || dmContentLength(editing.text) > DM_CONTENT_LIMIT) && <p role="alert">{editing.error || 'Tin nhắn vượt quá 4.000 ký tự.'}</p>}
                     <div className="flex flex-wrap gap-2"><button type="submit" disabled={locked || editing.busy || dmContentLength(editing.text) > DM_CONTENT_LIMIT || (!editing.text.trim() && !raw?.attachments.length)} className="workspace-action rounded-md bg-[#271737] px-3 text-[#f4effa] disabled:opacity-50">{editing.busy ? 'Đang lưu…' : 'Lưu'}</button><button type="button" disabled={editing.busy} onClick={() => { setEdit(null); composer.current?.focus(); }} className="workspace-action rounded-md border border-current/30 px-3">Hủy</button></div>
-                  </form> : <><span className="whitespace-pre-wrap"><FormattedMessageText text={dm.text}/></span><DmLinkPreview content={dm.text}/></>}
+                  </form> : <><span className="workspace-message-text whitespace-pre-wrap"><FormattedMessageText text={dm.text}/></span><DmLinkPreview content={dm.text}/></>}
                   {!!raw?.attachments.length && <BackendAttachments attachments={raw.attachments}/>}
 
                   {!backend && dm.file && (
@@ -762,6 +763,7 @@ export const DirectMessageView: React.FC<Pick<ViewProps, 'currentUser'> & {
                 )}
               </MessageActions>
             ); })}
+            {pendingMessages.map(row => <PendingMessage key={row.id} row={row} sender={currentUser} onRetry={() => { live.retrySend(row.id); scrollAfterSend(messageHistoryKey(row.id)); }} onDiscard={() => live.discardSend(row.id)} />)}
           </div>
         </div>
 
@@ -775,7 +777,6 @@ export const DirectMessageView: React.FC<Pick<ViewProps, 'currentUser'> & {
             {reply && <ReplyBanner formatted message={reply} onCancel={() => {setReply(null);composer.current?.focus();}}/>}
             <div className="flex flex-wrap items-center justify-between gap-x-2 text-xs text-[#b7aabe]">
               <DmComposerToolbar key={activeFriend.id} input={composer} disabled={composerDisabled} active={composeStyle}/>
-              <span className="hidden sm:inline">Enter để gửi tin nhắn</span>
             </div>
 
             <DmRichEditor

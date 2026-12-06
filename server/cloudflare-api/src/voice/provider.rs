@@ -90,7 +90,7 @@ impl Provider {
         self.token(
             &format!("voice-{id}"),
             json!({"roomJoin": true, "room": room_name(room), "canPublish": true, "canSubscribe": true,
-                "canPublishData": false, "canUpdateOwnMetadata": false,
+                "canPublishData": true, "canUpdateOwnMetadata": false,
                 "canPublishSources": ["microphone", "camera", "screen_share", "screen_share_audio"]}),
             json!({"voice_session_id": id.to_string()}).to_string(),
             issued_at,
@@ -363,7 +363,7 @@ mod tests {
             claims["video"]["canPublishSources"],
             json!(["microphone", "camera", "screen_share", "screen_share_audio"])
         );
-        assert_eq!(claims["video"]["canPublishData"], false);
+        assert_eq!(claims["video"]["canPublishData"], true);
         assert!(claims["video"].get("roomAdmin").is_none());
     }
 

@@ -1,0 +1,25 @@
+html[data-chat-condensed] .space-workspace .workspace-message {
+  margin-block-start: .25rem;
+  padding-block: .375rem;
+}
+html[data-chat-condensed] .space-workspace :is(.workspace-message-bubble, p.workspace-message-text) {
+  padding-block: .625rem;
+}
+html[data-chat-large] .space-workspace .workspace-message-text {
+  font-size: 1.0625rem;
+  line-height: 1.7;
+}
+html[data-workspace-reduce-motion] .space-workspace,
+html[data-workspace-reduce-motion] .space-workspace *,
+html[data-workspace-reduce-motion] .space-workspace *::before,
+html[data-workspace-reduce-motion] .space-workspace *::after {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}
+html[data-workspace-high-contrast] .space-workspace :is(.text-\[\#b7aabe\], .text-\[\#c4b8ce\], .text-\[\#a99bb7\]) {
+  color: #e6dcee;
+}
+html[data-workspace-high-contrast] .space-workspace :is(.border-white\/10, .border-white\/15) {
+  border-color: #7c6c8c;
+}

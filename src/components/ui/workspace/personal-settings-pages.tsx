@@ -1,0 +1,142 @@
+import { useEffect, useState } from 'react';
+import { Check, Laptop, LockKeyhole } from 'lucide-react';
+import { usePersonalPreferences, type PersonalPreferences } from '@/lib/personal-preferences';
+import { useSpellcheck } from '@/lib/spellcheck';
+import './personal-settings.css';
+
+type PreferenceField = { key: keyof PersonalPreferences; label: string; description: string };
+const devicePages: Record<string, { title: string; description: string; fields: PreferenceField[] }> = {
+  'Hiển thị': {
+    title: 'Bố cục tin nhắn',
+    description: 'Giữ sắc tím quen thuộc, với nhịp đọc phù hợp với bạn.',
+    fields: [
+      { key: 'condensed', label: 'Tin nhắn gọn hơn', description: 'Giảm khoảng cách giữa các tin nhắn trong phòng và tin nhắn trực tiếp.' },
+      { key: 'largeChat', label: 'Chữ trò chuyện lớn', description: 'Tăng cỡ chữ nội dung tin nhắn để dễ đọc.' },
+    ],
+  },
+  'Trợ năng': {
+    title: 'Đọc và chuyển động',
+    description: 'Một không gian dễ đọc và dễ sử dụng hơn.',
+    fields: [
+      { key: 'reduceMotion', label: 'Giảm chuyển động', description: 'Tắt hiệu ứng chuyển động trong không gian làm việc. Tùy chọn của hệ điều hành luôn được tôn trọng.' },
+      { key: 'highContrast', label: 'Tăng tương phản', description: 'Làm rõ chữ phụ và đường phân cách trên nền tối.' },
+    ],
+  },
+};
+
+const unavailablePages: Record<string, { title: string; description: string; note: string; fields: { label: string; description: string }[] }> = {
+  'Dữ liệu và bảo mật': {
+    title: 'Khả năng hiển thị',
+    description: 'Thông tin cá nhân và quyền riêng tư của bạn.',
+    note: 'Các quyền bên dưới chưa có tùy chọn cập nhật từ máy chủ. Trạng thái hiện tại không được thay đổi tại đây.',
+    fields: [
+      { label: 'Cho phép tìm bằng email', description: 'Chưa hỗ trợ thay đổi khả năng tìm tài khoản theo email.' },
+      { label: 'Hiện trạng thái hoạt động', description: 'Chưa hỗ trợ tùy chỉnh chia sẻ trạng thái trực tuyến.' },
+    ],
+  },
+  'Thông báo': {
+    title: 'Cách nhận thông báo',
+    description: 'Theo dõi tin mới và lời mời trong SpaceLess.',
+    note: 'Thông báo trong ứng dụng được quản lý tại biểu tượng chuông. Thông báo hệ thống và âm thanh chưa được tích hợp.',
+    fields: [
+      { label: 'Thông báo trên máy tính', description: 'Chưa hỗ trợ gửi thông báo khi ứng dụng ở nền.' },
+      { label: 'Âm thanh tin nhắn', description: 'Chưa hỗ trợ phát âm thanh khi nhận tin mới.' },
+      { label: 'Xem trước nội dung', description: 'Chưa hỗ trợ tùy chỉnh nội dung thông báo hệ thống.' },
+    ],
+  },
+  'Giọng nói và video': {
+    title: 'Thiết bị và đầu vào',
+    description: 'Chuẩn bị cho lần gặp tiếp theo trong phòng thoại.',
+    note: 'Sử dụng các nút micro, camera và chia sẻ màn hình ngay trong phòng thoại. Thiết bị hiện theo lựa chọn mặc định của hệ thống.',
+    fields: [
+      { label: 'Thiết bị micro và loa', description: 'Chưa hỗ trợ lưu thiết bị riêng từ trang cài đặt này.' },
+      { label: 'Nhấn để nói', description: 'Chưa hỗ trợ phím tắt để bật micro khi giữ phím.' },
+    ],
+  },
+  'Hệ thống': {
+    title: 'Hành vi ứng dụng',
+    description: 'SpaceLess trên thiết bị của bạn.',
+    note: 'Các tùy chọn hệ điều hành bên dưới chưa được tích hợp. Những lựa chọn hiển thị và trợ năng chỉ được lưu trên thiết bị này.',
+    fields: [
+      { label: 'Mở cùng máy tính', description: 'Chưa hỗ trợ tự khởi động khi đăng nhập máy.' },
+      { label: 'Thu nhỏ khi đóng cửa sổ', description: 'Chưa hỗ trợ giữ ứng dụng trong khay hệ thống.' },
+      { label: 'Tăng tốc phần cứng', description: 'Do trình duyệt hoặc hệ điều hành quản lý.' },
+    ],
+  },
+};
+
+export function WorkspacePreferences() {
+  const [preferences] = usePersonalPreferences();
+  useEffect(() => {
+    const root = document.documentElement;
+    root.toggleAttribute('data-chat-condensed', preferences.condensed);
+    root.toggleAttribute('data-chat-large', preferences.largeChat);
+    root.toggleAttribute('data-workspace-reduce-motion', preferences.reduceMotion);
+    root.toggleAttribute('data-workspace-high-contrast', preferences.highContrast);
+    return () => {
+      root.removeAttribute('data-chat-condensed');
+      root.removeAttribute('data-chat-large');
+      root.removeAttribute('data-workspace-reduce-motion');
+      root.removeAttribute('data-workspace-high-contrast');
+    };
+  }, [preferences]);
+  return null;
+}
+
+function PreferenceToggle({ label, description, checked, onChange }: { label: string; description: string; checked: boolean; onChange: (checked: boolean) => void }) {
+  return <label className="flex cursor-pointer items-start justify-between gap-5 border-b border-white/10 py-5 last:border-0">
+    <span><strong className="block text-sm font-medium">{label}</strong><span className="mt-2 block text-sm leading-6 text-[#b7aabe]">{description}</span></span>
+    <input type="checkbox" aria-label={label} checked={checked} onChange={event => onChange(event.target.checked)} className="mt-1 size-5 shrink-0 accent-[#c8b2f1]" />
+  </label>;
+}
+
+export function PersonalSettingsPage({ section }: { section: string }) {
+  const [preferences, setPreference] = usePersonalPreferences();
+  const [spellcheck, setSpellcheck] = useSpellcheck();
+  const [saveNotice, setSaveNotice] = useState('');
+  const page = devicePages[section];
+  const unavailable = unavailablePages[section];
+  useEffect(() => { setSaveNotice(''); }, [section]);
+
+  if (page) return <div className="mt-8 space-y-6">
+    <p className="text-sm leading-6 text-[#c4b8ce]">{page.description}</p>
+    <section className="rounded-xl border border-white/10 bg-[#15121d] p-5 sm:p-6">
+      <h2 className="text-base font-semibold">{page.title}</h2>
+      <p className="mt-2 flex items-start gap-2 text-sm leading-6 text-[#b7aabe]"><Laptop size={16} className="mt-1 shrink-0"/>Ap dụng ngay trong SpaceLess và lưu trên thiết bị này.</p>
+      {page.fields.map(field => <PreferenceToggle key={field.key} label={field.label} description={field.description} checked={preferences[field.key]} onChange={enabled => {
+        const persisted = setPreference(field.key, enabled);
+        setSaveNotice(persisted ? 'Đã lưu lựa chọn trên thiết bị này.' : 'Đã áp dụng cho phiên này. Thiết bị không cho phép lưu lựa chọn.');
+      }}/>)}
+      <p role="status" className="mt-3 text-sm text-[#a2d9d3]">{saveNotice}</p>
+    </section>
+    {section === 'Hiển thị' && <section aria-label="Xem trước tin nhắn" className="rounded-xl border border-white/10 p-5">
+      <h2 className="mb-4 text-sm font-semibold text-[#b7aabe]">Xem trước tin nhắn</h2>
+      <article className="workspace-message"><p className="mb-2 text-xs text-[#b7aabe]">Bạn <span className="ml-2">10:30</span></p><p className="workspace-message-text w-fit rounded-xl bg-[#c8b2f1] p-4 text-sm leading-relaxed text-[#271737]">Hẹn gặp mọi người trong phòng trò chuyện!</p></article>
+      <article className="workspace-message mt-5"><p className="mb-2 text-xs text-[#b7aabe]">SpaceLess <span className="ml-2">10:31</span></p><p className="workspace-message-text w-fit rounded-xl bg-[#30243f] p-4 text-sm leading-relaxed">Không gian quen thuộc, dễ đọc hơn.</p></article>
+    </section>}
+    {section === 'Trợ năng' && <p className="text-sm leading-6 text-[#b7aabe]">Dùng Tab để di chuyển giữa các điều khiển và Escape để đóng cài đặt. Liên kết trong tin nhắn luôn có gạch chân.</p>}
+  </div>;
+
+  if (section === 'Quyền hạn tin nhắn') return <div className="mt-8 space-y-6">
+    <p className="text-sm leading-6 text-[#c4b8ce]">Điều chỉnh cách soạn tin và xem quyền nhận tin hiện tại.</p>
+    <section className="rounded-xl border border-white/10 bg-[#15121d] p-5 sm:p-6">
+      <h2 className="text-base font-semibold">Cuộc trò chuyện của bạn</h2>
+      <div className="mt-5 flex items-start gap-3 rounded-lg bg-white/5 p-4"><Check size={18} className="mt-1 shrink-0 text-[#a2d9d3]"/><p className="text-sm leading-6 text-[#c4b8ce]">Tin nhắn trực tiếp được gửi giữa bạn bè. Khi chặn hoặc hủy kết bạn, lịch sử chuyển sang chỉ đọc.</p></div>
+      <PreferenceToggle label="Kiểm tra chính tả" description="Gạch chân từ có thể sai khi soạn tin nhắn. Dùng chung lựa chọn với trang Ngôn ngữ và thời gian." checked={spellcheck} onChange={setSpellcheck}/>
+      <div className="border-t border-white/10 pt-5"><h3 className="text-sm font-medium">Xác nhận đã đọc</h3><p className="mt-2 text-sm leading-6 text-[#b7aabe]">Chưa hỗ trợ bật hoặc tắt xác nhận đã đọc.</p></div>
+    </section>
+  </div>;
+
+  if (!unavailable) return null;
+  return <div className="mt-8 space-y-6">
+    <p className="text-sm leading-6 text-[#c4b8ce]">{unavailable.description}</p>
+    <section className="rounded-xl border border-white/10 bg-[#15121d] p-5 sm:p-6">
+      <h2 className="text-base font-semibold">{unavailable.title}</h2>
+      <p className="mt-3 text-sm leading-6 text-[#b7aabe]">{unavailable.note}</p>
+      <div className="mt-3 divide-y divide-white/10">{unavailable.fields.map(field => <div key={field.label} className="flex flex-wrap items-start justify-between gap-3 py-5">
+        <div className="min-w-0 flex-1"><h3 className="text-sm font-medium">{field.label}</h3><p className="mt-2 text-sm leading-6 text-[#b7aabe]">{field.description}</p></div>
+        <span className="flex shrink-0 items-center gap-1.5 rounded-full border border-white/10 px-2.5 py-1 text-xs text-[#b7aabe]"><LockKeyhole size={12}/>Chưa hỗ trợ</span>
+      </div>)}</div>
+    </section>
+  </div>;
+}

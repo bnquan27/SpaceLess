@@ -1,18 +1,10 @@
-import { useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { invoke, isTauri } from '@tauri-apps/api/core';
+import { listen } from '@tauri-apps/api/event';
 import { Plus } from 'lucide-react';
 import { ApiError, errorText } from '@/lib/api';
 import { useBackend } from '@/lib/workspace-backend';
-
-function inviteCode(input: string) {
-  const text = input.trim();
-  if (/^[\w-]+$/.test(text)) return text;
-  try {
-    const url = new URL(text);
-    if (!['https:', 'http:'].includes(url.protocol)) return '';
-    const code = decodeURIComponent(url.pathname.split('/').filter(Boolean).pop() ?? '');
-    return /^[\w-]+$/.test(code) ? code : '';
-  } catch { return ''; }
-}
+import { channelInviteCode } from '@/lib/channel-invite';
 
 export function JoinChannelDialog() {
   const backend = useBackend();
@@ -22,16 +14,36 @@ export function JoinChannelDialog() {
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const joining = useRef(false);
+
+  useEffect(() => {
+    if (!isTauri() || !backend) return;
+    let active = true;
+    const receive = async () => {
+      if (joining.current) return;
+      try {
+        const code = await invoke<string | null>('pending_channel_invite');
+        if (!active || joining.current || !code || channelInviteCode(code) !== code) return;
+        setInput(code); setError(''); setStatus('');
+        if (!dialog.current?.open) dialog.current?.showModal();
+        await invoke('clear_channel_invite', { code });
+      } catch (cause) { if (active) backend.report(cause); }
+    };
+    const subscription = listen('channel-invite', () => void receive());
+    void subscription.then(unlisten => { if (!active) unlisten(); else void receive(); }).catch(cause => { if (active) backend.report(cause); });
+    return () => { active = false; void subscription.then(unlisten => unlisten()).catch(() => {}); };
+  }, [backend?.api, busy]);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (busy) return;
     setError('');
     setStatus('');
-    const code = inviteCode(input);
+    const code = channelInviteCode(input);
     if (!code) { setError('Nhập mã hoặc liên kết mời hợp lệ.'); return; }
     if (!backend) { setStatus('Đây là bản xem thử. Không có kênh thật nào được tham gia.'); return; }
     setBusy(true);
+    joining.current = true;
     try {
       await backend.api.request(`/channel-links/${encodeURIComponent(code)}/join`, 'POST');
       setInput('');
@@ -40,7 +52,7 @@ export function JoinChannelDialog() {
     } catch (cause) {
       setError(errorText(cause));
       if (cause instanceof ApiError && cause.status === 401) backend.report(cause);
-    } finally { setBusy(false); }
+    } finally { joining.current = false; setBusy(false); }
   }
 
   return <>

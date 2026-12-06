@@ -15,6 +15,7 @@ import { checkConnection, type ConnectionStatus } from '@/lib/connection'
 import { authAvailability, cancelLogin, googleLogin, logout, passwordLogin, registerAccount, type AuthAvailability } from '@/lib/auth'
 import { ApiClient } from '@/lib/api'
 import { BackendProvider } from '@/lib/workspace-backend'
+import { ChannelInvitePage } from '@/components/ui/channel-invite-page'
 import './index.css'
 
 type AppSession = { kind: 'signed-out' } | { kind: 'authenticated'; api: ApiClient; fullName: string }
@@ -102,7 +103,9 @@ function render(content: React.ReactNode) {
   root.render(<React.StrictMode>{windowsDesktop ? <div className="desktop-shell"><DesktopTitlebar /><div className="desktop-content">{content}</div>{import.meta.env.PROD && <DesktopEditContextMenu />}</div> : content}</React.StrictMode>)
 }
 
-if (window.location.pathname === '/preview') {
+if (window.location.pathname.startsWith('/invite/')) {
+  render(<ChannelInvitePage />)
+} else if (window.location.pathname === '/preview') {
   render(<div className="app-workspace-preview" data-workspace-preview>
     <p className="workspace-preview-notice" role="status">Không gian mẫu. Bạn chưa đăng nhập; dữ liệu và tương tác chỉ để xem thử.</p>
     <SpaceWorkspace currentUser="Người xem thử" onLogout={() => window.location.assign('/')} />

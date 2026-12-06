@@ -166,7 +166,7 @@ async fn join(
     let jwt = token(
         config,
         &identity,
-        json!({"roomJoin":true,"room":room_name(room),"canPublish":true,"canSubscribe":true,"canPublishData":false,"canUpdateOwnMetadata":false,"canPublishSources":["microphone","camera","screen_share","screen_share_audio"]}),
+        json!({"roomJoin":true,"room":room_name(room),"canPublish":true,"canSubscribe":true,"canPublishData":true,"canUpdateOwnMetadata":false,"canPublishSources":["microphone","camera","screen_share","screen_share_audio"]}),
         Some(metadata),
         300,
     )?;

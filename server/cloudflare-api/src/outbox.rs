@@ -118,7 +118,7 @@ impl MessageOutbox {
             })?;
             let full = batch.len() == 32;
             for event in batch {
-                let recipients = event.recipients(&client).await.map_err(|_| {
+                let recipients = event.recipients(&*client).await.map_err(|_| {
                     worker::console_warn!("Outbox could not resolve recipients.");
                 })?;
                 for user_id in recipients {

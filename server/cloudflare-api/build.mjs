@@ -20,6 +20,7 @@ save(join(output, 'config.json'), { buildContext: { isPreview: false } });
 save(join(worker, 'worker.config.json'), {
   name: 'spaceless-staging-api',
   compatibilityDate: '2026-11-20',
+  compatibilityFlags: ['global_fetch_strictly_public'],
   workersDev: true,
   previewUrls: false,
   triggers: [{ type: 'scheduled', schedule: '* * * * *' }],

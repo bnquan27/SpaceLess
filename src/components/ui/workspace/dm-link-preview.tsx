@@ -2,22 +2,9 @@ import { useEffect, useState } from 'react';
 import { Link2 } from 'lucide-react';
 import { useBackend } from '@/lib/workspace-backend';
 import { firstMessageLink } from '@/lib/message-format';
-import type { ApiClient } from '@/lib/api';
+import { loadLinkPreview as load, type LinkPreview as Preview } from '@/lib/link-preview';
 
-type Preview = { status: 'blocked' | 'not_listed' | 'unverified' | 'unavailable'; title?: string; thumbnail?: string };
 const sample = 'https://example.com/';
-const cache = new WeakMap<object, Map<string, { value: Preview; expires: number }>>();
-
-async function load(api: ApiClient, url: string, signal?: AbortSignal) {
-  let entries = cache.get(api);
-  if (!entries) { entries = new Map(); cache.set(api, entries); }
-  const saved = entries.get(url);
-  if (saved && saved.expires > Date.now()) return saved.value;
-  const value = await api.request<Preview>('/link-previews', 'POST', { url }, signal);
-  if (entries.size >= 40) entries.delete(entries.keys().next().value!);
-  entries.set(url, { value, expires: Date.now() + (value.status === 'unavailable' ? 15_000 : 300_000) });
-  return value;
-}
 
 export async function linkIsBlocked(api: NonNullable<ReturnType<typeof useBackend>>['api'], url: string) {
   return (await load(api, url)).status === 'blocked';

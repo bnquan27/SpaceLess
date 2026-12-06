@@ -211,7 +211,7 @@ async function verify() {
     assert.equal(claims.sub, 'voice-' + joined.voice_session_id);
     assert.equal(claims.video.room, 'room-' + room);
     assert.equal(claims.video.roomJoin, true);
-    assert.equal(claims.video.canPublishData, false);
+    assert.equal(claims.video.canPublishData, true);
     assert.equal(claims.video.roomAdmin, undefined);
     assert.deepEqual(claims.video.canPublishSources, ['microphone', 'camera', 'screen_share', 'screen_share_audio']);
     assert.equal(Date.parse(joined.expires_at) / 1000, claims.exp);

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-export function useScreenShare(channelId: string, roomName: string) {
+export function useScreenShare(channelId: string, roomId: string) {
   const [stream, setStream] = useState<MediaStream | null>(null);
   const active = useRef<MediaStream | null>(null);
   const stop = useCallback(() => {
@@ -32,7 +32,7 @@ export function useScreenShare(channelId: string, roomName: string) {
       active.current?.getTracks().forEach(track => track.stop());
       active.current = null;
     };
-  }, [channelId, roomName, stop]);
+  }, [channelId, roomId, stop]);
 
   return { stream, start, stop };
 }

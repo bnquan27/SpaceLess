@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { User, Shield, MessageSquare, Bell, Mic, Monitor, Accessibility, Settings, Globe, LogOut, X, Search, LockKeyhole } from "lucide-react";
 import { PreviewAvatar } from "./preview-images";
 import { useBackend } from "@/lib/workspace-backend";
+import { useSpellcheck } from "@/lib/spellcheck";
+import { PersonalSettingsPage } from "./personal-settings-pages";
 
 const groups = [
   { name: "Tài khoản", items: [
@@ -25,6 +27,7 @@ export function UserSettingsView({ currentUser, onClose, onLogout }: {
   onLogout?: () => void;
 }) {
   const backend = useBackend();
+  const [spellcheck, setSpellcheck] = useSpellcheck();
   const [saving,setSaving] = useState(false);
   const [saved,setSaved] = useState(false);
   const [section, setSection] = useState("Thông tin tài khoản");
@@ -51,15 +54,6 @@ export function UserSettingsView({ currentUser, onClose, onLogout }: {
   }, [onClose]);
 
   const fieldClass = "mt-2 block w-full rounded-lg border border-white/15 bg-[#15121d] px-3 py-2.5 text-sm text-[#eee7f5]";
-  const descriptions: Record<string, string> = {
-    "Dữ liệu và bảo mật": "Quản lý thông tin cá nhân và quyền riêng tư của bạn.",
-    "Quyền hạn tin nhắn": "Tin nhắn trực tiếp được gửi giữa bạn bè. Khi chặn hoặc hủy kết bạn, lịch sử chuyển sang chỉ đọc.",
-    "Thông báo": "Quản lý thông báo tin nhắn và hoạt động trong kênh.",
-    "Giọng nói và video": "Chọn thiết bị đầu vào, đầu ra và camera khi tham gia phòng thoại.",
-    "Hiển thị": "Điều chỉnh cách hiển thị giao diện và nội dung trò chuyện.",
-    "Trợ năng": "Tùy chọn hỗ trợ đọc, điều hướng bàn phím và chuyển động.",
-    "Hệ thống": "Tùy chọn khởi động và hoạt động của ứng dụng trên thiết bị.",
-  };
 
   return <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/70 p-0 sm:p-6 lg:p-10">
     <section ref={dialogRef} role="dialog" aria-modal="true" aria-label="Cài đặt người dùng" className="flex h-full max-h-[900px] w-full max-w-[1280px] overflow-hidden border border-white/10 bg-[#1b1722] text-[#f4effa] sm:rounded-2xl">
@@ -111,15 +105,16 @@ export function UserSettingsView({ currentUser, onClose, onLogout }: {
               </form>}
               <section className="mt-8 border-t border-white/10 pt-8"><h2 className="flex items-center gap-2 text-xl font-semibold"><LockKeyhole size={20}/>Mật khẩu và bảo mật</h2><div className="mt-5 flex items-center justify-between gap-4"><span className="text-sm">Mật khẩu</span><button disabled title="Chưa kết nối cập nhật mật khẩu" className="rounded-lg bg-white/10 px-4 py-2 text-sm disabled:cursor-default disabled:opacity-50">Thay đổi mật khẩu</button></div></section>
             </> : section === "Ngôn ngữ và thời gian" ? <div className="mt-8 space-y-6">
+              <label className="flex cursor-pointer items-start justify-between gap-5 border-b border-white/10 pb-6">
+                <span><strong className="block text-sm font-medium">Kiểm tra chính tả</strong><span id="spellcheck-description" className="mt-2 block text-sm leading-6 text-[#c4b8ce]">Gạch chân từ có thể sai khi soạn tin nhắn. Lựa chọn được lưu trên thiết bị này.</span></span>
+                <input type="checkbox" aria-describedby="spellcheck-description" checked={spellcheck} onChange={event => setSpellcheck(event.target.checked)} className="mt-1 size-5 shrink-0 accent-[#c8b2f1]" />
+              </label>
               <p className="text-sm leading-6 text-[#c4b8ce]">Các lựa chọn dưới đây áp dụng cho mẫu ngày giờ trong trang này.</p>
               <label className="block text-sm font-medium">Ngôn ngữ<select aria-label="Ngôn ngữ" value={locale} onChange={event => setLocale(event.target.value)} className={fieldClass}><option value="vi-VN">Tiếng Việt</option><option value="en-US">English</option></select></label>
               <label className="block text-sm font-medium">Múi giờ<select aria-label="Múi giờ" value={timeZone} onChange={event => setTimeZone(event.target.value)} className={fieldClass}><option value="Asia/Ho_Chi_Minh">Việt Nam (UTC+07:00)</option><option value="UTC">UTC (UTC+00:00)</option><option value="Asia/Tokyo">Tokyo (UTC+09:00)</option></select></label>
               <label className="block text-sm font-medium">Định dạng giờ<select aria-label="Định dạng giờ" value={hourCycle} onChange={event => setHourCycle(event.target.value)} className={fieldClass}><option value="24">24 giờ</option><option value="12">12 giờ</option></select></label>
               <div className="rounded-xl border border-white/10 bg-[#15121d] p-4"><p className="text-xs text-[#b7aabe]">Xem trước ngày và giờ</p><p role="status" className="mt-2 text-base">{new Intl.DateTimeFormat(locale, { dateStyle: "long", timeStyle: "short", timeZone, hour12: hourCycle === "12" }).format(new Date())}</p></div>
-            </div> : <div className="mt-8 space-y-5">
-              <p className="text-sm leading-6 text-[#d1c7d9]">{descriptions[section]}</p>
-              <div className="rounded-xl border border-white/10 bg-[#15121d] p-5 text-sm leading-6 text-[#b7aabe]">Các tùy chọn sẽ khả dụng khi tính năng này được kết nối.</div>
-            </div>}
+            </div> : <PersonalSettingsPage section={section}/>}
             {onLogout && <button onClick={onLogout} className="mt-8 flex items-center gap-2 rounded-lg border border-[#ffa8b5]/30 px-4 py-3 text-sm text-[#ffa8b5] hover:bg-[#542333]/30 sm:hidden"><LogOut size={18}/>Đăng xuất</button>}
           </div>
         </main>

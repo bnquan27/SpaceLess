@@ -6,6 +6,7 @@ mod events;
 mod files;
 mod google;
 mod history_cache;
+mod link_preview;
 mod messages;
 mod notifications;
 mod outbox;
@@ -102,6 +103,7 @@ enum ApiRoute {
     Auth(auth::AuthRoute),
     Bootstrap,
     Google,
+    LinkPreview,
     Channels(channels::ChannelRoute),
     Social(social::Route),
     Files(files::Route),
@@ -125,6 +127,9 @@ fn route(req: &Request) -> std::result::Result<Option<ApiRoute>, auth::ApiError>
     }
     if req.method() == Method::Post && req.path() == "/api/v1/auth/google/exchange" {
         return Ok(Some(ApiRoute::Google));
+    }
+    if req.method() == Method::Post && req.path() == "/api/v1/link-previews" {
+        return Ok(Some(ApiRoute::LinkPreview));
     }
     if let Some(route) = channels::route(req)? {
         return Ok(Some(ApiRoute::Channels(route)));
@@ -180,6 +185,8 @@ impl AuthApi {
                     .map_err(|_| worker::Error::RustError("Database unavailable".into()))?;
                 Response::from_json(&serde_json::json!({"status": "ready"}))
             }
+            ApiRoute::LinkPreview => link_preview::handle(req, &mut client, secret.as_bytes())
+                .await.or_else(|error| error.response()),
             ApiRoute::Files(route) => {
                 files::handle(route, req, &mut client, secret.as_bytes(), &self.env)
                     .await
