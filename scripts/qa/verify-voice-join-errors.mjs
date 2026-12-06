@@ -27,7 +27,7 @@ const fixture = {
       export const RoomEvent = new Proxy({}, { get: (_, event) => event });
       export const ParticipantEvent = { IsSpeakingChanged: 'speaking' };
       export const Track = { Source: { Microphone: 'microphone', Camera: 'camera', ScreenShare: 'screen' } };
-      export { ConnectionError, ConnectionErrorReason } from 'livekit-client';
+      export { ConnectionError, ConnectionErrorReason, ConnectionState } from 'livekit-client';
       export class Room {
         callbacks = new Map();
         remoteParticipants = new Map();
@@ -76,7 +76,7 @@ try {
     const { React, createRoot, ConnectionError } = await import('/voice-join-qa-imports.js');
     const { ApiError } = await import('/lib/api.ts');
     const { useBackendVoice } = await import('/lib/use-backend-voice.ts');
-    window.voiceQa = { rooms: [], requests: [], reports: [], details: [], serverSessions: [], ConnectionError, ApiError };
+    window.voiceQa = { rooms: [], requests: [], reports: [], details: [], connections: [], serverSessions: [], ConnectionError, ApiError };
     const api = { request: async (path, method) => {
       voiceQa.requests.push({ path, method });
       if (method === 'POST') {
@@ -97,6 +97,7 @@ try {
       const workspace = userId ? { ...data, profile: { ...data.profile, user_id: userId } } : data;
       const voice = useBackendVoice(api, workspace, subscribe, error => { voiceQa.reports.push(error.message); voiceQa.details.push(error.cause); });
       voiceQa.voice = voice;
+      React.useLayoutEffect(() => { voiceQa.connections.push(voice.connection); }, [voice.connection]);
       return React.createElement('output', null, voice.connection.kind + ':' + voice.roomId);
     }
     document.body.replaceChildren(document.createElement('div'));
@@ -159,6 +160,25 @@ try {
   await page.waitForFunction(() => voiceQa.voice.connection.kind === 'idle' && voiceQa.reports.length === 1);
   assert.match(await page.evaluate(() => voiceQa.reports[0]), /ngắt kết nối/i, 'An established connection loss keeps its separate message');
   await page.evaluate(() => voiceQa.voice.leave());
+
+  await page.evaluate(() => { voiceQa.reports = []; });
+  await start('disconnect-at-resolve');
+  const droppedSession = await page.evaluate(() => {
+    const room = voiceQa.rooms.at(-1);
+    const sessionId = voiceQa.serverSessions[0];
+    room.accept();
+    room.state = 'disconnected';
+    room.emit('Disconnected');
+    return sessionId;
+  });
+  await page.evaluate(() => voiceQa.pending);
+  await page.waitForFunction(() => document.querySelector('output').textContent !== 'joining:disconnect-at-resolve');
+  assert.equal(await page.locator('output').textContent(), 'idle:', 'A room dropped at connect resolution must return the UI to idle');
+  assert.equal(await page.evaluate(() => voiceQa.connections.some(connection => connection.kind === 'connected' && connection.roomId === 'disconnect-at-resolve')), false);
+  assert.equal(await page.evaluate(() => voiceQa.reports.length), 1);
+  assert.match(await page.evaluate(() => voiceQa.reports[0]), /ngắt kết nối/i);
+  assert.deepEqual(await page.evaluate(() => voiceQa.serverSessions), []);
+  assert.equal(await page.evaluate(sessionId => voiceQa.requests.filter(request => request.method === 'DELETE' && request.path === `/rooms/disconnect-at-resolve/voice/leave?voice_session_id=${sessionId}`).length, droppedSession), 1, 'Revoke the exact dropped grant once');
 
   await page.evaluate(() => { voiceQa.reports = []; });
   await start('cancelled');

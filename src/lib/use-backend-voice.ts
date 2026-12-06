@@ -9,6 +9,7 @@ import { isTauri } from '@tauri-apps/api/core';
 
 const voiceCertificateAlgorithm: EcKeyGenParams = { name: 'ECDSA', namedCurve: 'P-256' };
 const certificatePreparationRetryMs = 5_000;
+const voiceDisconnectedMessage = 'Phòng thoại đã ngắt kết nối. Vui lòng tham gia lại.';
 
 type CertificateState =
   | { kind: 'preparing'; retryAfter: number; refillRequested: boolean }
@@ -259,7 +260,7 @@ export function useBackendVoice(api: ApiClient, data: Bootstrap | null, subscrib
         });
         [sdk.RoomEvent.LocalTrackPublished,sdk.RoomEvent.LocalTrackUnpublished,sdk.RoomEvent.ParticipantDisconnected,sdk.RoomEvent.TrackMuted,sdk.RoomEvent.TrackUnmuted].forEach(event => live.on(event,update));
         live.on(sdk.RoomEvent.ActiveSpeakersChanged, updateSpeaking);
-        live.on(sdk.RoomEvent.Disconnected, () => { if (currentSession() && established) { void leave(); latest.current.report(new Error('Phòng thoại đã ngắt kết nối. Vui lòng tham gia lại.')); } });
+        live.on(sdk.RoomEvent.Disconnected, () => { if (currentSession() && established) { void leave(); latest.current.report(new Error(voiceDisconnectedMessage)); } });
         live.on(sdk.RoomEvent.Reconnecting, () => { if (currentSession()) changeConnection({ kind: 'reconnecting', roomId: target }); });
         live.on(sdk.RoomEvent.Reconnected, () => { if (currentSession()) { rememberParticipants(); changeConnection({ kind: 'connected', roomId: target }); syncCollaboration(); update(); } });
         try {
@@ -289,6 +290,7 @@ export function useBackendVoice(api: ApiClient, data: Bootstrap | null, subscrib
           throw new Error(message, { cause: { code: 'LIVEKIT_CONNECT', reason: typeof reason === 'string' ? reason : 'UNKNOWN' } });
         }
         if (!currentSession()) { await issued.revoke(); if (active.current === issued) active.current = null; return; }
+        if (live.state === sdk.ConnectionState.Disconnected) throw new Error(voiceDisconnectedMessage);
         established = true;
         rememberParticipants();
         changeConnection({ kind: 'connected', roomId: target });
