@@ -5,6 +5,49 @@ import type { ScreenShareSession } from '@/components/ui/workspace/types';
 import { observeLocalSpeech } from './local-speaking';
 import { VoiceRoomCollaboration, voiceEventTopic, voicePacketLimit, voiceSnapshotLimit, voiceSnapshotTopic } from './voice-collaboration';
 import { VoiceJoinSound } from './voice-join-sound';
+import { isTauri } from '@tauri-apps/api/core';
+
+const voiceCertificateAlgorithm: EcKeyGenParams = { name: 'ECDSA', namedCurve: 'P-256' };
+const certificatePreparationRetryMs = 5_000;
+const voiceDisconnectedMessage = 'Phòng thoại đã ngắt kết nối. Vui lòng tham gia lại.';
+
+type CertificateState =
+  | { kind: 'preparing'; retryAfter: number; refillRequested: boolean }
+  | { kind: 'ready'; certificate: RTCCertificate };
+type CertificatePreparation = { state?: CertificateState; timer?: number };
+
+function prepareCertificate(preparation: CertificatePreparation) {
+  if (preparation.timer !== undefined) return;
+  const state = preparation.state;
+  if (state?.kind === 'ready' && state.certificate.expires > Date.now()) return;
+  if (state?.kind === 'preparing' && state.retryAfter > performance.now()) {
+    state.refillRequested = true;
+    return;
+  }
+
+  // WebView2 can initialize WebRTC synchronously. Schedule this outside the join transition.
+  preparation.state = undefined;
+  preparation.timer = window.setTimeout(() => {
+    preparation.timer = undefined;
+    const attempt: CertificateState = { kind: 'preparing', retryAfter: performance.now() + certificatePreparationRetryMs, refillRequested: false };
+    preparation.state = attempt;
+    void Promise.resolve().then(() => RTCPeerConnection.generateCertificate(voiceCertificateAlgorithm)).then(
+      certificate => { if (preparation.state === attempt) preparation.state = { kind: 'ready', certificate }; },
+      () => {
+        if (preparation.state !== attempt) return;
+        preparation.state = undefined;
+        if (attempt.refillRequested) prepareCertificate(preparation);
+      },
+    );
+  }, 0);
+}
+
+function takeCertificate(preparation: CertificatePreparation | undefined) {
+  const state = preparation?.state;
+  if (!preparation || state?.kind !== 'ready') return;
+  preparation.state = undefined;
+  return state.certificate.expires > Date.now() ? state.certificate : undefined;
+}
 
 export type VoiceConnection = { kind: 'idle' } | { kind: 'joining' | 'connected' | 'reconnecting'; roomId: string };
 type JoinIntent = { roomId: string };
@@ -14,6 +57,7 @@ export function useBackendVoice(api: ApiClient, data: Bootstrap | null, subscrib
   const active = useRef<ActiveVoice | null>(null);
   const intent = useRef<JoinIntent | null>(null);
   const transitions = useRef(Promise.resolve());
+  const certificatePreparation = useRef<CertificatePreparation | undefined>(undefined);
   const sound = useRef(new VoiceJoinSound());
   const latest = useRef({ data, report }); latest.current = { data, report };
   const [connection, setConnection] = useState<VoiceConnection>({ kind: 'idle' });
@@ -29,6 +73,18 @@ export function useBackendVoice(api: ApiClient, data: Bootstrap | null, subscrib
   const [shares, setShares] = useState<ScreenShareSession[]>([]);
   const [participants, setParticipants] = useState<VoiceParticipant[]>([]);
   const [collaboration, setCollaboration] = useState<VoiceRoomCollaboration>();
+  useEffect(() => {
+    if (!data || !isTauri() || !/Windows/i.test(navigator.userAgent)) return;
+    const preparation: CertificatePreparation = {};
+    certificatePreparation.current = preparation;
+    void import('livekit-client').catch(() => {});
+    prepareCertificate(preparation);
+    return () => {
+      window.clearTimeout(preparation.timer);
+      preparation.state = undefined;
+      certificatePreparation.current = undefined;
+    };
+  }, [data?.profile.user_id]);
   const clearMedia = () => { setShares([]); setParticipants([]); setCollaboration(undefined); setMicMuted(true); setCameraOn(false); };
   const queue = (transition: () => Promise<void>) => {
     const pending = transitions.current.then(transition);
@@ -72,16 +128,17 @@ export function useBackendVoice(api: ApiClient, data: Bootstrap | null, subscrib
     detach(); clearMedia();
     return queue(async () => {
       if (intent.current !== request) return;
-      const previous = active.current;
+      const preparation = certificatePreparation.current;
+      let previous = active.current;
       active.current = null;
-      if (previous) try { await previous.revoke(); } catch (error) { latest.current.report(error); }
-      if (intent.current !== request) return;
       let issued: ActiveVoice | null = null;
       let revokeGrant: (() => Promise<void>) | undefined;
       try {
         const sdk = await import('livekit-client');
         if (intent.current !== request) return;
         const grant = await api.request<{voice_session_id:string;livekit_url:string;livekit_token:string}>(`/rooms/${target}/voice/join`, 'POST');
+        // The join endpoint revokes the previous identity before issuing this grant.
+        previous = null;
         let deleting: Promise<void> | undefined;
         const deleteGrant = () => deleting ??= api.request<void>(`/rooms/${target}/voice/leave?voice_session_id=${grant.voice_session_id}`, 'DELETE');
         revokeGrant = deleteGrant;
@@ -192,6 +249,7 @@ export function useBackendVoice(api: ApiClient, data: Bootstrap | null, subscrib
         live.on(sdk.RoomEvent.TrackSubscribed, track => { if (!currentSession()) return; if (track.kind === sdk.Track.Kind.Audio) { const element = track.attach(); element.style.display='none'; element.muted = audioMuted.current; document.body.appendChild(element); audio.add(element); } update(); });
         live.on(sdk.RoomEvent.TrackUnsubscribed, track => { if (!currentSession()) return; if (track.kind === sdk.Track.Kind.Audio) track.detach().forEach(element => { audio.delete(element); element.remove(); }); update(); });
         const knownParticipants = new Set<string>();
+        let established = false;
         const rememberParticipants = () => live.remoteParticipants.forEach(person => knownParticipants.add(person.identity));
         live.on(sdk.RoomEvent.ParticipantConnected, participant => {
           if (!currentSession()) return;
@@ -202,18 +260,49 @@ export function useBackendVoice(api: ApiClient, data: Bootstrap | null, subscrib
         });
         [sdk.RoomEvent.LocalTrackPublished,sdk.RoomEvent.LocalTrackUnpublished,sdk.RoomEvent.ParticipantDisconnected,sdk.RoomEvent.TrackMuted,sdk.RoomEvent.TrackUnmuted].forEach(event => live.on(event,update));
         live.on(sdk.RoomEvent.ActiveSpeakersChanged, updateSpeaking);
-        live.on(sdk.RoomEvent.Disconnected, () => { if (currentSession()) { void leave(); latest.current.report(new Error('Phòng thoại đã ngắt kết nối. Vui lòng tham gia lại.')); } });
+        live.on(sdk.RoomEvent.Disconnected, () => { if (currentSession() && established) { void leave(); latest.current.report(new Error(voiceDisconnectedMessage)); } });
         live.on(sdk.RoomEvent.Reconnecting, () => { if (currentSession()) changeConnection({ kind: 'reconnecting', roomId: target }); });
         live.on(sdk.RoomEvent.Reconnected, () => { if (currentSession()) { rememberParticipants(); changeConnection({ kind: 'connected', roomId: target }); syncCollaboration(); update(); } });
-        await live.connect(grant.livekit_url, grant.livekit_token);
+        try {
+          if (!currentSession()) { await issued.revoke(); if (active.current === issued) active.current = null; return; }
+          const prepared = preparation === certificatePreparation.current ? takeCertificate(preparation) : undefined;
+          await live.connect(grant.livekit_url, grant.livekit_token, prepared ? { rtcConfig: { certificates: [prepared] } } : undefined);
+        } catch (error) {
+          let message = 'Không thể kết nối phòng thoại. Hãy kiểm tra mạng rồi thử tham gia lại.';
+          if (error instanceof sdk.ConnectionError) {
+            switch (error.reason) {
+              case sdk.ConnectionErrorReason.NotAllowed:
+                message = 'Máy chủ media từ chối quyền tham gia phòng thoại. Hãy thử tham gia lại để nhận quyền mới.';
+                break;
+              case sdk.ConnectionErrorReason.Timeout:
+                message = 'Kết nối phòng thoại hết thời gian chờ. Hãy kiểm tra mạng hoặc VPN rồi thử tham gia lại.';
+                break;
+              case sdk.ConnectionErrorReason.ServerUnreachable:
+              case sdk.ConnectionErrorReason.WebSocket:
+                message = 'Không thể liên lạc máy chủ media. Hãy kiểm tra mạng, VPN hoặc tường lửa rồi thử tham gia lại.';
+                break;
+              case sdk.ConnectionErrorReason.ServiceNotFound:
+                message = 'Không tìm thấy dịch vụ media. Hãy kiểm tra cấu hình máy chủ LiveKit.';
+                break;
+            }
+          }
+          const reason = error instanceof sdk.ConnectionError ? sdk.ConnectionErrorReason[error.reason] : undefined;
+          throw new Error(message, { cause: { code: 'LIVEKIT_CONNECT', reason: typeof reason === 'string' ? reason : 'UNKNOWN' } });
+        }
         if (!currentSession()) { await issued.revoke(); if (active.current === issued) active.current = null; return; }
+        if (live.state === sdk.ConnectionState.Disconnected) throw new Error(voiceDisconnectedMessage);
+        established = true;
         rememberParticipants();
         changeConnection({ kind: 'connected', roomId: target });
         setCollaboration(roomCollaboration); syncCollaboration(); update(); sound.current.play();
       } catch (error) {
-        if (issued) { if (active.current === issued) active.current = null; await issued.revoke().catch(() => {}); }
+        if (issued && active.current === issued) active.current = null;
+        if (intent.current === request) { intent.current = null; changeConnection({ kind: 'idle' }); clearMedia(); latest.current.report(error instanceof ApiError && error.code === 'UNAVAILABLE' ? new Error('Dịch vụ hiện chưa thể xử lý yêu cầu tham gia phòng thoại. Vui lòng thử lại.', { cause: { code: error.code, status: error.status } }) : error); }
+        if (issued) await issued.revoke().catch(() => {});
         else if (revokeGrant) await revokeGrant().catch(() => {});
-        if (intent.current === request) { intent.current = null; changeConnection({ kind: 'idle' }); clearMedia(); latest.current.report(error instanceof ApiError && error.code === 'UNAVAILABLE' ? new Error('LiveKit chưa sẵn sàng. Hãy kiểm tra cấu hình máy chủ media trước khi gọi thoại hoặc chia sẻ màn hình.') : error); }
+      } finally {
+        if (previous) try { await previous.revoke(); } catch (error) { latest.current.report(error); }
+        if (preparation && certificatePreparation.current === preparation) prepareCertificate(preparation);
       }
     });
   }

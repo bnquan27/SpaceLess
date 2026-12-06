@@ -1,0 +1,2208 @@
+{
+  "mode": "benchmark",
+  "startedAt": "2026-12-06T14:26:14.852Z",
+  "network": "direct",
+  "iterations": 5,
+  "measurement": "Actual room click or switch-confirm click to connected UI and advancing decoded remote audio. Fresh receiver process/profile for each first join. Peer already publishes a synthetic microphone tone in the destination room.",
+  "limitations": [
+    "Audio evidence proves RTP decode and unmuted media playback progression, not physical loudspeaker output.",
+    "Audio readiness is polled every 50 ms; successful readiness is verified with a second advancing sample."
+  ],
+  "system": {
+    "platform": "win32",
+    "arch": "x64",
+    "logicalCpus": 16,
+    "availableParallelism": 16
+  },
+  "builds": [
+    {
+      "label": "baseline",
+      "file": "receiver.exe",
+      "sha256": "0481baaacff78a514c7ce81099429050f8781f1f4ffbb2fd247bac4c7a76b9ed"
+    },
+    {
+      "label": "candidate",
+      "file": "receiver-candidate.exe",
+      "sha256": "fe4f150db5c1a3072e17dd298120a9567b57c35baca6460f91a8ea8a95553a0d"
+    },
+    {
+      "label": "peer",
+      "file": "sender.exe",
+      "sha256": "2382ca310ffcd8086157f8a3f541e8c91b825ed14b5f0b44035b13f6a3fa5193"
+    }
+  ],
+  "samples": [
+    {
+      "variant": "baseline",
+      "iteration": 1,
+      "flow": "first_join",
+      "success": true,
+      "connectedMs": 1665.1000000014901,
+      "audioMs": 1767.300000000745,
+      "trace": [
+        {
+          "type": "click",
+          "at": 0
+        },
+        {
+          "type": "grant-start",
+          "at": 83.70000000298023
+        },
+        {
+          "type": "grant-end",
+          "at": 372.9000000022352
+        },
+        {
+          "type": "ice-create-start",
+          "at": 380.1000000014901
+        },
+        {
+          "type": "ice-created",
+          "at": 1021.4000000022352
+        },
+        {
+          "type": "signal-start",
+          "at": 1046.4000000022352
+        },
+        {
+          "type": "signal-open",
+          "at": 1381.4000000022352
+        },
+        {
+          "type": "ice-connected",
+          "at": 1508.6000000014901
+        },
+        {
+          "type": "connected-ui",
+          "at": 1665.1000000014901
+        }
+      ],
+      "audio": {
+        "first": {
+          "at": 1767.300000000745,
+          "inbound": [
+            {
+              "packets": 1,
+              "samples": 960,
+              "energy": 1.0766746102558292e-8,
+              "concealedSamples": 0
+            }
+          ],
+          "transports": [
+            {
+              "localProtocol": "udp",
+              "remoteProtocol": "udp",
+              "localType": "prflx",
+              "remoteType": "host"
+            }
+          ],
+          "elements": [
+            {
+              "time": 0.106835,
+              "paused": false,
+              "muted": false,
+              "readyState": 4
+            }
+          ]
+        },
+        "verified": {
+          "at": 1891.7000000029802,
+          "inbound": [
+            {
+              "packets": 7,
+              "samples": 6720,
+              "energy": 1.3201371908102187e-7,
+              "concealedSamples": 0
+            }
+          ],
+          "transports": [
+            {
+              "localProtocol": "udp",
+              "remoteProtocol": "udp",
+              "localType": "prflx",
+              "remoteType": "host"
+            }
+          ],
+          "elements": [
+            {
+              "time": 0.23125,
+              "paused": false,
+              "muted": false,
+              "readyState": 4
+            }
+          ]
+        }
+      }
+    },
+    {
+      "variant": "baseline",
+      "iteration": 1,
+      "flow": "switch",
+      "success": true,
+      "connectedMs": 2534.5,
+      "audioMs": 2666.699999999255,
+      "trace": [
+        {
+          "type": "click",
+          "at": 0
+        },
+        {
+          "type": "leave-start",
+          "at": 115.69999999925494
+        },
+        {
+          "type": "leave-end",
+          "at": 1434.3999999985099
+        },
+        {
+          "type": "grant-start",
+          "at": 1434.800000000745
+        },
+        {
+          "type": "grant-end",
+          "at": 1710.800000000745
+        },
+        {
+          "type": "ice-create-start",
+          "at": 1713.0999999977648
+        },
+        {
+          "type": "ice-created",
+          "at": 1714.199999999255
+        },
+        {
+          "type": "signal-start",
+          "at": 1751.5999999977648
+        },
+        {
+          "type": "signal-open",
+          "at": 2105.599999997765
+        },
+        {
+          "type": "ice-connected",
+          "at": 2323.300000000745
+        },
+        {
+          "type": "connected-ui",
+          "at": 2534.5
+        }
+      ],
+      "audio": {
+        "first": {
+          "at": 2666.699999999255,
+          "inbound": [
+            {
+              "packets": 6,
+              "samples": 2880,
+              "energy": 1.478099140550174e-8,
+              "concealedSamples": 0
+            }
+          ],
+          "transports": [
+            {
+              "localProtocol": "udp",
+              "remoteProtocol": "udp",
+              "localType": "prflx",
+              "remoteType": "host"
+            }
+          ],
+          "elements": [
+            {
+              "time": 0.134168,
+              "paused": false,
+              "muted": false,
+              "readyState": 4
+            }
+          ]
+        },
+        "verified": {
+          "at": 2788.099999997765,
+          "inbound": [
+            {
+              "packets": 8,
+              "samples": 8640,
+              "energy": 5.5128347907476236e-8,
+              "concealedSamples": 0
+            }
+          ],
+          "transports": [
+            {
+              "localProtocol": "udp",
+              "remoteProtocol": "udp",
+              "localType": "prflx",
+              "remoteType": "host"
+            }
+          ],
+          "elements": [
+            {
+              "time": 0.255567,
+              "paused": false,
+              "muted": false,
+              "readyState": 4
+            }
+          ]
+        }
+      }
+    },
+    {
+      "variant": "candidate",
+      "iteration": 1,
+      "flow": "first_join",
+      "success": true,
+      "connectedMs": 1145.1000000014901,
+      "audioMs": 1289.300000000745,
+      "trace": [
+        {
+          "type": "click",
+          "at": 0
+        },
+        {
+          "type": "grant-start",
+          "at": 54.899999998509884
+        },
+        {
+          "type": "grant-end",
+          "at": 342.69999999925494
+        },
+        {
+          "type": "ice-create-start",
+          "at": 349.3999999985099
+        },
+        {
+          "type": "ice-created",
+          "at": 350.80000000074506
+        },
+        {
+          "type": "signal-start",
+          "at": 374.1000000014901
+        },
+        {
+          "type": "signal-open",
+          "at": 761.3000000007451
+        },
+        {
+          "type": "ice-connected",
+          "at": 904.6000000014901
+        },
+        {
+          "type": "connected-ui",
+          "at": 1145.1000000014901
+        }
+      ],
+      "audio": {
+        "first": {
+          "at": 1289.300000000745,
+          "inbound": [
+            {
+              "packets": 4,
+              "samples": 2880,
+              "energy": 6.262595224360032e-8,
+              "concealedSamples": 0
+            }
+          ],
+          "transports": [
+            {
+              "localProtocol": "udp",
+              "remoteProtocol": "udp",
+              "localType": "srflx",
+              "remoteType": "host"
+            }
+          ],
+          "elements": [
+            {
+              "time": 0.146126,
+              "paused": false,
+              "muted": false,
+              "readyState": 4
+            }
+          ]
+        },
+        "verified": {
+          "at": 1405.199999999255,
+          "inbound": [
+            {
+              "packets": 8,
+              "samples": 8640,
+              "energy": 1.768782657730835e-7,
+              "concealedSamples": 0
+            }
+          ],
+          "transports": [
+            {
+              "localProtocol": "udp",
+              "remoteProtocol": "udp",
+              "localType": "srflx",
+              "remoteType": "host"
+            }
+          ],
+          "elements": [
+            {
+              "time": 0.262021,
+              "paused": false,
+              "muted": false,
+              "readyState": 4
+            }
+          ]
+        }
+      }
+    },
+    {
+      "variant": "candidate",
+      "iteration": 1,
+      "flow": "switch",
+      "success": true,
+      "connectedMs": 2734.099999997765,
+      "audioMs": 2975,
+      "trace": [
+        {
+          "type": "click",
+          "at": 0
+        },
+        {
+          "type": "grant-start",
+          "at": 10.599999997764826
+        },
+        {
+          "type": "grant-end",
+          "at": 2048.39999999851
+        },
+        {
+          "type": "ice-create-start",
+          "at": 2049.599999997765
+        },
+        {
+          "type": "ice-created",
+          "at": 2050.199999999255
+        },
+        {
+          "type": "signal-start",
+          "at": 2067
+        },
+        {
+          "type": "signal-open",
+          "at": 2404.699999999255
+        },
+        {
+          "type": "ice-connected",
+          "at": 2536.699999999255
+        },
+        {
+          "type": "connected-ui",
+          "at": 2734.099999997765
+        }
+      ],
+      "audio": {
+        "first": {
+          "at": 2975,
+          "inbound": [
+            {
+              "packets": 7,
+              "samples": 6240,
+              "energy": 0.0009799066355278337,
+              "concealedSamples": 0
+            }
+          ],
+          "transports": [
+            {
+              "localProtocol": "udp",
+              "remoteProtocol": "udp",
+              "localType": "srflx",
+              "remoteType": "host"
+            }
+          ],
+          "elements": [
+            {
+              "time": 0.243097,
+              "paused": false,
+              "muted": false,
+              "readyState": 4
+            }
+          ]
+        },
+        "verified": {
+          "at": 3097.699999999255,
+          "inbound": [
+            {
+              "packets": 13,
+              "samples": 12000,
+              "energy": 0.0036745947362538806,
+              "concealedSamples": 0
+            }
+          ],
+          "transports": [
+            {
+              "localProtocol": "udp",
+              "remoteProtocol": "udp",
+              "localType": "srflx",
+              "remoteType": "host"
+            }
+          ],
+          "elements": [
+            {
+              "time": 0.365753,
+              "paused": false,
+              "muted": false,
+              "readyState": 4
+            }
+          ]
+        }
+      }
+    },
+    {
+      "variant": "candidate",
+      "iteration": 2,
+      "flow": "first_join",
+      "success": true,
+      "connectedMs": 1045.199999999255,
+      "audioMs": 1195.300000000745,
+      "trace": [
+        {
+          "type": "click",
+          "at": 0
+        },
+        {
+          "type": "grant-start",
+          "at": 56.69999999925494
+        },
+        {
+          "type": "grant-end",
+          "at": 287.8999999985099
+        },
+        {
+          "type": "ice-create-start",
+          "at": 294.6000000014901
+        },
+        {
+          "type": "ice-created",
+          "at": 295.6000000014901
+        },
+        {
+          "type": "signal-start",
+          "at": 333.30000000074506
+        },
+        {
+          "type": "signal-open",
+          "at": 715.1999999992549
+        },
+        {
+          "type": "ice-connected",
+          "at": 842.5
+        },
+        {
+          "type": "connected-ui",
+          "at": 1045.199999999255
+        }
+      ],
+      "audio": {
+        "first": {
+          "at": 1195.300000000745,
+          "inbound": [
+            {
+              "packets": 5,
+              "samples": 4800,
+              "energy": 4.0738535858641844e-8,
+              "concealedSamples": 0
+            }
+          ],
+          "transports": [
+            {
+              "localProtocol": "udp",
+              "remoteProtocol": "udp",
+              "localType": "prflx",
+              "remoteType": "host"
+            }
+          ],
+          "elements": [
+            {
+              "time": 0.154374,
+              "paused": false,
+              "muted": false,
+              "readyState": 4
+            }
+          ]
+        },
+        "verified": {
+          "at": 1312.6000000014901,
+          "inbound": [
+            {
+              "packets": 11,
+              "samples": 10080,
+              "energy": 7.669909528941826e-8,
+              "concealedSamples": 0
+            }
+          ],
+          "transports": [
+            {
+              "localProtocol": "udp",
+              "remoteProtocol": "udp",
+              "localType": "prflx",
+              "remoteType": "host"
+            }
+          ],
+          "elements": [
+            {
+              "time": 0.271707,
+              "paused": false,
+              "muted": false,
+              "readyState": 4
+            }
+          ]
+        }
+      }
+    },
+    {
+      "variant": "candidate",
+      "iteration": 2,
+      "flow": "switch",
+      "success": true,
+      "connectedMs": 2225.89999999851,
+      "audioMs": 2360.699999999255,
+      "trace": [
+        {
+          "type": "click",
+          "at": 0
+        },
+        {
+          "type": "grant-start",
+          "at": 11.800000000745058
+        },
+        {
+          "type": "grant-end",
+          "at": 1492.5999999977648
+        },
+        {
+          "type": "ice-create-start",
+          "at": 1494.0999999977648
+        },
+        {
+          "type": "ice-created",
+          "at": 1494.800000000745
+        },
+        {
+          "type": "signal-start",
+          "at": 1513.3999999985099
+        },
+        {
+          "type": "signal-open",
+          "at": 1853.5999999977648
+        },
+        {
+          "type": "ice-connected",
+          "at": 1990.699999999255
+        },
+        {
+          "type": "connected-ui",
+          "at": 2225.89999999851
+        }
+      ],
+      "audio": {
+        "first": {
+          "at": 2360.699999999255,
+          "inbound": [
+            {
+              "packets": 4,
+              "samples": 2880,
+              "energy": 1.6429532980028398e-8,
+              "concealedSamples": 0
+            }
+          ],
+          "transports": [
+            {
+              "localProtocol": "udp",
+              "remoteProtocol": "udp",
+              "localType": "srflx",
+              "remoteType": "host"
+            }
+          ],
+          "elements": [
+            {
+              "time": 0.137322,
+              "paused": false,
+              "muted": false,
+              "readyState": 4
+            }
+          ]
+        },
+        "verified": {
+          "at": 2483.300000000745,
+          "inbound": [
+            {
+              "packets": 10,
+              "samples": 8640,
+              "energy": 0.0500000451812157,
+              "concealedSamples": 0
+            }
+          ],
+          "transports": [
+            {
+              "localProtocol": "udp",
+              "remoteProtocol": "udp",
+              "localType": "srflx",
+              "remoteType": "host"
+            }
+          ],
+          "elements": [
+            {
+              "time": 0.25985,
+              "paused": false,
+              "muted": false,
+              "readyState": 4
+            }
+          ]
+        }
+      }
+    },
+    {
+      "variant": "baseline",
+      "iteration": 2,
+      "flow": "first_join",
+      "success": true,
+      "connectedMs": 1627.300000000745,
+      "audioMs": 1754.6000000014901,
+      "trace": [
+        {
+          "type": "click",
+          "at": 0
+        },
+        {
+          "type": "grant-start",
+          "at": 83.89999999850988
+        },
+        {
+          "type": "grant-end",
+          "at": 369.69999999925494
+        },
+        {
+          "type": "ice-create-start",
+          "at": 376.6000000014901
+        },
+        {
+          "type": "ice-created",
+          "at": 983.6000000014901
+        },
+        {
+          "type": "signal-start",
+          "at": 1008.6000000014901
+        },
+        {
+          "type": "signal-open",
+          "at": 1348.6000000014901
+        },
+        {
+          "type": "ice-connected",
+          "at": 1478.5
+        },
+        {
+          "type": "connected-ui",
+          "at": 1627.300000000745
+        }
+      ],
+      "audio": {
+        "first": {
+          "at": 1754.6000000014901,
+          "inbound": [
+            {
+              "packets": 2,
+              "samples": 1440,
+              "energy": 2.514724435718632e-8,
+              "concealedSamples": 0
+            }
+          ],
+          "transports": [
+            {
+              "localProtocol": "udp",
+              "remoteProtocol": "udp",
+              "localType": "srflx",
+              "remoteType": "host"
+            }
+          ],
+          "elements": [
+            {
+              "time": 0.131639,
+              "paused": false,
+              "muted": false,
+              "readyState": 4
+            }
+          ]
+        },
+        "verified": {
+          "at": 1876.6000000014901,
+          "inbound": [
+            {
+              "packets": 8,
+              "samples": 7200,
+              "energy": 1.6764829571457548e-7,
+              "concealedSamples": 0
+            }
+          ],
+          "transports": [
+            {
+              "localProtocol": "udp",
+              "remoteProtocol": "udp",
+              "localType": "srflx",
+              "remoteType": "host"
+            }
+          ],
+          "elements": [
+            {
+              "time": 0.253595,
+              "paused": false,
+              "muted": false,
+              "readyState": 4
+            }
+          ]
+        }
+      }
+    },
+    {
+      "variant": "baseline",
+      "iteration": 2,
+      "flow": "switch",
+      "success": true,
+      "connectedMs": 2381.800000000745,
+      "audioMs": 2547.60000000149,
+      "trace": [
+        {
+          "type": "click",
+          "at": 0
+        },
+        {
+          "type": "leave-start",
+          "at": 111.60000000149012
+        },
+        {
+          "type": "leave-end",
+          "at": 1493.300000000745
+        },
+        {
+          "type": "grant-start",
+          "at": 1493.7000000029802
+        },
+        {
+          "type": "grant-end",
+          "at": 1707
+        },
+        {
+          "type": "ice-create-start",
+          "at": 1708.800000000745
+        },
+        {
+          "type": "ice-created",
+          "at": 1709.5
+        },
+        {
+          "type": "signal-start",
+          "at": 1729
+        },
+        {
+          "type": "signal-open",
+          "at": 2107.400000002235
+        },
+        {
+          "type": "ice-connected",
+          "at": 2226.400000002235
+        },
+        {
+          "type": "connected-ui",
+          "at": 2381.800000000745
+        }
+      ],
+      "audio": {
+        "first": {
+          "at": 2547.60000000149,
+          "inbound": [
+            {
+              "packets": 4,
+              "samples": 3840,
+              "energy": 2.0173678250987253e-8,
+              "concealedSamples": 0
+            }
+          ],
+          "transports": [
+            {
+              "localProtocol": "udp",
+              "remoteProtocol": "udp",
+              "localType": "srflx",
+              "remoteType": "host"
+            }
+          ],
+          "elements": [
+            {
+              "time": 0.16817,
+              "paused": false,
+              "muted": false,
+              "readyState": 4
+            }
+          ]
+        },
+        "verified": {
+          "at": 2673.10000000149,
+          "inbound": [
+            {
+              "packets": 11,
+              "samples": 10080,
+              "energy": 3.88478356347497e-8,
+              "concealedSamples": 0
+            }
+          ],
+          "transports": [
+            {
+              "localProtocol": "udp",
+              "remoteProtocol": "udp",
+              "localType": "srflx",
+              "remoteType": "host"
+            }
+          ],
+          "elements": [
+            {
+              "time": 0.293633,
+              "paused": false,
+              "muted": false,
+              "readyState": 4
+            }
+          ]
+        }
+      }
+    },
+    {
+      "variant": "baseline",
+      "iteration": 3,
+      "flow": "first_join",
+      "success": true,
+      "connectedMs": 1650.8999999985099,
+      "audioMs": 1773.8999999985099,
+      "trace": [
+        {
+          "type": "click",
+          "at": 0
+        },
+        {
+          "type": "grant-start",
+          "at": 86.5
+        },
+        {
+          "type": "grant-end",
+          "at": 353.0999999977648
+        },
+        {
+          "type": "ice-create-start",
+          "at": 359.8999999985099
+        },
+        {
+          "type": "ice-created",
+          "at": 987.1999999992549
+        },
+        {
+          "type": "signal-start",
+          "at": 1010.8999999985099
+        },
+        {
+          "type": "signal-open",
+          "at": 1368.5999999977648
+        },
+        {
+          "type": "ice-connected",
+          "at": 1501.5
+        },
+        {
+          "type": "connected-ui",
+          "at": 1650.8999999985099
+        }
+      ],
+      "audio": {
+        "first": {
+          "at": 1773.8999999985099,
+          "inbound": [
+            {
+              "packets": 2,
+              "samples": 1440,
+              "energy": 1.9074650534636143e-8,
+              "concealedSamples": 0
+            }
+          ],
+          "transports": [
+            {
+              "localProtocol": "udp",
+              "remoteProtocol": "udp",
+              "localType": "prflx",
+              "remoteType": "host"
+            }
+          ],
+          "elements": [
+            {
+              "time": 0.12736,
+              "paused": false,
+              "muted": false,
+              "readyState": 4
+            }
+          ]
+        },
+        "verified": {
+          "at": 1881.199999999255,
+          "inbound": [
+            {
+              "packets": 7,
+              "samples": 6720,
+              "energy": 1.2644407014561535e-7,
+              "concealedSamples": 0
+            }
+          ],
+          "transports": [
+            {
+              "localProtocol": "udp",
+              "remoteProtocol": "udp",
+              "localType": "prflx",
+              "remoteType": "host"
+            }
+          ],
+          "elements": [
+            {
+              "time": 0.234708,
+              "paused": false,
+              "muted": false,
+              "readyState": 4
+            }
+          ]
+        }
+      }
+    },
+    {
+      "variant": "baseline",
+      "iteration": 3,
+      "flow": "switch",
+      "success": true,
+      "connectedMs": 2313.300000000745,
+      "audioMs": 2462.5,
+      "trace": [
+        {
+          "type": "click",
+          "at": 0
+        },
+        {
+          "type": "leave-start",
+          "at": 118.89999999850988
+        },
+        {
+          "type": "leave-end",
+          "at": 1384.800000000745
+        },
+        {
+          "type": "grant-start",
+          "at": 1385.5
+        },
+        {
+          "type": "grant-end",
+          "at": 1642.300000000745
+        },
+        {
+          "type": "ice-create-start",
+          "at": 1643.5
+        },
+        {
+          "type": "ice-created",
+          "at": 1644.3999999985099
+        },
+        {
+          "type": "signal-start",
+          "at": 1664.1000000014901
+        },
+        {
+          "type": "signal-open",
+          "at": 2041.1000000014901
+        },
+        {
+          "type": "ice-connected",
+          "at": 2161.699999999255
+        },
+        {
+          "type": "connected-ui",
+          "at": 2313.300000000745
+        }
+      ],
+      "audio": {
+        "first": {
+          "at": 2462.5,
+          "inbound": [
+            {
+              "packets": 4,
+              "samples": 3840,
+              "energy": 0.00001072949092573283,
+              "concealedSamples": 0
+            }
+          ],
+          "transports": [
+            {
+              "localProtocol": "udp",
+              "remoteProtocol": "udp",
+              "localType": "prflx",
+              "remoteType": "host"
+            }
+          ],
+          "elements": [
+            {
+              "time": 0.151169,
+              "paused": false,
+              "muted": false,
+              "readyState": 4
+            }
+          ]
+        },
+        "verified": {
+          "at": 2585.800000000745,
+          "inbound": [
+            {
+              "packets": 11,
+              "samples": 9600,
+              "energy": 0.00002440959185604218,
+              "concealedSamples": 0
+            }
+          ],
+          "transports": [
+            {
+              "localProtocol": "udp",
+              "remoteProtocol": "udp",
+              "localType": "prflx",
+              "remoteType": "host"
+            }
+          ],
+          "elements": [
+            {
+              "time": 0.274532,
+              "paused": false,
+              "muted": false,
+              "readyState": 4
+            }
+          ]
+        }
+      }
+    },
+    {
+      "variant": "candidate",
+      "iteration": 3,
+      "flow": "first_join",
+      "success": true,
+      "connectedMs": 919.2999999970198,
+      "audioMs": 1082.199999999255,
+      "trace": [
+        {
+          "type": "click",
+          "at": 0
+        },
+        {
+          "type": "grant-start",
+          "at": 54.19999999925494
+        },
+        {
+          "type": "grant-end",
+          "at": 252.89999999850988
+        },
+        {
+          "type": "ice-create-start",
+          "at": 259.69999999925494
+        },
+        {
+          "type": "ice-created",
+          "at": 261
+        },
+        {
+          "type": "signal-start",
+          "at": 300
+        },
+        {
+          "type": "signal-open",
+          "at": 636.5
+        },
+        {
+          "type": "ice-connected",
+          "at": 765.5999999977648
+        },
+        {
+          "type": "connected-ui",
+          "at": 919.2999999970198
+        }
+      ],
+      "audio": {
+        "first": {
+          "at": 1082.199999999255,
+          "inbound": [
+            {
+              "packets": 4,
+              "samples": 3360,
+              "energy": 1.2344502841116573e-7,
+              "concealedSamples": 0
+            }
+          ],
+          "transports": [
+            {
+              "localProtocol": "udp",
+              "remoteProtocol": "udp",
+              "localType": "prflx",
+              "remoteType": "host"
+            }
+          ],
+          "elements": [
+            {
+              "time": 0.167743,
+              "paused": false,
+              "muted": false,
+              "readyState": 4
+            }
+          ]
+        },
+        "verified": {
+          "at": 1204.699999999255,
+          "inbound": [
+            {
+              "packets": 10,
+              "samples": 9600,
+              "energy": 2.8473200268279373e-7,
+              "concealedSamples": 0
+            }
+          ],
+          "transports": [
+            {
+              "localProtocol": "udp",
+              "remoteProtocol": "udp",
+              "localType": "prflx",
+              "remoteType": "host"
+            }
+          ],
+          "elements": [
+            {
+              "time": 0.290271,
+              "paused": false,
+              "muted": false,
+              "readyState": 4
+            }
+          ]
+        }
+      }
+    },
+    {
+      "variant": "candidate",
+      "iteration": 3,
+      "flow": "switch",
+      "success": true,
+      "connectedMs": 2247.800000000745,
+      "audioMs": 2394.10000000149,
+      "trace": [
+        {
+          "type": "click",
+          "at": 0
+        },
+        {
+          "type": "grant-start",
+          "at": 12.100000001490116
+        },
+        {
+          "type": "grant-end",
+          "at": 1617.699999999255
+        },
+        {
+          "type": "ice-create-start",
+          "at": 1618.9000000022352
+        },
+        {
+          "type": "ice-created",
+          "at": 1619.6000000014901
+        },
+        {
+          "type": "signal-start",
+          "at": 1636.9000000022352
+        },
+        {
+          "type": "signal-open",
+          "at": 1968.300000000745
+        },
+        {
+          "type": "ice-connected",
+          "at": 2088.900000002235
+        },
+        {
+          "type": "connected-ui",
+          "at": 2247.800000000745
+        }
+      ],
+      "audio": {
+        "first": {
+          "at": 2394.10000000149,
+          "inbound": [
+            {
+              "packets": 3,
+              "samples": 2400,
+              "energy": 0.00012817089416044652,
+              "concealedSamples": 0
+            }
+          ],
+          "transports": [
+            {
+              "localProtocol": "udp",
+              "remoteProtocol": "udp",
+              "localType": "prflx",
+              "remoteType": "host"
+            }
+          ],
+          "elements": [
+            {
+              "time": 0.148057,
+              "paused": false,
+              "muted": false,
+              "readyState": 4
+            }
+          ]
+        },
+        "verified": {
+          "at": 2517,
+          "inbound": [
+            {
+              "packets": 9,
+              "samples": 8160,
+              "energy": 0.0014186370003743277,
+              "concealedSamples": 0
+            }
+          ],
+          "transports": [
+            {
+              "localProtocol": "udp",
+              "remoteProtocol": "udp",
+              "localType": "prflx",
+              "remoteType": "host"
+            }
+          ],
+          "elements": [
+            {
+              "time": 0.27097,
+              "paused": false,
+              "muted": false,
+              "readyState": 4
+            }
+          ]
+        }
+      }
+    },
+    {
+      "variant": "candidate",
+      "iteration": 4,
+      "flow": "first_join",
+      "success": true,
+      "connectedMs": 1096.4000000022352,
+      "audioMs": 1215.300000000745,
+      "trace": [
+        {
+          "type": "click",
+          "at": 0
+        },
+        {
+          "type": "grant-start",
+          "at": 56.5
+        },
+        {
+          "type": "grant-end",
+          "at": 355.70000000298023
+        },
+        {
+          "type": "ice-create-start",
+          "at": 362.5
+        },
+        {
+          "type": "ice-created",
+          "at": 363.6000000014901
+        },
+        {
+          "type": "signal-start",
+          "at": 403.1000000014901
+        },
+        {
+          "type": "signal-open",
+          "at": 762.6000000014901
+        },
+        {
+          "type": "ice-connected",
+          "at": 898.7000000029802
+        },
+        {
+          "type": "connected-ui",
+          "at": 1096.4000000022352
+        }
+      ],
+      "audio": {
+        "first": {
+          "at": 1215.300000000745,
+          "inbound": [
+            {
+              "packets": 1,
+              "samples": 960,
+              "energy": 1.3579511952880614e-8,
+              "concealedSamples": 0
+            }
+          ],
+          "transports": [
+            {
+              "localProtocol": "udp",
+              "remoteProtocol": "udp",
+              "localType": "srflx",
+              "remoteType": "host"
+            }
+          ],
+          "elements": [
+            {
+              "time": 0.121004,
+              "paused": false,
+              "muted": false,
+              "readyState": 4
+            }
+          ]
+        },
+        "verified": {
+          "at": 1334.9000000022352,
+          "inbound": [
+            {
+              "packets": 7,
+              "samples": 6720,
+              "energy": 0.03000007468731574,
+              "concealedSamples": 0
+            }
+          ],
+          "transports": [
+            {
+              "localProtocol": "udp",
+              "remoteProtocol": "udp",
+              "localType": "srflx",
+              "remoteType": "host"
+            }
+          ],
+          "elements": [
+            {
+              "time": 0.240563,
+              "paused": false,
+              "muted": false,
+              "readyState": 4
+            }
+          ]
+        }
+      }
+    },
+    {
+      "variant": "candidate",
+      "iteration": 4,
+      "flow": "switch",
+      "success": true,
+      "connectedMs": 2217.300000000745,
+      "audioMs": 2338.89999999851,
+      "trace": [
+        {
+          "type": "click",
+          "at": 0
+        },
+        {
+          "type": "grant-start",
+          "at": 11.399999998509884
+        },
+        {
+          "type": "grant-end",
+          "at": 1486
+        },
+        {
+          "type": "ice-create-start",
+          "at": 1487.199999999255
+        },
+        {
+          "type": "ice-created",
+          "at": 1488.1000000014901
+        },
+        {
+          "type": "signal-start",
+          "at": 1506.800000000745
+        },
+        {
+          "type": "signal-open",
+          "at": 1842.1000000014901
+        },
+        {
+          "type": "ice-connected",
+          "at": 1979.300000000745
+        },
+        {
+          "type": "connected-ui",
+          "at": 2217.300000000745
+        }
+      ],
+      "audio": {
+        "first": {
+          "at": 2338.89999999851,
+          "inbound": [
+            {
+              "packets": 3,
+              "samples": 2880,
+              "energy": 4.768662633659036e-9,
+              "concealedSamples": 0
+            }
+          ],
+          "transports": [
+            {
+              "localProtocol": "udp",
+              "remoteProtocol": "udp",
+              "localType": "srflx",
+              "remoteType": "host"
+            }
+          ],
+          "elements": [
+            {
+              "time": 0.123635,
+              "paused": false,
+              "muted": false,
+              "readyState": 4
+            }
+          ]
+        },
+        "verified": {
+          "at": 2462.39999999851,
+          "inbound": [
+            {
+              "packets": 10,
+              "samples": 8640,
+              "energy": 0.030000026227644486,
+              "concealedSamples": 0
+            }
+          ],
+          "transports": [
+            {
+              "localProtocol": "udp",
+              "remoteProtocol": "udp",
+              "localType": "srflx",
+              "remoteType": "host"
+            }
+          ],
+          "elements": [
+            {
+              "time": 0.247041,
+              "paused": false,
+              "muted": false,
+              "readyState": 4
+            }
+          ]
+        }
+      }
+    },
+    {
+      "variant": "baseline",
+      "iteration": 4,
+      "flow": "first_join",
+      "success": true,
+      "connectedMs": 1726.699999999255,
+      "audioMs": 1835.5,
+      "trace": [
+        {
+          "type": "click",
+          "at": 0
+        },
+        {
+          "type": "grant-start",
+          "at": 84.90000000223517
+        },
+        {
+          "type": "grant-end",
+          "at": 440.80000000074506
+        },
+        {
+          "type": "ice-create-start",
+          "at": 447.6000000014901
+        },
+        {
+          "type": "ice-created",
+          "at": 1078.5
+        },
+        {
+          "type": "signal-start",
+          "at": 1103.5
+        },
+        {
+          "type": "signal-open",
+          "at": 1443.699999999255
+        },
+        {
+          "type": "ice-connected",
+          "at": 1574
+        },
+        {
+          "type": "connected-ui",
+          "at": 1726.699999999255
+        }
+      ],
+      "audio": {
+        "first": {
+          "at": 1835.5,
+          "inbound": [
+            {
+              "packets": 2,
+              "samples": 1440,
+              "energy": 1.6429532980028398e-8,
+              "concealedSamples": 0
+            }
+          ],
+          "transports": [
+            {
+              "localProtocol": "udp",
+              "remoteProtocol": "udp",
+              "localType": "prflx",
+              "remoteType": "host"
+            }
+          ],
+          "elements": [
+            {
+              "time": 0.111715,
+              "paused": false,
+              "muted": false,
+              "readyState": 4
+            }
+          ]
+        },
+        "verified": {
+          "at": 1959.1000000014901,
+          "inbound": [
+            {
+              "packets": 8,
+              "samples": 7200,
+              "energy": 1.825876216215854e-7,
+              "concealedSamples": 0
+            }
+          ],
+          "transports": [
+            {
+              "localProtocol": "udp",
+              "remoteProtocol": "udp",
+              "localType": "prflx",
+              "remoteType": "host"
+            }
+          ],
+          "elements": [
+            {
+              "time": 0.235311,
+              "paused": false,
+              "muted": false,
+              "readyState": 4
+            }
+          ]
+        }
+      }
+    },
+    {
+      "variant": "baseline",
+      "iteration": 4,
+      "flow": "switch",
+      "success": true,
+      "connectedMs": 2392.39999999851,
+      "audioMs": 2525.89999999851,
+      "trace": [
+        {
+          "type": "click",
+          "at": 0
+        },
+        {
+          "type": "leave-start",
+          "at": 113.5
+        },
+        {
+          "type": "leave-end",
+          "at": 1385.5
+        },
+        {
+          "type": "grant-start",
+          "at": 1385.8999999985099
+        },
+        {
+          "type": "grant-end",
+          "at": 1654.199999999255
+        },
+        {
+          "type": "ice-create-start",
+          "at": 1655.5999999977648
+        },
+        {
+          "type": "ice-created",
+          "at": 1656.3999999985099
+        },
+        {
+          "type": "signal-start",
+          "at": 1673.7999999970198
+        },
+        {
+          "type": "signal-open",
+          "at": 2015
+        },
+        {
+          "type": "ice-connected",
+          "at": 2150.099999997765
+        },
+        {
+          "type": "connected-ui",
+          "at": 2392.39999999851
+        }
+      ],
+      "audio": {
+        "first": {
+          "at": 2525.89999999851,
+          "inbound": [
+            {
+              "packets": 4,
+              "samples": 3360,
+              "energy": 2.7385349104975905e-7,
+              "concealedSamples": 0
+            }
+          ],
+          "transports": [
+            {
+              "localProtocol": "udp",
+              "remoteProtocol": "udp",
+              "localType": "srflx",
+              "remoteType": "host"
+            }
+          ],
+          "elements": [
+            {
+              "time": 0.13567,
+              "paused": false,
+              "muted": false,
+              "readyState": 4
+            }
+          ]
+        },
+        "verified": {
+          "at": 2650.89999999851,
+          "inbound": [
+            {
+              "packets": 10,
+              "samples": 9600,
+              "energy": 0.0000010309531944967814,
+              "concealedSamples": 0
+            }
+          ],
+          "transports": [
+            {
+              "localProtocol": "udp",
+              "remoteProtocol": "udp",
+              "localType": "srflx",
+              "remoteType": "host"
+            }
+          ],
+          "elements": [
+            {
+              "time": 0.260656,
+              "paused": false,
+              "muted": false,
+              "readyState": 4
+            }
+          ]
+        }
+      }
+    },
+    {
+      "variant": "baseline",
+      "iteration": 5,
+      "flow": "first_join",
+      "success": true,
+      "connectedMs": 1639.5,
+      "audioMs": 1769.6000000014901,
+      "trace": [
+        {
+          "type": "click",
+          "at": 0
+        },
+        {
+          "type": "grant-start",
+          "at": 88.90000000223517
+        },
+        {
+          "type": "grant-end",
+          "at": 305.69999999925494
+        },
+        {
+          "type": "ice-create-start",
+          "at": 315.4000000022352
+        },
+        {
+          "type": "ice-created",
+          "at": 951
+        },
+        {
+          "type": "signal-start",
+          "at": 974.1000000014901
+        },
+        {
+          "type": "signal-open",
+          "at": 1357.199999999255
+        },
+        {
+          "type": "ice-connected",
+          "at": 1485
+        },
+        {
+          "type": "connected-ui",
+          "at": 1639.5
+        }
+      ],
+      "audio": {
+        "first": {
+          "at": 1769.6000000014901,
+          "inbound": [
+            {
+              "packets": 3,
+              "samples": 2400,
+              "energy": 1.6094236388599245e-8,
+              "concealedSamples": 0
+            }
+          ],
+          "transports": [
+            {
+              "localProtocol": "udp",
+              "remoteProtocol": "udp",
+              "localType": "srflx",
+              "remoteType": "host"
+            }
+          ],
+          "elements": [
+            {
+              "time": 0.134644,
+              "paused": false,
+              "muted": false,
+              "readyState": 4
+            }
+          ]
+        },
+        "verified": {
+          "at": 1891.6000000014901,
+          "inbound": [
+            {
+              "packets": 9,
+              "samples": 8160,
+              "energy": 6.139653140836011e-8,
+              "concealedSamples": 0
+            }
+          ],
+          "transports": [
+            {
+              "localProtocol": "udp",
+              "remoteProtocol": "udp",
+              "localType": "srflx",
+              "remoteType": "host"
+            }
+          ],
+          "elements": [
+            {
+              "time": 0.256644,
+              "paused": false,
+              "muted": false,
+              "readyState": 4
+            }
+          ]
+        }
+      }
+    },
+    {
+      "variant": "baseline",
+      "iteration": 5,
+      "flow": "switch",
+      "success": true,
+      "connectedMs": 2349.800000000745,
+      "audioMs": 2489,
+      "trace": [
+        {
+          "type": "click",
+          "at": 0
+        },
+        {
+          "type": "leave-start",
+          "at": 125.69999999925494
+        },
+        {
+          "type": "leave-end",
+          "at": 1446.1000000014901
+        },
+        {
+          "type": "grant-start",
+          "at": 1446.6000000014901
+        },
+        {
+          "type": "grant-end",
+          "at": 1702.1000000014901
+        },
+        {
+          "type": "ice-create-start",
+          "at": 1703.300000000745
+        },
+        {
+          "type": "ice-created",
+          "at": 1704
+        },
+        {
+          "type": "signal-start",
+          "at": 1721.300000000745
+        },
+        {
+          "type": "signal-open",
+          "at": 2077.400000002235
+        },
+        {
+          "type": "ice-connected",
+          "at": 2200.400000002235
+        },
+        {
+          "type": "connected-ui",
+          "at": 2349.800000000745
+        }
+      ],
+      "audio": {
+        "first": {
+          "at": 2489,
+          "inbound": [
+            {
+              "packets": 3,
+              "samples": 2400,
+              "energy": 1.4902070730184487e-8,
+              "concealedSamples": 0
+            }
+          ],
+          "transports": [
+            {
+              "localProtocol": "udp",
+              "remoteProtocol": "udp",
+              "localType": "srflx",
+              "remoteType": "host"
+            }
+          ],
+          "elements": [
+            {
+              "time": 0.141271,
+              "paused": false,
+              "muted": false,
+              "readyState": 4
+            }
+          ]
+        },
+        "verified": {
+          "at": 2612.400000002235,
+          "inbound": [
+            {
+              "packets": 10,
+              "samples": 8160,
+              "energy": 4.563759161118999e-8,
+              "concealedSamples": 0
+            }
+          ],
+          "transports": [
+            {
+              "localProtocol": "udp",
+              "remoteProtocol": "udp",
+              "localType": "srflx",
+              "remoteType": "host"
+            }
+          ],
+          "elements": [
+            {
+              "time": 0.26458,
+              "paused": false,
+              "muted": false,
+              "readyState": 4
+            }
+          ]
+        }
+      }
+    },
+    {
+      "variant": "candidate",
+      "iteration": 5,
+      "flow": "first_join",
+      "success": true,
+      "connectedMs": 1083.199999999255,
+      "audioMs": 1202,
+      "trace": [
+        {
+          "type": "click",
+          "at": 0
+        },
+        {
+          "type": "grant-start",
+          "at": 53.69999999925494
+        },
+        {
+          "type": "grant-end",
+          "at": 367.19999999925494
+        },
+        {
+          "type": "ice-create-start",
+          "at": 374.30000000074506
+        },
+        {
+          "type": "ice-created",
+          "at": 375.6000000014901
+        },
+        {
+          "type": "signal-start",
+          "at": 414.1000000014901
+        },
+        {
+          "type": "signal-open",
+          "at": 800.8999999985099
+        },
+        {
+          "type": "ice-connected",
+          "at": 926.1999999992549
+        },
+        {
+          "type": "connected-ui",
+          "at": 1083.199999999255
+        }
+      ],
+      "audio": {
+        "first": {
+          "at": 1202,
+          "inbound": [
+            {
+              "packets": 2,
+              "samples": 1440,
+              "energy": 2.0369267929320922e-8,
+              "concealedSamples": 0
+            }
+          ],
+          "transports": [
+            {
+              "localProtocol": "udp",
+              "remoteProtocol": "udp",
+              "localType": "prflx",
+              "remoteType": "host"
+            }
+          ],
+          "elements": [
+            {
+              "time": 0.12382,
+              "paused": false,
+              "muted": false,
+              "readyState": 4
+            }
+          ]
+        },
+        "verified": {
+          "at": 1327.199999999255,
+          "inbound": [
+            {
+              "packets": 8,
+              "samples": 7200,
+              "energy": 1.0389537437200498e-7,
+              "concealedSamples": 0
+            }
+          ],
+          "transports": [
+            {
+              "localProtocol": "udp",
+              "remoteProtocol": "udp",
+              "localType": "prflx",
+              "remoteType": "host"
+            }
+          ],
+          "elements": [
+            {
+              "time": 0.249104,
+              "paused": false,
+              "muted": false,
+              "readyState": 4
+            }
+          ]
+        }
+      }
+    },
+    {
+      "variant": "candidate",
+      "iteration": 5,
+      "flow": "switch",
+      "success": true,
+      "connectedMs": 2107.39999999851,
+      "audioMs": 2252.2999999970198,
+      "trace": [
+        {
+          "type": "click",
+          "at": 0
+        },
+        {
+          "type": "grant-start",
+          "at": 11.099999997764826
+        },
+        {
+          "type": "grant-end",
+          "at": 1471.3999999985099
+        },
+        {
+          "type": "ice-create-start",
+          "at": 1472.5999999977648
+        },
+        {
+          "type": "ice-created",
+          "at": 1473.3999999985099
+        },
+        {
+          "type": "signal-start",
+          "at": 1491
+        },
+        {
+          "type": "signal-open",
+          "at": 1835.2999999970198
+        },
+        {
+          "type": "ice-connected",
+          "at": 1956.2999999970198
+        },
+        {
+          "type": "connected-ui",
+          "at": 2107.39999999851
+        }
+      ],
+      "audio": {
+        "first": {
+          "at": 2252.2999999970198,
+          "inbound": [
+            {
+              "packets": 3,
+              "samples": 2880,
+              "energy": 1.34491188339915e-8,
+              "concealedSamples": 0
+            }
+          ],
+          "transports": [
+            {
+              "localProtocol": "udp",
+              "remoteProtocol": "udp",
+              "localType": "srflx",
+              "remoteType": "host"
+            }
+          ],
+          "elements": [
+            {
+              "time": 0.14662,
+              "paused": false,
+              "muted": false,
+              "readyState": 4
+            }
+          ]
+        },
+        "verified": {
+          "at": 2375.5,
+          "inbound": [
+            {
+              "packets": 10,
+              "samples": 9120,
+              "energy": 3.787920103728769e-8,
+              "concealedSamples": 0
+            }
+          ],
+          "transports": [
+            {
+              "localProtocol": "udp",
+              "remoteProtocol": "udp",
+              "localType": "srflx",
+              "remoteType": "host"
+            }
+          ],
+          "elements": [
+            {
+              "time": 0.269842,
+              "paused": false,
+              "muted": false,
+              "readyState": 4
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "failures": [],
+  "fixture": {
+    "name": "nativevoiceqa_05341666c5ca3d50",
+    "userIds": [
+      "387973021173805056",
+      "387973025040953344"
+    ]
+  },
+  "roomIsolation": "Shared chat and drawing verified, then distinct room histories and whiteboards verified after switch",
+  "finishedAt": "2026-12-06T14:30:23.881Z",
+  "summary": [
+    {
+      "variant": "baseline",
+      "flow": "first_join",
+      "attempted": 5,
+      "successes": 5,
+      "failed": 0,
+      "skipped": 0,
+      "connectedMs": {
+        "median": 1650.8999999985099,
+        "p95": 1726.699999999255,
+        "min": 1627.300000000745,
+        "max": 1726.699999999255
+      },
+      "audioMs": {
+        "median": 1769.6000000014901,
+        "p95": 1835.5,
+        "min": 1754.6000000014901,
+        "max": 1835.5
+      }
+    },
+    {
+      "variant": "baseline",
+      "flow": "switch",
+      "attempted": 5,
+      "successes": 5,
+      "failed": 0,
+      "skipped": 0,
+      "connectedMs": {
+        "median": 2381.800000000745,
+        "p95": 2534.5,
+        "min": 2313.300000000745,
+        "max": 2534.5
+      },
+      "audioMs": {
+        "median": 2525.89999999851,
+        "p95": 2666.699999999255,
+        "min": 2462.5,
+        "max": 2666.699999999255
+      }
+    },
+    {
+      "variant": "candidate",
+      "flow": "first_join",
+      "attempted": 5,
+      "successes": 5,
+      "failed": 0,
+      "skipped": 0,
+      "connectedMs": {
+        "median": 1083.199999999255,
+        "p95": 1145.1000000014901,
+        "min": 919.2999999970198,
+        "max": 1145.1000000014901
+      },
+      "audioMs": {
+        "median": 1202,
+        "p95": 1289.300000000745,
+        "min": 1082.199999999255,
+        "max": 1289.300000000745
+      }
+    },
+    {
+      "variant": "candidate",
+      "flow": "switch",
+      "attempted": 5,
+      "successes": 5,
+      "failed": 0,
+      "skipped": 0,
+      "connectedMs": {
+        "median": 2225.89999999851,
+        "p95": 2734.099999997765,
+        "min": 2107.39999999851,
+        "max": 2734.099999997765
+      },
+      "audioMs": {
+        "median": 2360.699999999255,
+        "p95": 2975,
+        "min": 2252.2999999970198,
+        "max": 2975
+      }
+    }
+  ]
+}

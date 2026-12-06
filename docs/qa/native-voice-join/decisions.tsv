@@ -1,0 +1,4 @@
+ts	phase	decision	why	evidence	result
+2026-12-06T14:03:12.5611078Z	baseline	Build from cee9bb2 with two desktop application IDs	Each process must own its own native session without interrupting the user app	scripts/qa/desktop-target.mjs	open
+2026-12-06T14:03:12.5664937Z	benchmark	Choose the largest observed phase with a viable improvement. Compare alternating builds and verify progressing remote audio.	Isolate join delay from UI or a silent call. Report inconclusive when spread obscures any change.	scripts/qa/measure-desktop-voice.mjs	open
+2026-12-06T14:28:38.200Z	measurement	Prepare the Windows certificate after authenticated workspace loading	The grant-time variant overlapped only a small part of native initialization and did not move the repeat-run result	docs/qa/native-voice-join/direct-final/result.json	measuring
