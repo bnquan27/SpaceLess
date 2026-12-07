@@ -6,6 +6,7 @@ src-tauri/gen/
 *.local
 *.tsbuildinfo
 docs/qa/
+/scripts/
 BAO_CAO_HIEN_TRANG_MVP.md
 
 # Local environment and Wrangler state
