@@ -133,7 +133,14 @@ try {
           return null;
         }
         if (method === 'PUT' && /\/reactions\/me$/.test(path)) { actions.push({ path, method, body }); return; }
-        if (method === 'DELETE' && /\/messages\/\d+$/.test(path)) { actions.push({ path, method }); return; }
+        if (method === 'DELETE' && /\/messages\/\d+$/.test(path)) {
+          actions.push({ path, method });
+          if (qa.deleteFailures > 0) {
+            qa.deleteFailures--;
+            return Promise.reject({ status: 403, code: 'FORBIDDEN', message: 'Xóa tin nhắn thất bại trong bài kiểm tra.' });
+          }
+          return;
+        }
         const [, roomId, action] = path.match(/^\/rooms\/(\d+)\/([^?]+)/) ?? [];
         if (action === 'read-state') return body;
         if (action === 'messages' && method === 'POST') return new Promise((resolve, reject) => requests.push({ roomId, body, resolve, reject, done: false }));
@@ -241,9 +248,17 @@ try {
   await row('Thử lại cùng mã').hover();
   await row('Thử lại cùng mã').getByRole('button', { name: 'Thao tác tin nhắn' }).click();
   await page.getByRole('menuitem', { name: 'Xóa tin nhắn' }).click();
+  await page.evaluate(() => { outboxQa.deleteFailures = 2; });
   await page.getByRole('alertdialog', { name: 'Xóa tin nhắn?' }).getByRole('button', { name: 'Xóa tin nhắn', exact: true }).click();
+  const deleteError = page.getByRole('alert').filter({ hasText: 'Xóa tin nhắn thất bại trong bài kiểm tra.' });
+  for (const count of [2, 3]) {
+    await deleteError.waitFor();
+    assert(await row('Thử lại cùng mã').isVisible());
+    await deleteError.getByRole('button', { name: 'Thử lại', exact: true }).click();
+    await page.waitForFunction(expected => outboxQa.actions.filter(action => action.method === 'DELETE').length === expected, count);
+  }
   await row('Thử lại cùng mã').waitFor({ state: 'detached' });
-  assert(await page.evaluate(() => outboxQa.actions.some(action => action.method === 'DELETE')));
+  assert.equal(await page.evaluate(() => new Set(outboxQa.actions.filter(action => action.method === 'DELETE').map(action => action.path)).size), 1);
   await page.evaluate(() => {
     FileReader.prototype.readAsDataURL = function () { outboxQa.readStarted = true; };
     FileReader.prototype.abort = function () { outboxQa.readAborted = true; this.dispatchEvent(new ProgressEvent('loadend')); };
