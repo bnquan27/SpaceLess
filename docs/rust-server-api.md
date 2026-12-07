@@ -49,7 +49,7 @@ Rust API trả `friend_presence` trong bootstrap: map `user_id → { online, ver
 
 | Method và đường dẫn | Đầu vào | Kết quả và quyền |
 | --- | --- | --- |
-| `POST /channels` | `channel_name`, `invitee_ids?` | Tạo Kênh `INVITE_ONLY`, actor là Creator. Trả Kênh và kết quả từng lời mời. |
+| `POST /channels` | `channel_name`, `invitee_ids?` | Tạo Kênh `INVITE_ONLY`, actor là Creator. Trả Kênh và kết quả từng lời mời. Tối đa 50 mục trong `invitee_ids`. Vượt ngưỡng trả `400 TOO_MANY_INVITEES`. |
 | `PATCH /channels/{channel_id}` | `channel_name`, `icon_upload_id`, `background_upload_id`, `description`, `join_mode` | Creator/Moderator. Giữ nguyên mã mời, chuyển chế độ không hủy lời mời đang chờ. |
 | `DELETE /channels/{channel_id}` | Path | Creator xóa mềm, hủy lời mời chờ và thu hồi voice. |
 | `POST /channels/{channel_id}/invitations` | `target_user_id` | Creator/Moderator mời bạn đủ điều kiện. Mỗi người nhận có tối đa một lời mời `PENDING` trong Kênh. |
