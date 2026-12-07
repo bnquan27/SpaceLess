@@ -198,7 +198,7 @@ try {
   await demoVoiceChannel.hover();
   await page.getByRole('tooltip').getByRole('list', { name: 'Đang trong phòng thoại' }).getByRole('listitem', { name: 'Thu Hà' }).waitFor();
   await page.screenshot({ path: join(output, 'channel-voice-tooltip.png') });
-  for (const width of [1440, 900, 760, 390]) {
+  for (const width of [1440, 900, 760]) {
     await page.setViewportSize({ width, height: 900 });
     const homeButton = dock().getByRole('button', { name: 'Tổng quan', exact: true });
     await dock().getByRole('button', { name: 'Tin nhắn trực tiếp', exact: true }).focus();
@@ -254,6 +254,47 @@ try {
     await homeButton.click();
     assert.equal(await memberSidebar().count(), 0);
     checks.push(`Dock, channel dropdown, left navigation, right member sidebar and viewport fit at ${width}px`);
+  }
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    await dock().getByRole('button', { name: /^Kênh: Nhóm Đồ Án/ }).click();
+    const roomsButton = page.getByRole('button', { name: 'Danh sách phòng', exact: true });
+    const rooms = page.getByRole('dialog', { name: 'Danh sách phòng', exact: true });
+    await checkDialogKeyboard(page, roomsButton, rooms, rooms.getByRole('button', { name: 'Đóng bảng kênh' }));
+    await roomsButton.click();
+    await channelNav(rooms).getByRole('button', { name: 'Vào phòng chat chung', exact: true }).click();
+    await rooms.waitFor({ state: 'hidden' });
+    const input = page.getByRole('textbox', { name: 'Nhắn tin tới #chung', exact: true });
+    await input.waitFor();
+    assert.equal(await channelNav().count(), 0);
+    assert.equal(await memberSidebar().count(), 0);
+    assert((await input.boundingBox()).width >= width - 116, 'Mobile chat should use the full content width');
+    const toolbar = page.getByRole('toolbar', { name: 'Tương tác tin nhắn' }).last();
+    assert.equal(await toolbar.getByRole('button').count(), 1, 'Mobile chat keeps the menu as the message action');
+    await toolbar.getByRole('button', { name: 'Thao tác tin nhắn' }).click();
+    const actions = page.getByRole('menu', { name: 'Thao tác tin nhắn' });
+    await actions.getByRole('menuitem', { name: 'Trả lời', exact: true }).waitFor();
+    await actions.getByRole('menuitem', { name: 'Thêm biểu cảm', exact: true }).click();
+    await page.getByRole('menu', { name: 'Chọn biểu cảm' }).getByRole('menuitem', { name: 'Biểu cảm 🎉', exact: true }).waitFor();
+    await page.keyboard.press('Escape');
+    await page.screenshot({ path: join(output, `chat-${width}.png`) });
+
+    const membersButton = page.getByRole('button', { name: /^Thành viên/ });
+    const members = page.getByRole('dialog', { name: 'Thành viên kênh', exact: true });
+    await checkDialogKeyboard(page, membersButton, members, members.getByRole('button', { name: 'Đóng bảng kênh' }));
+    await membersButton.click();
+    await memberSidebar(members).getByRole('button', { name: 'Nhắn tin với Thu Hà', exact: true }).click();
+    await page.getByRole('textbox', { name: 'Nhắn tin riêng cho Thu Hà', exact: true }).waitFor();
+    await page.getByRole('button', { name: 'Về danh bạ', exact: true }).click();
+    const contacts = page.getByRole('complementary', { name: 'Danh bạ' });
+    await contacts.getByRole('heading', { name: 'Bạn bè & Tin nhắn', exact: true }).waitFor();
+    await page.waitForFunction(() => document.activeElement?.textContent === 'Bạn bè & Tin nhắn');
+    const contactBounds = await contacts.boundingBox();
+    assert(contactBounds && contactBounds.height > 400 && contactBounds.width === width);
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await page.screenshot({ path: join(output, `contacts-${width}.png`) });
+    await dock().getByRole('button', { name: 'Tổng quan', exact: true }).click();
+    checks.push(`Mobile room and member dialogs, full-width chat and contacts at ${width}px`);
   }
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.getByRole('button', { name: 'Tham gia Phòng Họp Nhóm', exact: true }).click();

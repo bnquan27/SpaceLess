@@ -81,35 +81,35 @@ export const AdminRolesView: React.FC<AdminExtendedProps> = ({
         {(activeMenu === 0 || activeMenu === 1) && (
           <div className="max-w-[1250px] mx-auto space-y-6">
             <div>
-              <h2 className="text-2xl font-bold text-[#f4effa]">
+              <h2 className="text-2xl font-bold text-ui-ink">
                 {activeMenu === 0 ? "Cài đặt kênh" : "Quản lý phòng"}
               </h2>
-              <p className="text-xs text-[#b7aabe] mt-1">
+              <p className="text-xs text-ui-muted mt-1">
                 {activeMenu === 0 ? 'Chỉnh sửa tên và giới thiệu của kênh ' : 'Quản lý các phòng trong kênh '}
-                <strong className="text-[#f4effa]">{editName}</strong>.
+                <strong className="text-ui-ink">{editName}</strong>.
               </p>
             </div>
 
             <div className="grid grid-cols-1 gap-6 items-start">
               {/* CỘT TRÁI (5/12): Hồ sơ Workspace */}
               {activeMenu === 0 && <div className="space-y-5">
-                <div className="p-6 rounded-2xl bg-[#1c172c] border border-white/10 space-y-5 shadow-lg">
+                <div className="p-6 rounded-2xl bg-ui-panel border border-white/10 space-y-5 shadow-lg">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
-                      <div className="w-9 h-9 rounded-xl bg-[#a2d9d3]/15 border border-[#a2d9d3]/30 text-[#a2d9d3] grid place-items-center">
+                      <div className="w-9 h-9 rounded-xl bg-ui-signal/15 border border-ui-signal/30 text-ui-signal grid place-items-center">
                         <Layers className="w-4 h-4 shrink-0" />
                       </div>
-                      <h3 className="text-base font-bold text-[#f4effa]">
+                      <h3 className="text-base font-bold text-ui-ink">
                         Hồ sơ kênh
                       </h3>
                     </div>
-                    <span className="px-2.5 py-1 rounded-lg bg-[#15121d] border border-white/10 text-xs font-mono text-[#b7aabe]">
+                    <span className="px-2.5 py-1 rounded-lg bg-ui-canvas border border-white/10 text-xs font-mono text-ui-muted">
                       ID: {serverCode}
                     </span>
                   </div>
 
                   <div className="space-y-1.5">
-                    <label htmlFor="preview-channel-name" className="block text-xs font-bold uppercase tracking-wider text-[#b7aabe]">
+                    <label htmlFor="preview-channel-name" className="block text-xs font-bold uppercase tracking-wider text-ui-muted">
                       Tên kênh
                     </label>
                     <input
@@ -118,16 +118,16 @@ export const AdminRolesView: React.FC<AdminExtendedProps> = ({
                       disabled={!isCreator}
                       value={editName}
                       onChange={(e) => setEditName(e.target.value)}
-                      className={`w-full bg-[#15121d] border border-white/10 rounded-xl px-3.5 py-2 text-xs font-semibold text-[#f4effa] outline-none ${
+                      className={`w-full bg-ui-canvas border border-white/10 rounded-xl px-3.5 py-2 text-xs font-semibold text-ui-ink outline-none ${
                         isCreator
-                          ? "focus:border-[#c8b2f1]/50"
+                          ? "focus:border-ui-accent/50"
                           : "opacity-60 cursor-not-allowed"
                       }`}
                     />
                   </div>
 
                   <div className="space-y-2">
-                    <label htmlFor="preview-channel-description" className="block text-xs font-bold uppercase tracking-wider text-[#b7aabe]">
+                    <label htmlFor="preview-channel-description" className="block text-xs font-bold uppercase tracking-wider text-ui-muted">
                       Giới thiệu kênh
                     </label>
                     <textarea
@@ -136,9 +136,9 @@ export const AdminRolesView: React.FC<AdminExtendedProps> = ({
                       disabled={!isCreator}
                       value={editDesc}
                       onChange={(e) => setEditDesc(e.target.value)}
-                      className={`w-full bg-[#15121d] border border-white/10 rounded-xl p-3.5 text-xs text-[#f4effa]/90 leading-relaxed outline-none resize-none ${
+                      className={`w-full bg-ui-canvas border border-white/10 rounded-xl p-3.5 text-xs text-ui-ink/90 leading-relaxed outline-none resize-none ${
                         isCreator
-                          ? "focus:border-[#c8b2f1]/50"
+                          ? "focus:border-ui-accent/50"
                           : "opacity-60 cursor-not-allowed"
                       }`}
                     />
@@ -147,19 +147,19 @@ export const AdminRolesView: React.FC<AdminExtendedProps> = ({
                   {isCreator && (
                     <div className="flex items-center justify-between pt-1">
                       {savedToast ? (
-                        <span className="text-xs font-semibold text-[#a2d9d3] flex items-center gap-1">
+                        <span className="text-xs font-semibold text-ui-signal flex items-center gap-1">
                           <Check className="w-4 h-4 shrink-0" /> Đã lưu thay
                           đổi!
                         </span>
                       ) : (
-                        <span className="text-xs text-[#b7aabe]">
+                        <span className="text-xs text-ui-muted">
                           Thay đổi hiển thị trong bản xem thử
                         </span>
                       )}
                       <button
                         type="button"
                         onClick={handleSaveProfile}
-                        className="px-4 py-2 rounded-xl bg-[#c8b2f1] hover:bg-[#d8c7f7] text-[#271737] text-xs font-bold flex items-center gap-1.5 transition shadow"
+                        className="px-4 py-2 rounded-xl bg-ui-accent hover:bg-ui-accent-hover text-ui-accent-ink text-xs font-bold flex items-center gap-1.5 transition shadow"
                       >
                         <Save className="w-3.5 h-3.5 shrink-0" />
                         <span>Lưu Hồ sơ</span>
@@ -167,18 +167,18 @@ export const AdminRolesView: React.FC<AdminExtendedProps> = ({
                     </div>
                   )}
 
-                  <div className="p-4 rounded-xl bg-[#15121d]/80 border border-white/10 space-y-2">
-                    <label className="block text-xs font-bold uppercase tracking-wider text-[#b7aabe]">
+                  <div className="p-4 rounded-xl bg-ui-canvas/80 border border-white/10 space-y-2">
+                    <label className="block text-xs font-bold uppercase tracking-wider text-ui-muted">
                       ĐƯỜNG DẪN MỜI THÀNH VIÊN
                     </label>
                     <div className="flex items-center gap-2">
-                      <div className="flex-1 bg-[#1c172c] border border-white/10 rounded-xl px-3 py-2 text-xs font-mono text-[#a2d9d3] truncate">
+                      <div className="flex-1 bg-ui-panel border border-white/10 rounded-xl px-3 py-2 text-xs font-mono text-ui-signal truncate">
                         {inviteLink}
                       </div>
                       <button
                         type="button"
                         onClick={() => handleCopy(inviteLink, "invite")}
-                        className="p-2.5 rounded-xl bg-[#1c172c] hover:bg-[#c8b2f1] text-[#b7aabe] hover:text-[#271737] border border-white/10 transition shrink-0"
+                        className="p-2.5 rounded-xl bg-ui-panel hover:bg-ui-accent text-ui-muted hover:text-ui-accent-ink border border-white/10 transition shrink-0"
                       >
                         {copiedText === "invite" ? (
                           <Check className="w-4 h-4 shrink-0" />
@@ -190,33 +190,33 @@ export const AdminRolesView: React.FC<AdminExtendedProps> = ({
                   </div>
                 </div>
 
-                <div className="p-5 rounded-2xl bg-[#1c172c] border border-white/10 space-y-3 shadow-lg">
+                <div className="p-5 rounded-2xl bg-ui-panel border border-white/10 space-y-3 shadow-lg">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-[#f4effa] flex items-center gap-2">
-                      <Cloud className="w-4 h-4 text-[#a2d9d3] shrink-0" />
+                    <span className="text-xs font-bold text-ui-ink flex items-center gap-2">
+                      <Cloud className="w-4 h-4 text-ui-signal shrink-0" />
                       Dung lượng Lưu trữ Nhóm
                     </span>
-                    <span className="text-xs font-semibold text-[#f4effa]">
+                    <span className="text-xs font-semibold text-ui-ink">
                       14.2 GB / 50 GB
                     </span>
                   </div>
-                  <div className="w-full h-2 rounded-full bg-[#15121d] overflow-hidden flex">
-                    <div className="w-[35%] bg-[#c8b2f1] h-full" />
+                  <div className="w-full h-2 rounded-full bg-ui-canvas overflow-hidden flex">
+                    <div className="w-[35%] bg-ui-accent h-full" />
                   </div>
                 </div>
               </div>}
 
-              {activeMenu === 1 && <div className="p-6 rounded-2xl bg-[#1c172c] border border-white/10 space-y-5 shadow-lg">
+              {activeMenu === 1 && <div className="p-6 rounded-2xl bg-ui-panel border border-white/10 space-y-5 shadow-lg">
                 <div className="flex flex-wrap items-center justify-between gap-4">
                   <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-[#a2d9d3]/15 border border-[#a2d9d3]/30 text-[#a2d9d3] grid place-items-center">
+                    <div className="w-10 h-10 rounded-xl bg-ui-signal/15 border border-ui-signal/30 text-ui-signal grid place-items-center">
                       <FolderGit2 className="w-5 h-5 shrink-0" />
                     </div>
                     <div>
-                      <h3 className="text-base font-bold text-[#f4effa]">
+                      <h3 className="text-base font-bold text-ui-ink">
                         Danh sách phòng
                       </h3>
-                      <p className="text-xs text-[#b7aabe] mt-0.5">
+                      <p className="text-xs text-ui-muted mt-0.5">
                         Phòng chat và phòng thoại trong kênh
                       </p>
                     </div>
@@ -227,13 +227,13 @@ export const AdminRolesView: React.FC<AdminExtendedProps> = ({
                     <button type="button" aria-haspopup="dialog" onClick={() => onCreateRoom('voice')} className="workspace-action rounded-lg border border-white/15 px-3 py-2 text-xs font-semibold hover:bg-white/10">Tạo phòng thoại</button>
                   </div>}
                 </div>
-                {!chatRooms.length && !voiceRooms.length && <p className="text-sm text-[#b7aabe]">Chưa có phòng trong kênh.</p>}
+                {!chatRooms.length && !voiceRooms.length && <p className="text-sm text-ui-muted">Chưa có phòng trong kênh.</p>}
                 <ul className="divide-y divide-white/10 border-t border-white/10">
                   {[{ rooms: chatRooms, Icon: Hash, label: 'Phòng chat' }, { rooms: voiceRooms, Icon: Volume2, label: 'Phòng thoại' }].flatMap(({ rooms, Icon, label }) => rooms.map(room => (
                     <li key={label + ':' + room.id} className="flex min-w-0 items-center gap-3 py-2.5">
-                      <Icon size={16} aria-hidden="true" className="shrink-0 text-[#c8b2f1]" />
+                      <Icon size={16} aria-hidden="true" className="shrink-0 text-ui-accent" />
                       <span className="min-w-0 flex-1 wrap-anywhere text-sm font-semibold">{room.name}</span>
-                      <span className="shrink-0 text-xs text-[#b7aabe]">{label}</span>
+                      <span className="shrink-0 text-xs text-ui-muted">{label}</span>
                     </li>
                   )))}
                 </ul>
@@ -247,21 +247,21 @@ export const AdminRolesView: React.FC<AdminExtendedProps> = ({
           <div className="max-w-[1250px] mx-auto grid grid-cols-1 xl:grid-cols-3 gap-6">
             <div className="xl:col-span-2 space-y-5">
               <div>
-                <h2 className="text-2xl font-bold text-[#f4effa]">
+                <h2 className="text-2xl font-bold text-ui-ink">
                   Thành viên & phân quyền
                 </h2>
-                <p className="text-xs text-[#b7aabe] mt-1">
+                <p className="text-xs text-ui-muted mt-1">
                   Quản lý danh sách thành viên và vai trò trong kênh.
                 </p>
               </div>
 
-              <div className="rounded-2xl bg-[#1c172c] border border-white/10 overflow-hidden shadow-lg">
+              <div className="rounded-2xl bg-ui-panel border border-white/10 overflow-hidden shadow-lg">
                 <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between">
-                  <span className="text-xs font-bold uppercase tracking-wider text-[#f4effa]">
+                  <span className="text-xs font-bold uppercase tracking-wider text-ui-ink">
                     Danh sách thành viên
                   </span>
                   {isCreator && (
-                    <button className="px-3.5 py-1.5 rounded-xl bg-[#c8b2f1] hover:bg-[#d8c7f7] text-[#271737] text-xs font-bold flex items-center gap-1.5 transition">
+                    <button className="px-3.5 py-1.5 rounded-xl bg-ui-accent hover:bg-ui-accent-hover text-ui-accent-ink text-xs font-bold flex items-center gap-1.5 transition">
                       <Plus className="w-3.5 h-3.5 shrink-0" /> Cấp quyền mới
                     </button>
                   )}
@@ -299,11 +299,11 @@ export const AdminRolesView: React.FC<AdminExtendedProps> = ({
                       className="px-5 py-4 flex items-center justify-between hover:bg-white/[0.02] transition"
                     >
                       <div className="flex items-center gap-3.5">
-                        <div className="relative shrink-0 w-10 h-10 rounded-full bg-[#261e3a] border border-[#c8b2f1]/40 text-xs font-bold grid place-items-center text-[#c8b2f1]">
+                        <div className="relative shrink-0 w-10 h-10 rounded-full bg-ui-raised border border-ui-accent/40 text-xs font-bold grid place-items-center text-ui-accent">
                           <PreviewAvatar name={m.name} initials={m.init} />
                         </div>
                         <div>
-                          <div className="text-sm font-semibold text-[#f4effa]">
+                          <div className="text-sm font-semibold text-ui-ink">
                             {m.name}
                           </div>
                         </div>
@@ -311,8 +311,8 @@ export const AdminRolesView: React.FC<AdminExtendedProps> = ({
                       <span
                         className={`px-3 py-1 rounded-full text-xs font-semibold border ${
                           m.isOwnerRole
-                            ? "bg-[#a2d9d3]/15 text-[#a2d9d3] border-[#a2d9d3]/30"
-                            : "bg-[#c8b2f1]/15 text-[#c8b2f1] border-[#c8b2f1]/30"
+                            ? "bg-ui-signal/15 text-ui-signal border-ui-signal/30"
+                            : "bg-ui-accent/15 text-ui-accent border-ui-accent/30"
                         }`}
                       >
                         {m.role}
@@ -324,15 +324,15 @@ export const AdminRolesView: React.FC<AdminExtendedProps> = ({
             </div>
 
             <div className="space-y-4">
-              <h3 className="text-sm font-bold flex items-center gap-2 text-[#f4effa]">
-                <Shield className="w-4 h-4 text-[#c8b2f1] shrink-0" /> Ma trận
+              <h3 className="text-sm font-bold flex items-center gap-2 text-ui-ink">
+                <Shield className="w-4 h-4 text-ui-accent shrink-0" /> Ma trận
                 Phân quyền
               </h3>
               {[
                 {
                   title: "Chủ kênh",
                   badge: "Toàn quyền",
-                  badgeColor: "text-[#a2d9d3] bg-[#a2d9d3]/15",
+                  badgeColor: "text-ui-signal bg-ui-signal/15",
                   desc: "Người tạo kênh. Có thể sửa hồ sơ kênh, quản lý phòng và phân quyền.",
                   allowed: [
                     "Sửa hồ sơ kênh",
@@ -345,7 +345,7 @@ export const AdminRolesView: React.FC<AdminExtendedProps> = ({
                 {
                   title: "Điều hành viên (Moderator)",
                   badge: "Trung cấp",
-                  badgeColor: "text-[#c8b2f1] bg-[#c8b2f1]/15",
+                  badgeColor: "text-ui-accent bg-ui-accent/15",
                   desc: "Quản lý tin nhắn trong kênh và điều phối micro trong phòng thoại.",
                   allowed: ["Quản lý mic trong phòng thoại", "Xóa tin sai phạm"],
                   denied: ["Sửa hồ sơ kênh"],
@@ -353,7 +353,7 @@ export const AdminRolesView: React.FC<AdminExtendedProps> = ({
                 {
                   title: "Thành viên (Member)",
                   badge: "Tiêu chuẩn",
-                  badgeColor: "text-[#b7aabe] bg-white/5",
+                  badgeColor: "text-ui-muted bg-white/5",
                   desc: "Tham gia nhắn tin, gửi tệp và trò chuyện trong phòng thoại.",
                   allowed: ["Gửi tin nhắn & tệp", "Tham gia Phòng thoại"],
                   denied: ["Tạo phòng", "Sửa hồ sơ kênh"],
@@ -361,10 +361,10 @@ export const AdminRolesView: React.FC<AdminExtendedProps> = ({
               ].map((r, i) => (
                 <div
                   key={i}
-                  className="p-5 rounded-2xl bg-[#1c172c] border border-white/10 space-y-3 shadow-md"
+                  className="p-5 rounded-2xl bg-ui-panel border border-white/10 space-y-3 shadow-md"
                 >
                   <div className="flex items-center justify-between">
-                    <span className="font-bold text-xs text-[#f4effa]">
+                    <span className="font-bold text-xs text-ui-ink">
                       {r.title}
                     </span>
                     <span
@@ -373,23 +373,23 @@ export const AdminRolesView: React.FC<AdminExtendedProps> = ({
                       {r.badge}
                     </span>
                   </div>
-                  <p className="text-xs text-[#b7aabe] leading-relaxed">
+                  <p className="text-xs text-ui-muted leading-relaxed">
                     {r.desc}
                   </p>
                   <div className="grid grid-cols-2 gap-2 pt-2.5 border-t border-white/10">
                     {r.allowed.map((p, idx) => (
                       <div
                         key={idx}
-                        className="text-xs text-[#f4effa] flex items-center gap-1.5"
+                        className="text-xs text-ui-ink flex items-center gap-1.5"
                       >
-                        <Check className="w-3 h-3 text-[#a2d9d3] shrink-0" />{" "}
+                        <Check className="w-3 h-3 text-ui-signal shrink-0" />{" "}
                         {p}
                       </div>
                     ))}
                     {r.denied.map((p, idx) => (
                       <div
                         key={idx}
-                        className="text-xs text-[#b7aabe]/60 line-through flex items-center gap-1.5"
+                        className="text-xs text-ui-muted/60 line-through flex items-center gap-1.5"
                       >
                         <X className="w-3 h-3 text-red-400/70 shrink-0" /> {p}
                       </div>

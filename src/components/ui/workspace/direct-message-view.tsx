@@ -7,6 +7,7 @@ import {
   UserPlus,
   Clock,
   X,
+  ArrowLeft,
 } from "lucide-react";
 import { ViewProps } from "./types";
 import { ForwardDialog, ReplyBanner, MessageQuote, type ComposeMessage } from './message-context';
@@ -56,6 +57,8 @@ export const DirectMessageView: React.FC<Pick<ViewProps, 'currentUser'> & {
   onSelectFriend,
 }) => {
   const backend = useBackend();
+  const contactTitle = useRef<HTMLHeadingElement>(null);
+  const conversation = useRef<HTMLElement>(null);
   const [dmFilter, setDmFilter] = useState<
     "all" | "online" | "pending"
   >("all");
@@ -99,7 +102,7 @@ export const DirectMessageView: React.FC<Pick<ViewProps, 'currentUser'> & {
       username: "@hoangdat",
       status: "Đang trực tuyến",
       online: true,
-      dot: "#a2d9d3",
+      dot: "var(--ui-signal)",
     },
     {
       id: "f2",
@@ -108,7 +111,7 @@ export const DirectMessageView: React.FC<Pick<ViewProps, 'currentUser'> & {
       username: "@thuha",
       status: "Đang trực tuyến",
       online: true,
-      dot: "#a2d9d3",
+      dot: "var(--ui-signal)",
     },
     {
       id: "f3",
@@ -117,7 +120,7 @@ export const DirectMessageView: React.FC<Pick<ViewProps, 'currentUser'> & {
       username: "@quocbao",
       status: "Đang trực tuyến",
       online: true,
-      dot: "#a2d9d3",
+      dot: "var(--ui-signal)",
     },
     {
       id: "f4",
@@ -242,7 +245,7 @@ export const DirectMessageView: React.FC<Pick<ViewProps, 'currentUser'> & {
     }
   };
   const suggestions = backend ? [] : previewSuggestions;
-  const activeFriend = friends.find(f => f.id === selectedFriendId) || { id:"", name:"Chọn một người bạn", init:"", username:"", status:"", online:false, dot:"#b7aabe" };
+  const activeFriend = friends.find(f => f.id === selectedFriendId) || { id:"", name:"Chọn một người bạn", init:"", username:"", status:"", online:false, dot:"var(--ui-muted)" };
   const dmRoom = backend?.data.dms.find(room => room.member_ids?.includes(activeFriend.id));
   const conversationId = backend ? dmRoom?.room_id : activeFriend.id;
   const draftKey = conversationId ? `dm:${conversationId}` : undefined;
@@ -409,30 +412,29 @@ export const DirectMessageView: React.FC<Pick<ViewProps, 'currentUser'> & {
   };
 
   return (
-    <div className="flex-1 min-h-0 flex flex-col sm:flex-row overflow-hidden">
+    <div id="workspace-main" tabIndex={-1} className="flex-1 min-h-0 flex flex-col sm:flex-row overflow-hidden">
       {forward && !locked && <ForwardDialog formatted message={forward} sourceRoom={dmRoom?.room_id} onClose={() => setForward(null)} previewTargets={friends.map(friend => ({id:friend.id,name:friend.name,detail:friend.username,friend:true}))} onPreviewSend={(target, message, note) => setMessagesByFriend(previous => ({...previous,[target]:[...(previous[target] || []),{id:Date.now(),sender:currentUser,isMe:true,time:'Vừa xong',text:note,forwarded:message.forwarded || {message_id:String(message.id),room_id:'preview',sender_name:message.sender,text:message.text}}]}))}/>}
       {backend && dmRoom && reactionMessage && rawMessages.has(reactionMessage) && <MessageReactionsDialog key={`${dmRoom.room_id}:${reactionMessage}`} api={backend.api} room={dmRoom.room_id} message={reactionMessage} onClose={() => setReactionMessage(null)}/>}
       {/* Cột Danh bạ & Bộ lọc bên trái */}
-      <aside aria-label="Danh bạ" className="w-full max-sm:h-52 sm:w-60 lg:w-80 bg-[#120f19] border-b sm:border-b-0 sm:border-r border-white/10 p-3 sm:p-5 flex flex-col shrink-0">
+      <aside aria-label="Danh bạ" className={`w-full min-h-0 sm:w-60 lg:w-76 bg-ui-chrome sm:border-r border-white/10 p-3 sm:p-4 sm:flex flex-col sm:shrink-0 ${activeFriend.id ? 'max-sm:hidden' : 'flex max-sm:flex-1'}`}>
         <div className="space-y-4 flex-1 overflow-y-auto p-1">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-[#b7aabe]">
-              TIN NHẮN TRỰC TIẾP
-            </span>
-            <span className="text-xs px-2 py-0.5 rounded-full bg-[#a2d9d3]/15 text-[#a2d9d3] font-semibold">
+            <h1 ref={contactTitle} tabIndex={-1} className="text-lg font-semibold sm:hidden">Bạn bè & Tin nhắn</h1>
+            <span className="hidden text-sm font-semibold sm:inline">Danh bạ</span>
+            <span className="text-xs px-2 py-0.5 rounded-full bg-ui-signal/15 text-ui-signal font-semibold">
               {backend ? "Bạn bè" : `${friends.filter((f) => f.online).length} trực tuyến`}
             </span>
           </div>
 
           {/* 4 Nút Tab: Tất cả | Trực tuyến | Chờ phản hồi | Thêm bạn */}
-          <div className="grid grid-cols-2 gap-1.5 bg-[#1c172c] p-1.5 rounded-xl border border-white/10 text-xs">
+          <div className="grid grid-cols-2 gap-1.5 bg-ui-panel p-1.5 rounded-xl border border-white/10 text-xs">
             <button
               onClick={() => setDmFilter("all")}
               aria-pressed={dmFilter === "all"}
               className={`workspace-action py-1.5 rounded-lg font-semibold transition ${
                 dmFilter === "all"
-                  ? "bg-[#c8b2f1] text-[#271737]"
-                  : "text-[#b7aabe] hover:text-[#f4effa]"
+                  ? "bg-ui-accent text-ui-accent-ink"
+                  : "text-ui-muted hover:text-ui-ink"
               }`}
             >
               Tất cả ({friends.length})
@@ -442,8 +444,8 @@ export const DirectMessageView: React.FC<Pick<ViewProps, 'currentUser'> & {
               aria-pressed={dmFilter === "online"}
               className={`workspace-action py-1.5 rounded-lg font-semibold transition ${
                 dmFilter === "online"
-                  ? "bg-[#c8b2f1] text-[#271737]"
-                  : "text-[#b7aabe] hover:text-[#f4effa]"
+                  ? "bg-ui-accent text-ui-accent-ink"
+                  : "text-ui-muted hover:text-ui-ink"
               }`}
             >
               {presenceKnown ? `Trực tuyến (${onlineCount})` : 'Trực tuyến'}
@@ -453,13 +455,13 @@ export const DirectMessageView: React.FC<Pick<ViewProps, 'currentUser'> & {
               aria-pressed={dmFilter === "pending"}
               className={`workspace-action py-1.5 rounded-lg font-semibold transition flex items-center justify-center gap-1 ${
                 dmFilter === "pending"
-                  ? "bg-[#c8b2f1] text-[#271737]"
-                  : "text-[#b7aabe] hover:text-[#f4effa]"
+                  ? "bg-ui-accent text-ui-accent-ink"
+                  : "text-ui-muted hover:text-ui-ink"
               }`}
             >
               <span>Chờ phản hồi</span>
               {pendingRequests.length > 0 && (
-                <span className="px-1.5 py-0.2 rounded-full bg-[#a2d9d3] text-[#15121d] text-xs font-bold">
+                <span className="px-1.5 py-0.2 rounded-full bg-ui-signal text-ui-canvas text-xs font-bold">
                   {pendingRequests.length}
                 </span>
               )}
@@ -468,7 +470,7 @@ export const DirectMessageView: React.FC<Pick<ViewProps, 'currentUser'> & {
               type="button"
               onClick={openAddFriend}
               aria-haspopup="dialog"
-              className="workspace-action py-1.5 rounded-lg font-bold transition flex items-center justify-center gap-1 text-[#a2d9d3] hover:bg-white/5"
+              className="workspace-action py-1.5 rounded-lg font-bold transition flex items-center justify-center gap-1 text-ui-signal hover:bg-white/5"
             >
               <UserPlus className="w-3 h-3 shrink-0" />
               <span>Thêm bạn</span>
@@ -478,32 +480,36 @@ export const DirectMessageView: React.FC<Pick<ViewProps, 'currentUser'> & {
           {/* NỘI DUNG TỪNG TAB */}
           {(dmFilter === "all" || dmFilter === "online") && (
             <div className="space-y-2 pt-1">
-              {dmFilter === 'online' && (!presenceKnown || !displayedFriends.length) && <p className="px-2 text-xs text-[#b7aabe]" role="status">{!presenceKnown ? 'Đang đồng bộ trạng thái trực tuyến…' : 'Không có bạn bè trực tuyến.'}</p>}
+              {dmFilter === 'online' && (!presenceKnown || !displayedFriends.length) && <p className="px-2 text-xs text-ui-muted" role="status">{!presenceKnown ? 'Đang đồng bộ trạng thái trực tuyến…' : 'Không có bạn bè trực tuyến.'}</p>}
               {displayedFriends.map((f) => (
                 <button
                   key={f.id}
                   type="button"
-                  onClick={() => { onSelectFriend(f.id); setMessageSearch(""); }}
+                  onClick={() => {
+                    onSelectFriend(f.id);
+                    setMessageSearch("");
+                    if (window.matchMedia('(max-width: 639px)').matches) requestAnimationFrame(() => conversation.current?.focus());
+                  }}
                   aria-pressed={selectedFriendId === f.id}
                   className={`w-full text-left p-3 workspace-corner-card border transition flex items-center justify-between ${
                     selectedFriendId === f.id
-                      ? "bg-[#1c172c] border-[#c8b2f1]/50 shadow-md"
+                      ? "bg-ui-panel border-ui-accent/50 shadow-md"
                       : "border-transparent hover:bg-white/5"
                   }`}
                 >
                   <span className="flex items-center gap-3 min-w-0">
-                    <span className="w-9 h-9 rounded-full bg-[#261e3a] text-[#c8b2f1] text-xs font-bold grid place-items-center relative shrink-0">
+                    <span className="w-9 h-9 rounded-full bg-ui-raised text-ui-accent text-xs font-bold grid place-items-center relative shrink-0">
                       <PreviewAvatar name={f.name} initials={f.init} />
                       {backend ? friendIds.has(f.id) && <PresenceDot online={backend.friendPresence[f.id]?.online} /> : <span
-                        className="w-2.5 h-2.5 rounded-full border-2 border-[#120f19] absolute -bottom-0.5 -right-0.5"
+                        className="w-2.5 h-2.5 rounded-full border-2 border-ui-chrome absolute -bottom-0.5 -right-0.5"
                         style={{ backgroundColor: f.dot }}
                       />}
                     </span>
                     <span className="min-w-0">
-                      <span className="block text-sm font-semibold text-[#f4effa] truncate">
+                      <span className="block text-sm font-semibold text-ui-ink truncate">
                         {f.name}
                       </span>
-                      <span className="block text-xs text-[#b7aabe] truncate mt-0.5">
+                      <span className="block text-xs text-ui-muted truncate mt-0.5">
                         {f.status}
                       </span>
                     </span>
@@ -516,12 +522,12 @@ export const DirectMessageView: React.FC<Pick<ViewProps, 'currentUser'> & {
           {/* TAB: CHỜ PHẢN HỒI */}
           {dmFilter === "pending" && (
             <div className="space-y-2.5 pt-1">
-              <div className="text-xs font-bold uppercase tracking-wider text-[#b7aabe] px-1">
+              <div className="text-xs font-bold uppercase tracking-wider text-ui-muted px-1">
                 LỜI MỜI KẾT BẠN ({pendingRequests.length})
               </div>
-              {requestNotice && <p className="text-xs text-[#f4effa]" role="status">{requestNotice}</p>}
+              {requestNotice && <p className="text-xs text-ui-ink" role="status">{requestNotice}</p>}
               {pendingRequests.length === 0 ? (
-                <p className="text-xs text-[#b7aabe] p-3 rounded-xl bg-[#1c172c]/50">
+                <p className="text-xs text-ui-muted p-3 rounded-xl bg-ui-panel/50">
                   Chưa có lời mời kết bạn nào đang chờ phản hồi.
                 </p>
               ) : (
@@ -530,22 +536,22 @@ export const DirectMessageView: React.FC<Pick<ViewProps, 'currentUser'> & {
                   if (!requests.length) return null;
                   const heading = outgoing ? 'Đã gửi' : 'Đã nhận';
                   return <section key={heading} aria-label={heading} className="space-y-2">
-                    <h3 className="px-1 text-xs font-semibold text-[#d1c4da]">{heading}</h3>
+                    <h3 className="px-1 text-xs font-semibold text-ui-secondary">{heading}</h3>
                     {requests.map((req) => (
                   <div
                     key={req.id}
                     aria-busy={busyRequests.has(req.id)}
-                    className="p-3 workspace-corner-card bg-[#1c172c]/80 border border-white/10 flex flex-wrap items-center justify-between gap-2"
+                    className="p-3 workspace-corner-card bg-ui-panel/80 border border-white/10 flex flex-wrap items-center justify-between gap-2"
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <div className="relative w-9 h-9 rounded-full bg-[#261e3a] text-[#c8b2f1] text-xs font-bold grid place-items-center shrink-0">
+                      <div className="relative w-9 h-9 rounded-full bg-ui-raised text-ui-accent text-xs font-bold grid place-items-center shrink-0">
                         <PreviewAvatar name={req.name} initials={req.init} />
                       </div>
                       <div className="min-w-0">
-                        <div className="text-xs font-bold text-[#f4effa] truncate">
+                        <div className="text-xs font-bold text-ui-ink truncate">
                           {req.name}
                         </div>
-                        <div className="text-xs text-[#a2d9d3] flex items-center gap-1 mt-0.5">
+                        <div className="text-xs text-ui-signal flex items-center gap-1 mt-0.5">
                           <Clock className="w-3 h-3 shrink-0" />
                           <span className="truncate" title={req.username}>{req.time}</span>
                         </div>
@@ -553,8 +559,8 @@ export const DirectMessageView: React.FC<Pick<ViewProps, 'currentUser'> & {
                     </div>
 
                     <div className="flex flex-wrap gap-2">
-                      {!outgoing && <button type="button" disabled={busyRequests.has(req.id)} onClick={() => void updateFriendRequest(req.id, 'ACCEPT')} className="workspace-corner-control min-h-8 bg-[#c8b2f1] px-2 text-xs font-bold text-[#271737] disabled:opacity-50">Chấp nhận</button>}
-                      <button type="button" disabled={busyRequests.has(req.id)} onClick={() => void updateFriendRequest(req.id, outgoing ? 'CANCEL' : 'DECLINE')} className="workspace-corner-control min-h-8 bg-white/5 px-2 text-xs font-semibold text-[#f4effa] hover:bg-red-500/20 disabled:opacity-50">{outgoing ? 'Hủy lời mời' : 'Từ chối'}</button>
+                      {!outgoing && <button type="button" disabled={busyRequests.has(req.id)} onClick={() => void updateFriendRequest(req.id, 'ACCEPT')} className="workspace-corner-control min-h-8 bg-ui-accent px-2 text-xs font-bold text-ui-accent-ink disabled:opacity-50">Chấp nhận</button>}
+                      <button type="button" disabled={busyRequests.has(req.id)} onClick={() => void updateFriendRequest(req.id, outgoing ? 'CANCEL' : 'DECLINE')} className="workspace-corner-control min-h-8 bg-white/5 px-2 text-xs font-semibold text-ui-ink hover:bg-red-500/20 disabled:opacity-50">{outgoing ? 'Hủy lời mời' : 'Từ chối'}</button>
                     </div>
                   </div>
                     ))}
@@ -567,14 +573,14 @@ export const DirectMessageView: React.FC<Pick<ViewProps, 'currentUser'> & {
         </div>
       </aside>
 
-      <dialog ref={addDialog} aria-labelledby="dm-add-title" onClose={() => addTrigger.current?.focus()} onCancel={event => { if (addInFlight.current) event.preventDefault(); }} className="fixed inset-0 m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md overflow-y-auto workspace-corner-dialog border border-white/15 bg-[#251e30] p-5 text-[#f4effa] shadow-xl backdrop:bg-black/65 sm:p-6">
+      <dialog ref={addDialog} aria-labelledby="dm-add-title" onClose={() => addTrigger.current?.focus()} onCancel={event => { if (addInFlight.current) event.preventDefault(); }} className="fixed inset-0 m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md overflow-y-auto workspace-corner-dialog border border-white/15 bg-ui-panel p-5 text-ui-ink shadow-xl backdrop:bg-black/65 sm:p-6">
         <div className="mb-4 flex items-center justify-between gap-3">
           <h2 id="dm-add-title" className="text-lg font-bold">Thêm bạn</h2>
       <WorkspaceTooltip label="Đóng"><button type="button" aria-label="Đóng" disabled={addingFriend} onClick={() => addDialog.current?.close()} className="workspace-icon-button rounded-lg hover:bg-white/10"><X size={18} /></button></WorkspaceTooltip>
         </div>
         <div className="space-y-4">
               <form onSubmit={handleAddByInput} className="space-y-2">
-                <label htmlFor="dm-add-contact" className="block text-xs font-bold uppercase tracking-wider text-[#b7aabe]">
+                <label htmlFor="dm-add-contact" className="block text-xs font-bold uppercase tracking-wider text-ui-muted">
                   {backend ? "TÊN ĐĂNG NHẬP CỦA BẠN BÈ" : "NHẬP TÊN HOẶC ID NGƯỜI DÙNG"}
                 </label>
                 <div className="flex gap-1.5">
@@ -587,12 +593,12 @@ export const DirectMessageView: React.FC<Pick<ViewProps, 'currentUser'> & {
                     value={addUsernameInput}
                     onChange={(e) => { setAddUsernameInput(e.target.value); setAddError(""); }}
                     placeholder={backend ? "Nhập tên đăng nhập của bạn bè" : "VD: Minh Khoa hoặc @minhkhoa"}
-                    className="flex-1 min-w-0 bg-[#1c172c] border border-white/10 workspace-corner-control px-3 py-2 text-sm text-[#f4effa] placeholder-[#b7aabe] focus:border-[#c8b2f1]"
+                    className="flex-1 min-w-0 bg-ui-panel border border-white/10 workspace-corner-control px-3 py-2 text-sm text-ui-ink placeholder-ui-muted focus:border-ui-accent"
                   />
                   <button
                     type="submit"
                      disabled={addingFriend}
-                     className="px-3 py-2 workspace-corner-control bg-[#c8b2f1] text-[#271737] text-xs font-bold shrink-0"
+                     className="px-3 py-2 workspace-corner-control bg-ui-accent text-ui-accent-ink text-xs font-bold shrink-0"
                   >
                     {addingFriend ? "Đang gửi…" : "Kết bạn"}
                   </button>
@@ -601,7 +607,7 @@ export const DirectMessageView: React.FC<Pick<ViewProps, 'currentUser'> & {
               </form>
 
               {suggestions.length > 0 && <div className="space-y-2">
-                <div className="text-xs font-bold uppercase tracking-wider text-[#b7aabe]">
+                <div className="text-xs font-bold uppercase tracking-wider text-ui-muted">
                   GỢI Ý KẾT BẠN
                 </div>
                 {suggestions.map((sug) => {
@@ -611,17 +617,17 @@ export const DirectMessageView: React.FC<Pick<ViewProps, 'currentUser'> & {
                   return (
                     <div
                       key={sug.id}
-                      className="p-3 rounded-xl bg-[#1c172c]/70 border border-white/10 flex items-center justify-between gap-2"
+                      className="p-3 rounded-xl bg-ui-panel/70 border border-white/10 flex items-center justify-between gap-2"
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
-                        <div className="relative w-8 h-8 rounded-full bg-[#261e3a] text-[#c8b2f1] text-xs font-bold grid place-items-center shrink-0">
+                        <div className="relative w-8 h-8 rounded-full bg-ui-raised text-ui-accent text-xs font-bold grid place-items-center shrink-0">
                           <PreviewAvatar name={sug.name} initials={sug.init} />
                         </div>
                         <div className="min-w-0">
-                          <div className="text-xs font-bold text-[#f4effa] truncate">
+                          <div className="text-xs font-bold text-ui-ink truncate">
                             {sug.name}
                           </div>
-                          <div className="text-xs text-[#b7aabe] truncate">
+                          <div className="text-xs text-ui-muted truncate">
                             {sug.mutual}
                           </div>
                         </div>
@@ -631,8 +637,8 @@ export const DirectMessageView: React.FC<Pick<ViewProps, 'currentUser'> & {
                         onClick={() => handleSendFriendRequest(sug)}
                         className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition shrink-0 ${
                           isSent
-                            ? "bg-[#a2d9d3]/20 text-[#a2d9d3]"
-                            : "bg-[#c8b2f1] text-[#271737] hover:bg-[#d8c7f7]"
+                            ? "bg-ui-signal/20 text-ui-signal"
+                            : "bg-ui-accent text-ui-accent-ink hover:bg-ui-accent-hover"
                         }`}
                       >
                         {isSent ? "Chờ phản hồi" : "+ Kết bạn"}
@@ -645,25 +651,29 @@ export const DirectMessageView: React.FC<Pick<ViewProps, 'currentUser'> & {
       </dialog>
 
       {/* Khu vực Trò chuyện 1-1 */}
-      <main id="workspace-main" tabIndex={-1} aria-label="Tin nhắn trực tiếp" className="flex-1 min-w-0 min-h-0 flex flex-col bg-[#15121d] overflow-hidden">
+      <main ref={conversation} tabIndex={-1} aria-label="Tin nhắn trực tiếp" className={`flex-1 min-w-0 min-h-0 flex flex-col bg-ui-canvas overflow-hidden ${activeFriend.id ? '' : 'max-sm:hidden'}`}>
         {!activeFriend.id ? <section aria-labelledby="dm-empty-title" className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 flex flex-col">
           <div className="m-auto flex max-w-sm flex-col items-center gap-3 text-center">
-            <span className="grid size-12 place-items-center rounded-2xl bg-[#261e3a] text-[#c8b2f1]"><UserPlus size={23} aria-hidden="true" /></span>
+            <span className="grid size-12 place-items-center rounded-2xl bg-ui-raised text-ui-accent"><UserPlus size={23} aria-hidden="true" /></span>
             <h1 id="dm-empty-title" className="text-xl font-bold">{friends.length ? 'Bạn bè & Tin nhắn' : 'Bạn chưa có bạn bè'}</h1>
-            <p className="text-sm leading-relaxed text-[#b7aabe]">{friends.length ? 'Chọn một người ở danh sách để mở cuộc trò chuyện.' : 'Nhập tên đăng nhập của người bạn muốn kết nối để gửi lời mời kết bạn.'}</p>
-            {!friends.length && <button type="button" aria-haspopup="dialog" onClick={openAddFriend} className="workspace-action mt-1 rounded-xl bg-[#c8b2f1] px-5 font-bold text-[#271737] hover:bg-[#d8c7f7]">Thêm bạn</button>}
+            <p className="text-sm leading-relaxed text-ui-muted">{friends.length ? 'Chọn một người ở danh sách để mở cuộc trò chuyện.' : 'Nhập tên đăng nhập của người bạn muốn kết nối để gửi lời mời kết bạn.'}</p>
+            {!friends.length && <button type="button" aria-haspopup="dialog" onClick={openAddFriend} className="workspace-action mt-1 rounded-xl bg-ui-accent px-5 font-bold text-ui-accent-ink hover:bg-ui-accent-hover">Thêm bạn</button>}
           </div>
         </section> : <>
-        <div className="min-h-15 px-4 lg:px-8 py-2 border-b border-white/10 flex flex-wrap gap-2 items-center justify-between shrink-0">
+        <header className="workspace-conversation-header min-h-15 px-3 lg:px-6 py-2 border-b border-white/10 flex gap-2 items-center justify-between shrink-0">
           <div className="flex min-w-0 items-center gap-3.5">
-            <div className="relative w-9 h-9 shrink-0 rounded-full bg-[#261e3a] border border-[#c8b2f1]/40 text-[#c8b2f1] text-xs font-bold grid place-items-center">
+            <button type="button" aria-label="Về danh bạ" className="workspace-icon-button dm-back rounded-lg hover:bg-white/10 sm:hidden" onClick={() => {
+              onSelectFriend(undefined);
+              requestAnimationFrame(() => contactTitle.current?.focus());
+            }}><ArrowLeft size={19} aria-hidden="true" /></button>
+            <div className="relative w-9 h-9 shrink-0 rounded-full bg-ui-raised border border-ui-accent/40 text-ui-accent text-xs font-bold grid place-items-center">
               <PreviewAvatar name={activeFriend.name} initials={activeFriend.init} />
               {backend ? friendIds.has(activeFriend.id) && <PresenceDot online={backend.friendPresence[activeFriend.id]?.online} /> : <PresenceDot online={undefined} />}
             </div>
-            <div>
-              <div className="text-sm font-bold flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                <h1>{activeFriend.name}</h1>
-                <span className="text-xs font-normal text-[#b7aabe]">
+            <div className="min-w-0">
+              <div className="text-sm font-semibold">
+                <h1 className="truncate" title={activeFriend.name}>{activeFriend.name}</h1>
+                <span className="block truncate text-xs font-normal text-ui-muted">
                   {activeFriend.username}
                 </span>
               </div>
@@ -671,23 +681,23 @@ export const DirectMessageView: React.FC<Pick<ViewProps, 'currentUser'> & {
           </div>
 
           <div className="relative">
-            <WorkspaceTooltip label="Thông tin hội thoại"><button aria-label="Thông tin hội thoại" aria-expanded={detailsOpen} onClick={() => setDetailsOpen(!detailsOpen)} className="workspace-icon-button rounded-lg bg-[#261e3a] hover:bg-[#3a2c4b]"><Menu size={19}/></button></WorkspaceTooltip>
-            {detailsOpen && <div className="absolute right-0 top-full z-30 mt-2 w-72 max-w-[90vw] workspace-corner-card border border-white/15 bg-[#211a2e] p-3 shadow-xl">
-              <div className="flex flex-wrap gap-1">{['Tệp', 'Phương tiện', 'Tìm tin nhắn', ...(!backend ? ['Tin nhắn đã ghim'] : [])].map(tab => <button key={tab} aria-pressed={detailTab === tab} onClick={() => { setDetailTab(tab); if (tab !== 'Tìm tin nhắn') setMessageSearch(''); }} className={`rounded-lg px-2 py-2 text-xs ${detailTab===tab ? "bg-[#c8b2f1] text-[#271737]" : "hover:bg-white/10"}`}>{tab}</button>)}</div>
-              {detailTab === 'Tìm tin nhắn' ? <label className="mt-3 block text-xs">Tìm trong tin nhắn đã tải<input value={messageSearch} onChange={e=>setMessageSearch(e.target.value)} className="mt-2 w-full rounded-lg border border-white/15 bg-[#15121d] p-2 text-sm" placeholder="Nhập nội dung"/></label>
-                : backend ? <div className="mt-3 max-h-48 overflow-y-auto text-sm text-[#d1c7d9]">{detailFiles.length ? <BackendAttachments attachments={detailFiles}/> : <p>Chưa có {detailTab === 'Tệp' ? 'tệp đính kèm' : 'phương tiện'} trong tin nhắn đã tải.</p>}</div>
-                : detailTab === 'Tin nhắn đã ghim' ? <div className="mt-3 space-y-2 text-sm text-[#d1c7d9]">{(pinnedMessages[selectedFriendId] || []).length ? pinnedMessages[selectedFriendId].map(text => <p key={text} className="rounded-lg bg-[#15121d] p-2">{text}</p>) : <p>Chưa có tin nhắn đã ghim.</p>}</div>
-                : detailTab === 'Tệp' ? <div className="mt-3 space-y-2 text-sm text-[#d1c7d9]">{dmMessages.filter(message => message.file).map(message => <p key={message.id} className="rounded-lg bg-[#15121d] p-2">{message.file?.name} · {message.file?.size}</p>)}</div>
-                : <p className="mt-4 text-sm text-[#b7aabe]">Chưa có phương tiện trong bản xem thử.</p>}
+            <WorkspaceTooltip label="Thông tin hội thoại"><button aria-label="Thông tin hội thoại" aria-expanded={detailsOpen} onClick={() => setDetailsOpen(!detailsOpen)} className="workspace-icon-button rounded-lg bg-ui-raised hover:bg-ui-raised"><Menu size={19}/></button></WorkspaceTooltip>
+            {detailsOpen && <div className="absolute right-0 top-full z-30 mt-2 w-72 max-w-[90vw] workspace-corner-card border border-white/15 bg-ui-panel p-3 shadow-xl">
+              <div className="flex flex-wrap gap-1">{['Tệp', 'Phương tiện', 'Tìm tin nhắn', ...(!backend ? ['Tin nhắn đã ghim'] : [])].map(tab => <button key={tab} aria-pressed={detailTab === tab} onClick={() => { setDetailTab(tab); if (tab !== 'Tìm tin nhắn') setMessageSearch(''); }} className={`rounded-lg px-2 py-2 text-xs ${detailTab===tab ? "bg-ui-accent text-ui-accent-ink" : "hover:bg-white/10"}`}>{tab}</button>)}</div>
+              {detailTab === 'Tìm tin nhắn' ? <label className="mt-3 block text-xs">Tìm trong tin nhắn đã tải<input value={messageSearch} onChange={e=>setMessageSearch(e.target.value)} className="mt-2 w-full rounded-lg border border-white/15 bg-ui-canvas p-2 text-sm" placeholder="Nhập nội dung"/></label>
+                : backend ? <div className="mt-3 max-h-48 overflow-y-auto text-sm text-ui-secondary">{detailFiles.length ? <BackendAttachments attachments={detailFiles}/> : <p>Chưa có {detailTab === 'Tệp' ? 'tệp đính kèm' : 'phương tiện'} trong tin nhắn đã tải.</p>}</div>
+                : detailTab === 'Tin nhắn đã ghim' ? <div className="mt-3 space-y-2 text-sm text-ui-secondary">{(pinnedMessages[selectedFriendId] || []).length ? pinnedMessages[selectedFriendId].map(text => <p key={text} className="rounded-lg bg-ui-canvas p-2">{text}</p>) : <p>Chưa có tin nhắn đã ghim.</p>}</div>
+                : detailTab === 'Tệp' ? <div className="mt-3 space-y-2 text-sm text-ui-secondary">{dmMessages.filter(message => message.file).map(message => <p key={message.id} className="rounded-lg bg-ui-canvas p-2">{message.file?.name} · {message.file?.size}</p>)}</div>
+                : <p className="mt-4 text-sm text-ui-muted">Chưa có phương tiện trong bản xem thử.</p>}
             </div>}
           </div>
-        </div>
+        </header>
 
         {/* Lịch sử Tin nhắn 1-1 */}
         <div ref={history} data-chat-history tabIndex={0} role="region" aria-label="Lịch sử tin nhắn" onScroll={chatHistory.onScroll} className="flex-1 min-h-0 overflow-y-auto [overflow-anchor:none] px-4 lg:px-8 py-4 sm:py-6">
           <div className="mx-auto max-w-3xl space-y-2">
             {backend && <MessageHistoryStatus {...live} />}
-            {backend && dmRoom?.is_read_only && <p role="status" className="rounded-xl bg-[#261e3a] p-3 text-sm text-[#c8b2f1]">DM đang ở chế độ chỉ đọc. Cần kết bạn để tiếp tục nhắn tin.</p>}
+            {backend && dmRoom?.is_read_only && <p role="status" className="rounded-xl bg-ui-raised p-3 text-sm text-ui-accent">DM đang ở chế độ chỉ đọc. Cần kết bạn để tiếp tục nhắn tin.</p>}
             {backend && live.hasMore && !searchTerm && <OlderChatMessages loading={live.loadingOlder} error={live.olderError} onLoad={() => void live.older()} />}
             {visibleMessages.map((dm) => {
               const raw = rawMessages.get(String(dm.id));
@@ -715,37 +725,37 @@ export const DirectMessageView: React.FC<Pick<ViewProps, 'currentUser'> & {
                 <div
                   className={`workspace-message-bubble w-fit max-w-full lg:max-w-xl p-4 workspace-corner-card text-sm leading-relaxed wrap-anywhere ${
                     dm.isMe
-                      ? "bg-[#c8b2f1] text-[#271737] font-medium rounded-br-none shadow-lg"
-                      : "bg-[#1c172c] border border-white/10 text-[#f4effa] rounded-bl-none"
+                      ? "workspace-outbound-bubble rounded-br-none"
+                      : "bg-ui-panel border border-white/10 text-ui-ink rounded-bl-none"
                   }`}
                 >
                   <MessageQuote context={dm.reply} formatted/>
                   <MessageQuote context={dm.forwarded} formatted forwarded/>
                   {editing && !dmRoom?.is_read_only ? <form onSubmit={saveEdit} className="min-w-0 space-y-2">
                     <p className="block text-xs font-bold">Sửa tin nhắn</p>
-                    <div className="rounded-md bg-[#251e30] px-1 text-[#f4effa]"><DmComposerToolbar key={editing.id} input={editInput} disabled={locked || editing.busy} active={editStyle}/></div>
+                    <div className="rounded-md bg-ui-panel px-1 text-ui-ink"><DmComposerToolbar key={editing.id} input={editInput} disabled={locked || editing.busy} active={editStyle}/></div>
                     <DmRichEditor key={editing.id} editorRef={editInput} label="Sửa tin nhắn" disabled={locked || editing.busy} value={editing.text} onStyle={setEditStyle} onChange={text => setEdit({ ...editing, text, error: '' })} className="min-h-18 w-full min-w-0 rounded-md border border-current/30 bg-white/10 p-2"/>
                     <DmLinkPreview content={editing.text} draft/>
                     {(editing.error || dmContentLength(editing.text) > DM_CONTENT_LIMIT) && <p role="alert">{editing.error || 'Tin nhắn vượt quá 4.000 ký tự.'}</p>}
-                    <div className="flex flex-wrap gap-2"><button type="submit" disabled={locked || editing.busy || dmContentLength(editing.text) > DM_CONTENT_LIMIT || (!editing.text.trim() && !raw?.attachments.length)} className="workspace-action rounded-md bg-[#271737] px-3 text-[#f4effa] disabled:opacity-50">{editing.busy ? 'Đang lưu…' : 'Lưu'}</button><button type="button" disabled={editing.busy} onClick={() => { setEdit(null); composer.current?.focus(); }} className="workspace-action rounded-md border border-current/30 px-3">Hủy</button></div>
+                    <div className="flex flex-wrap gap-2"><button type="submit" disabled={locked || editing.busy || dmContentLength(editing.text) > DM_CONTENT_LIMIT || (!editing.text.trim() && !raw?.attachments.length)} className="workspace-action rounded-md bg-ui-accent-ink px-3 text-ui-ink disabled:opacity-50">{editing.busy ? 'Đang lưu…' : 'Lưu'}</button><button type="button" disabled={editing.busy} onClick={() => { setEdit(null); composer.current?.focus(); }} className="workspace-action rounded-md border border-current/30 px-3">Hủy</button></div>
                   </form> : <><span className="workspace-message-text whitespace-pre-wrap"><FormattedMessageText text={dm.text}/></span><DmLinkPreview content={dm.text}/></>}
                   {!!raw?.attachments.length && <BackendAttachments attachments={raw.attachments}/>}
 
                   {!backend && dm.file && (
-                    <div className="mt-3 p-3 rounded-xl bg-[#15121d] border border-white/10 flex flex-wrap items-center justify-between gap-3">
+                    <div className="mt-3 p-3 rounded-xl bg-ui-canvas border border-white/10 flex flex-wrap items-center justify-between gap-3">
                       <div>
-                        <div className="font-semibold text-[#f4effa]">
+                        <div className="font-semibold text-ui-ink">
                           {dm.file.name}
                         </div>
-                        <div className="text-xs text-[#a2d9d3] mt-0.5">
+                        <div className="text-xs text-ui-signal mt-0.5">
                           {dm.file.size}
                         </div>
                       </div>
                       <div className="flex items-center gap-1.5">
-                        <button className="px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-xs flex items-center gap-1 text-[#f4effa]">
+                        <button className="px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-xs flex items-center gap-1 text-ui-ink">
                           <Eye size={12} /> Xem
                         </button>
-                        <button aria-label="Tải tệp đính kèm" className="workspace-icon-button rounded-lg bg-[#c8b2f1]/20 text-[#c8b2f1]">
+                        <button aria-label="Tải tệp đính kèm" className="workspace-icon-button rounded-lg bg-ui-accent/20 text-ui-accent">
                           <Download size={13} />
                         </button>
                       </div>
@@ -755,7 +765,7 @@ export const DirectMessageView: React.FC<Pick<ViewProps, 'currentUser'> & {
 
                 </div>
                 {(dm.isMe || seenId === dm.id) && (
-                  <span className="text-xs text-[#a2d9d3] mt-1">
+                  <span className="text-xs text-ui-signal mt-1">
                     {seenId === dm.id ? '✓ Đã xem' : '✓ Đã gửi'}
                   </span>
                 )}
@@ -769,11 +779,11 @@ export const DirectMessageView: React.FC<Pick<ViewProps, 'currentUser'> & {
         {/* Khung Nhập tin nhắn 1-1 (Đã bỏ chữ P2P Stream) */}
         <form
           onSubmit={handleSendDm}
-          className="px-3 lg:px-8 py-2 sm:py-4 border-t border-white/10 bg-[#120f19] shrink-0"
+          className="px-3 lg:px-8 py-2 sm:py-4 border-t border-white/10 bg-ui-chrome shrink-0"
         >
-          <div className="max-w-3xl mx-auto workspace-corner-panel bg-[#1c172c] border border-white/15 p-3 space-y-2 shadow-lg">
+          <div className="max-w-3xl mx-auto workspace-corner-panel bg-ui-panel border border-white/15 p-3 space-y-2 shadow-lg">
             {reply && <ReplyBanner formatted message={reply} onCancel={() => { updateDraft({ reply: null }); composer.current?.focus(); }}/>}
-            <div className="flex flex-wrap items-center justify-between gap-x-2 text-xs text-[#b7aabe]">
+            <div className="flex flex-wrap items-center justify-between gap-x-2 text-xs text-ui-muted">
               <DmComposerToolbar key={draftKey} input={composer} disabled={composerDisabled} active={composeStyle}/>
             </div>
 
@@ -788,7 +798,7 @@ export const DirectMessageView: React.FC<Pick<ViewProps, 'currentUser'> & {
               onSend={() => void handleSendDm()}
               invalid={overLimit}
               placeholder={reply ? `Nhắn @${reply.sender}` : `Nhắn tin riêng cho ${activeFriend.name}...`}
-              className="w-full bg-[#15121d]/80 border border-white/10 workspace-corner-control px-4 py-2.5 text-sm text-[#f4effa] placeholder-[#b7aabe] focus:border-[#c8b2f1] transition"
+              className="w-full bg-ui-canvas/80 border border-white/10 workspace-corner-control px-4 py-2.5 text-sm text-ui-ink placeholder-ui-muted focus:border-ui-accent transition"
             />
             {!composerDisabled && <DmLinkPreview key={`preview-${activeFriend.id}`} content={dmInput} draft/>}
             {overLimit && <p id="dm-length-error" role="alert" className="text-xs text-[#ffa8b5]">Tin nhắn vượt quá 4.000 ký tự.</p>}
@@ -805,7 +815,7 @@ export const DirectMessageView: React.FC<Pick<ViewProps, 'currentUser'> & {
               <button
                 type="submit"
                 disabled={composerDisabled || overLimit || (!dmInput.trim() && !files.length) || (!backend && sendLimit.blocked)}
-                className="workspace-action px-4 py-2 workspace-corner-control bg-[#c8b2f1] hover:bg-[#d8c7f7] text-[#271737] font-bold flex items-center gap-1.5 shadow transition disabled:opacity-50"
+                className="workspace-action px-4 py-2 workspace-corner-control bg-ui-accent hover:bg-ui-accent-hover text-ui-accent-ink font-bold flex items-center gap-1.5 shadow transition disabled:opacity-50"
               >
                 Gửi <Send size={13} />
               </button>

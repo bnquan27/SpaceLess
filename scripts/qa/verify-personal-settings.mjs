@@ -28,11 +28,14 @@ try {
   assert.equal(await preview.evaluate(node => getComputedStyle(node).paddingTop), '10px');
   await page.screenshot({ path: `${evidence}display-desktop.png` });
   await section('Trợ năng');
+  const muted = page.getByRole('dialog').locator('main .text-ui-muted').first();
+  const colorChannels = node => getComputedStyle(node).color.match(/\d+(?:\.\d+)?/g).slice(0, 3).map(Number);
+  const standardColor = await muted.evaluate(colorChannels);
   await page.getByRole('checkbox', { name: 'Giảm chuyển động', exact: true }).check();
   await page.getByRole('checkbox', { name: 'Tăng tương phản', exact: true }).check();
   await page.waitForFunction(() => document.documentElement.hasAttribute('data-workspace-reduce-motion') && document.documentElement.hasAttribute('data-workspace-high-contrast'));
-  const muted = page.locator('[role="dialog"] main .text-\\[\\#b7aabe\\]').first();
-  assert.equal(await muted.evaluate(node => getComputedStyle(node).color), 'rgb(230, 220, 238)');
+  const highContrastColor = await muted.evaluate(colorChannels);
+  assert(highContrastColor.every((channel, index) => channel > standardColor[index]), 'Muted labels get lighter against the dark settings surface');
   for (const [name, title] of [
     ['Dữ liệu và bảo mật', 'Khả năng hiển thị'],
     ['Thông báo', 'Cách nhận thông báo'],

@@ -29,9 +29,9 @@ export function MessageReactionsDialog({ api, room, message, onClose }: { api: A
     void load(null);
     return () => { request.current?.abort(); request.current = null; };
   }, [api, room, message]);
-  return <dialog ref={dialog} aria-label="Biểu cảm tin nhắn" onClose={onClose} className="fixed inset-0 m-auto max-h-[80dvh] w-[calc(100%-2rem)] max-w-sm overflow-y-auto workspace-corner-dialog border border-white/15 bg-[#251e30] p-4 text-[#f4effa] backdrop:bg-black/65">
+  return <dialog ref={dialog} aria-label="Biểu cảm tin nhắn" onClose={onClose} className="fixed inset-0 m-auto max-h-[80dvh] w-[calc(100%-2rem)] max-w-sm overflow-y-auto workspace-corner-dialog border border-white/15 bg-ui-panel p-4 text-ui-ink backdrop:bg-black/65">
     <div className="flex items-center justify-between gap-3"><h2 className="font-bold">Biểu cảm tin nhắn</h2><button autoFocus type="button" onClick={() => dialog.current?.close()} className="workspace-action px-2">Đóng</button></div>
-    {rows.length > 0 && <ul className="my-2 space-y-2">{rows.map(row => <li key={row.user_id} className="flex items-center gap-3 rounded-lg bg-white/5 p-2 text-sm"><span>{row.reaction_type}</span><span className="min-w-0 wrap-anywhere">{row.full_name} <small className="text-[#d1c4da]">@{row.username}</small></span></li>)}</ul>}
+    {rows.length > 0 && <ul className="my-2 space-y-2">{rows.map(row => <li key={row.user_id} className="flex items-center gap-3 rounded-lg bg-white/5 p-2 text-sm"><span>{row.reaction_type}</span><span className="min-w-0 wrap-anywhere">{row.full_name} <small className="text-ui-secondary">@{row.username}</small></span></li>)}</ul>}
     {busy && <p role="status">Đang tải…</p>}
     {!busy && !error && !rows.length && <p>Chưa có biểu cảm.</p>}
     {error && <p role="alert" className="text-[#ffa8b5]">{error}</p>}

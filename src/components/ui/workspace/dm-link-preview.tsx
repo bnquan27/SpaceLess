@@ -28,12 +28,12 @@ export function DmLinkPreview({ content, draft = false }: { content: string; dra
   const example = !api && url === sample;
   const preview = example ? { title: 'Example Domain', thumbnail: '/assets/link-preview-example.svg', status: 'unverified' } : resolved?.url === url ? resolved.value : undefined;
   const domain = new URL(url).hostname;
-  return <aside aria-label="Xem trước liên kết" className="mt-2 flex min-w-0 items-center gap-3 rounded-lg border border-white/15 bg-[#251e30] p-2 text-[#f4effa]">
+  return <aside aria-label="Xem trước liên kết" className="mt-2 flex min-w-0 items-center gap-3 rounded-lg border border-white/15 bg-ui-panel p-2 text-ui-ink">
     {preview?.thumbnail ? <img src={preview.thumbnail} alt="" className="h-12 w-20 shrink-0 rounded object-cover" /> : <Link2 size={18} className="shrink-0"/>}
     <div className="min-w-0 text-xs">
       <p className="truncate font-bold">{preview?.title || domain}</p>
-      {preview?.title && <p className="truncate text-[#b7aabe]">{domain}</p>}
-      <p className={preview?.status === 'blocked' ? 'text-[#ffa8b5]' : 'text-[#b7aabe]'} role="status">{example ? 'Bản xem trước mẫu' : preview?.status === 'blocked' ? 'Liên kết bị cảnh báo nguy hiểm' : preview?.status === 'not_listed' ? 'Không phát hiện cảnh báo đã biết' : !preview && api ? 'Đang tải bản xem trước…' : 'Chưa xác minh được liên kết'}</p>
+      {preview?.title && <p className="truncate text-ui-muted">{domain}</p>}
+      <p className={preview?.status === 'blocked' ? 'text-[#ffa8b5]' : 'text-ui-muted'} role="status">{example ? 'Bản xem trước mẫu' : preview?.status === 'blocked' ? 'Liên kết bị cảnh báo nguy hiểm' : preview?.status === 'not_listed' ? 'Không phát hiện cảnh báo đã biết' : !preview && api ? 'Đang tải bản xem trước…' : 'Chưa xác minh được liên kết'}</p>
     </div>
   </aside>;
 }

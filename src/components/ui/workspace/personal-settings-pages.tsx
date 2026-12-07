@@ -8,7 +8,7 @@ type PreferenceField = { key: keyof PersonalPreferences; label: string; descript
 const devicePages: Record<string, { title: string; description: string; fields: PreferenceField[] }> = {
   'Hiển thị': {
     title: 'Bố cục tin nhắn',
-    description: 'Giữ sắc tím quen thuộc, với nhịp đọc phù hợp với bạn.',
+    description: 'Điều chỉnh cách hiển thị tin nhắn trong kênh và cuộc trò chuyện.',
     fields: [
       { key: 'condensed', label: 'Tin nhắn gọn hơn', description: 'Giảm khoảng cách giữa các tin nhắn trong phòng và tin nhắn trực tiếp.' },
       { key: 'largeChat', label: 'Chữ trò chuyện lớn', description: 'Tăng cỡ chữ nội dung tin nhắn để dễ đọc.' },
@@ -85,8 +85,8 @@ export function WorkspacePreferences() {
 
 function PreferenceToggle({ label, description, checked, onChange }: { label: string; description: string; checked: boolean; onChange: (checked: boolean) => void }) {
   return <label className="flex cursor-pointer items-start justify-between gap-5 border-b border-white/10 py-5 last:border-0">
-    <span><strong className="block text-sm font-medium">{label}</strong><span className="mt-2 block text-sm leading-6 text-[#b7aabe]">{description}</span></span>
-    <input type="checkbox" aria-label={label} checked={checked} onChange={event => onChange(event.target.checked)} className="mt-1 size-5 shrink-0 accent-[#c8b2f1]" />
+    <span><strong className="block text-sm font-medium">{label}</strong><span className="mt-2 block text-sm leading-6 text-ui-muted">{description}</span></span>
+    <input type="checkbox" aria-label={label} checked={checked} onChange={event => onChange(event.target.checked)} className="mt-1 size-5 shrink-0 accent-ui-accent" />
   </label>;
 }
 
@@ -99,43 +99,43 @@ export function PersonalSettingsPage({ section }: { section: string }) {
   useEffect(() => { setSaveNotice(''); }, [section]);
 
   if (page) return <div className="mt-8 space-y-6">
-    <p className="text-sm leading-6 text-[#c4b8ce]">{page.description}</p>
-    <section className="rounded-xl border border-white/10 bg-[#15121d] p-5 sm:p-6">
+    <p className="text-sm leading-6 text-ui-secondary">{page.description}</p>
+    <section className="rounded-xl border border-white/10 bg-ui-canvas p-5 sm:p-6">
       <h2 className="text-base font-semibold">{page.title}</h2>
-      <p className="mt-2 flex items-start gap-2 text-sm leading-6 text-[#b7aabe]"><Laptop size={16} className="mt-1 shrink-0"/>Ap dụng ngay trong SpaceLess và lưu trên thiết bị này.</p>
+      <p className="mt-2 flex items-start gap-2 text-sm leading-6 text-ui-muted"><Laptop size={16} className="mt-1 shrink-0"/>Ap dụng ngay trong SpaceLess và lưu trên thiết bị này.</p>
       {page.fields.map(field => <PreferenceToggle key={field.key} label={field.label} description={field.description} checked={preferences[field.key]} onChange={enabled => {
         const persisted = setPreference(field.key, enabled);
         setSaveNotice(persisted ? 'Đã lưu lựa chọn trên thiết bị này.' : 'Đã áp dụng cho phiên này. Thiết bị không cho phép lưu lựa chọn.');
       }}/>)}
-      <p role="status" className="mt-3 text-sm text-[#a2d9d3]">{saveNotice}</p>
+      <p role="status" className="mt-3 text-sm text-ui-signal">{saveNotice}</p>
     </section>
     {section === 'Hiển thị' && <section aria-label="Xem trước tin nhắn" className="rounded-xl border border-white/10 p-5">
-      <h2 className="mb-4 text-sm font-semibold text-[#b7aabe]">Xem trước tin nhắn</h2>
-      <article className="workspace-message"><p className="mb-2 text-xs text-[#b7aabe]">Bạn <span className="ml-2">10:30</span></p><p className="workspace-message-text w-fit rounded-xl bg-[#c8b2f1] p-4 text-sm leading-relaxed text-[#271737]">Hẹn gặp mọi người trong phòng trò chuyện!</p></article>
-      <article className="workspace-message mt-5"><p className="mb-2 text-xs text-[#b7aabe]">SpaceLess <span className="ml-2">10:31</span></p><p className="workspace-message-text w-fit rounded-xl bg-[#30243f] p-4 text-sm leading-relaxed">Không gian quen thuộc, dễ đọc hơn.</p></article>
+      <h2 className="mb-4 text-sm font-semibold text-ui-muted">Xem trước tin nhắn</h2>
+      <article className="workspace-message"><p className="mb-2 text-xs text-ui-muted">Bạn <span className="ml-2">10:30</span></p><p className="workspace-message-text w-fit rounded-xl bg-ui-accent p-4 text-sm leading-relaxed text-ui-accent-ink">Hẹn gặp mọi người trong phòng trò chuyện!</p></article>
+      <article className="workspace-message mt-5"><p className="mb-2 text-xs text-ui-muted">SpaceLess <span className="ml-2">10:31</span></p><p className="workspace-message-text w-fit rounded-xl bg-ui-raised p-4 text-sm leading-relaxed">Không gian quen thuộc, dễ đọc hơn.</p></article>
     </section>}
-    {section === 'Trợ năng' && <p className="text-sm leading-6 text-[#b7aabe]">Dùng Tab để di chuyển giữa các điều khiển và Escape để đóng cài đặt. Liên kết trong tin nhắn luôn có gạch chân.</p>}
+    {section === 'Trợ năng' && <p className="text-sm leading-6 text-ui-muted">Dùng Tab để di chuyển giữa các điều khiển và Escape để đóng cài đặt. Liên kết trong tin nhắn luôn có gạch chân.</p>}
   </div>;
 
   if (section === 'Quyền hạn tin nhắn') return <div className="mt-8 space-y-6">
-    <p className="text-sm leading-6 text-[#c4b8ce]">Điều chỉnh cách soạn tin và xem quyền nhận tin hiện tại.</p>
-    <section className="rounded-xl border border-white/10 bg-[#15121d] p-5 sm:p-6">
+    <p className="text-sm leading-6 text-ui-secondary">Điều chỉnh cách soạn tin và xem quyền nhận tin hiện tại.</p>
+    <section className="rounded-xl border border-white/10 bg-ui-canvas p-5 sm:p-6">
       <h2 className="text-base font-semibold">Cuộc trò chuyện của bạn</h2>
-      <div className="mt-5 flex items-start gap-3 rounded-lg bg-white/5 p-4"><Check size={18} className="mt-1 shrink-0 text-[#a2d9d3]"/><p className="text-sm leading-6 text-[#c4b8ce]">Tin nhắn trực tiếp được gửi giữa bạn bè. Khi chặn hoặc hủy kết bạn, lịch sử chuyển sang chỉ đọc.</p></div>
+      <div className="mt-5 flex items-start gap-3 rounded-lg bg-white/5 p-4"><Check size={18} className="mt-1 shrink-0 text-ui-signal"/><p className="text-sm leading-6 text-ui-secondary">Tin nhắn trực tiếp được gửi giữa bạn bè. Khi chặn hoặc hủy kết bạn, lịch sử chuyển sang chỉ đọc.</p></div>
       <PreferenceToggle label="Kiểm tra chính tả" description="Gạch chân từ có thể sai khi soạn tin nhắn. Dùng chung lựa chọn với trang Ngôn ngữ và thời gian." checked={spellcheck} onChange={setSpellcheck}/>
-      <div className="border-t border-white/10 pt-5"><h3 className="text-sm font-medium">Xác nhận đã đọc</h3><p className="mt-2 text-sm leading-6 text-[#b7aabe]">Chưa hỗ trợ bật hoặc tắt xác nhận đã đọc.</p></div>
+      <div className="border-t border-white/10 pt-5"><h3 className="text-sm font-medium">Xác nhận đã đọc</h3><p className="mt-2 text-sm leading-6 text-ui-muted">Chưa hỗ trợ bật hoặc tắt xác nhận đã đọc.</p></div>
     </section>
   </div>;
 
   if (!unavailable) return null;
   return <div className="mt-8 space-y-6">
-    <p className="text-sm leading-6 text-[#c4b8ce]">{unavailable.description}</p>
-    <section className="rounded-xl border border-white/10 bg-[#15121d] p-5 sm:p-6">
+    <p className="text-sm leading-6 text-ui-secondary">{unavailable.description}</p>
+    <section className="rounded-xl border border-white/10 bg-ui-canvas p-5 sm:p-6">
       <h2 className="text-base font-semibold">{unavailable.title}</h2>
-      <p className="mt-3 text-sm leading-6 text-[#b7aabe]">{unavailable.note}</p>
+      <p className="mt-3 text-sm leading-6 text-ui-muted">{unavailable.note}</p>
       <div className="mt-3 divide-y divide-white/10">{unavailable.fields.map(field => <div key={field.label} className="flex flex-wrap items-start justify-between gap-3 py-5">
-        <div className="min-w-0 flex-1"><h3 className="text-sm font-medium">{field.label}</h3><p className="mt-2 text-sm leading-6 text-[#b7aabe]">{field.description}</p></div>
-        <span className="flex shrink-0 items-center gap-1.5 rounded-full border border-white/10 px-2.5 py-1 text-xs text-[#b7aabe]"><LockKeyhole size={12}/>Chưa hỗ trợ</span>
+        <div className="min-w-0 flex-1"><h3 className="text-sm font-medium">{field.label}</h3><p className="mt-2 text-sm leading-6 text-ui-muted">{field.description}</p></div>
+        <span className="flex shrink-0 items-center gap-1.5 rounded-full border border-white/10 px-2.5 py-1 text-xs text-ui-muted"><LockKeyhole size={12}/>Chưa hỗ trợ</span>
       </div>)}</div>
     </section>
   </div>;

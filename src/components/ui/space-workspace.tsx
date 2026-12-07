@@ -21,6 +21,8 @@ import {
   Settings,
   Hash,
   CircleHelp,
+  ListTree,
+  Users,
   type LucideIcon,
 } from "lucide-react";
 import {
@@ -57,6 +59,7 @@ import { VoiceSwitchDialog } from "./workspace/voice-switch-dialog";
 import { ChannelModal } from "./workspace/channel-modal";
 import { WorkspaceToolsDialog, type WorkspacePlace } from "./workspace/workspace-tools-dialog";
 import { WorkspaceDrafts } from "./workspace/workspace-drafts";
+import { SpaceLessMark } from "./space-login";
 
 type VoiceDestination = { roomId: string; channelId: string; name: string };
 
@@ -80,9 +83,9 @@ function WorkspaceFooter({ connected, pingMs }: { connected?: boolean; pingMs: n
     return () => { active = false; };
   }, []);
   if (connected === undefined && !version) return null;
-  return <footer className="h-7 bg-[#100d16] border-t border-white/10 px-6 flex items-center justify-end gap-4 text-xs text-[#b7aabe] shrink-0 z-30">
+  return <footer className="h-7 bg-ui-chrome border-t border-white/10 px-6 flex items-center justify-end gap-4 text-xs text-ui-muted shrink-0 z-30">
     {connected !== undefined && <div className="flex items-center gap-2">
-      <span className="text-[#a2d9d3] flex items-center gap-1 font-medium">
+      <span className="text-ui-signal flex items-center gap-1 font-medium">
         <Wifi className="w-3 h-3 shrink-0" aria-hidden="true" />
         {connected ? 'Đã kết nối máy chủ' : 'Đang kết nối lại…'}
       </span>
@@ -119,6 +122,7 @@ function Workspace({
   const [activeServerId, setActiveServerId] = useState<string>(backend?.data.channels[0]?.channel_id || "uiux");
   const [userSettingsOpen, setUserSettingsOpen] = useState(false);
   const [toolDialog, setToolDialog] = useState<'find' | 'help'>();
+  const [channelPanel, setChannelPanel] = useState<'rooms' | 'members'>();
   const [dmFriendId, setDmFriendId] = useState<string>();
   const [noticeRoomId, setNoticeRoomId] = useState<string>();
   const [leavingChannel, setLeavingChannel] = useState(false);
@@ -723,10 +727,33 @@ function Workspace({
     requestAnimationFrame(() => { if (!document.querySelector('dialog:modal')) focusWorkspaceContent(); });
   };
 
+  const closeChannelPanel = () => setChannelPanel(undefined);
+  const roomNavigation = <ChannelSidebar
+    channelId={currentServer.id}
+    channelName={currentServer.name}
+    activeTab={activeTab}
+    chatRooms={chatChannels}
+    voiceRooms={voiceRooms}
+    selectedChatRoomId={selectedChatRoom?.id}
+    selectedVoiceRoomId={selectedVoiceRoomItem?.id}
+    activeVoiceRoomId={activeVoiceRoomId}
+    connectingVoiceRoomId={connectingVoiceRoomId}
+    voiceMembersByRoom={voiceMembersByRoom}
+    onOverview={() => { closeChannelPanel(); navigate(false, 'overview'); }}
+    onChatRoom={id => { closeChannelPanel(); openChatRoom(id); }}
+    onVoiceRoom={id => { closeChannelPanel(); openVoiceRoom(id); }}
+    onCreateRoom={isCreator ? type => { closeChannelPanel(); setCreateChannelModal(type); } : undefined}
+  />;
+  const memberNavigation = <ChannelMemberSidebar
+    members={channelMembers}
+    currentUserId={backend?.data.profile.user_id}
+    onOpenDm={id => { closeChannelPanel(); setDmFriendId(id); navigate(false, 'dm'); }}
+  />;
+
   return (
-    <div spellCheck={spellcheck} className="space-workspace flex flex-col h-dvh w-full bg-[#15121d] text-[#f4effa] font-sans antialiased overflow-hidden relative">
+    <div spellCheck={spellcheck} className="space-workspace flex flex-col h-dvh w-full bg-ui-canvas text-ui-ink font-sans antialiased overflow-hidden relative">
       <a href="#workspace-main" onClick={event => { event.preventDefault(); focusWorkspaceContent(); }}
-        className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-3 focus:z-[80] focus:rounded-lg focus:bg-[#c8b2f1] focus:px-3 focus:py-2 focus:text-sm focus:font-semibold focus:text-[#271737]">Đến nội dung chính</a>
+        className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-3 focus:z-[80] focus:rounded-lg focus:bg-ui-accent focus:px-3 focus:py-2 focus:text-sm focus:font-semibold focus:text-ui-accent-ink">Đến nội dung chính</a>
       <WorkspacePreferences />
       {toolDialog && <WorkspaceToolsDialog key={toolDialog} mode={toolDialog} places={places} onClose={() => setToolDialog(undefined)} onOpenPlace={place => {
         setToolDialog(undefined);
@@ -746,7 +773,7 @@ function Workspace({
       }} />}
       {/* POPUP TOAST THÔNG BÁO NỔI KHI CÓ TIN NHẮN MỚI */}
       {toastPopup && (
-        <div className="fixed top-16 right-3 sm:right-6 z-50 w-80 max-w-[calc(100%-1.5rem)] p-3.5 rounded-2xl bg-[#1c172c]/95 backdrop-blur-xl border border-[#c8b2f1]/50 shadow-[0_15px_40px_rgba(0,0,0,0.8)] flex items-start gap-3">
+        <div className="absolute top-[4.25rem] right-3 sm:right-6 z-[55] w-80 max-w-[calc(100%-1.5rem)] p-3.5 rounded-xl bg-ui-panel/95 backdrop-blur-xl border border-ui-accent/50 shadow-[0_15px_40px_rgba(0,0,0,0.45)] flex items-start gap-3">
           <button
             type="button"
             aria-label={`Mở thông báo của ${toastPopup.sender}`}
@@ -756,29 +783,29 @@ function Workspace({
             }}
             className="absolute inset-0 rounded-2xl"
           />
-          <div className="w-9 h-9 rounded-xl bg-[#c8b2f1] text-[#271737] font-bold text-xs grid place-items-center shrink-0">
+          <div className="w-9 h-9 rounded-xl bg-ui-accent text-ui-accent-ink font-bold text-xs grid place-items-center shrink-0">
             <Bell className="w-4 h-4 shrink-0" />
           </div>
           <div className="flex-1 min-w-0">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-bold text-[#f4effa] truncate">
+              <span className="text-xs font-bold text-ui-ink truncate">
                 {toastPopup.sender}
               </span>
-              <span className="text-xs text-[#a2d9d3] shrink-0">
+              <span className="text-xs text-ui-signal shrink-0">
                 {toastPopup.time}
               </span>
             </div>
-            <div className="text-xs text-[#c8b2f1] truncate">
+            <div className="text-xs text-ui-accent truncate">
               {toastPopup.target}
             </div>
-            <p className="text-xs text-[#b7aabe] truncate mt-0.5">
+            <p className="text-xs text-ui-muted truncate mt-0.5">
               {toastPopup.text}
             </p>
           </div>
           <button
             onClick={() => setToastPopup(null)}
             aria-label="Đóng thông báo"
-              className="workspace-icon-button relative workspace-corner-control text-[#b7aabe] hover:text-[#f4effa] hover:bg-white/10"
+              className="workspace-icon-button relative workspace-corner-control text-ui-muted hover:text-ui-ink hover:bg-white/10"
           >
             <X className="w-3.5 h-3.5" />
           </button>
@@ -786,12 +813,13 @@ function Workspace({
       )}
 
       {/* 1. TOP NAVIGATION BAR */}
-      <header className="min-h-14 px-3 pt-1 sm:pt-0 sm:px-6 border-b border-white/10 bg-[#120f19] flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-2 gap-y-0 sm:gap-4 shrink-0 z-50">
+      <header className="workspace-topbar min-h-15 px-3 sm:px-5 border-b border-white/10 bg-ui-chrome flex items-center justify-between gap-2 sm:gap-4 shrink-0 z-50">
         <div className="flex min-w-0 items-center gap-1.5 sm:gap-2.5">
+          <div className={`workspace-brand ${isInLobby ? '' : 'workspace-brand-in-context'}`}><SpaceLessMark /><span>SpaceLess<span>App</span></span></div>
           {!isInLobby && <button
             onClick={handleGoBack}
             title="Quay lại một cấp"
-            className="p-2 rounded-xl bg-[#1c172c] hover:bg-[#261e3a] border border-white/10 text-[#b7aabe] hover:text-[#f4effa] transition"
+            className="workspace-icon-button rounded-lg text-ui-muted hover:bg-ui-raised hover:text-ui-ink"
           >
             <ArrowLeft className="w-4 h-4 shrink-0" />
           </button>}
@@ -809,31 +837,31 @@ function Workspace({
               aria-controls={serverDropdownOpen ? 'channel-options-menu' : undefined}
               className={`workspace-action max-w-full flex items-center gap-2.5 px-3.5 py-1.5 rounded-xl transition border font-semibold ${
                 serverDropdownOpen
-                  ? "bg-[#261e3a] border-[#c8b2f1]/60 text-[#f4effa]"
-                  : "bg-[#1c172c] hover:bg-[#261e3a] border-white/10 text-[#f4effa]"
+                  ? "bg-ui-raised border-ui-accent/60 text-ui-ink"
+                  : "bg-ui-panel hover:bg-ui-raised border-white/10 text-ui-ink"
               }`}
             >
-              <span className="w-2 h-2 shrink-0 rounded-full bg-[#c8b2f1]" />
+              <span className="w-2 h-2 shrink-0 rounded-full bg-ui-accent" />
               <span className="hidden max-w-40 truncate sm:inline">{currentServer.name}</span>
               <ChevronDown
-                className={`w-3.5 h-3.5 text-[#b7aabe] transition-transform duration-200 ${
-                  serverDropdownOpen ? "rotate-180 text-[#c8b2f1]" : ""
+                className={`w-3.5 h-3.5 text-ui-muted transition-transform duration-200 ${
+                  serverDropdownOpen ? "rotate-180 text-ui-accent" : ""
                 }`}
               />
             </button>
 
             {/* SERVER DROPDOWN MENU */}
             {serverDropdownOpen && (
-              <div id="channel-options-menu" className="absolute left-0 top-full z-50 mt-16 w-64 max-w-[calc(100vw-5rem)] max-h-[calc(100dvh-10rem)] space-y-1 overflow-y-auto overscroll-contain rounded-2xl border border-white/15 bg-[#110e18]/98 p-2 shadow-[0_20px_60px_rgba(0,0,0,0.85)] backdrop-blur-xl sm:mt-2">
-                <div className="px-3 py-2 rounded-xl bg-[#1c172c]/70 border border-white/5 flex items-center justify-between mb-1">
-                  <span className="text-xs font-semibold text-[#b7aabe]">
+              <div id="channel-options-menu" className="absolute left-0 top-full z-50 mt-16 w-64 max-w-[calc(100vw-5rem)] max-h-[calc(100dvh-10rem)] space-y-1 overflow-y-auto overscroll-contain rounded-2xl border border-white/15 bg-ui-chrome/98 p-2 shadow-[0_20px_60px_rgba(0,0,0,0.85)] backdrop-blur-xl sm:mt-2">
+                <div className="px-3 py-2 rounded-xl bg-ui-panel/70 border border-white/5 flex items-center justify-between mb-1">
+                  <span className="text-xs font-semibold text-ui-muted">
                     Vai trò:
                   </span>
                   <span
                     className={`text-xs px-2 py-0.5 rounded-full font-bold flex items-center gap-1 ${
                       isCreator
-                        ? "bg-[#a2d9d3]/20 text-[#a2d9d3]"
-                        : "bg-white/10 text-[#b7aabe]"
+                        ? "bg-ui-signal/20 text-ui-signal"
+                        : "bg-white/10 text-ui-muted"
                     }`}
                   >
                     {currentRole === 'CREATOR' ? <Crown className="w-3 h-3 shrink-0" /> : currentRole === 'MODERATOR' ? <Shield className="w-3 h-3 shrink-0" /> : null}
@@ -844,7 +872,7 @@ function Workspace({
                 <button
                    aria-haspopup="dialog"
                    onClick={() => setInviteModalOpen(true)}
-                  className="w-full px-3 py-2.5 rounded-xl text-xs font-semibold text-[#c8b2f1] hover:bg-[#c8b2f1] hover:text-[#271737] flex items-center justify-between transition"
+                  className="w-full px-3 py-2.5 rounded-xl text-xs font-semibold text-ui-accent hover:bg-ui-accent hover:text-ui-accent-ink flex items-center justify-between transition"
                 >
                   <span>Mời vào Kênh</span>
                   <UserPlus className="w-4 h-4 shrink-0" />
@@ -857,10 +885,10 @@ function Workspace({
                       type="button"
                       aria-haspopup="dialog"
                       onClick={() => openChannelSettings(section)}
-                      className="flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-xs font-medium text-[#f4effa] hover:bg-white/10"
+                      className="flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-xs font-medium text-ui-ink hover:bg-white/10"
                     >
                       <span>{label}</span>
-                      <Icon aria-hidden="true" className="size-4 shrink-0 text-[#b7aabe]" />
+                      <Icon aria-hidden="true" className="size-4 shrink-0 text-ui-muted" />
                     </button>)}
                   </div>
                 )}
@@ -870,19 +898,19 @@ function Workspace({
                 <button
                    aria-haspopup="dialog"
                    onClick={() => setQuickPopupType("notifications")}
-                  className="w-full px-3 py-2.5 rounded-xl text-xs font-medium text-[#f4effa] hover:bg-white/10 flex items-center justify-between transition"
+                  className="w-full px-3 py-2.5 rounded-xl text-xs font-medium text-ui-ink hover:bg-white/10 flex items-center justify-between transition"
                 >
                   <span>Cài đặt thông báo</span>
-                  <Bell className="w-4 h-4 text-[#b7aabe] shrink-0" />
+                  <Bell className="w-4 h-4 text-ui-muted shrink-0" />
                 </button>
 
                 <button
                    aria-haspopup="dialog"
                    onClick={() => setQuickPopupType("privacy")}
-                  className="w-full px-3 py-2.5 rounded-xl text-xs font-medium text-[#f4effa] hover:bg-white/10 flex items-center justify-between transition"
+                  className="w-full px-3 py-2.5 rounded-xl text-xs font-medium text-ui-ink hover:bg-white/10 flex items-center justify-between transition"
                 >
                   <span>Cài đặt bảo mật</span>
-                  <Shield className="w-4 h-4 text-[#a2d9d3] shrink-0" />
+                  <Shield className="w-4 h-4 text-ui-signal shrink-0" />
                 </button>
 
                 <div className="h-[1px] bg-white/10 my-1" />
@@ -900,39 +928,39 @@ function Workspace({
 
                 <button
                   onClick={handleCopyServerId}
-                  className="w-full px-3 py-2 rounded-xl text-xs font-medium text-[#b7aabe] hover:bg-white/10 hover:text-[#f4effa] flex items-center justify-between transition"
+                  className="w-full px-3 py-2 rounded-xl text-xs font-medium text-ui-muted hover:bg-white/10 hover:text-ui-ink flex items-center justify-between transition"
                 >
                   <span>
                     {copiedServerId ? "Đã sao chép ID!" : "Sao chép ID Kênh"}
                   </span>
                   {copiedServerId ? (
-                    <Check className="w-4 h-4 text-[#a2d9d3] shrink-0" />
+                    <Check className="w-4 h-4 text-ui-signal shrink-0" />
                   ) : (
                     <Copy className="w-4 h-4 shrink-0" />
                   )}
                 </button>
                 {!backend && <button type="button" onClick={toggleRoleForDemo}
-                  className="w-full rounded-xl px-3 py-2 text-left text-xs font-medium text-[#d4c9df] hover:bg-white/10">
+                  className="w-full rounded-xl px-3 py-2 text-left text-xs font-medium text-ui-secondary hover:bg-white/10">
                   {isCreator ? 'Xem thử vai trò thành viên' : 'Xem thử vai trò chủ kênh'}
                 </button>}
               </div>
             )}
           </div>}
 
-          <nav aria-label="Đường dẫn hiện tại" className="flex min-w-0 items-center gap-1 whitespace-nowrap text-xs sm:gap-2 sm:text-sm text-[#d4c9dd]">
+          <nav aria-label="Đường dẫn hiện tại" className={`min-w-0 items-center gap-1 whitespace-nowrap text-xs sm:gap-2 sm:text-sm text-ui-secondary ${isInLobby ? 'sr-only' : 'flex'}`}>
             {isInLobby ? (
-              <span aria-current="page" className="font-semibold text-[#c8b2f1]">Tổng quan</span>
+              <span aria-current="page" className="font-semibold text-ui-accent">Tổng quan</span>
             ) : (
               <>
-                <button onClick={() => navigate(true, "overview")} className="min-h-8 hover:text-[#c8b2f1]">Tổng quan</button>
+                <button onClick={() => navigate(true, "overview")} className="min-h-8 hover:text-ui-accent">Tổng quan</button>
                 <span aria-hidden="true" className="text-white/20">/</span>
                 {isInDm ? (
-                  <span aria-current="page" className="font-semibold text-[#a2d9d3]">Tin nhắn trực tiếp</span>
+                  <span aria-current="page" className="font-semibold text-ui-signal">Tin nhắn trực tiếp</span>
                 ) : (
-                  activeTab === 'overview' ? <span aria-current="page" className="font-semibold text-[#f4effa]">Hồ sơ kênh</span> : <>
-                    <button type="button" aria-label="Về hồ sơ kênh" onClick={() => navigate(false, 'overview')} className="hidden min-h-8 shrink-0 hover:text-[#c8b2f1] lg:block">Hồ sơ kênh</button>
+                  activeTab === 'overview' ? <span aria-current="page" className="font-semibold text-ui-ink">Hồ sơ kênh</span> : <>
+                    <button type="button" aria-label="Về hồ sơ kênh" onClick={() => navigate(false, 'overview')} className="hidden min-h-8 shrink-0 hover:text-ui-accent lg:block">Hồ sơ kênh</button>
                     <span aria-hidden="true" className="hidden shrink-0 text-white/20 lg:inline">/</span>
-                    <span aria-current="page" className="truncate font-semibold text-[#f4effa]" title={workspaceLocation}>{workspaceLocation}</span>
+                    <span aria-current="page" className="truncate font-semibold text-ui-ink" title={workspaceLocation}>{workspaceLocation}</span>
                   </>
                 )}
               </>
@@ -941,11 +969,11 @@ function Workspace({
         </div>
 
         {/* Right Controls */}
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1 sm:gap-2">
           <button type="button" aria-haspopup="dialog" aria-label="Tìm kênh hoặc phòng" aria-keyshortcuts="Control+K Meta+K" title="Tìm kênh hoặc phòng (Ctrl+K)"
-            onClick={() => setToolDialog('find')} className="workspace-icon-button rounded-lg border border-white/10 text-[#d4c9df] hover:bg-white/10"><Search size={17} aria-hidden="true" /></button>
+            onClick={() => setToolDialog('find')} className="workspace-search workspace-icon-button rounded-lg border border-white/10 text-ui-secondary hover:bg-white/10"><Search size={17} aria-hidden="true" /><span className="hidden lg:block">Tìm kênh hoặc phòng</span><kbd className="hidden xl:block" aria-hidden="true">Ctrl K</kbd></button>
           <button type="button" aria-haspopup="dialog" aria-label="Trợ giúp" aria-keyshortcuts="F1" title="Trợ giúp (F1)"
-            onClick={() => setToolDialog('help')} className="workspace-icon-button rounded-lg text-[#d4c9df] hover:bg-white/10"><CircleHelp size={17} aria-hidden="true" /></button>
+            onClick={() => setToolDialog('help')} className="workspace-icon-button rounded-lg text-ui-secondary hover:bg-white/10"><CircleHelp size={17} aria-hidden="true" /></button>
 
           {/* NÚT CHUÔNG THÔNG BÁO + THANH THẢ XUỐNG CỠ BÉ */}
           <div className="relative" ref={notifRef} onKeyDown={event => {
@@ -958,12 +986,12 @@ function Workspace({
               onClick={() => setNotifDropdownOpen((v) => !v)}
               aria-label={unreadCount ? `Thông báo (${unreadCount} chưa đọc)` : "Thông báo"}
               aria-expanded={notifDropdownOpen}
-              className="workspace-icon-button relative p-2 workspace-corner-control text-[#b7aabe] hover:bg-white/5 hover:text-[#f4effa] transition"
+              className="workspace-icon-button relative p-2 workspace-corner-control text-ui-muted hover:bg-white/5 hover:text-ui-ink transition"
               title="Thông báo"
             >
               <Bell className="w-4 h-4" />
               {unreadCount > 0 && (
-                <span className="min-w-[15px] h-[15px] px-1 rounded-full bg-[#c8b2f1] text-[#271737] text-xs font-bold grid place-items-center absolute top-0.5 right-0.5">
+                <span className="min-w-[15px] h-[15px] px-1 rounded-full bg-ui-accent text-ui-accent-ink text-xs font-bold grid place-items-center absolute top-0.5 right-0.5">
                   {unreadCount}
                 </span>
               )}
@@ -975,6 +1003,15 @@ function Workspace({
 
         </div>
       </header>
+
+      {showChannelControls && <div className="workspace-channel-tools sm:hidden" role="group" aria-label="Phòng và thành viên">
+        <button type="button" aria-haspopup="dialog" onClick={() => setChannelPanel('rooms')}><ListTree size={17} aria-hidden="true" /> Danh sách phòng</button>
+        {!voiceVisible && <button type="button" aria-haspopup="dialog" onClick={() => setChannelPanel('members')}><Users size={17} aria-hidden="true" /> Thành viên <span>{channelMembers.length}</span></button>}
+      </div>}
+      {channelPanel && showChannelControls && <ChannelModal labelledBy="channel-panel-title" onDismiss={closeChannelPanel} dismissOnBackdrop className="workspace-channel-panel">
+        <header><h2 id="channel-panel-title">{channelPanel === 'rooms' ? 'Danh sách phòng' : 'Thành viên kênh'}</h2><button type="button" data-dialog-initial-focus aria-label="Đóng bảng kênh" className="workspace-icon-button rounded-lg hover:bg-white/10" onClick={closeChannelPanel}><X size={19} aria-hidden="true" /></button></header>
+        {channelPanel === 'rooms' ? roomNavigation : memberNavigation}
+      </ChannelModal>}
 
       {userSettingsOpen && <UserSettingsView currentUser={currentUser} onClose={() => setUserSettingsOpen(false)} onLogout={onLogout} />}
 
@@ -1006,22 +1043,7 @@ function Workspace({
           />
         ) : (
           <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
-            <ChannelSidebar
-              channelId={currentServer.id}
-              channelName={currentServer.name}
-              activeTab={activeTab}
-              chatRooms={chatChannels}
-              voiceRooms={voiceRooms}
-              selectedChatRoomId={selectedChatRoom?.id}
-              selectedVoiceRoomId={selectedVoiceRoomItem?.id}
-              activeVoiceRoomId={activeVoiceRoomId}
-              connectingVoiceRoomId={connectingVoiceRoomId}
-              voiceMembersByRoom={voiceMembersByRoom}
-              onOverview={() => navigate(false, "overview")}
-              onChatRoom={openChatRoom}
-              onVoiceRoom={openVoiceRoom}
-              onCreateRoom={isCreator ? setCreateChannelModal : undefined}
-            />
+            <div className="hidden min-h-0 shrink-0 sm:flex">{roomNavigation}</div>
             {activeTab === "overview" && (
               <OverviewView
                 channelId={currentServer.id}
@@ -1067,11 +1089,7 @@ function Workspace({
                 />
               </section>
             )}
-            {!voiceVisible && <ChannelMemberSidebar
-              members={channelMembers}
-              currentUserId={backend?.data.profile.user_id}
-              onOpenDm={id => { setDmFriendId(id); navigate(false, "dm"); }}
-            />}
+            {!voiceVisible && <div className="hidden min-h-0 shrink-0 sm:flex">{memberNavigation}</div>}
           </div>
         )}
       </div>
@@ -1092,15 +1110,15 @@ function Workspace({
           onDismiss={() => setInviteModalOpen(false)}
           className="max-w-md overflow-y-auto workspace-corner-dialog bg-transparent p-0 backdrop:backdrop-blur-sm"
         >
-          <div className="w-full workspace-corner-dialog bg-[#1c172c] border border-white/15 shadow-2xl overflow-hidden flex flex-col">
-            <div className="px-5 py-4 bg-[#120f19] border-b border-white/10 flex items-center justify-between">
-              <h2 id="channel-invite-heading" className="text-sm font-bold text-[#f4effa]">
+          <div className="w-full workspace-corner-dialog bg-ui-panel border border-white/15 shadow-2xl overflow-hidden flex flex-col">
+            <div className="px-5 py-4 bg-ui-chrome border-b border-white/10 flex items-center justify-between">
+              <h2 id="channel-invite-heading" className="text-sm font-bold text-ui-ink">
                 Mời bạn bè vào {currentServer.name}
               </h2>
               <button
                 aria-label="Đóng lời mời"
                 onClick={() => setInviteModalOpen(false)}
-                className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-[#b7aabe]"
+                className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-ui-muted"
               >
                 <X className="w-4 h-4 shrink-0" />
               </button>
@@ -1108,7 +1126,7 @@ function Workspace({
 
             <div className="p-5 space-y-4">
               <div className="relative">
-                <Search className="w-3.5 h-3.5 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#b7aabe]" />
+                <Search className="w-3.5 h-3.5 absolute left-3.5 top-1/2 -translate-y-1/2 text-ui-muted" />
                 <input
                   type="text"
                   aria-label="Tìm bạn bè"
@@ -1116,7 +1134,7 @@ function Workspace({
                   value={friendSearch}
                   onChange={(e) => setFriendSearch(e.target.value)}
                   placeholder="Tìm kiếm bạn bè..."
-                  className="w-full bg-[#15121d] border border-white/10 rounded-xl pl-9 pr-4 py-2 text-xs text-[#f4effa] outline-none"
+                  className="w-full bg-ui-canvas border border-white/10 rounded-xl pl-9 pr-4 py-2 text-xs text-ui-ink outline-none"
                 />
               </div>
 
@@ -1126,17 +1144,17 @@ function Workspace({
                   return (
                     <div
                       key={fr.id}
-                      className="p-2.5 rounded-xl bg-[#15121d]/80 border border-white/5 flex items-center justify-between"
+                      className="p-2.5 rounded-xl bg-ui-canvas/80 border border-white/5 flex items-center justify-between"
                     >
                       <div className="flex items-center gap-3">
-                        <div className="relative shrink-0 w-9 h-9 rounded-full bg-[#261e3a] text-[#c8b2f1] text-xs font-bold grid place-items-center">
+                        <div className="relative shrink-0 w-9 h-9 rounded-full bg-ui-raised text-ui-accent text-xs font-bold grid place-items-center">
                           <PreviewAvatar name={fr.name} initials={fr.init} />
                         </div>
                         <div>
-                          <div className="text-xs font-bold text-[#f4effa]">
+                          <div className="text-xs font-bold text-ui-ink">
                             {fr.name}
                           </div>
-                          <div className="text-xs text-[#b7aabe]">
+                          <div className="text-xs text-ui-muted">
                             {fr.username}
                           </div>
                         </div>
@@ -1151,8 +1169,8 @@ function Workspace({
                         }}
                         className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition ${
                           isInvited
-                            ? "bg-[#a2d9d3]/20 text-[#a2d9d3]"
-                            : "bg-white/5 hover:bg-[#c8b2f1] text-[#f4effa] hover:text-[#271737] border border-[#c8b2f1]/40"
+                            ? "bg-ui-signal/20 text-ui-signal"
+                            : "bg-white/5 hover:bg-ui-accent text-ui-ink hover:text-ui-accent-ink border border-ui-accent/40"
                         }`}
                       >
                         {isInvited ? "Đã mời ✓" : "Mời"}
@@ -1163,7 +1181,7 @@ function Workspace({
               </div>
 
               <div className="pt-3 border-t border-white/10 space-y-2">
-                <label className="block text-xs font-bold uppercase tracking-wider text-[#b7aabe]">
+                <label className="block text-xs font-bold uppercase tracking-wider text-ui-muted">
                   ĐƯỜNG DẪN MỜI CỦA MÁY CHỦ
                 </label>
                 <div className="flex items-center gap-2">
@@ -1172,7 +1190,7 @@ function Workspace({
                     type="text"
                     readOnly
                     value={currentServer.inviteLink}
-                    className="flex-1 bg-[#15121d] border border-white/10 rounded-xl px-3 py-2 text-xs font-mono text-[#a2d9d3] outline-none"
+                    className="flex-1 bg-ui-canvas border border-white/10 rounded-xl px-3 py-2 text-xs font-mono text-ui-signal outline-none"
                   />
                   <button
                     disabled={!currentServer.inviteLink}
@@ -1184,12 +1202,12 @@ function Workspace({
                         setTimeout(() => setCopiedInviteLink(false), 1800);
                       } catch { setInviteCopyError('Không sao chép được. Hãy chọn và sao chép liên kết trong ô bên cạnh.'); }
                     }}
-                    className="px-4 py-2 rounded-xl bg-[#c8b2f1] text-[#271737] text-xs font-bold shrink-0"
+                    className="px-4 py-2 rounded-xl bg-ui-accent text-ui-accent-ink text-xs font-bold shrink-0"
                   >
                     {copiedInviteLink ? "Đã chép" : "Sao chép"}
                   </button>
                 </div>
-                {!currentServer.inviteLink && <p role="status" className="text-xs text-[#b7aabe]">Chưa có liên kết mời công khai cho kênh này.</p>}
+                {!currentServer.inviteLink && <p role="status" className="text-xs text-ui-muted">Chưa có liên kết mời công khai cho kênh này.</p>}
                 {inviteCopyError && <p role="alert" className="text-xs text-[#ffa8b5]">{inviteCopyError}</p>}
               </div>
             </div>
@@ -1205,16 +1223,16 @@ function Workspace({
           onDismiss={dismissCreateRoom}
           className="max-w-md overflow-y-auto workspace-corner-dialog bg-transparent p-0 backdrop:backdrop-blur-sm"
         >
-          <div className="w-full workspace-corner-dialog bg-[#1c172c] border border-white/15 shadow-2xl overflow-hidden">
-            <div className="px-5 py-4 bg-[#120f19] border-b border-white/10 flex items-center justify-between">
-              <h2 id="create-room-title" className="text-sm font-bold text-[#f4effa]">
+          <div className="w-full workspace-corner-dialog bg-ui-panel border border-white/15 shadow-2xl overflow-hidden">
+            <div className="px-5 py-4 bg-ui-chrome border-b border-white/10 flex items-center justify-between">
+              <h2 id="create-room-title" className="text-sm font-bold text-ui-ink">
                 {createChannelModal === "chat" ? "Tạo phòng chat" : "Tạo phòng thoại"}
               </h2>
               <button
                 type="button"
                 aria-label="Đóng tạo phòng"
                 onClick={dismissCreateRoom}
-                className="p-1.5 rounded-lg bg-white/5 text-[#b7aabe] hover:bg-white/10"
+                className="p-1.5 rounded-lg bg-white/5 text-ui-muted hover:bg-white/10"
               >
                 <X className="w-4 h-4 shrink-0" />
               </button>
@@ -1225,7 +1243,7 @@ function Workspace({
               className="p-5 space-y-4"
             >
               <div className="space-y-1.5">
-                <label htmlFor="create-room-name" className="block text-xs font-bold uppercase tracking-wider text-[#b7aabe]">
+                <label htmlFor="create-room-name" className="block text-xs font-bold uppercase tracking-wider text-ui-muted">
                   TÊN PHÒNG
                 </label>
                 <input
@@ -1236,12 +1254,12 @@ function Workspace({
                   value={newChannelName}
                   onChange={(e) => setNewChannelName(e.target.value)}
                   placeholder="Nhập tên..."
-                  className="w-full bg-[#15121d] border border-white/10 rounded-xl px-3.5 py-2.5 text-xs text-[#f4effa] outline-none"
+                  className="w-full bg-ui-canvas border border-white/10 rounded-xl px-3.5 py-2.5 text-xs text-ui-ink outline-none"
                 />
               </div>
 
               <div className="space-y-1.5">
-                <label htmlFor="create-room-description" className="block text-xs font-bold uppercase tracking-wider text-[#b7aabe]">
+                <label htmlFor="create-room-description" className="block text-xs font-bold uppercase tracking-wider text-ui-muted">
                   MÔ TẢ NGẮN
                 </label>
                 <input
@@ -1250,7 +1268,7 @@ function Workspace({
                   value={newChannelDesc}
                   onChange={(e) => setNewChannelDesc(e.target.value)}
                   placeholder="Mô tả..."
-                  className="w-full bg-[#15121d] border border-white/10 rounded-xl px-3.5 py-2.5 text-xs text-[#f4effa] outline-none"
+                  className="w-full bg-ui-canvas border border-white/10 rounded-xl px-3.5 py-2.5 text-xs text-ui-ink outline-none"
                 />
               </div>
 
@@ -1258,7 +1276,7 @@ function Workspace({
                 <button
                   type="submit"
                   disabled={creatingRoom}
-                  className="px-4 py-2 rounded-xl bg-[#c8b2f1] text-[#271737] text-xs font-bold disabled:opacity-50"
+                  className="px-4 py-2 rounded-xl bg-ui-accent text-ui-accent-ink text-xs font-bold disabled:opacity-50"
                 >
                   {creatingRoom ? "Đang tạo…" : "Tạo ngay"}
                 </button>
@@ -1278,24 +1296,24 @@ function Workspace({
           onDismiss={() => setQuickPopupType(null)}
           className="max-w-md overflow-y-auto workspace-corner-dialog bg-transparent p-0 backdrop:backdrop-blur-sm"
         >
-          <div className="w-full workspace-corner-dialog bg-[#1c172c] border border-white/15 shadow-2xl overflow-hidden p-5 space-y-4 text-xs">
+          <div className="w-full workspace-corner-dialog bg-ui-panel border border-white/15 shadow-2xl overflow-hidden p-5 space-y-4 text-xs">
             <div className="flex items-center justify-between border-b border-white/10 pb-3">
-              <h2 id="channel-quick-heading" className="text-sm font-bold text-[#f4effa]">
+              <h2 id="channel-quick-heading" className="text-sm font-bold text-ui-ink">
                 {quickPopupType === "notifications" && "Cài đặt thông báo"}
                 {quickPopupType === "privacy" && "Cài đặt bảo mật"}
                 {quickPopupType === "leave" &&
                   `Rời khỏi ${currentServer.name}?`}
               </h2>
-              <button type="button" aria-label="Đóng" onClick={() => setQuickPopupType(null)} className="workspace-icon-button rounded-lg text-[#b7aabe] hover:bg-white/10">
+              <button type="button" aria-label="Đóng" onClick={() => setQuickPopupType(null)} className="workspace-icon-button rounded-lg text-ui-muted hover:bg-white/10">
                 <X aria-hidden="true" className="w-4 h-4" />
               </button>
             </div>
 
             {quickPopupType === "leave" ? (
               <div className="space-y-4">
-                <p id="channel-leave-description" className="text-[#b7aabe]">
+                <p id="channel-leave-description" className="text-ui-muted">
                   Bạn có chắc chắn muốn rời khỏi kênh{" "}
-                  <strong className="text-[#f4effa]">
+                  <strong className="text-ui-ink">
                     {currentServer.name}
                   </strong>
                   ?
@@ -1304,7 +1322,7 @@ function Workspace({
                   <button
                     data-dialog-initial-focus
                     onClick={() => setQuickPopupType(null)}
-                    className="px-4 py-2 rounded-xl bg-white/5 text-[#f4effa]"
+                    className="px-4 py-2 rounded-xl bg-white/5 text-ui-ink"
                   >
                     Hủy
                   </button>
@@ -1332,26 +1350,26 @@ function Workspace({
               </div>
             ) : (
               <div className="space-y-3">
-                <label className="p-3 rounded-xl bg-[#15121d] border border-white/10 flex items-center justify-between">
+                <label className="p-3 rounded-xl bg-ui-canvas border border-white/10 flex items-center justify-between">
                   <span>Bật thông báo tin nhắn mới</span>
                   <input
                     type="checkbox"
                     defaultChecked
-                    className="accent-[#c8b2f1]"
+                    className="accent-ui-accent"
                   />
                 </label>
-                <label className="p-3 rounded-xl bg-[#15121d] border border-white/10 flex items-center justify-between">
+                <label className="p-3 rounded-xl bg-ui-canvas border border-white/10 flex items-center justify-between">
                   <span>Cho phép thành viên cùng kênh nhắn tin riêng</span>
                   <input
                     type="checkbox"
                     defaultChecked
-                    className="accent-[#a2d9d3]"
+                    className="accent-ui-signal"
                   />
                 </label>
                 <div className="flex justify-end">
                   <button
                     onClick={() => setQuickPopupType(null)}
-                    className="px-4 py-2 rounded-xl bg-[#c8b2f1] text-[#271737] font-bold"
+                    className="px-4 py-2 rounded-xl bg-ui-accent text-ui-accent-ink font-bold"
                   >
                     Lưu cài đặt
                   </button>
@@ -1370,18 +1388,18 @@ function Workspace({
           onDismiss={() => setSettingsModalOpen(false)}
           className="max-w-[1280px] md:w-[calc(100%-4rem)] overflow-hidden rounded-3xl bg-transparent p-0 backdrop:backdrop-blur-sm"
         >
-          <div className="w-full h-[85vh] rounded-3xl bg-[#15121d] border border-white/15 shadow-2xl overflow-hidden flex flex-col">
-            <div className="h-13 px-6 bg-[#120f19] border-b border-white/10 flex items-center justify-between shrink-0">
+          <div className="w-full h-[85vh] rounded-3xl bg-ui-canvas border border-white/15 shadow-2xl overflow-hidden flex flex-col">
+            <div className="h-13 px-6 bg-ui-chrome border-b border-white/10 flex items-center justify-between shrink-0">
               <div className="flex items-center gap-2.5 text-xs">
-                <span className="w-2.5 h-2.5 rounded-full bg-[#c8b2f1]" />
-                <h2 id="channel-settings-heading" className="font-bold text-[#f4effa]">
+                <span className="w-2.5 h-2.5 rounded-full bg-ui-accent" />
+                <h2 id="channel-settings-heading" className="font-bold text-ui-ink">
                   Cài đặt kênh — {currentServer.name}
                 </h2>
               </div>
               <button
                 data-dialog-initial-focus
                 onClick={() => setSettingsModalOpen(false)}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/5 hover:bg-red-500/20 text-[#b7aabe] hover:text-red-300 text-xs font-semibold transition"
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/5 hover:bg-red-500/20 text-ui-muted hover:text-red-300 text-xs font-semibold transition"
               >
                 <span>Đóng</span>
                 <X className="w-4 h-4 shrink-0" />
@@ -1389,13 +1407,13 @@ function Workspace({
             </div>
 
             <div className="flex min-h-0 flex-1 flex-col overflow-hidden sm:flex-row">
-              <nav aria-label="Mục cài đặt kênh" className="flex shrink-0 flex-wrap gap-1 border-b border-white/10 bg-[#120f19] p-2 sm:w-48 sm:flex-col sm:border-r sm:border-b-0 sm:p-3">
+              <nav aria-label="Mục cài đặt kênh" className="flex shrink-0 flex-wrap gap-1 border-b border-white/10 bg-ui-chrome p-2 sm:w-48 sm:flex-col sm:border-r sm:border-b-0 sm:p-3">
                 {channelAdminActions.map(({ section, label, icon: Icon }) => <button
                   key={section}
                   type="button"
                   aria-pressed={channelSettingsSection === section}
                   onClick={() => setChannelSettingsSection(section)}
-                  className={`workspace-action flex items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-semibold ${channelSettingsSection === section ? 'bg-[#3a2e49] text-[#f4effa]' : 'text-[#d4c9df] hover:bg-white/10'}`}
+                  className={`workspace-action flex items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-semibold ${channelSettingsSection === section ? 'bg-ui-raised text-ui-ink' : 'text-ui-secondary hover:bg-white/10'}`}
                 >
                   <Icon size={16} aria-hidden="true" className="shrink-0" />{label}
                 </button>)}

@@ -201,7 +201,7 @@ try {
   if (feature === 'design') {
     await headingVisible('Chọn một cách kết nối.');
   } else if (feature === 'live') {
-    await headingVisible('Kết nối lại nhé.');
+    await headingVisible('Đăng nhập SpaceLessApp');
     await noSampleLink();
     const editMenu = page.getByRole('menu', { name: 'Chỉnh sửa văn bản' });
     const usernameInput = field('Tên đăng nhập');
@@ -443,7 +443,7 @@ try {
     assert.deepEqual(await recent.getByRole('heading').allTextContents(), ['QA Desktop', 'Lobby QA B']);
     await button('Cài đặt người dùng Desktop QA').click();
     await button('Đăng xuất').click();
-    await headingVisible('Kết nối lại nhé.');
+    await headingVisible('Đăng nhập SpaceLessApp');
     await page.reload();
     await field('Tên đăng nhập').fill(username);
     await field('Mật khẩu').fill(password);
@@ -731,7 +731,7 @@ try {
     assert.deepEqual(await recent.getByRole('heading').allTextContents(), ['QA Desktop', 'Lobby QA B']);
     await button('Cài đặt người dùng Desktop QA').click();
     await button('Đăng xuất').click();
-    await headingVisible('Kết nối lại nhé.');
+    await headingVisible('Đăng nhập SpaceLessApp');
     await field('Tên đăng nhập').fill(peer.username);
     await field('Mật khẩu').fill(password);
     await button('Đăng nhập').click();
@@ -748,7 +748,7 @@ try {
     await capture('dm-peer-history');
     await button('Cài đặt người dùng Desktop Peer').click();
     await button('Đăng xuất').click();
-    await headingVisible('Kết nối lại nhé.');
+    await headingVisible('Đăng nhập SpaceLessApp');
     await field('Tên đăng nhập').fill(username);
     await field('Mật khẩu').fill(password);
     await button('Đăng nhập').click();
@@ -804,7 +804,7 @@ try {
     if (surface === 'desktop') await page.goto(new URL('/preview', page.url()).href);
     await headingVisible('Tổng quan');
   } else {
-    await headingVisible('Kết nối lại nhé.');
+    await headingVisible('Đăng nhập SpaceLessApp');
   }
   assert(surface === 'web' || new URL(page.url()).hostname === 'tauri.localhost', `Unexpected WebView2 document ${page.url()}`);
   result.steps.push('Doctor saw the expected heading on the owned instance.');
@@ -820,12 +820,23 @@ try {
   });
   if (['sign-in', 'sign-up', 'recovery'].includes(feature)) {
     await noSampleLink();
-    assert(await page.locator('.space-login.direction-orbit').isVisible(), 'The app form should use Orbit');
-    result.steps.push('The app opened directly to Orbit sign-in.');
+    assert(await page.locator('.space-login.app-login-layout').isVisible(), 'The app form should use the redesigned layout');
+    result.steps.push('The app opened directly to the redesigned sign-in.');
   }
   if (feature !== 'live') await capture('before');
 
   if (feature === 'sign-in') {
+    if (surface === 'web') {
+      const skip = page.getByRole('link', { name: 'Đến biểu mẫu', exact: true });
+      await page.keyboard.press('Tab');
+      assert(await skip.evaluate(node => node === document.activeElement));
+      await skip.press('Enter');
+      await page.waitForFunction(() => document.activeElement?.classList.contains('login-form-inner'));
+      await button('Chạy chuyển động').click();
+      assert.equal(await page.locator('.login-network-core').evaluate(node => getComputedStyle(node).animationPlayState), 'running');
+      await button('Dừng chuyển động').click();
+      assert.equal(await page.locator('.login-network-core').evaluate(node => getComputedStyle(node).animationName), 'none');
+    }
     if (surface === 'desktop' && process.env.SPACELESS_VERIFY_GOOGLE_AUTH === '1') {
       const availability = await page.evaluate(() => window.__TAURI_INTERNALS__.invoke('auth_availability'));
       assert.equal(availability.google, true, 'Release desktop must have a Google Client ID');
@@ -897,7 +908,7 @@ try {
     await capture('preview');
     await button('Đã hiểu').click();
     await button('Quay lại đăng nhập').click();
-    await headingVisible('Kết nối lại nhé.');
+    await headingVisible('Đăng nhập SpaceLessApp');
     result.steps.push('Recovery rejected invalid email, displayed its unsent status, and returned to sign-in.');
   } else if (feature === 'workspace') {
     await page.getByRole('status').filter({ hasText: 'Không gian mẫu.' }).waitFor();
@@ -1022,7 +1033,17 @@ try {
       await landing.goto(sharedInvite);
       await landing.getByRole('heading', { name: 'Bạn được mời tham gia kênh' }).waitFor();
       assert.equal(await landing.getByRole('link', { name: 'Mở SpaceLessApp' }).getAttribute('href'), 'spacelessapp://invite/ui-ux-k21-992a');
-      assert.equal(await landing.getByRole('link', { name: 'Mở SpaceLessApp' }).evaluate(node => getComputedStyle(node).color), 'rgb(39, 23, 55)');
+      const inviteAction = landing.getByRole('link', { name: 'Mở SpaceLessApp' });
+      const contrast = await inviteAction.evaluate(node => {
+        const style = getComputedStyle(node);
+        const luminance = color => color.match(/\d+(?:\.\d+)?/g).slice(0, 3).map(channel => {
+          const value = Number(channel) / 255;
+          return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+        }).reduce((total, channel, index) => total + channel * [0.2126, 0.7152, 0.0722][index], 0);
+        const [dark, light] = [luminance(style.color), luminance(style.backgroundColor)].sort((a, b) => a - b);
+        return (light + 0.05) / (dark + 0.05);
+      });
+      assert(contrast >= 4.5, 'Invitation action text meets WCAG AA contrast');
       await landing.screenshot({ path: join(evidence, 'invite-landing.png'), fullPage: true });
       await landing.goto(`${origin}/invite/invalid/extra`);
       await landing.getByRole('heading', { name: 'Liên kết mời không hợp lệ' }).waitFor();
@@ -1072,7 +1093,7 @@ try {
     await assertDmHeader();
     await button('Kênh: SpaceLess DEV & Backend').click();
     const channelMenu = button('Tùy chọn kênh: SpaceLess DEV & Backend');
-    assert.equal(await button('Kênh: SpaceLess DEV & Backend').getAttribute('aria-current'), 'page');
+    assert.equal(await button('Kênh: SpaceLess DEV & Backend').getAttribute('aria-current'), 'location');
     await channelMenu.click();
     await button('Mời vào Kênh').waitFor();
     await button('Tin nhắn trực tiếp').click();
@@ -1141,8 +1162,8 @@ try {
     await capture('embedded-sign-in');
     await button('Đã hiểu').click();
     await page.getByRole('link', { name: 'SpaceLessApp — Trang chọn thiết kế' }).click();
-    await headingVisible('Kết nối lại nhé.');
-    assert(await page.locator('.space-login.direction-orbit').isVisible(), 'Saving a comparison must leave the app form on Orbit');
+    await headingVisible('Đăng nhập SpaceLessApp');
+    assert(await page.locator('.space-login.app-login-layout').isVisible(), 'Saving a comparison must leave the production layout active');
     result.steps.push('Signal persisted in /design and exported a note. The embedded form reported disconnected sign-in, and the app form still used Orbit.');
   }
   await capture('after');

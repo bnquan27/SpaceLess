@@ -17,6 +17,7 @@ import { ApiClient } from '@/lib/api'
 import { BackendProvider } from '@/lib/workspace-backend'
 import { ChannelInvitePage } from '@/components/ui/channel-invite-page'
 import './index.css'
+import './ui-redesign.css'
 
 type AppSession = { kind: 'signed-out' } | { kind: 'authenticated'; api: ApiClient; fullName: string }
 
@@ -82,8 +83,7 @@ function AppRoot() {
   if (startup !== 'ready') return <AppStatusScreen issue={startup === 'checking' ? undefined : startup} onRetry={() => { setStartup('checking'); setRetry(value => value + 1) }} />
 
   return <main className={windowsDesktop ? 'app-login app-login-desktop' : 'app-login'}>
-    <SpaceLogin direction="orbit"
-      desktopLayout={windowsDesktop}
+    <SpaceLogin appLayout
       sessionNotice={logoutError}
       onDismissSessionNotice={() => setLogoutError('')}
       onRegister={isTauri() ? registerAccount : undefined}

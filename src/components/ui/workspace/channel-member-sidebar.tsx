@@ -27,15 +27,15 @@ interface ChannelMemberSidebarProps {
 
 export function ChannelMemberSidebar({ members, currentUserId, onOpenDm }: ChannelMemberSidebarProps) {
   return (
-    <aside aria-label="Thành viên kênh" className="flex w-11 min-h-0 shrink-0 flex-col border-l border-white/10 bg-[#120f19] sm:w-40 lg:w-48 xl:w-64">
-      <h2 className="flex shrink-0 flex-col items-center gap-1 px-1 py-3 text-xs font-semibold text-[#a2d9d3] sm:flex-row sm:gap-2 sm:px-3 sm:py-4 xl:px-5">
+    <aside aria-label="Thành viên kênh" className="workspace-member-sidebar flex w-full min-h-0 flex-col border-l border-white/10 bg-ui-chrome sm:w-36 lg:w-44 xl:w-56">
+      <h2 className="flex shrink-0 items-center gap-2 px-4 py-4 text-xs font-semibold text-ui-secondary">
         <Users aria-hidden="true" className="size-4 shrink-0" />
-        <span className="sr-only sm:not-sr-only">Thành viên</span>
-        <span aria-label={members.length + ' thành viên'} className="text-[10px] text-[#b7aabe] sm:text-xs">{members.length}</span>
+        <span>Thành viên</span>
+        <span aria-label={members.length + ' thành viên'} className="text-[10px] text-ui-muted sm:text-xs">{members.length}</span>
       </h2>
 
-      {members.length === 0 ? <p className="sr-only px-3 text-xs text-[#b7aabe] sm:not-sr-only">Chưa có thành viên.</p> : (
-        <ul aria-label="Danh sách thành viên kênh" tabIndex={0} data-channel-member-list className="min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain px-1 pb-3 [scrollbar-width:thin] sm:px-2 xl:px-4">
+      {members.length === 0 ? <p className="px-4 pb-4 text-xs text-ui-muted">Chưa có thành viên.</p> : (
+        <ul aria-label="Danh sách thành viên kênh" tabIndex={0} data-channel-member-list className="min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain px-2 pb-3 [scrollbar-width:thin] xl:px-4">
           {members.map(member => {
             const self = member.id === currentUserId;
             return (
@@ -46,16 +46,16 @@ export function ChannelMemberSidebar({ members, currentUserId, onOpenDm }: Chann
                   aria-label={self ? member.name + ' (Bạn)' : 'Nhắn tin với ' + member.name}
                   title={member.name}
                   onClick={() => onOpenDm(member.id)}
-                  className={'flex min-h-10 w-full min-w-0 items-center justify-center gap-2 rounded-lg border px-0.5 py-1 text-left focus-visible:-outline-offset-2 sm:justify-start sm:px-2 ' + (
-                    self ? 'border-[#c8b2f1]/40 bg-[#261e3a]/80' : 'border-transparent hover:border-white/10 hover:bg-[#30243f]'
+                  className={'flex min-h-11 w-full min-w-0 items-center gap-2 rounded-lg border px-2 py-1 text-left focus-visible:-outline-offset-2 ' + (
+                    self ? 'border-ui-accent/40 bg-ui-raised/80' : 'border-transparent hover:border-white/10 hover:bg-ui-raised'
                   )}
                 >
-                  <span className="relative grid size-7 shrink-0 place-items-center rounded-full bg-[#30243f] text-[10px] font-semibold text-[#c8b2f1] sm:size-8 sm:text-xs">
+                  <span className="relative grid size-7 shrink-0 place-items-center rounded-full bg-ui-raised text-[10px] font-semibold text-ui-accent sm:size-8 sm:text-xs">
                     <PreviewAvatar userId={member.id} name={member.name} initials={initials(member.name)} />
                   </span>
-                  <span className="hidden min-w-0 flex-1 wrap-anywhere text-xs font-medium sm:inline">{member.name}</span>
-                  {member.role === 'CREATOR' && <Crown aria-label="Chủ kênh" className="hidden size-3.5 shrink-0 text-[#c8b2f1] sm:block" />}
-                  {member.role === 'MODERATOR' && <Shield aria-label="Điều hành viên" className="hidden size-3.5 shrink-0 text-[#a2d9d3] sm:block" />}
+                  <span className="min-w-0 flex-1 wrap-anywhere text-xs font-medium">{member.name}</span>
+                  {member.role === 'CREATOR' && <Crown aria-label="Chủ kênh" className="size-3.5 shrink-0 text-ui-accent" />}
+                  {member.role === 'MODERATOR' && <Shield aria-label="Điều hành viên" className="size-3.5 shrink-0 text-ui-signal" />}
                 </button>
               </li>
             );

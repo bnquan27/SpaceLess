@@ -5,6 +5,7 @@ import {
   FolderGit2,
   Download,
   Send,
+  Hash,
 } from "lucide-react";
 import { ViewProps } from "./types";
 import { useBackend, useRoomMessages, messageView, messageHistoryKey } from "@/lib/workspace-backend";
@@ -149,9 +150,10 @@ export const ChannelChatView: React.FC<Pick<ViewProps, "currentUser" | "channelI
   return (
     <main id={visible ? 'workspace-main' : undefined} tabIndex={-1} aria-labelledby={visible ? 'room-chat-title' : undefined} className="relative flex-1 min-h-0 flex overflow-hidden">
       {visible && forward && <ForwardDialog message={forward} sourceRoom={roomId} onClose={() => setForward(null)} previewTargets={(chatChannels.length ? chatChannels : previewRoomNames.map(name => ({ id: name, name }))).map(room => ({ id: room.name, name: room.name, detail: 'Phòng văn bản' }))} onPreviewSend={(target, message, note) => setMessagesByChannel(previous => new Map(previous).set(target, [...(previous.get(target) ?? []), {id:Date.now(),sender:currentUser,isMe:true,time:'Vừa xong',text:note,forwarded:message.forwarded || {message_id:String(message.id),room_id:'preview',sender_name:message.sender,text:message.text}}]))}/>}
-      <div className="flex-1 min-w-0 flex flex-col bg-[#15121d] overflow-hidden">
-        <header className="flex min-h-10 shrink-0 items-center border-b border-white/10 px-3 sm:px-6">
-          <h1 id={visible ? 'room-chat-title' : undefined} className="min-w-0 truncate text-sm font-semibold" title={roomId ? activeChannel : undefined}>{roomId ? `#${activeChannel}` : 'Phòng chat'}</h1>
+      <div className="flex-1 min-w-0 flex flex-col bg-ui-canvas overflow-hidden">
+        <header className="workspace-conversation-header flex min-h-15 shrink-0 items-center gap-2.5 border-b border-white/10 px-3 sm:px-6">
+          <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-ui-accent/10 text-ui-accent"><Hash size={17} aria-hidden="true" /></span>
+          <h1 id={visible ? 'room-chat-title' : undefined} className="min-w-0 truncate text-base font-semibold" title={roomId ? activeChannel : undefined}>{roomId ? `#${activeChannel}` : 'Phòng chat'}</h1>
         </header>
         <div ref={history} data-chat-history tabIndex={0} role="region" aria-label="Lịch sử tin nhắn" onScroll={chatHistory.onScroll} className="min-h-0 flex-1 overflow-y-auto px-3 py-3 [overflow-anchor:none] sm:px-6 sm:py-5">
           <div className="mx-auto max-w-3xl space-y-2">
@@ -176,8 +178,8 @@ export const ChannelChatView: React.FC<Pick<ViewProps, "currentUser" | "channelI
                 <div
                     className={`workspace-message-bubble w-fit max-w-full lg:max-w-xl p-4 workspace-corner-card text-sm leading-relaxed wrap-anywhere ${
                     m.isMe
-                      ? "bg-[#c8b2f1] text-[#271737] font-medium rounded-br-none shadow-lg"
-                      : "bg-[#1c172c] border border-white/10 text-[#f4effa] rounded-bl-none"
+                      ? "workspace-outbound-bubble rounded-br-none"
+                      : "bg-ui-panel border border-white/10 text-ui-ink rounded-bl-none"
                   }`}
                 >
                   <MessageQuote context={m.reply}/>
@@ -187,19 +189,19 @@ export const ChannelChatView: React.FC<Pick<ViewProps, "currentUser" | "channelI
                   {backend && <BackendAttachments attachments={rawMessages.get(String(m.id))?.attachments || []}/>}
 
                   {!backend && m.file && (
-                    <div className="mt-3 p-3 rounded-xl bg-[#15121d] border border-white/10 flex items-center justify-between gap-4">
+                    <div className="mt-3 p-3 rounded-xl bg-ui-canvas border border-white/10 flex items-center justify-between gap-4">
                       <div className="flex items-center gap-2.5">
-                        <FolderGit2 className="w-4 h-4 text-[#c8b2f1] shrink-0" />
+                        <FolderGit2 className="w-4 h-4 text-ui-accent shrink-0" />
                         <div>
-                          <div className="font-semibold text-[#f4effa]">
+                          <div className="font-semibold text-ui-ink">
                             {m.file.name}
                           </div>
-                          <div className="text-xs text-[#a2d9d3]">
+                          <div className="text-xs text-ui-signal">
                             {m.file.size}
                           </div>
                         </div>
                       </div>
-                      <button className="workspace-action shrink-0 px-2.5 py-1.5 rounded-lg bg-[#c8b2f1] text-[#271737] font-bold flex items-center gap-1">
+                      <button className="workspace-action shrink-0 px-2.5 py-1.5 rounded-lg bg-ui-accent text-ui-accent-ink font-bold flex items-center gap-1">
                         <Download className="w-3 h-3 shrink-0" /> Tải về
                       </button>
                     </div>
@@ -207,7 +209,7 @@ export const ChannelChatView: React.FC<Pick<ViewProps, "currentUser" | "channelI
                 </div>
 
                 {m.isMe && (
-                  <span className="text-xs text-[#a2d9d3] mt-1">
+                  <span className="text-xs text-ui-signal mt-1">
                     ✓ Đã gửi
                   </span>
                 )}
@@ -220,9 +222,9 @@ export const ChannelChatView: React.FC<Pick<ViewProps, "currentUser" | "channelI
         {chatHistory.showJump && <JumpToLatest hasNew={chatHistory.hasNew} onJump={() => { live.showLatest(); chatHistory.jumpToLatest(); }} />}
         <form
           onSubmit={handleSend}
-          className="shrink-0 border-t border-white/10 bg-[#120f19] p-2 sm:px-6 sm:py-3"
+          className="shrink-0 border-t border-white/10 bg-ui-chrome p-2 sm:px-6 sm:py-3"
         >
-          <div className="workspace-corner-panel mx-auto max-w-3xl space-y-2 border border-white/15 bg-[#1c172c] p-2">
+          <div className="workspace-corner-panel mx-auto max-w-3xl space-y-2 border border-white/15 bg-ui-panel p-2">
             {reply && <ReplyBanner message={reply} onCancel={() => { updateDraft({ reply: null }); composer.current?.focus(); }}/>}
             <div className="flex items-center gap-2">
               <input
@@ -235,11 +237,11 @@ export const ChannelChatView: React.FC<Pick<ViewProps, "currentUser" | "channelI
                 aria-label={`Nhắn tin tới #${activeChannel}`}
                 onChange={event => updateDraft({ text: event.target.value })}
                 placeholder={reply ? `Nhắn @${reply.sender}` : `Nhắn tin tới #${activeChannel}…`}
-                className="workspace-corner-control min-w-0 flex-1 border border-white/10 bg-[#15121d]/80 px-3 py-2.5 text-sm text-[#f4effa] placeholder-[#b7aabe] transition focus:border-[#c8b2f1]"
+                className="workspace-corner-control min-w-0 flex-1 border border-white/10 bg-ui-canvas/80 px-3 py-2.5 text-sm text-ui-ink placeholder-ui-muted transition focus:border-ui-accent"
               />
               <WorkspaceTooltip label="Gửi tin nhắn">
                 <button type="submit" aria-label="Gửi" disabled={composerDisabled || (!msgInput.trim() && !files.length) || (!backend && sendLimit.blocked)}
-                  className="workspace-icon-button workspace-corner-control border border-transparent bg-[#c8b2f1] text-[#271737] transition hover:bg-[#d8c7f7] disabled:opacity-50">
+                  className="workspace-icon-button workspace-corner-control border border-transparent bg-ui-accent text-ui-accent-ink transition hover:bg-ui-accent-hover disabled:opacity-50">
                   <Send aria-hidden="true" size={16} />
                 </button>
               </WorkspaceTooltip>

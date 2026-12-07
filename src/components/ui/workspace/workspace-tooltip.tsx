@@ -35,6 +35,6 @@ export function WorkspaceTooltip({ label, children }: { label: string; children:
   return <span ref={anchor} className="inline-flex shrink-0" onPointerEnter={event => { if (event.pointerType !== 'touch') show(); }} onPointerLeave={hide}
     onFocus={event => { if (event.target.matches(':focus-visible')) show(); }} onBlur={hide} onClick={hide}>
     {children}
-    {visible && createPortal(<span ref={bubble} role="tooltip" className="pointer-events-none fixed z-[140] max-w-[calc(100vw-16px)] rounded-md border border-white/20 bg-[#251e30] px-2 py-1 text-xs leading-snug text-[#f4effa] shadow-lg">{label}</span>, portal)}
+    {visible && createPortal(<span ref={bubble} role="tooltip" className="pointer-events-none fixed z-[140] max-w-[calc(100vw-16px)] rounded-md border border-white/20 bg-ui-panel px-2 py-1 text-xs leading-snug text-ui-ink shadow-lg">{label}</span>, portal)}
   </span>;
 }
