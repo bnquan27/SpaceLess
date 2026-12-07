@@ -16,7 +16,10 @@
     "desktop:build": "tauri build",
     "mailbox": "node scripts/local-mailbox.mjs",
     "backend:mail": "pwsh -NoProfile -File scripts/start-local-api.ps1 -LocalMail",
-    "test:recovery": "node server/test/recovery-smtp.mjs"
+    "test:recovery": "node server/test/recovery-smtp.mjs",
+    "smtp:configure": "node scripts/run-powershell.cjs scripts/configure-gmail.ps1",
+    "smtp:check": "node scripts/run-powershell.cjs scripts/start-gmail-api.ps1 -CheckOnly",
+    "backend:gmail": "node scripts/run-powershell.cjs scripts/start-gmail-api.ps1"
   },
   "dependencies": {
     "@fontsource/be-vietnam-pro": "^5.2.8",

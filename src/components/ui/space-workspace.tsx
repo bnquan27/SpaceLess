@@ -36,6 +36,7 @@ import { AdminRolesView } from "./workspace/admin-roles-view";
 import { UserSettingsView } from "./workspace/user-settings-view";
 import { HomeHubView, HomeServerItem } from "./workspace/home-hub-view";
 import { PreviewAvatar, PreviewServerPhoto } from "./workspace/preview-images";
+import { InvitationNotifications } from "./workspace/invitation-notifications";
 import { ShareVideo } from "./workspace/share-video";
 import { useScreenShare } from "@/lib/use-screen-share";
 import { useBackend, initials } from "@/lib/workspace-backend";
@@ -793,7 +794,7 @@ export function SpaceWorkspace({
           </button>}
 
           {/* NÚT CHUÔNG THÔNG BÁO + THANH THẢ XUỐNG CỠ BÉ */}
-          <div className="relative" ref={notifRef}>
+          {backend ? <InvitationNotifications/> : <div className="relative" ref={notifRef}>
             <button
               onClick={() => setNotifDropdownOpen((v) => !v)}
               aria-label={unreadCount ? `Thông báo (${unreadCount} chưa đọc)` : "Thông báo"}
@@ -867,7 +868,7 @@ export function SpaceWorkspace({
                 </div>
               </div>
             )}
-          </div>
+          </div>}
 
           <button type="button" onClick={() => setUserSettingsOpen(true)} aria-label={`Cài đặt người dùng ${currentUser}`} title="Cài đặt người dùng" aria-haspopup="dialog" className="relative ml-1 block h-9 w-9 shrink-0 rounded-full bg-[#30243f] hover:ring-2 hover:ring-[#c8b2f1]">
             <PreviewAvatar name={currentUser} initials={currentUser.slice(0, 2)} />
