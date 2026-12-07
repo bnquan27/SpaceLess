@@ -82,6 +82,31 @@ try {
   assert.equal(await canvas(), defaultCanvas);
   const canvases = new Set([defaultCanvas]);
   await checkLoginColors(defaultCanvas);
+  const popup = page.waitForEvent('popup');
+  await page.evaluate(() => { window.preferencesPeer = window.open('/preview'); });
+  const peer = await popup;
+  const showPeerSettings = async () => {
+    await peer.getByRole('button', { name: /^Cài đặt người dùng / }).click();
+    await peer.getByRole('button', { name: 'Hiển thị', exact: true }).click();
+  };
+  await showPeerSettings();
+  const peerCondensed = peer.getByRole('checkbox', { name: 'Tin nhắn gọn hơn', exact: true });
+  assert(await peerCondensed.isChecked());
+  assert(await peer.getByRole('radio', { name: 'Mocha', exact: true }).isChecked());
+  await page.evaluate(() => {
+    // Both writes happen before the second tab receives the first storage event.
+    document.querySelector('input[type="radio"][value="catppuccin-latte"]').click();
+    window.preferencesPeer.document.querySelector('input[aria-label="Tin nhắn gọn hơn"]').click();
+  });
+  await peer.waitForFunction(() => document.documentElement.dataset.workspaceTheme === 'catppuccin-latte');
+  assert.equal(await peerCondensed.isChecked(), false);
+  await peer.reload();
+  await showPeerSettings();
+  assert(await peer.getByRole('radio', { name: 'Latte', exact: true }).isChecked());
+  assert.equal(await peerCondensed.isChecked(), false, 'An independent write in another tab survives reload');
+  await peer.close();
+  await page.getByRole('checkbox', { name: 'Tin nhắn gọn hơn', exact: true }).check();
+
   await themeCard('Rêu đêm').click();
   assert.equal(await canvas(), 'rgb(21, 24, 19)');
   canvases.add(await canvas());
@@ -192,5 +217,5 @@ try {
   await page.screenshot({ path: `${evidence}login-mobile.png` });
   assert.deepEqual(errors, []);
   await context.close();
-  console.log('Personal settings passed. Tooltip dismissal and focus restoration, ten palettes, light Latte contrast, Google disabled styling, live synchronization, keyboard selection, migration, reload, mobile sign-out, accessibility and spellcheck verified.');
+  console.log('Personal settings passed. Concurrent edits in different tabs, ten palettes, migration, reload, mobile sign-out, tooltip dismissal, accessibility and spellcheck verified.');
 } finally { await browser.close(); }
