@@ -201,7 +201,7 @@ try {
   if (feature === 'design') {
     await headingVisible('Chọn một cách kết nối.');
   } else if (feature === 'live') {
-    await headingVisible('Đăng nhập SpaceLessApp');
+    await headingVisible('Đăng nhập không gian trò chuyện nhóm');
     await noSampleLink();
     const editMenu = page.getByRole('menu', { name: 'Chỉnh sửa văn bản' });
     const usernameInput = field('Tên đăng nhập');
@@ -264,7 +264,7 @@ try {
     await cdp.send('Browser.setWindowBounds', { windowId, bounds: { height: 700 } });
     await page.waitForFunction(() => innerHeight <= 710);
     assert(await page.locator('.login-form-area').evaluate(form => {
-      const scene = document.querySelector('.login-scene');
+      const scene = document.querySelector('.app-login-scene');
       const shell = document.querySelector('.desktop-content');
       const top = scene.getBoundingClientRect().top;
       form.scrollTop = form.scrollHeight;
@@ -443,7 +443,7 @@ try {
     assert.deepEqual(await recent.getByRole('heading').allTextContents(), ['QA Desktop', 'Lobby QA B']);
     await button('Cài đặt người dùng Desktop QA').click();
     await button('Đăng xuất').click();
-    await headingVisible('Đăng nhập SpaceLessApp');
+    await headingVisible('Đăng nhập không gian trò chuyện nhóm');
     await page.reload();
     await field('Tên đăng nhập').fill(username);
     await field('Mật khẩu').fill(password);
@@ -731,7 +731,7 @@ try {
     assert.deepEqual(await recent.getByRole('heading').allTextContents(), ['QA Desktop', 'Lobby QA B']);
     await button('Cài đặt người dùng Desktop QA').click();
     await button('Đăng xuất').click();
-    await headingVisible('Đăng nhập SpaceLessApp');
+    await headingVisible('Đăng nhập không gian trò chuyện nhóm');
     await field('Tên đăng nhập').fill(peer.username);
     await field('Mật khẩu').fill(password);
     await button('Đăng nhập').click();
@@ -748,7 +748,7 @@ try {
     await capture('dm-peer-history');
     await button('Cài đặt người dùng Desktop Peer').click();
     await button('Đăng xuất').click();
-    await headingVisible('Đăng nhập SpaceLessApp');
+    await headingVisible('Đăng nhập không gian trò chuyện nhóm');
     await field('Tên đăng nhập').fill(username);
     await field('Mật khẩu').fill(password);
     await button('Đăng nhập').click();
@@ -804,7 +804,7 @@ try {
     if (surface === 'desktop') await page.goto(new URL('/preview', page.url()).href);
     await headingVisible('Tổng quan');
   } else {
-    await headingVisible('Đăng nhập SpaceLessApp');
+    await headingVisible('Đăng nhập không gian trò chuyện nhóm');
   }
   assert(surface === 'web' || new URL(page.url()).hostname === 'tauri.localhost', `Unexpected WebView2 document ${page.url()}`);
   result.steps.push('Doctor saw the expected heading on the owned instance.');
@@ -827,15 +827,28 @@ try {
 
   if (feature === 'sign-in') {
     if (surface === 'web') {
+      const astronaut = page.getByRole('img', { name: /^Phi hành gia SpaceLessApp/ });
+      await astronaut.waitFor();
+      assert(await astronaut.evaluate(node => node.complete && node.naturalWidth > 0 && new URL(node.src).pathname === '/assets/astronaut.png'));
+      const stage = page.locator('.app-login-scene[data-moment-mounted="1"]');
+      await stage.waitFor();
       const skip = page.getByRole('link', { name: 'Đến biểu mẫu', exact: true });
       await page.keyboard.press('Tab');
       assert(await skip.evaluate(node => node === document.activeElement));
       await skip.press('Enter');
       await page.waitForFunction(() => document.activeElement?.classList.contains('login-form-inner'));
       await button('Chạy chuyển động').click();
-      assert.equal(await page.locator('.login-network-core').evaluate(node => getComputedStyle(node).animationPlayState), 'running');
+      assert.equal(await page.locator('.login-astronaut').evaluate(node => getComputedStyle(node).animationPlayState), 'running');
       await button('Dừng chuyển động').click();
-      assert.equal(await page.locator('.login-network-core').evaluate(node => getComputedStyle(node).animationName), 'none');
+      assert.equal(await page.locator('.login-astronaut').evaluate(node => getComputedStyle(node).animationName), 'none');
+      if (Number(width) >= 1024) {
+        await page.emulateMedia({ reducedMotion: 'no-preference' });
+        await stage.locator('.mo-cs__light').waitFor();
+        await page.waitForFunction(() => document.querySelector('.app-login-scene')?.getAttribute('data-motion-playing') === 'true');
+        await stage.hover({ position: { x: 40, y: 40 } });
+        await page.waitForFunction(() => parseFloat(document.querySelector('.app-login-scene')?.style.getPropertyValue('--mo-x')) < 30);
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+      }
     }
     if (surface === 'desktop' && process.env.SPACELESS_VERIFY_GOOGLE_AUTH === '1') {
       const availability = await page.evaluate(() => window.__TAURI_INTERNALS__.invoke('auth_availability'));
@@ -908,7 +921,7 @@ try {
     await capture('preview');
     await button('Đã hiểu').click();
     await button('Quay lại đăng nhập').click();
-    await headingVisible('Đăng nhập SpaceLessApp');
+    await headingVisible('Đăng nhập không gian trò chuyện nhóm');
     result.steps.push('Recovery rejected invalid email, displayed its unsent status, and returned to sign-in.');
   } else if (feature === 'workspace') {
     await page.getByRole('status').filter({ hasText: 'Không gian mẫu.' }).waitFor();
@@ -1162,7 +1175,7 @@ try {
     await capture('embedded-sign-in');
     await button('Đã hiểu').click();
     await page.getByRole('link', { name: 'SpaceLessApp — Trang chọn thiết kế' }).click();
-    await headingVisible('Đăng nhập SpaceLessApp');
+    await headingVisible('Đăng nhập không gian trò chuyện nhóm');
     assert(await page.locator('.space-login.app-login-layout').isVisible(), 'Saving a comparison must leave the production layout active');
     result.steps.push('Signal persisted in /design and exported a note. The embedded form reported disconnected sign-in, and the app form still used Orbit.');
   }

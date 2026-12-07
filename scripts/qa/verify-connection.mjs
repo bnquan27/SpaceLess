@@ -137,7 +137,7 @@ try {
   await heading('Đang kết nối tới máy chủ…').waitFor();
   assert.equal(await page.locator('input[name=username]').count(), 0);
   await capture('01-startup-loading');
-  await heading('Đăng nhập SpaceLessApp').waitFor();
+  await heading('Đăng nhập không gian trò chuyện nhóm').waitFor();
   const reopen = async (status, message, name) => {
     mode = status;
     await page.reload();
@@ -150,7 +150,7 @@ try {
   await reopen('maintenance', 'Máy chủ đang bảo trì', '04-startup-maintenance');
   mode = 'legacy';
   await button('Thử lại').click();
-  await heading('Đăng nhập SpaceLessApp').waitFor();
+  await heading('Đăng nhập không gian trò chuyện nhóm').waitFor();
   mode = 'ready';
   await page.locator('input[name=username]').fill('fixture');
   await page.locator('input[name=password]').fill('fixture-only-password');

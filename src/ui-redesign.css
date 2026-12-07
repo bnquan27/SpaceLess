@@ -60,177 +60,6 @@ body { min-width: 320px; }
 .auth-notice-dialog::backdrop { background: #080b08bb; }
 .dm-rich-editor:empty::before { color: var(--ui-muted); }
 
-.app-login .app-login-layout {
-  --surface: var(--ui-canvas);
-  --scene: #202c1c;
-  --ink: var(--ui-ink);
-  --muted: var(--ui-muted);
-  --accent: var(--ui-accent);
-  --button-ink: var(--ui-accent-ink);
-  --input: var(--ui-panel);
-  --line: var(--ui-line);
-  --login-edge: clamp(24px, 4vw, 64px);
-  --form-width: 392px;
-  grid-template-columns: minmax(0, .91fr) minmax(0, 1.09fr);
-  min-height: 100svh;
-}
-.app-login .app-login-layout.is-register { --form-width: 456px; }
-.app-login-desktop .app-login-layout { min-height: 0; }
-.auth-skip-link {
-  position: absolute;
-  z-index: 4;
-  top: 12px;
-  left: var(--login-edge);
-  border-radius: 8px;
-  background: var(--ui-accent);
-  color: var(--ui-accent-ink);
-  padding: 10px 14px;
-  font-size: 14px;
-  font-weight: 600;
-}
-.auth-skip-link:not(:focus) { width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); padding: 0; }
-.app-login-layout .login-brand {
-  top: 27px;
-  left: max(var(--login-edge), calc(22.75% - var(--form-width) / 2));
-  gap: 10px;
-  font-size: 18px;
-  font-weight: 700;
-}
-.app-login-layout .login-brand > svg, .workspace-brand > svg {
-  width: 32px;
-  height: 32px;
-  padding: 4px;
-  border-radius: 9px;
-  background: var(--ui-accent);
-  color: var(--ui-accent-ink);
-}
-.app-login-layout .login-form-area { padding: 88px var(--login-edge) 65px; }
-.app-login-desktop .app-login-layout .login-form-area { padding-top: 80px; }
-.app-login .app-login-layout .login-form-inner { max-width: var(--form-width); }
-.app-login-layout .login-form-inner > h1 {
-  margin: 0 0 10px;
-  font-size: clamp(26px, 3.5vw, 46px);
-  font-weight: 600;
-  line-height: 1.16;
-  letter-spacing: -.045em;
-}
-.app-login-layout .form-intro { line-height: 1.6; margin-bottom: 26px; }
-.app-login-layout .field > label { margin-bottom: 7px; }
-.app-login-layout .field input { border-radius: 9px; }
-.app-login-layout .password-field input { padding-right: 49px; }
-.app-login-layout .form-options { gap: 4px 12px; margin: 4px 0 13px; }
-.app-login-layout .login-submit { border-radius: 9px; }
-.app-login-layout .google-signin { border-radius: 9px; }
-.app-login-layout .google-signin:disabled { background: var(--ui-panel); border-color: var(--ui-line); color: var(--ui-muted); cursor: not-allowed; opacity: 1; }
-.app-login-layout .login-footer { bottom: 24px; left: max(var(--login-edge), calc(22.75% - var(--form-width) / 2)); right: auto; }
-.app-login-layout .signup-prompt { text-align: left; }
-
-.app-login-scene {
-  display: grid;
-  align-content: start;
-  align-items: start;
-  grid-template-rows: auto minmax(0, 1fr);
-  min-height: 0;
-  margin: 16px 16px 16px 0;
-  padding: clamp(24px, 4vw, 64px);
-  border: 1px solid #3e5035;
-  border-radius: 18px;
-  background:
-    radial-gradient(ellipse at 54% 80%, #53733870, transparent 65%),
-    linear-gradient(145deg, #1c2819, #273a21 75%, #1e2c1d);
-  isolation: isolate;
-}
-.login-scene-intro { position: relative; z-index: 1; }
-.login-scene-intro[data-enter], .app-login-layout h1[data-enter] { animation: ui-enter 450ms cubic-bezier(.22, 1, .36, 1) both; }
-.login-scene-title {
-  max-width: 15ch;
-  margin-bottom: 12px;
-  color: var(--ui-ink);
-  font-size: clamp(32px, 4.6vw, 69px);
-  line-height: 1.08;
-  letter-spacing: -.058em;
-  font-weight: 500;
-}
-.login-scene-intro > p:last-child { color: var(--ui-secondary); font-size: clamp(13px, 1.3vw, 17px); }
-.login-network { position: relative; display: grid; min-height: 250px; height: 100%; place-items: center; }
-.login-network::before {
-  position: absolute;
-  inset: 0;
-  background-image:
-    linear-gradient(#dafa9c14 1px, transparent 1px),
-    linear-gradient(90deg, #dafa9c14 1px, transparent 1px);
-  background-size: 34px 34px;
-  mask-image: radial-gradient(ellipse at center, #000 0 15%, transparent 69%);
-  content: '';
-}
-.login-network-ring {
-  position: absolute;
-  inset: 0;
-  margin: auto;
-  width: min(88%, 460px);
-  height: auto;
-  max-height: 100%;
-  aspect-ratio: 1;
-  border: 1px solid #cfeab252;
-  border-radius: 50%;
-}
-.login-network-ring:nth-of-type(1) { width: min(48%, 250px); }
-.login-network-ring:nth-of-type(2) { width: min(68%, 355px); border-style: dashed; opacity: .69; }
-.login-network-ring:nth-of-type(3) { opacity: .48; }
-.login-network-core {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: clamp(84px, 12vw, 168px);
-  aspect-ratio: 1;
-  border: 1px solid #e9ffc6;
-  border-radius: 27%;
-  background: linear-gradient(135deg, #ecffca, #a6d279);
-  box-shadow: inset 0 1px 2px #f4ffdb, 0 18px 65px #080e06a0, 0 0 64px #c1ef7930;
-  color: #233b20;
-}
-.login-network-core svg { width: 65%; }
-.login-network-node {
-  position: absolute;
-  display: flex;
-  min-height: 48px;
-  align-items: center;
-  gap: 9px;
-  border: 1px solid #bad59b56;
-  border-radius: 10px;
-  background: #202d1d;
-  padding: 8px 12px;
-  color: var(--ui-ink);
-  box-shadow: 0 8px 20px #10190b5e;
-  font-size: 12px;
-  white-space: nowrap;
-}
-.login-network-node > svg { color: var(--ui-accent); }
-.login-network-channel { top: 24%; left: 3%; }
-.login-network-chat { top: 43%; right: 0; }
-.login-network-voice { left: 17%; top: 72%; }
-.login-network-voice > svg { color: var(--ui-signal); }
-.login-network-core { animation: login-signal 4s ease-in-out infinite paused; }
-.app-login-scene[data-motion-playing=true] .login-network-core { animation-play-state: running; }
-@media (prefers-reduced-motion: reduce) {
-  .app-login-scene[data-motion-playing=true] .login-network-core { animation: login-signal 4s ease-in-out infinite !important; }
-}
-.app-login-scene .motion-toggle {
-  bottom: 20px;
-  left: auto;
-  right: 20px;
-  border-color: #b8d59b59;
-  border-radius: 9px;
-  background: #152114;
-  color: var(--ui-secondary);
-  font-size: 12px;
-}
-.app-login-scene .motion-toggle:hover { background: var(--ui-raised); color: var(--ui-ink); }
-
-@keyframes login-signal {
-  0%, 100% { translate: 0 0; }
-  50% { translate: 0 -8px; }
-}
 @keyframes ui-enter {
   from { opacity: .65; translate: 0 6px; }
   to { opacity: 1; translate: 0 0; }
@@ -246,6 +75,14 @@ body { min-width: 320px; }
   font-size: 16px;
   font-weight: 700;
   letter-spacing: -.045em;
+}
+.workspace-brand > svg {
+  width: 32px;
+  height: 32px;
+  padding: 4px;
+  border-radius: 9px;
+  background: var(--ui-accent);
+  color: var(--ui-accent-ink);
 }
 .workspace-brand > span > span { color: var(--ui-muted); font-weight: 500; }
 .workspace-search kbd {
@@ -427,28 +264,6 @@ body { min-width: 320px; }
   .workspace-topbar [aria-label="Đường dẫn hiện tại"] > button:first-child + span { display: none; }
   .lobby-summary dt svg { display: none; }
   .app-workspace-preview .workspace-preview-notice { font-size: 11px; }
-}
-@media (max-width: 740px) {
-  .app-login .app-login-layout { display: grid; grid-template-columns: minmax(0, 1fr); }
-  .app-login-layout .login-brand { left: max(var(--login-edge), calc(50% - var(--form-width) / 2)); }
-  .app-login-layout .login-form-area, .app-login .app-login-layout.is-register .login-form-area { padding: 91px var(--login-edge) 24px; }
-  .app-login-layout .login-footer { position: static; padding: 8px var(--login-edge) 24px; }
-  .app-login-layout .login-footer > span:last-child { max-width: none; text-align: left; }
-  .app-login-layout .app-login-scene {
-    position: relative;
-    inset: auto;
-    margin: 0 var(--login-edge) 16px;
-    padding: 20px 18px;
-  }
-  .app-login-layout .login-scene-title { font-size: 26px; margin-bottom: 5px; }
-  .login-scene-title br { display: none; }
-  .login-network { min-height: 180px; }
-  .login-network-node { min-height: 33px; gap: 5px; padding: 5px 7px; font-size: 10px; }
-  .login-network-node svg { width: 15px; height: 15px; }
-  .login-network-channel { top: 14%; left: 0; }
-  .login-network-voice { left: 3%; top: 74%; }
-  .app-login-scene .motion-toggle { display: flex; position: relative; justify-self: end; bottom: auto; right: auto; margin-top: 4px; }
-  .app-login-desktop .app-login-layout .login-form-area { padding-bottom: 72px; }
 }
 @media (hover: hover) {
   .workspace-dock-button:hover, .ui-primary-action:hover { translate: 0 -1px; }

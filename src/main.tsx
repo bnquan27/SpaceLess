@@ -18,6 +18,7 @@ import { BackendProvider } from '@/lib/workspace-backend'
 import { ChannelInvitePage } from '@/components/ui/channel-invite-page'
 import './index.css'
 import './ui-redesign.css'
+import './login-screen.css'
 
 type AppSession = { kind: 'signed-out' } | { kind: 'authenticated'; api: ApiClient; fullName: string }
 
