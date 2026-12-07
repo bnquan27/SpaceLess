@@ -1,4 +1,5 @@
 use worker::{Env, Fetch, Headers, Method, Request, RequestInit, RequestRedirect, Response};
+use futures_util::StreamExt;
 
 pub fn matches(method: &Method, path: &str) -> bool {
     *method == Method::Post && matches!(path, "/api/v1/auth/forgot-password" | "/api/v1/auth/reset-password")
@@ -17,16 +18,28 @@ pub async fn handle(mut req: Request, env: &Env) -> worker::Result<Response> {
     if let Some(ip) = req.headers().get("CF-Connecting-IP")? {
         if ip.parse::<std::net::IpAddr>().is_ok() { headers.set("X-SpaceLess-Recovery-IP", &ip)?; }
     }
-    let body = req.text().await?;
-    if body.len() > 8192 { return Response::error("Yêu cầu quá lớn", 413); }
+    let mut stream = req.stream()?;
+    let mut bytes = Vec::new();
+    while let Some(chunk) = stream.next().await {
+        let chunk = chunk?;
+        if chunk.len() > 8192 - bytes.len() { return Response::error("Yêu cầu quá lớn", 413); }
+        bytes.extend_from_slice(&chunk);
+    }
+    let body = match String::from_utf8(bytes) { Ok(body) => body, Err(_) => return Response::error("JSON không hợp lệ", 400) };
     let upstream = Request::new_with_init(target.as_str(), RequestInit::new().with_method(Method::Post).with_headers(headers).with_redirect(RequestRedirect::Manual).with_body(Some(body.into())))?;
     let timeout = worker::AbortSignal::from(web_sys::AbortSignal::timeout_with_u32(10_000));
     let mut response = match Fetch::Request(upstream).send_with_signal(&timeout).await { Ok(response) => response, Err(_) => return unavailable() };
     if response.status_code() != 204 && !response.headers().get("Content-Type")?.unwrap_or_default().contains("application/json") { return unavailable(); }
     let status = response.status_code();
     let retry = response.headers().get("Retry-After")?;
-    let body = response.bytes().await?;
-    if body.len() > 65536 { return unavailable(); }
+    if status == 204 { return Response::empty().map(|response| response.with_status(204)); }
+    let mut stream = response.stream()?;
+    let mut body = Vec::new();
+    while let Some(chunk) = stream.next().await {
+        let chunk = chunk?;
+        if chunk.len() > 65536 - body.len() { return unavailable(); }
+        body.extend_from_slice(&chunk);
+    }
     let mut result = Response::from_bytes(body)?.with_status(status);
     result.headers_mut().set("Content-Type", "application/json")?;
     result.headers_mut().set("Cache-Control", "no-store")?;
