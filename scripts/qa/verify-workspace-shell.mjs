@@ -33,14 +33,164 @@ const dock = () => page.getByRole('navigation', { name: 'Điều hướng kênh 
 const channelNav = (target = page) => target.getByRole('navigation', { name: 'Điều hướng trong kênh', exact: true });
 const memberSidebar = (target = page) => target.getByRole('complementary', { name: 'Thành viên kênh', exact: true });
 const roomGroups = [
-  { title: 'Phòng Chat', button: 'Tạo phòng chat', room: 'Vào phòng chat chung' },
-  { title: 'Phòng Thoại', button: 'Tạo phòng thoại', room: 'Vào phòng thoại Sảnh Chill & Âm nhạc' },
+  { title: 'Phòng chat', button: 'Tạo phòng chat', room: 'Vào phòng chat chung' },
+  { title: 'Phòng thoại', button: 'Tạo phòng thoại', room: 'Vào phòng thoại Sảnh Chill & Âm nhạc' },
 ];
 const adminActions = ['Cài đặt kênh', 'Quản lý phòng', 'Thành viên & phân quyền'];
-const channelAction = (target, name) => target.getByRole('main').getByRole('button', { name, exact: true });
+const channelAction = (target, name) => target.locator('#channel-options-menu').getByRole('button', { name, exact: true });
+async function openOptions(target) {
+  const options = target.getByRole('button', { name: /^Tùy chọn kênh:/ });
+  if (await options.getAttribute('aria-expanded') !== 'true') await options.press('Enter');
+  return options;
+}
+async function checkDialogKeyboard(target, opener, dialog, initialFocus) {
+  await opener.press('Enter');
+  await dialog.waitFor({ timeout: 2500 });
+  if (initialFocus) assert(await initialFocus.evaluate(element => element === document.activeElement));
+  assert(await dialog.evaluate(element => element.contains(document.activeElement)));
+  for (const key of ['Tab', 'Shift+Tab']) {
+    for (let step = 0; step < 12; step++) {
+      await target.keyboard.press(key);
+      assert(await dialog.evaluate(element => element.contains(document.activeElement)), `${key} escaped the dialog`);
+    }
+  }
+  await target.keyboard.press('Escape');
+  await dialog.waitFor({ state: 'hidden', timeout: 2500 });
+  assert(await opener.evaluate(element => element === document.activeElement), 'Focus must return to the opener');
+}
+
+async function checkAdminNavigation(dialog) {
+  const sections = dialog.getByRole('navigation', { name: 'Mục cài đặt kênh', exact: true });
+  for (const name of [adminActions[2], adminActions[0], adminActions[1]]) {
+    const section = sections.getByRole('button', { name, exact: true });
+    await section.press('Enter');
+    await dialog.getByRole('heading', { name, exact: true }).waitFor();
+    assert.equal(await section.getAttribute('aria-pressed'), 'true');
+    assert(await section.evaluate(element => element === document.activeElement));
+  }
+}
+
+async function checkMessageActionLayout(message, sender, timestamp) {
+  const history = page.getByRole('region', { name: 'Lịch sử tin nhắn', exact: true });
+  const row = history.locator('[data-message-frame]').filter({ hasText: message });
+  const author = row.getByText(sender, { exact: true });
+  const time = row.getByText(timestamp);
+  const toolbar = row.getByRole('toolbar', { name: 'Tương tác tin nhắn', exact: true });
+  const more = toolbar.getByRole('button', { name: 'Thao tác tin nhắn', exact: true });
+  await row.scrollIntoViewIfNeeded();
+  await page.mouse.move(0, 0);
+  const original = await Promise.all([author.boundingBox(), time.boundingBox()]);
+
+  const assertClear = async state => {
+    assert.equal(await toolbar.evaluate(element => getComputedStyle(element).opacity), '1');
+    const bounds = await toolbar.boundingBox();
+    assert(bounds);
+    for (const label of [author, time]) {
+      const box = await label.boundingBox();
+      assert(box && (box.x + box.width <= bounds.x || bounds.x + bounds.width <= box.x ||
+        box.y + box.height <= bounds.y || bounds.y + bounds.height <= box.y), `${state} actions overlap ${await label.innerText()}`);
+    }
+    assert.deepEqual(await Promise.all([author.boundingBox(), time.boundingBox()]), original, `${state} shifted message metadata`);
+  };
+
+  await row.locator('.workspace-message-text').hover();
+  await assertClear('Hover');
+  await page.mouse.move(0, 0);
+  await more.focus();
+  await assertClear('Keyboard focus');
+  await more.blur();
+}
 try {
   await page.goto(`${origin}/preview`);
   await page.getByRole('heading', { name: 'Tổng quan', exact: true }).waitFor();
+  for (const viewport of [{ width: 1280, height: 820 }, { width: 760, height: 700 }]) {
+    await page.setViewportSize(viewport);
+    await page.goto(`${origin}/preview`);
+    const button = name => page.getByRole('button', { name, exact: true });
+    const dialog = name => page.getByRole('dialog', { name, exact: true });
+    const channelName = 'Nhóm Đồ Án - UI/UX';
+    await dock().getByRole('button', { name: `Kênh: ${channelName}`, exact: true }).click();
+    const profile = page.getByRole('main', { name: channelName, exact: true });
+    await profile.getByRole('heading', { name: 'Phòng có tin chưa đọc', exact: true }).waitFor();
+    assert.equal(await profile.getByRole('button').count(), 1);
+    const suggested = await profile.getByRole('button', { name: 'Mở phòng chung', exact: true }).boundingBox();
+    assert(suggested && suggested.x >= 0 && suggested.x + suggested.width <= viewport.width && suggested.y + suggested.height < viewport.height);
+    assert.equal(await channelNav().getByRole('button', { name: /^(Vào phòng chat|Vào phòng thoại) / }).count(), 8);
+    const createRoom = dialog('Tạo phòng chat');
+    await checkDialogKeyboard(page, channelNav().getByRole('button', { name: 'Tạo phòng chat', exact: true }), createRoom, createRoom.getByLabel('TÊN PHÒNG', { exact: true }));
+    const options = await openOptions(page);
+    assert.equal(await page.getByRole('banner').getByRole('button', { name: 'Chủ kênh', exact: true }).count(), 0);
+    const changeRole = channelAction(page, 'Xem thử vai trò thành viên');
+    await changeRole.press('Enter');
+    for (const label of adminActions) assert.equal(await channelAction(page, label).count(), 0);
+    await channelAction(page, 'Xem thử vai trò chủ kênh').press('Enter');
+    const invite = dialog(`Mời bạn bè vào ${channelName}`);
+    await checkDialogKeyboard(page, channelAction(page, 'Mời vào Kênh'), invite, invite.getByRole('textbox', { name: 'Tìm bạn bè' }));
+    const settings = dialog(`Cài đặt kênh — ${channelName}`);
+    await checkDialogKeyboard(page, channelAction(page, 'Cài đặt kênh'), settings, settings.getByRole('button', { name: 'Đóng', exact: true }));
+    const manage = channelAction(page, 'Quản lý phòng');
+    await manage.press('Enter');
+    await settings.waitFor();
+    await checkAdminNavigation(settings);
+    await settings.getByRole('listitem').filter({ hasText: 'Sảnh Chill & Âm nhạc' }).waitFor();
+    await checkDialogKeyboard(page, settings.getByRole('button', { name: 'Tạo phòng chat', exact: true }), createRoom);
+    await checkDialogKeyboard(page, settings.getByRole('button', { name: 'Tạo phòng thoại', exact: true }), dialog('Tạo phòng thoại'));
+    await page.keyboard.press('Escape');
+    await settings.waitFor({ state: 'hidden' });
+    assert(await manage.evaluate(element => element === document.activeElement));
+    await checkDialogKeyboard(page, button('Cài đặt thông báo'), dialog('Cài đặt thông báo'));
+    await checkDialogKeyboard(page, button('Cài đặt bảo mật'), dialog('Cài đặt bảo mật'));
+    const leave = page.getByRole('alertdialog', { name: `Rời khỏi ${channelName}?`, exact: true });
+    await checkDialogKeyboard(page, button('Rời khỏi kênh'), leave, leave.getByRole('button', { name: 'Hủy', exact: true }));
+    await page.keyboard.press('Escape');
+    assert.equal(await options.getAttribute('aria-expanded'), 'false');
+    assert(await options.evaluate(element => element === document.activeElement));
+    const join = dialog('Tham gia kênh bằng mã mời');
+    await checkDialogKeyboard(page, dock().getByRole('button', { name: 'Tham gia kênh bằng mã mời' }), join, join.getByLabel('Mã hoặc liên kết mời'));
+    await profile.getByRole('button', { name: 'Mở phòng chung', exact: true }).press('Enter');
+    await page.getByRole('heading', { name: '#chung', exact: true }).waitFor();
+    await page.waitForFunction(() => document.activeElement?.id === 'workspace-main');
+    await channelNav().getByRole('button', { name: 'Hồ sơ kênh', exact: true }).click();
+    await profile.getByRole('heading', { name: 'Quay lại phòng gần nhất', exact: true }).waitFor();
+    await dock().getByRole('button', { name: 'Tổng quan', exact: true }).click();
+    checks.push(`One recommended room, eight sidebar destinations and keyboard-accessible channel dialogs at ${viewport.width} × ${viewport.height}`);
+  }
+  for (const viewport of [{ width: 1280, height: 820 }, { width: 760, height: 700 }]) {
+    await page.setViewportSize(viewport);
+    await page.goto(`${origin}/preview`);
+    await page.getByRole('region', { name: 'Kênh của bạn', exact: true }).getByRole('button', { name: 'Mở kênh Nhóm Đồ Án - UI/UX', exact: true }).waitFor();
+    await page.keyboard.press('Tab');
+    assert.equal(await page.evaluate(() => document.activeElement?.textContent), 'Đến nội dung chính');
+    await page.keyboard.press('Enter');
+    assert.equal(await page.evaluate(() => document.activeElement?.id), 'workspace-main');
+    const helpTrigger = page.getByRole('button', { name: 'Trợ giúp', exact: true });
+    const help = page.getByRole('dialog', { name: 'Trợ giúp', exact: true });
+    await checkDialogKeyboard(page, helpTrigger, help, help.getByRole('button', { name: 'Đóng', exact: true }));
+    await page.keyboard.press('F1');
+    await help.getByRole('heading', { name: 'Phím tắt' }).waitFor();
+    await page.keyboard.press('Escape');
+    const finder = page.getByRole('dialog', { name: 'Tìm kênh hoặc phòng', exact: true });
+    await page.keyboard.press('Control+k');
+    const search = finder.getByRole('searchbox', { name: 'Tên kênh hoặc phòng' });
+    assert(await search.evaluate(element => document.activeElement === element));
+    await search.fill('zzz');
+    await finder.getByRole('status').waitFor();
+    await search.fill('thiet ke ui ux');
+    await search.press('Enter');
+    await page.getByRole('heading', { name: '#thiet-ke-ui-ux', exact: true }).waitFor();
+    assert.match(await page.title(), /^#thiet-ke-ui-ux/);
+    await page.waitForFunction(() => document.activeElement?.id === 'workspace-main');
+    checks.push(`Named channel shortcuts, skip link, room search and keyboard help at ${viewport.width} × ${viewport.height}`);
+    await checkMessageActionLayout('Em vừa chỉnh lại thanh Dock', 'Thu Hà', '09:50 SA');
+    await checkMessageActionLayout('Chuẩn luôn Hà ơi', 'Bạn (Người xem thử)', '09:55 SA');
+    await dock().getByRole('button', { name: 'Tin nhắn trực tiếp', exact: true }).click();
+    await page.getByRole('complementary', { name: 'Danh bạ', exact: true }).getByRole('button', { name: /Hoàng Đạt/ }).click();
+    await checkMessageActionLayout('Chào Minh! Mình gửi tài liệu', 'Hoàng Đạt', '09:40 SA');
+    await checkMessageActionLayout('Cảm ơn Đạt nhé!', 'Bạn (Người xem thử)', '09:45 SA');
+    await dock().getByRole('button', { name: 'Tổng quan', exact: true }).click();
+    checks.push(`Channel and DM message metadata stays clear on hover and keyboard focus at ${viewport.width} × ${viewport.height}`);
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
   await page.screenshot({ path: join(output, 'home-desktop.png') });
   const demoVoiceChannel = dock().getByRole('button', { name: /^Kênh: Nhóm Đồ Án/ });
   await demoVoiceChannel.locator('[data-channel-activity="voice"]').waitFor();
@@ -50,7 +200,7 @@ try {
   await page.screenshot({ path: join(output, 'channel-voice-tooltip.png') });
   for (const width of [1440, 900, 760, 390]) {
     await page.setViewportSize({ width, height: 900 });
-    const homeButton = dock().getByRole('button', { name: 'Sảnh chờ', exact: true });
+    const homeButton = dock().getByRole('button', { name: 'Tổng quan', exact: true });
     await dock().getByRole('button', { name: 'Tin nhắn trực tiếp', exact: true }).focus();
     await homeButton.focus();
     await page.getByRole('tooltip').filter({ hasText: 'Tổng quan' }).waitFor();
@@ -64,16 +214,17 @@ try {
     assert(geometry.tipBottom <= geometry.navTop, `Tooltip must open above dock at ${width}`);
     assert(geometry.navBottom <= 900 && geometry.navBottom >= 850, `Dock must stay at viewport bottom at ${width}`);
     await dock().getByRole('button', { name: /^Kênh: Nhóm Đồ Án/ }).click();
-    await page.getByRole('heading', { name: 'Hồ sơ kênh', exact: true }).waitFor();
+    const main = page.getByRole('main', { name: 'Nhóm Đồ Án - UI/UX', exact: true });
+    await main.getByRole('heading', { name: 'Nhóm Đồ Án - UI/UX', exact: true }).waitFor();
     await page.getByRole('button', { name: 'Tùy chọn kênh: Nhóm Đồ Án - UI/UX', exact: true }).click();
     for (const name of ['Mời vào Kênh', 'Cài đặt thông báo', 'Cài đặt bảo mật', 'Rời khỏi kênh', 'Sao chép ID Kênh']) {
       await page.getByRole('button', { name, exact: true }).last().waitFor();
     }
-    await page.getByRole('button', { name: 'Tùy chọn kênh: Nhóm Đồ Án - UI/UX', exact: true }).click();
     for (const name of adminActions) {
       await channelAction(page, name).waitFor();
-      assert.equal(await channelNav().getByRole('button', { name, exact: true }).count(), 0);
+      assert.equal(await main.getByRole('button', { name, exact: true }).count(), 0);
     }
+    await page.getByRole('button', { name: 'Tùy chọn kênh: Nhóm Đồ Án - UI/UX', exact: true }).click();
     const profileBounds = await page.getByRole('main').boundingBox();
     const sidebarBounds = await memberSidebar().boundingBox();
     assert(sidebarBounds && sidebarBounds.x >= profileBounds.x + profileBounds.width && sidebarBounds.x + sidebarBounds.width <= width, `Members must stay to the right at ${width}px`);
@@ -97,7 +248,9 @@ try {
     assert((await memberSidebar().boundingBox()).x >= chatBounds.x + chatBounds.width);
     await page.screenshot({ path: join(output, `chat-${width}.png`) });
     await profile.click();
-    await page.getByRole('heading', { name: 'Hồ sơ kênh', exact: true }).waitFor();
+    await main.getByRole('heading', { name: 'Quay lại phòng gần nhất', exact: true }).waitFor();
+    await main.getByRole('button', { name: 'Mở phòng thiet-ke-ui-ux', exact: true }).click();
+    await chat.getByRole('textbox', { name: 'Nhắn tin tới #thiet-ke-ui-ux', exact: true }).waitFor();
     await homeButton.click();
     assert.equal(await memberSidebar().count(), 0);
     checks.push(`Dock, channel dropdown, left navigation, right member sidebar and viewport fit at ${width}px`);
@@ -109,20 +262,21 @@ try {
   await page.setViewportSize({ width: 1440, height: 450 });
   await dock().getByRole('button', { name: /^Kênh: Nhóm Đồ Án/ }).click();
   const scrolling = await page.evaluate(() => {
-    const rooms = document.querySelector('[data-profile-room-list]');
+    const rooms = document.querySelector('nav[aria-label="Điều hướng trong kênh"]');
     const members = document.querySelector('[data-channel-member-list]');
     const roomOverflow = rooms.scrollHeight > rooms.clientHeight;
     const memberOverflow = members.scrollHeight > members.clientHeight;
     rooms.scrollTop = 40;
     return { roomOverflow, memberOverflow, roomScroll: rooms.scrollTop, memberScroll: members.scrollTop };
   });
-  assert(scrolling.roomOverflow && scrolling.memberOverflow, 'Both profile lists must scroll on short windows');
+  assert(scrolling.roomOverflow && scrolling.memberOverflow, 'Room and member sidebars must scroll on short windows');
   assert(scrolling.roomScroll > 0 && scrolling.memberScroll === 0, 'Room scroll must not move members');
-  checks.push('Profile room and member lists scroll independently on a short window');
+  checks.push('Room and member sidebars scroll independently on a short window');
   await page.setViewportSize({ width: 1440, height: 900 });
   const voiceRoom = channelNav().getByRole('button', { name: 'Vào phòng thoại Sảnh Chill & Âm nhạc', exact: true });
-  await voiceRoom.click();
   const switchDialog = page.getByRole('alertdialog', { name: 'Bạn chắc chứ?', exact: true });
+  await checkDialogKeyboard(page, voiceRoom, switchDialog, switchDialog.getByRole('button', { name: 'Hủy bỏ', exact: true }));
+  await voiceRoom.click();
   await switchDialog.getByText('Sảnh Chill & Âm nhạc', { exact: true }).waitFor();
   await page.screenshot({ path: join(output, 'voice-switch-confirmation.png') });
   await page.setViewportSize({ width: 390, height: 600 });
@@ -132,7 +286,7 @@ try {
   await page.setViewportSize({ width: 1440, height: 900 });
   checks.push('Voice room switch requests confirmation and fits the narrow viewport');
   assert.equal(await voiceRoom.getAttribute('aria-current'), 'page');
-  const voiceStage = page.getByRole('region', { name: 'Phòng đàm thoại', exact: true });
+  const voiceStage = page.getByRole('region', { name: 'Phòng thoại', exact: true });
   const chatStage = page.getByRole('region', { name: 'Phòng chat', exact: true });
   const voiceRoster = channelNav().getByRole('list', { name: 'Người trong phòng Sảnh Chill & Âm nhạc', exact: true });
   await voiceStage.waitFor();
@@ -273,7 +427,7 @@ try {
     await page.getByPlaceholder('Nhập tên...', { exact: true }).fill(name);
     await page.getByRole('button', { name: 'Tạo ngay', exact: true }).click();
   };
-  await channelNav().getByRole('button', { name: 'Phòng Chat', exact: true }).click();
+  await channelNav().getByRole('button', { name: 'Phòng chat', exact: true }).click();
   await createPreviewRoom('Tạo phòng chat', 'constructor');
   await channelNav().getByRole('button', { name: 'Vào phòng chat constructor', exact: true }).click();
   const newRoomComposer = page.getByRole('textbox', { name: 'Nhắn tin tới #constructor', exact: true });
@@ -281,7 +435,7 @@ try {
   await newRoomComposer.press('Enter');
   await page.getByText('Tin trong phòng vừa tạo', { exact: true }).waitFor();
   await channelNav().getByRole('button', { name: 'Hồ sơ kênh', exact: true }).click();
-  await channelNav().getByRole('button', { name: 'Phòng Thoại', exact: true }).click();
+  await channelNav().getByRole('button', { name: 'Phòng thoại', exact: true }).click();
   await createPreviewRoom('Tạo phòng thoại', 'constructor');
   await channelNav().getByRole('button', { name: 'Vào phòng thoại constructor', exact: true }).click();
   await switchDialog.getByRole('button', { name: 'Xác nhận', exact: true }).click();
@@ -327,7 +481,11 @@ try {
         if (command === 'workspace_request' && args.method === 'POST' && args.path === '/channels/10/rooms') {
           const { room_name, type, is_private } = args.body;
           if (!room_name || !['TEXT', 'VOICE'].includes(type) || is_private !== false) throw new Error('Invalid room creation payload');
-          data.rooms.push({ ...voiceRoom(String(100 + data.rooms.length), '10'), room_name, type });
+          const addRoom = () => data.rooms.push({ ...voiceRoom(String(100 + data.rooms.length), '10'), room_name, type });
+          if (room_name === 'Phòng tạo nền') return new Promise(resolve => {
+            window.finishRoomCreation = () => { addRoom(); resolve(null); };
+          });
+          addRoom();
           return null;
         }
         if (command === 'workspace_request' && args.method === 'PATCH') {
@@ -377,12 +535,19 @@ try {
   await tip.getByText('Thiết kế', { exact: true }).waitFor();
   checks.push('Realtime voice badges, screen-share priority, deduplicated avatars and empty-channel tooltip');
   const openAdmin = async name => {
+    await openOptions(livePage);
     await channelAction(livePage, name).click();
     await livePage.getByRole('heading', { name, exact: true }).waitFor();
   };
-  const closeAdmin = () => livePage.getByRole('button', { name: 'Đóng', exact: true }).click();
+  const closeAdmin = async () => {
+    await livePage.getByRole('button', { name: 'Đóng', exact: true }).click();
+    await livePage.keyboard.press('Escape');
+  };
 
   await active.click();
+  const signedInProfile = livePage.getByRole('main');
+  await signedInProfile.getByRole('heading', { name: 'Vào phòng thoại', exact: true }).waitFor();
+  await signedInProfile.getByRole('button', { name: 'Mở phòng 11', exact: true }).waitFor();
   await livePage.evaluate(() => changeVoiceFixture('screen'));
   const connectedRoster = channelNav(livePage).getByRole('list', { name: 'Người trong phòng 12', exact: true });
   await connectedRoster.waitFor();
@@ -391,7 +556,6 @@ try {
   await connectedRoster.waitFor({ state: 'detached' });
   await memberSidebar(livePage).getByRole('button', { name: 'Nhắn tin với Quốc Bảo', exact: true }).waitFor();
   for (const group of roomGroups) await channelNav(livePage).getByRole('button', { name: group.button, exact: true }).waitFor();
-  for (const name of adminActions) await channelAction(livePage, name).waitFor();
   await openAdmin(adminActions[0]);
   await livePage.getByLabel('Tên kênh', { exact: true }).fill('Nhóm thiết kế');
   await livePage.getByRole('button', { name: 'Lưu cài đặt', exact: true }).click();
@@ -400,6 +564,16 @@ try {
   await livePage.getByRole('heading', { name: 'Nhóm thiết kế', exact: true }).waitFor();
 
   await openAdmin(adminActions[1]);
+  const liveSettings = livePage.getByRole('dialog', { name: 'Cài đặt kênh — Nhóm thiết kế', exact: true });
+  const liveViewport = livePage.viewportSize();
+  for (const viewport of [{ width: 1280, height: 820 }, { width: 760, height: 700 }]) {
+    await livePage.setViewportSize(viewport);
+    await checkAdminNavigation(liveSettings);
+  }
+  await livePage.setViewportSize(liveViewport);
+  const createVoice = livePage.getByRole('dialog', { name: 'Tạo phòng thoại', exact: true });
+  await checkDialogKeyboard(livePage, liveSettings.getByRole('button', { name: 'Tạo phòng thoại', exact: true }), createVoice, createVoice.getByLabel('TÊN PHÒNG', { exact: true }));
+  checks.push('Signed-in room creation returns keyboard focus to the management dialog');
   await livePage.getByLabel('Tên phòng 11', { exact: true }).fill('Studio thiết kế');
   await livePage.getByRole('button', { name: 'Lưu tên', exact: true }).first().click();
   await livePage.getByLabel('Tên phòng Studio thiết kế', { exact: true }).waitFor();
@@ -415,6 +589,25 @@ try {
   await openAdmin(adminActions[2]);
   assert.equal(await memberRole.inputValue(), 'MODERATOR');
   await closeAdmin();
+
+  const createTextOpener = channelNav(livePage).getByRole('button', { name: 'Tạo phòng chat', exact: true });
+  await createTextOpener.press('Enter');
+  const createText = livePage.getByRole('dialog', { name: 'Tạo phòng chat', exact: true });
+  await createText.getByLabel('TÊN PHÒNG', { exact: true }).fill('Phòng tạo nền');
+  await createText.getByRole('button', { name: 'Tạo ngay', exact: true }).click();
+  await livePage.waitForFunction(() => typeof window.finishRoomCreation === 'function');
+  await livePage.keyboard.press('Escape');
+  await createText.waitFor({ state: 'hidden' });
+  assert(await createTextOpener.evaluate(element => element === document.activeElement));
+  await channelNav(livePage).getByRole('button', { name: 'Tạo phòng thoại', exact: true }).press('Enter');
+  const nextRoomName = createVoice.getByLabel('TÊN PHÒNG', { exact: true });
+  await nextRoomName.fill('Bản nháp phòng thoại');
+  await livePage.evaluate(() => window.finishRoomCreation());
+  await createVoice.getByRole('button', { name: 'Tạo ngay', exact: true }).waitFor();
+  assert.equal(await nextRoomName.inputValue(), 'Bản nháp phòng thoại');
+  await livePage.keyboard.press('Escape');
+  await channelNav(livePage).getByRole('button', { name: 'Vào phòng chat Phòng tạo nền', exact: true }).waitFor();
+  checks.push('Escape closes in-flight room creation and its response leaves the next dialog intact');
 
   for (const { button, roomLabel, instanceName } of [
     { button: 'Tạo phòng chat', roomLabel: 'Vào phòng chat', instanceName: 'Thảo luận mới' },
@@ -432,7 +625,6 @@ try {
   await memberSidebar(livePage).getByRole('button', { name: 'Nhắn tin với Thu Hà', exact: true }).waitFor();
   assert.equal(await memberSidebar(livePage).getByRole('button', { name: 'Nhắn tin với Quốc Bảo', exact: true }).count(), 0);
   for (const group of roomGroups) await channelNav(livePage).getByRole('button', { name: group.button, exact: true }).waitFor();
-  for (const name of adminActions) await channelAction(livePage, name).waitFor();
   await openAdmin(adminActions[2]);
   await livePage.getByText('Thu Hà', { exact: true }).last().waitFor();
   assert.equal(await livePage.getByLabel('Vai trò của Thu Hà', { exact: true }).count(), 0);
@@ -440,13 +632,16 @@ try {
 
   await livePage.getByRole('button', { name: 'Kênh: Tham gia', exact: true }).click();
   await livePage.getByRole('heading', { name: 'Tham gia', exact: true }).waitFor();
+  await signedInProfile.getByRole('heading', { name: 'Chưa có phòng', exact: true }).waitFor();
+  assert.equal(await signedInProfile.getByRole('button').count(), 0);
+  await openOptions(livePage);
   for (const name of adminActions) assert.equal(await channelAction(livePage, name).count(), 0);
   for (const group of roomGroups) {
     assert.equal(await channelNav(livePage).getByRole('button', { name: group.button, exact: true }).count(), 0);
     await channelNav(livePage).getByRole('button', { name: group.title, exact: true }).waitFor();
   }
   await channelNav(livePage).getByRole('button', { name: 'Hồ sơ kênh', exact: true }).waitFor();
-  checks.push('Owner and moderator see overview administration, only owner can change roles, and member sees no admin actions');
+  checks.push('Voice-only and empty member profiles work, and channel options preserve owner, moderator and member permissions');
   checks.push('Backend-mode settings, room rename and role changes refresh the real channel views through the IPC contract');
   await livePage.close();
 
