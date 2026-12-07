@@ -241,6 +241,7 @@ try {
   await row('Thử lại cùng mã').hover();
   await row('Thử lại cùng mã').getByRole('button', { name: 'Thao tác tin nhắn' }).click();
   await page.getByRole('menuitem', { name: 'Xóa tin nhắn' }).click();
+  await page.getByRole('alertdialog', { name: 'Xóa tin nhắn?' }).getByRole('button', { name: 'Xóa tin nhắn', exact: true }).click();
   await row('Thử lại cùng mã').waitFor({ state: 'detached' });
   assert(await page.evaluate(() => outboxQa.actions.some(action => action.method === 'DELETE')));
   await page.evaluate(() => {
