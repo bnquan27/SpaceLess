@@ -29,7 +29,7 @@ function LoginScene({ paused, onToggleMotion }: { paused: boolean; onToggleMotio
     if (!element) return
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
     const coarse = window.matchMedia('(pointer: coarse)')
-    const source = '/assets/moments/cursor-spotlight/moment.js'
+    const source = new URL('/assets/moments/cursor-spotlight/moment.js', window.location.href).href
     type MountSpotlight = (
       stage: HTMLElement,
       options: { rest: [number, number]; radius: number },
