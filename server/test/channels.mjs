@@ -60,7 +60,7 @@ export async function channels({ run, request, account }) {
 
     await run('Channel settings, public preview, idempotent join, and deletion', async () => {
         const owner = await account();
-        const visitor = await account();
+        const visitor = await account({ full_name: 'Test account' });
         await request('POST', '/channels', {
             token: owner.token, body: { channel_name: '   ' }, status: 400, code: 'INVALID_NAME',
         });
