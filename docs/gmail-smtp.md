@@ -16,3 +16,6 @@ Trạng thái: script và cấu hình đã chuẩn bị. Chỉ xác nhận gửi
 
 Các lệnh smtp:configure, smtp:check và backend:gmail tự tìm PowerShell 7, rồi dùng Windows PowerShell 5.1 có sẵn nếu không tìm thấy pwsh. Đã kiểm tra lưu/đọc credential DPAPI bằng dữ liệu giả trên Windows PowerShell 5.1.
 
+
+Cập nhật kiểm thử 07/12/2026: cấu hình nhập lại đã xác thực TLS/SMTP Gmail thành công; backend được chuyển sang backend:gmail với DB spaceless_ui_review. Đã gửi POST forgot-password cho tài khoản review gắn với chính Gmail đã cấu hình và nhận HTTP 200. Cần người dùng kiểm tra Inbox/Spam để xác nhận giao nhận cuối; không coi HTTP 200 là chứng minh email đến hộp thư. Không lưu mật khẩu hoặc token trong báo cáo.
+
