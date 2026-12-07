@@ -1,0 +1,10 @@
+/build/
+/target/
+/.dev.vars
+/.dev.vars.*
+/.env
+/.env.*
+/.wrangler/
+!/.env.example
+!/.dev.vars.example
+/.cloudflare/

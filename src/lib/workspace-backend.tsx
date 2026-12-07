@@ -79,11 +79,11 @@ export function useRoomMessages(roomId?: string) {
   useEffect(() => {
     const mark = () => {
       const last = items[items.length - 1];
-      if (!document.hidden && api && roomId && last) void api.request(`/rooms/${roomId}/read-state`, 'PUT', { last_read_sequence: last.room_sequence }).catch(error => current.current?.report(error));
+      if (!document.hidden && api && roomId && last && last.room_id === roomId) void api.request(`/rooms/${roomId}/read-state`, 'PUT', { last_read_sequence: last.room_sequence }).catch(error => current.current?.report(error));
     };
     mark(); document.addEventListener('visibilitychange', mark);
     return () => document.removeEventListener('visibilitychange', mark);
-  }, [api, roomId, items.length]);
+  }, [api, roomId, items[items.length - 1]?.room_id, items[items.length - 1]?.room_sequence]);
   async function send(content: string, files: File[] = [], replyTo?: string) {
     if (!api || !roomId || sending || loading || error) return false;
     setSending(true);

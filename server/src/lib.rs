@@ -1,10 +1,13 @@
-mod auth;
 mod browser;
+mod auth;
 mod channels;
 mod chat;
 mod db;
 mod files;
+mod notifications;
+mod link_preview;
 mod social;
+mod status;
 mod sync;
 mod voice;
 
@@ -32,6 +35,7 @@ struct AppState {
     jwt_secret: Arc<str>,
     http: reqwest::Client,
     mail: Option<auth::MailConfig>,
+    google: Option<auth::google::Config>,
     files: Option<files::Config>,
     voice: Option<voice::Config>,
     realtime: sync::Realtime,
@@ -297,8 +301,12 @@ fn api(state: AppState) -> Router {
                 .merge(channels::routes())
                 .merge(chat::routes())
                 .merge(files::routes())
+                .merge(notifications::routes())
+                .merge(link_preview::routes())
                 .merge(voice::routes())
-                .merge(sync::routes()),
+                .merge(sync::routes())
+                .route_layer(axum::middleware::from_fn(status::maintenance_guard))
+                .route("/status", axum::routing::get(status::status)),
         )
         .fallback(|| async { ApiError::not_found() })
         .layer(axum::middleware::from_fn(browser::cors))
@@ -336,6 +344,7 @@ pub async fn serve() -> std::result::Result<(), Box<dyn std::error::Error>> {
             jwt_secret: jwt_secret.into(),
             http,
             mail: None,
+            google: None,
             files,
             voice: None,
             realtime: sync::Realtime::default(),
@@ -383,6 +392,7 @@ pub async fn serve() -> std::result::Result<(), Box<dyn std::error::Error>> {
         jwt_secret: jwt_secret.into(),
         http,
         mail: auth::MailConfig::from_env()?,
+        google: auth::google::Config::from_env()?,
         files,
         voice: voice::Config::from_env()?,
         realtime: sync::Realtime::default(),
@@ -395,6 +405,7 @@ pub async fn serve() -> std::result::Result<(), Box<dyn std::error::Error>> {
     let workers = tokio::spawn(run_workers(state.clone()));
     let lease = Arc::new(tokio::sync::Mutex::new(dispatcher_lease));
     let watched_lease = lease.clone();
+    link_preview::log_web_risk_configuration();
     tracing::info!(address=%listener.local_addr()?, "SpaceLess server ready");
     let result = axum::serve(listener, api(state).into_make_service_with_connect_info::<SocketAddr>())
         .with_graceful_shutdown(async move {

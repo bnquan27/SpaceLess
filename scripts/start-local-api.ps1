@@ -7,6 +7,10 @@ param(
 $ErrorActionPreference = 'Stop'
 $repoRoot = Split-Path $PSScriptRoot -Parent
 Set-Location -LiteralPath $repoRoot
+if ($LocalMail -and $DatabaseUrl) {
+    throw 'LocalMail refuses an inherited or supplied DATABASE_URL. Clear it; the test mailbox uses its own loopback database only.'
+}
+$localDatabaseName = if ($LocalMail) { 'spaceless_test_mailbox' } else { 'spaceless_ui_review' }
 if (!$ToolRoot) {
     $ToolRoot = Join-Path $repoRoot '.runtime.local'
     $legacyRoot = Join-Path $env:TEMP 'spaceless-api-tools'
@@ -38,13 +42,13 @@ if (!$DatabaseUrl) {
         if ($LASTEXITCODE -ne 0) { throw 'Local PostgreSQL could not start.' }
     }
     $psql = Join-Path $ToolRoot 'pgsql/bin/psql.exe'
-    $exists = & $psql -h 127.0.0.1 -p 55432 -U spaceless_test -d postgres -qAt -c "SELECT 1 FROM pg_database WHERE datname='spaceless_current_ui'"
+    $exists = & $psql -h 127.0.0.1 -p 55432 -U spaceless_test -d postgres -qAt -c "SELECT 1 FROM pg_database WHERE datname='$localDatabaseName'"
     if ($LASTEXITCODE -ne 0) { throw 'Could not inspect local database.' }
     if ($exists -ne '1') {
-        & (Join-Path $ToolRoot 'pgsql/bin/createdb.exe') -h 127.0.0.1 -p 55432 -U spaceless_test spaceless_current_ui
+        & (Join-Path $ToolRoot 'pgsql/bin/createdb.exe') -h 127.0.0.1 -p 55432 -U spaceless_test $localDatabaseName
         if ($LASTEXITCODE -ne 0) { throw 'Could not create spaceless_current_ui.' }
     }
-    $DatabaseUrl = 'postgres://spaceless_test@127.0.0.1:55432/spaceless_current_ui'
+    $DatabaseUrl = "postgres://spaceless_test@127.0.0.1:55432/$localDatabaseName"
 }
 $env:DATABASE_URL = $DatabaseUrl
 $env:SERVER_BIND = "127.0.0.1:$Port"

@@ -168,7 +168,10 @@ async fn send(
         return Err(ApiError::bad("INVALID_CLIENT_ID"));
     }
     let content = input.content.as_deref().unwrap_or_default();
-    valid_content(content, !input.upload_ids.is_empty() || input.forward_from.is_some())?;
+    valid_content(
+        content,
+        !input.upload_ids.is_empty() || input.forward_from.is_some(),
+    )?;
     if input.reply_to.is_some() && input.forward_from.is_some() {
         return Err(ApiError::bad("INVALID_MESSAGE_CONTEXT"));
     }
@@ -181,8 +184,15 @@ async fn send(
     }
     let mut hash = request_hash(content, &input.upload_ids);
     if input.reply_to.is_some() || input.forward_from.is_some() {
-        let source = input.forward_from.as_ref().map(|source| (source.room_id.to_string(), source.message_id.to_string()));
-        hash = hex::encode(Sha256::digest(format!("{hash}:{}:{}", input.reply_to.map(|id| id.to_string()).unwrap_or_default(), serde_json::to_string(&source).unwrap())));
+        let source = input
+            .forward_from
+            .as_ref()
+            .map(|source| (source.room_id.to_string(), source.message_id.to_string()));
+        hash = hex::encode(Sha256::digest(format!(
+            "{hash}:{}:{}",
+            input.reply_to.map(|id| id.to_string()).unwrap_or_default(),
+            serde_json::to_string(&source).unwrap()
+        )));
     }
     // S3 verification happens outside the room write lock. Older client IDs remain retryable.
     if !input.upload_ids.is_empty() || client_id_len > 64 {
@@ -213,10 +223,37 @@ async fn send(
     }
     let reply_context = if let Some(message) = input.reply_to {
         Some(message_context(&mut tx, actor.user_id, room, message, false).await?)
-    } else { None };
+    } else {
+        None
+    };
     let forward_context = if let Some(source) = &input.forward_from {
-        Some(message_context(&mut tx, actor.user_id, source.room_id, source.message_id, true).await?)
-    } else { None };
+        Some(
+            message_context(
+                &mut tx,
+                actor.user_id,
+                source.room_id,
+                source.message_id,
+                true,
+            )
+            .await?,
+        )
+    } else {
+        None
+    };
+    if sqlx::query(include_str!("sql/claim_message_send.sql"))
+        .bind(actor.user_id.0)
+        .fetch_optional(&mut *tx)
+        .await?
+        .is_none()
+    {
+        let mut error = ApiError::new(
+            StatusCode::TOO_MANY_REQUESTS,
+            "MESSAGE_RATE_LIMITED",
+            "NÀY BÌNH TĨNH, BẠN ĐANG GỬI TIN NHẮN QUÁ NHANH",
+        );
+        error.retry_after = Some(2);
+        return Err(error);
+    }
     let id = state.id().await?;
     let sequence: i64 = sqlx::query_scalar(
         "UPDATE rooms SET last_sequence=last_sequence+1 WHERE id=$1 RETURNING last_sequence",
@@ -233,6 +270,7 @@ async fn send(
         .execute(&mut *tx).await?;
     files::attach_message(&state, &mut tx, actor.user_id, room, id, verified).await?;
     let view = message_view(&mut tx, actor.user_id, room, id).await?;
+    crate::notifications::receive(&mut tx, actor.user_id, room, id).await?;
     sync::emit(
         &mut tx,
         Scope::Room(room),
@@ -244,7 +282,13 @@ async fn send(
     Ok((StatusCode::CREATED, Json(view)))
 }
 
-async fn message_context(conn: &mut PgConnection, user: Id, room: Id, message: Id, forwarding: bool) -> Result<Value> {
+async fn message_context(
+    conn: &mut PgConnection,
+    user: Id,
+    room: Id,
+    message: Id,
+    forwarding: bool,
+) -> Result<Value> {
     text_room(&db::room_access(conn, user, room).await?)?;
     let context: Option<Value> = sqlx::query_scalar("SELECT jsonb_build_object('message_id',m.id::text,'room_id',m.room_id::text,'sender_name',u.full_name,'text',concat_ws(E'\\n',m.forward_context->>'text',m.content),'has_attachments',EXISTS(SELECT 1 FROM message_attachments WHERE message_id=m.id)) FROM messages m JOIN users u ON u.id=m.sender_id WHERE m.room_id=$1 AND m.id=$2 FOR SHARE OF m")
         .bind(room.0).bind(message.0).fetch_optional(conn).await?;
@@ -579,6 +623,7 @@ async fn mark_read(
             .await?,
         };
     let view = json!({"room_id":room,"user_id":actor.user_id,"last_read_sequence":sequence.to_string(),"last_read_at":read_at});
+    crate::notifications::read_through(&mut tx, actor.user_id, room, sequence).await?;
     if changed {
         sync::emit(
             &mut tx,

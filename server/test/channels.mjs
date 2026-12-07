@@ -41,9 +41,26 @@ export async function channels({ run, request, account }) {
         return body;
     }
 
+    await run('Channel creation limits initial invitees without creating a channel on rejection', async () => {
+        const owner = await account();
+        const channelName = 'Kênh kiểm tra giới hạn lời mời';
+        const prior = await snapshot(owner);
+        await request('POST', '/channels', {
+            token: owner.token,
+            body: { channel_name: channelName, invitee_ids: Array(51).fill(owner.id) },
+            status: 400,
+            code: 'TOO_MANY_INVITEES',
+        });
+        assert.deepEqual((await snapshot(owner)).channels, prior.channels);
+
+        const { invitations } = await createChannel(owner, channelName, Array(50).fill(owner.id));
+        assert.equal(invitations.length, 50);
+        assert(invitations.every(invitation => invitation.error?.code === 'INVITATION_UNAVAILABLE'));
+    });
+
     await run('Channel settings, public preview, idempotent join, and deletion', async () => {
         const owner = await account();
-        const visitor = await account();
+        const visitor = await account({ full_name: 'Test account' });
         await request('POST', '/channels', {
             token: owner.token, body: { channel_name: '   ' }, status: 400, code: 'INVALID_NAME',
         });
@@ -76,7 +93,7 @@ export async function channels({ run, request, account }) {
         const visitorChannel = (await snapshot(visitor)).channels.find((item) => item.channel_id === channel.channel_id);
         assert.equal(visitorChannel.role, 'MEMBER');
         assert.deepEqual(visitorChannel.members.filter((member) => member.user_id === visitor.id), [
-            { user_id: visitor.id, role: 'MEMBER', username: visitor.username, full_name: visitor.registration.full_name, avatar_url: null },
+            { user_id: visitor.id, role: 'MEMBER', username: visitor.username, full_name: 'Test account', avatar_url: null },
         ]);
 
         const { body: cleared } = await request('PATCH', '/channels/{channel_id}', {

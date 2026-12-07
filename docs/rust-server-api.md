@@ -18,12 +18,15 @@
 | --- | --- | --- |
 | `POST /auth/register` | `username`, `password`, `full_name`, `date_of_birth`, `email`, `phone` | Công khai. Tạo hồ sơ chính chủ, ngày sinh không ở tương lai. |
 | `POST /auth/login` | `username`, `password` | Công khai. Trả `access_token`, `expires_at`. Sai tài khoản hoặc mật khẩu dùng chung thông báo. Chỉ báo khóa sau khi xác minh mật khẩu. |
+| `POST /auth/google/exchange` | `code`, `code_verifier`, `nonce`, `loopback_port` | Công khai khi máy chủ bật Google OAuth. Đổi mã một lần để cấp phiên SpaceLess. Dùng Google `sub` để tìm tài khoản. Email trùng tài khoản khác trả `409`. |
 | `POST /auth/refresh` | Bearer còn hiệu lực | Trả JWT có `jti` mới, giữ `sid` và thu hồi JWT cũ. Mở lại WebSocket bằng JWT mới. |
 | `POST /auth/logout` | Bearer của phiên | Thu hồi đúng phiên, đóng WS và media mà phiên sở hữu. |
 | `POST /auth/forgot-password` | `email` | Công khai, rate-limit. Trả thông báo trung tính. |
 | `POST /auth/reset-password` | `token`, `new_password` | Công khai với reset token còn hiệu lực. Đổi mật khẩu và thu hồi toàn bộ phiên. |
-| `GET /users/me` | Bearer | Hồ sơ chính chủ. |
+| `GET /users/me` | Bearer | Hồ sơ chính chủ. `date_of_birth` và `phone` có thể là `null` với tài khoản Google mới. |
 | `PATCH /users/me` | `full_name`, `date_of_birth`, `phone`, `email`, `address`, `avatar_upload_id` | Hồ sơ sau cập nhật. Username cố định. Đổi email vô hiệu hóa token reset chưa dùng. |
+
+Xem cách cấu hình và thử đăng nhập với [Google OAuth cho desktop](google-sign-in.md).
 
 ### Bạn bè, chặn và DM (§4.2)
 
@@ -32,16 +35,21 @@
 | `GET /users/search` | `q`, `cursor?`, `limit?` | Trang hồ sơ công khai theo người xem, không trả dữ liệu riêng. |
 | `POST /friends/requests` | `target_user_id` | Tạo yêu cầu `PENDING` nếu hai tài khoản đủ điều kiện. |
 | `PATCH /friends/requests/{request_id}` | `decision: ACCEPT` hoặc `DECLINE` | Chỉ người nhận xử lý yêu cầu `PENDING`. |
+| `DELETE /friends/requests/{request_id}` | Path, không body | Chỉ người gửi hủy `PENDING`: `204`; `404` nếu không tìm thấy/không có quyền, `409` nếu đã thành bạn. |
 | `DELETE /friends/{target_user_id}` | Path | Hủy kết bạn idempotent, hủy lời mời Kênh liên quan và chuyển DM sang chỉ đọc. |
 | `POST /blocks` | `target_user_id` | Chặn theo chiều actor, xóa quan hệ và hủy lời mời liên quan. Gọi lại cùng chiều trả thành công. |
 | `DELETE /blocks/{target_user_id}` | Path | Gỡ chiều actor. Quan hệ bạn bè phải được thiết lập lại qua luồng kết bạn. |
 | `POST /dms` | `target_user_id` | Tạo hoặc trả DM cũ của cặp đang là bạn và không chặn nhau. DM chỉ đọc vẫn xuất hiện trong bootstrap. |
 
+WebSocket phát `FRIEND_REQUEST` và `FRIEND_REQUEST_UPDATE` cho cả hai bên sau commit. Hủy xóa dòng `PENDING` như từ chối, nhưng sự kiện mang `status: CANCELLED`; không xóa tình bạn hay DM.
+
+Rust API trả `friend_presence` trong bootstrap: map `user_id → { online, version }` chỉ cho bạn bè hiện tại. WebSocket gửi frame riêng `{ "type": "PRESENCE_UPDATE", "data": { "user_id": "123", "online": true, "version": "42" } }` khi mở socket xác thực đầu tiên hoặc đóng socket cuối cùng. `version` là chuỗi số thập phân, tăng trong vòng đời tiến trình, độc lập với `revision` của outbox. Đăng ký nhận frame trước khi đọc bootstrap; sau reconnect, bỏ cache cũ và hợp nhất snapshot mới với frame mới hơn. Mất socket hoặc máy chủ không hỗ trợ field này là trạng thái chưa xác định. Đây không phải dữ liệu phòng thoại và không được chia sẻ giữa các tiến trình máy chủ.
+
 ### Kênh, lời mời và thành viên (§4.3)
 
 | Method và đường dẫn | Đầu vào | Kết quả và quyền |
 | --- | --- | --- |
-| `POST /channels` | `channel_name`, `invitee_ids?` | Tạo Kênh `INVITE_ONLY`, actor là Creator. Trả Kênh và kết quả từng lời mời. |
+| `POST /channels` | `channel_name`, `invitee_ids?` | Tạo Kênh `INVITE_ONLY`, actor là Creator. Trả Kênh và kết quả từng lời mời. Tối đa 50 mục trong `invitee_ids`. Vượt ngưỡng trả `400 TOO_MANY_INVITEES`. |
 | `PATCH /channels/{channel_id}` | `channel_name`, `icon_upload_id`, `background_upload_id`, `description`, `join_mode` | Creator/Moderator. Giữ nguyên mã mời, chuyển chế độ không hủy lời mời đang chờ. |
 | `DELETE /channels/{channel_id}` | Path | Creator xóa mềm, hủy lời mời chờ và thu hồi voice. |
 | `POST /channels/{channel_id}/invitations` | `target_user_id` | Creator/Moderator mời bạn đủ điều kiện. Mỗi người nhận có tối đa một lời mời `PENDING` trong Kênh. |
@@ -74,7 +82,7 @@ Phòng công khai dành cho thành viên Kênh. Phòng riêng dành cho Creator,
 
 | Method và đường dẫn | Đầu vào | Kết quả và quyền |
 | --- | --- | --- |
-| `POST /rooms/{room_id}/messages` | `client_id`, `content`, `upload_ids?` | Quyền ghi TEXT/DM. Retry cùng khóa và dữ liệu gốc trả bản hiện tại hoặc `409 MESSAGE_DELETED`. Dùng lại khóa với dữ liệu khác trả `409 CLIENT_ID_REUSED`. |
+| `POST /rooms/{room_id}/messages` | `client_id`, `content`, `upload_ids?` | Quyền ghi TEXT/DM. Mỗi tài khoản được gửi tối đa 5 tin mới trong 2 giây liên tiếp, tính chung mọi phòng. Vượt ngưỡng trả `429 MESSAGE_RATE_LIMITED` kèm `Retry-After: 2`. Retry cùng khóa và dữ liệu gốc trả bản hiện tại hoặc `409 MESSAGE_DELETED` kể cả khi đang bị giới hạn. Dùng lại khóa với dữ liệu khác trả `409 CLIENT_ID_REUSED`. |
 | `GET /rooms/{room_id}/messages` | `before_sequence?` hoặc `after_sequence?`, `limit?`, `through_sequence?` | Quyền đọc, gồm DM chỉ đọc. Trang tin, tổng hợp reaction, reaction của actor và mốc sequence. `through_sequence` là mốc chụp đề xuất cho các trang tiếp theo khi bắt kịp. |
 | `PATCH /rooms/{room_id}/messages/{message_id}` | `content` | Chỉ tác giả có quyền ghi. Giữ sequence, trả nội dung và `time_edited`. |
 | `DELETE /rooms/{room_id}/messages/{message_id}` | Path | Tác giả có quyền ghi hoặc người quản trị đúng phạm vi. Trong DM chỉ tác giả có quyền ghi. |

@@ -15,9 +15,10 @@ export function useBackendVoice(api: ApiClient, data: Bootstrap | null, subscrib
   const [cameraOn, setCameraOn] = useState(false);
   const [shares, setShares] = useState<ScreenShareSession[]>([]);
   const [participants, setParticipants] = useState<{init:string;name:string;badge:string;speaking:boolean;sub:string}[]>([]);
+  const deafened = useRef(false);
   const audio = useRef(new Set<HTMLMediaElement>());
   const audioCleanup = () => { audio.current.forEach(element => element.remove()); audio.current.clear(); };
-  const clear = () => { setRoomId(''); setConnected(false); setBusy(false); setShares([]); setParticipants([]); setMicMuted(true); setCameraOn(false); audioCleanup(); };
+  const clear = () => { deafened.current = false; setRoomId(''); setConnected(false); setBusy(false); setShares([]); setParticipants([]); setMicMuted(true); setCameraOn(false); audioCleanup(); };
   const revoke = async (voice: ActiveVoice) => {
     await voice.live.disconnect();
     await api.request(`/rooms/${voice.roomId}/voice/leave?voice_session_id=${voice.sessionId}`, 'DELETE');
@@ -61,7 +62,7 @@ export function useBackendVoice(api: ApiClient, data: Bootstrap | null, subscrib
         setMicMuted(!live.localParticipant.isMicrophoneEnabled); setCameraOn(live.localParticipant.isCameraEnabled);
         setShares(people.flatMap(person => { const publication = person.getTrackPublication(sdk.Track.Source.ScreenShare); const video = publication?.track?.mediaStreamTrack; if (!video) return []; return [{owner:nameOf(person),isLocal:person === live.localParticipant,stream:new MediaStream([video])}]; }));
       };
-      live.on(sdk.RoomEvent.TrackSubscribed, track => { if (track.kind === sdk.Track.Kind.Audio && active.current?.sessionId === grant.voice_session_id) { const element = track.attach(); element.style.display='none'; document.body.appendChild(element); audio.current.add(element); } update(); });
+      live.on(sdk.RoomEvent.TrackSubscribed, track => { if (track.kind === sdk.Track.Kind.Audio && active.current?.sessionId === grant.voice_session_id) { const element = track.attach(); element.muted = deafened.current; element.style.display='none'; document.body.appendChild(element); audio.current.add(element); } update(); });
       live.on(sdk.RoomEvent.TrackUnsubscribed, track => { track.detach().forEach(element => { audio.current.delete(element); element.remove(); }); update(); });
       [sdk.RoomEvent.LocalTrackPublished,sdk.RoomEvent.LocalTrackUnpublished,sdk.RoomEvent.ParticipantConnected,sdk.RoomEvent.ParticipantDisconnected,sdk.RoomEvent.ActiveSpeakersChanged,sdk.RoomEvent.TrackMuted,sdk.RoomEvent.TrackUnmuted].forEach(event => live.on(event,update));
       live.on(sdk.RoomEvent.Disconnected, () => { if (active.current?.sessionId === grant.voice_session_id) { active.current=null; clear(); latest.current.report(new Error('Phòng thoại đã ngắt kết nối. Vui lòng tham gia lại.')); } });
@@ -77,7 +78,7 @@ export function useBackendVoice(api: ApiClient, data: Bootstrap | null, subscrib
   }
   async function mic() { const voice = active.current; if (!voice || !connected) return; try { await voice.live.localParticipant.setMicrophoneEnabled(!voice.live.localParticipant.isMicrophoneEnabled); setMicMuted(!voice.live.localParticipant.isMicrophoneEnabled); } catch (error) { latest.current.report(error); } }
   async function camera() { const voice = active.current; if (!voice || !connected) return; try { await voice.live.localParticipant.setCameraEnabled(!voice.live.localParticipant.isCameraEnabled); setCameraOn(voice.live.localParticipant.isCameraEnabled); } catch (error) { latest.current.report(error); } }
-  async function listen(muted: boolean) { audio.current.forEach(element => { element.muted = muted; }); if (!muted) await active.current?.live.startAudio().catch(error => latest.current.report(error)); }
+  async function listen(muted: boolean) { deafened.current = muted; audio.current.forEach(element => { element.muted = muted; }); if (!muted) await active.current?.live.startAudio().catch(error => latest.current.report(error)); }
   async function publishScreen(stream: MediaStream) {
     const voice = active.current;
     if (!voice || !connected) { stream.getTracks().forEach(track => track.stop()); return; }

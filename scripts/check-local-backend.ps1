@@ -1,4 +1,4 @@
-param([int]$Port = 18080, [string]$ToolRoot = (Join-Path (Split-Path $PSScriptRoot -Parent) '.runtime.local'))
+param([int]$Port = 18080, [string]$DatabaseName = 'spaceless_ui_review', [string]$ToolRoot = (Join-Path (Split-Path $PSScriptRoot -Parent) '.runtime.local'))
 $ErrorActionPreference = 'Stop'
 $checks = @()
 $base = "http://127.0.0.1:$Port/api/v1"
@@ -11,7 +11,7 @@ try {
 $psql = Join-Path $ToolRoot 'pgsql/bin/psql.exe'
 if (!(Test-Path -LiteralPath $psql)) { $psql = Join-Path $env:TEMP 'spaceless-api-tools/pgsql/bin/psql.exe' }
 if (Test-Path -LiteralPath $psql) {
-    $ready = & $psql -h 127.0.0.1 -p 55432 -U spaceless_test -d spaceless_current_ui -qAt -c "SELECT EXISTS(SELECT 1 FROM pg_collation WHERE collname='und-x-icu') AND (SELECT count(*) FROM _sqlx_migrations WHERE success)>=7"
+    $ready = & $psql -h 127.0.0.1 -p 55432 -U spaceless_test -d $DatabaseName -qAt -c "SELECT EXISTS(SELECT 1 FROM pg_collation WHERE collname='und-x-icu') AND (SELECT count(*) FROM _sqlx_migrations WHERE success)>=11"
     $checks += [pscustomobject]@{Name='PostgreSQL / ICU / migrations';Ready=($LASTEXITCODE -eq 0 -and $ready -eq 't')}
 }
 else { $checks += [pscustomobject]@{Name='PostgreSQL tools';Ready=$false} }

@@ -11,7 +11,7 @@ import { BackendProvider, useBackend } from "@/lib/workspace-backend";
 import "./index.css";
 
 // Consume the email token once, before any network request; keep it out of URLs and storage.
-const recoveryToken = (() => {
+let recoveryToken = (() => {
   if (window.location.pathname !== '/reset-password') return undefined;
   const url = new URL(window.location.href);
   const token = new URLSearchParams(url.hash.slice(1)).get('token') || url.searchParams.get('token') || '';
@@ -41,8 +41,9 @@ function AppRoot() {
       {expired && <p role="alert" className="fixed top-3 left-1/2 z-50 -translate-x-1/2 rounded-xl bg-[#261e3a] p-3 text-sm text-[#f4effa]">Phiên đăng nhập đã kết thúc. Vui lòng đăng nhập lại.</p>}
       <SpaceLogin
         direction="orbit"
+        onRecoveryExit={() => { recoveryToken = undefined; }}
         resetToken={recoveryToken}
-        onReset={async (token, new_password) => { await api.request('/auth/reset-password', 'POST', { token, new_password }); }}
+        onReset={async (token, new_password) => { await api.request('/auth/reset-password', 'POST', { token, new_password }); recoveryToken = undefined; }}
         sessionOnly
         onSubmit={async ({ username, password }) => { const value = await api.request<Session>('/auth/login', 'POST', { username, password }); api.setToken(value.access_token); setExpired(false); setSession(value); }}
         onRegister={async data => { await api.request('/auth/register', 'POST', data); }}

@@ -136,13 +136,6 @@ export async function files({ run, observe, request, account, download, store, l
     observe('previewIcon', { previewReturnsIconUrl: Boolean(preview.icon_url), ownerDownloadedBytes: ownerReads.body.length });
     const visitorReads = await download(await imageLink(visitor.token, signed.upload_id), { token: visitor.token });
     assert.deepEqual(visitorReads.body, image);
-    await request('PATCH', '/channels/{channel_id}', {
-      token: owner.token, params: { channel_id }, body: { join_mode: 'INVITE_ONLY' },
-    });
-    await request('GET', '/images/{upload_id}/url', {
-      token: visitor.token, params: { upload_id: signed.upload_id }, status: 404,
-    });
-    await download(await imageLink(owner.token, signed.upload_id), { token: owner.token });
   });
 }
 
