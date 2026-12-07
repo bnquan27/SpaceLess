@@ -155,7 +155,7 @@ try {
   await page.locator('input[name=username]').fill('fixture');
   await page.locator('input[name=password]').fill('fixture-only-password');
   await button('Đăng nhập').click();
-  await heading('Sảnh chờ').waitFor();
+  await heading('Tổng quan').waitFor();
   const dmCard = page.getByRole('complementary', { name: 'TIN NHẮN GẦN ĐÂY' }).getByRole('button', { name: /Bạn QA/ });
   const dmPreview = dmCard.locator('[data-dm-preview]');
   await dmPreview.filter({ hasText: 'Tin đã có trước khi đăng nhập' }).waitFor();
