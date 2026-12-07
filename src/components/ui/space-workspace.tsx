@@ -5,9 +5,7 @@ import {
   Bell,
   ChevronDown,
   Search,
-  Users,
   LayoutGrid,
-  Plus,
   X,
   Code2,
   ShieldAlert,
@@ -20,6 +18,10 @@ import {
   Crown,
   ArrowLeft,
   Wifi,
+  Settings,
+  Hash,
+  CircleHelp,
+  type LucideIcon,
 } from "lucide-react";
 import {
   WorkspaceTab,
@@ -27,7 +29,7 @@ import {
   VoiceRoomItem,
   VoiceRoomMember,
 } from "./workspace/types";
-import { OverviewView } from "./workspace/overview-view";
+import { OverviewView, type ChannelEntryRoom } from "./workspace/overview-view";
 import { ChannelChatView } from "./workspace/channel-chat-view";
 import { ChannelSidebar } from "./workspace/channel-sidebar";
 import { ChannelMemberSidebar, previewChannelMembers } from "./workspace/channel-member-sidebar";
@@ -35,6 +37,7 @@ import { LiveChannelAdminView } from "./workspace/live-channel-admin-view";
 import { useMessageSendLimit } from "@/lib/use-message-send-limit";
 import { DirectMessageView } from "./workspace/direct-message-view";
 import { getPreviewVoiceRoom, VoiceStageView } from "./workspace/voice-stage-view";
+import { ActiveCallBar } from "./workspace/active-call-bar";
 import { VoiceBoardInvitationNotice } from "./workspace/voice-collaboration-panel";
 import type { VoiceRoomCollaboration } from "@/lib/voice-collaboration";
 import { AdminRolesView } from "./workspace/admin-roles-view";
@@ -51,15 +54,24 @@ import { useBackend, initials } from "@/lib/workspace-backend";
 import { useSpellcheck } from "@/lib/spellcheck";
 import { channelInviteUrl } from "@/lib/channel-invite";
 import { VoiceSwitchDialog } from "./workspace/voice-switch-dialog";
+import { ChannelModal } from "./workspace/channel-modal";
+import { WorkspaceToolsDialog, type WorkspacePlace } from "./workspace/workspace-tools-dialog";
+import { WorkspaceDrafts } from "./workspace/workspace-drafts";
 
 type VoiceDestination = { roomId: string; channelId: string; name: string };
+
+const channelAdminActions = [
+  { section: 0, label: 'Cài đặt kênh', icon: Settings },
+  { section: 1, label: 'Quản lý phòng', icon: Hash },
+  { section: 2, label: 'Thành viên & phân quyền', icon: Shield },
+] satisfies { section: 0 | 1 | 2; label: string; icon: LucideIcon }[];
 
 export interface SpaceWorkspaceProps {
   currentUser?: string;
   onLogout?: () => void;
 }
 
-function WorkspaceFooter({ pingMs }: { pingMs: number | null }) {
+function WorkspaceFooter({ connected, pingMs }: { connected?: boolean; pingMs: number | null }) {
   const [version, setVersion] = useState<string>();
   useEffect(() => {
     if (!isTauri()) return;
@@ -67,11 +79,15 @@ function WorkspaceFooter({ pingMs }: { pingMs: number | null }) {
     void getVersion().then(value => { if (active) setVersion(value); }).catch(() => {});
     return () => { active = false; };
   }, []);
+  if (connected === undefined && !version) return null;
   return <footer className="h-7 bg-[#100d16] border-t border-white/10 px-6 flex items-center justify-end gap-4 text-xs text-[#b7aabe] shrink-0 z-30">
-    <span className="text-[#a2d9d3] flex items-center gap-1 font-medium" title="Độ trễ" aria-label={pingMs === null ? 'Chưa đo được độ trễ' : `Độ trễ ${pingMs} mili giây`}>
-      <Wifi className="w-3 h-3 shrink-0" aria-hidden="true" />
-      <span>{pingMs === null ? '—' : `${pingMs} ms`}</span>
-    </span>
+    {connected !== undefined && <div className="flex items-center gap-2">
+      <span className="text-[#a2d9d3] flex items-center gap-1 font-medium">
+        <Wifi className="w-3 h-3 shrink-0" aria-hidden="true" />
+        {connected ? 'Đã kết nối máy chủ' : 'Đang kết nối lại…'}
+      </span>
+      {pingMs !== null && connected && <span>Độ trễ {pingMs} ms</span>}
+    </div>}
     {version && <span>v{version}</span>}
   </footer>;
 }
@@ -86,7 +102,8 @@ import { WorkspaceNotifications, useNotifications, type Notice } from './workspa
 
 export function SpaceWorkspace(props: SpaceWorkspaceProps) {
   const backend = useBackend();
-  return <Workspace key={backend?.data.profile.user_id ?? 'preview'} {...props} />;
+  const draftScope = backend ? `account:${backend.data.profile.user_id}` : 'preview';
+  return <WorkspaceDrafts key={draftScope} scope={draftScope}><Workspace {...props} /></WorkspaceDrafts>;
 }
 
 function Workspace({
@@ -101,6 +118,7 @@ function Workspace({
   // DM không dùng kênh đang được giữ trong state làm ngữ cảnh.
   const [activeServerId, setActiveServerId] = useState<string>(backend?.data.channels[0]?.channel_id || "uiux");
   const [userSettingsOpen, setUserSettingsOpen] = useState(false);
+  const [toolDialog, setToolDialog] = useState<'find' | 'help'>();
   const [dmFriendId, setDmFriendId] = useState<string>();
   const [noticeRoomId, setNoticeRoomId] = useState<string>();
   const [leavingChannel, setLeavingChannel] = useState(false);
@@ -216,7 +234,7 @@ function Workspace({
     useState<string>("chung");
   const [selectedChatRoomIds, setSelectedChatRoomIds] = useState<Record<string, string>>({});
   const [selectedVoiceRoomIds, setSelectedVoiceRoomIds] = useState<Record<string, string>>({});
-  const [previewCall, setPreviewCall] = useState<{ channelId: string; roomId: string }>();
+  const [previewCall, setPreviewCall] = useState<{ channelId: string; roomId: string; micMuted: boolean }>();
   const [pendingVoiceDestination, setPendingVoiceDestination] = useState<VoiceDestination>();
   const voiceSwitchPreferenceKey = `spaceless:voice-switch-confirmation:${backend?.data.profile.user_id ?? 'preview'}`;
   const [skipVoiceSwitchConfirmation, setSkipVoiceSwitchConfirmation] = useState(() => {
@@ -230,11 +248,12 @@ function Workspace({
   const [notifDropdownOpen, setNotifDropdownOpen] = useState(false);
   const [inviteModalOpen, setInviteModalOpen] = useState(false);
   const [settingsModalOpen, setSettingsModalOpen] = useState(false);
-  const [settingsInitialMenu, setSettingsInitialMenu] = useState<0 | 1 | 2>(0);
+  const [channelSettingsSection, setChannelSettingsSection] = useState<0 | 1 | 2>(0);
   const [createChannelModal, setCreateChannelModal] = useState<
     "chat" | "voice" | null
   >(null);
   const [creatingRoom, setCreatingRoom] = useState(false);
+  const roomCreationRequest = useRef<{ dismissed: boolean } | undefined>(undefined);
   const [quickPopupType, setQuickPopupType] = useState<
     "notifications" | "privacy" | "leave" | null
   >(null);
@@ -283,6 +302,7 @@ function Workspace({
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
+      if (e.target instanceof Element && e.target.closest('dialog:modal')) return;
       if (
         dropdownRef.current &&
         !dropdownRef.current.contains(e.target as Node)
@@ -347,20 +367,8 @@ function Workspace({
       sub: `${voiceMembersByRoom.get(room.room_id)?.size ?? 0} người trong phòng`,
     }))
     : previewVoiceRooms;
-  const selectedChatRoom = chatChannels.find(room => room.id === noticeRoomId)
-    ?? chatChannels.find(room => room.id === selectedChatRoomIds[currentServer.id])
-    ?? chatChannels[0];
-  const selectChatRoom = (id: string) => {
-    const room = chatChannels.find(candidate => candidate.id === id);
-    if (!room) return;
-    setNoticeRoomId(undefined);
-    setSelectedChatRoomIds(ids => ({ ...ids, [currentServer.id]: room.id }));
-    setSelectedChatChannel(room.name);
-  };
-  const selectChatChannel = (name: string) => {
-    const room = chatChannels.find(candidate => candidate.name === name);
-    if (room) selectChatRoom(room.id);
-  };
+  const lastChatRoom = chatChannels.find(room => room.id === selectedChatRoomIds[currentServer.id]);
+  const selectedChatRoom = chatChannels.find(room => room.id === noticeRoomId) ?? lastChatRoom ?? chatChannels[0];
   const currentChannel = backend?.data.channels.find(channel => channel.channel_id === currentServer.id);
   const channelMembers = backend
     ? (currentChannel?.members ?? []).map(member => ({ id: member.user_id, name: member.full_name, role: member.role }))
@@ -370,11 +378,38 @@ function Workspace({
   const currentRoleLabel = currentRole === 'CREATOR' ? 'Chủ kênh' : currentRole === 'MODERATOR' ? 'Điều hành viên' : 'Thành viên';
   const selectedVoiceRoomItem = voiceRooms.find(room => room.id === selectedVoiceRoomIds[currentServer.id])
     ?? voiceRooms[0];
+  const workspaceLocation = isInLobby ? 'Tổng quan' : isInDm ? 'Tin nhắn trực tiếp' : activeTab === 'overview'
+    ? currentServer.name : voiceVisible ? selectedVoiceRoomItem?.name ?? 'Phòng thoại' : selectedChatRoom ? `#${selectedChatRoom.name}` : 'Phòng chat';
+  useEffect(() => {
+    const previous = document.title;
+    document.title = `${workspaceLocation} — SpaceLessApp`;
+    return () => { document.title = previous; };
+  }, [workspaceLocation]);
+  useEffect(() => {
+    const shortcut = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.repeat || event.isComposing || event.altKey || event.shiftKey || toolDialog || backend?.connected === false || document.querySelector('dialog:modal, :not(dialog)[aria-modal="true"]')) return;
+      const find = (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k';
+      const help = !event.ctrlKey && !event.metaKey && event.key === 'F1';
+      if (!find && !help) return;
+      event.preventDefault();
+      setToolDialog(find ? 'find' : 'help');
+    };
+    window.addEventListener('keydown', shortcut);
+    return () => window.removeEventListener('keydown', shortcut);
+  }, [backend?.connected, toolDialog]);
+  const callPhase = backend ? backend.voice.connection.kind : previewCall ? 'connected' : 'idle';
+  const callRoomId = backend ? backend.voice.roomId : previewCall?.roomId;
+  const backendCallRoom = backend?.data.rooms.find(room => room.room_id === callRoomId && room.type === 'VOICE');
+  const callChannelId = backend ? backendCallRoom?.channel_id : previewCall?.channelId;
+  const callRoomName = backend ? backendCallRoom?.room_name : previewVoiceRooms.find(room => room.id === callRoomId)?.name;
+  const showCallBar = callPhase !== 'idle' && (!voiceVisible || callRoomId !== selectedVoiceRoomItem?.id || callChannelId !== currentServer.id);
+  const micMuted = backend?.voice.micMuted ?? previewCall?.micMuted ?? false;
   const sharing = useScreenShare(previewCall?.channelId ?? "", previewCall?.roomId ?? "");
   const screenShares = backend ? backend.voice.shares : sharing.stream ? [{ owner: currentUser, stream: sharing.stream, isLocal: true }] : [];
   const localShare = screenShares.find(share => share.isLocal);
 
   useEffect(() => {
+    if (roomCreationRequest.current) roomCreationRequest.current.dismissed = true;
     setServerDropdownOpen(false);
     setInviteModalOpen(false);
     setSettingsModalOpen(false);
@@ -410,6 +445,16 @@ function Workspace({
     setActiveServerId(nextServerId);
   };
 
+  const openChatRoom = (id: string, channelId = currentServer.id) => {
+    const name = backend ? backend.data.rooms.find(room => room.room_id === id && room.channel_id === channelId && room.type === 'TEXT')?.room_name
+      : previewChatChannels.find(room => room.id === id)?.name;
+    if (!name || !channelsById.has(channelId)) return;
+    setNoticeRoomId(undefined);
+    setSelectedChatRoomIds(ids => ({ ...ids, [channelId]: id }));
+    setSelectedChatChannel(name);
+    navigate(false, 'chat', channelId);
+  };
+
   const voiceDestination = (roomId: string, channelId: string): VoiceDestination | undefined => {
     if (backend) {
       const room = backend.data.rooms.find(candidate => candidate.room_id === roomId && candidate.channel_id === channelId && candidate.type === 'VOICE');
@@ -423,7 +468,8 @@ function Workspace({
     setPendingVoiceDestination(undefined);
     setSelectedVoiceRoomIds(ids => ({ ...ids, [channelId]: roomId }));
     if (backend) void backend.voice.join(roomId);
-    else setPreviewCall({ channelId, roomId });
+    else setPreviewCall(previous => previous?.roomId === roomId && previous.channelId === channelId
+      ? previous : { channelId, roomId, micMuted: false });
     navigate(false, "voice", channelId);
   };
 
@@ -439,6 +485,23 @@ function Workspace({
     }
     joinVoiceDestination(destination);
   };
+
+  const suggestedChatRoom = lastChatRoom ?? chatChannels.find(room => room.badge) ?? chatChannels[0];
+  const suggestedVoiceRoom = !suggestedChatRoom ? voiceRooms.find(room => room.id === activeVoiceRoomId)
+    ?? voiceRooms.find(room => !room.locked && voiceMembersByRoom.get(room.id)?.size)
+    ?? voiceRooms.find(room => !room.locked) : undefined;
+  const entryRoom: ChannelEntryRoom | undefined = suggestedChatRoom ? {
+    kind: 'chat',
+    name: suggestedChatRoom.name,
+    heading: lastChatRoom ? 'Quay lại phòng gần nhất' : suggestedChatRoom.badge ? 'Phòng có tin chưa đọc' : 'Bắt đầu trò chuyện',
+    onOpen: () => openWorkspacePlace(() => openChatRoom(suggestedChatRoom.id)),
+  } : suggestedVoiceRoom ? {
+    kind: 'voice',
+    name: suggestedVoiceRoom.name,
+    heading: suggestedVoiceRoom.id === activeVoiceRoomId ? 'Cuộc gọi hiện tại' : 'Vào phòng thoại',
+    detail: suggestedVoiceRoom.sub,
+    onOpen: () => openWorkspacePlace(() => openVoiceRoom(suggestedVoiceRoom.id)),
+  } : undefined;
 
   const confirmVoiceSwitch = (skipConfirmation: boolean) => {
     if (!pendingVoiceDestination) return;
@@ -458,6 +521,11 @@ function Workspace({
       setPreviewCall(undefined);
       sharing.stop();
     }
+  };
+
+  const toggleVoiceMic = () => {
+    if (backend) void backend.voice.mic();
+    else setPreviewCall(previous => previous && { ...previous, micMuted: !previous.micMuted });
   };
 
   const handleGoBack = () => {
@@ -491,11 +559,28 @@ function Workspace({
     );
   };
 
+  const resetRoomForm = () => {
+    setNewChannelName("");
+    setNewChannelDesc("");
+    setNewChannelPrivate(false);
+  };
+
+  const dismissCreateRoom = () => {
+    const request = roomCreationRequest.current;
+    if (request && !request.dismissed) {
+      request.dismissed = true;
+      resetRoomForm();
+    }
+    setCreateChannelModal(null);
+  };
+
   const handleCreateChannelOrRoom = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (creatingRoom || !isCreator || !newChannelName.trim() || !createChannelModal) return;
+    if (roomCreationRequest.current || !isCreator || !newChannelName.trim() || !createChannelModal) return;
     if (backend) {
       if (newChannelPrivate) { backend.report(new Error("Phòng riêng cần danh sách thành viên. Hãy tạo phòng công khai trước.")); return; }
+      const request = { dismissed: false };
+      roomCreationRequest.current = request;
       setCreatingRoom(true);
       try {
         await backend.api.request(`/channels/${currentServer.id}/rooms`, "POST", {
@@ -504,12 +589,14 @@ function Workspace({
           is_private: false,
         });
         await backend.refresh();
-        setNewChannelName("");
-        setNewChannelDesc("");
-        setCreateChannelModal(null);
+        if (!request.dismissed) {
+          resetRoomForm();
+          setCreateChannelModal(null);
+        }
       } catch (error) {
         backend.report(error);
       } finally {
+        roomCreationRequest.current = undefined;
         setCreatingRoom(false);
       }
       return;
@@ -538,15 +625,13 @@ function Workspace({
       ]);
     }
 
-    setNewChannelName("");
-    setNewChannelDesc("");
-    setNewChannelPrivate(false);
+    resetRoomForm();
     setCreateChannelModal(null);
   };
 
   const openChannelSettings = (section: 0 | 1 | 2) => {
     if (!isCreator || !showChannelControls) return;
-    setSettingsInitialMenu(section);
+    setChannelSettingsSection(section);
     setSettingsModalOpen(true);
   };
 
@@ -599,15 +684,54 @@ function Workspace({
       setDmFriendId(notice.sender_id);
       navigate(false, 'dm');
     } else {
+      const channelId = notice.channel_id || activeServerId;
+      const roomId = backend
+        ? backend.data.rooms.find(room => room.room_id === notice.room_id && room.channel_id === channelId && room.type === 'TEXT')?.room_id
+        : previewChatChannels.find(room => room.name === notice.target)?.id;
+      if (roomId) setSelectedChatRoomIds(ids => ({ ...ids, [channelId]: roomId }));
       setSelectedChatChannel(notice.target);
-      setNoticeRoomId(notice.room_id || undefined);
-      navigate(false, 'chat', notice.channel_id || activeServerId);
+      setNoticeRoomId(roomId ?? notice.room_id);
+      navigate(false, 'chat', channelId);
     }
+  };
+
+  const places: WorkspacePlace[] = [];
+  if (toolDialog === 'find') {
+    for (const channel of joinedServers) {
+      places.push({ key: `channel:${channel.id}`, kind: 'channel', name: channel.name, detail: 'Kênh', open: () => navigate(false, 'overview', channel.id) });
+    }
+    if (backend) {
+      for (const room of backend.data.rooms) {
+        if (room.type !== 'TEXT' && room.type !== 'VOICE') continue;
+        const channel = room.channel_id ? channelsById.get(room.channel_id) : undefined;
+        if (!channel) continue;
+        const kind = room.type === 'TEXT' ? 'chat' : 'voice';
+        places.push({ key: `room:${room.room_id}`, kind, name: room.room_name, detail: `${kind === 'chat' ? 'Phòng chat' : 'Phòng thoại'} · ${channel.name}`,
+          open: () => kind === 'chat' ? openChatRoom(room.room_id, channel.id) : openVoiceRoom(room.room_id, channel.id) });
+      }
+    } else if (currentServer.id) {
+      for (const room of previewChatChannels) places.push({ key: `chat:${room.id}`, kind: 'chat', name: room.name, detail: `Phòng chat · ${currentServer.name}`, open: () => openChatRoom(room.id) });
+      for (const room of previewVoiceRooms) {
+        if (!room.locked) places.push({ key: `voice:${room.id}`, kind: 'voice', name: room.name, detail: `Phòng thoại · ${currentServer.name}`, open: () => openVoiceRoom(room.id) });
+      }
+    }
+  }
+
+  const focusWorkspaceContent = () => document.getElementById('workspace-main')?.focus({ preventScroll: true });
+  const openWorkspacePlace = (open: () => void) => {
+    open();
+    requestAnimationFrame(() => { if (!document.querySelector('dialog:modal')) focusWorkspaceContent(); });
   };
 
   return (
     <div spellCheck={spellcheck} className="space-workspace flex flex-col h-dvh w-full bg-[#15121d] text-[#f4effa] font-sans antialiased overflow-hidden relative">
+      <a href="#workspace-main" onClick={event => { event.preventDefault(); focusWorkspaceContent(); }}
+        className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-3 focus:z-[80] focus:rounded-lg focus:bg-[#c8b2f1] focus:px-3 focus:py-2 focus:text-sm focus:font-semibold focus:text-[#271737]">Đến nội dung chính</a>
       <WorkspacePreferences />
+      {toolDialog && <WorkspaceToolsDialog key={toolDialog} mode={toolDialog} places={places} onClose={() => setToolDialog(undefined)} onOpenPlace={place => {
+        setToolDialog(undefined);
+        openWorkspacePlace(place.open);
+      }} />}
       {pendingVoiceDestination && <VoiceSwitchDialog
         roomName={pendingVoiceDestination.name}
         onCancel={() => setPendingVoiceDestination(undefined)}
@@ -672,11 +796,17 @@ function Workspace({
             <ArrowLeft className="w-4 h-4 shrink-0" />
           </button>}
 
-          {showChannelControls && <div className="relative min-w-0" ref={dropdownRef}>
+          {showChannelControls && <div className="relative min-w-0" ref={dropdownRef} onKeyDown={event => {
+            if (event.key !== 'Escape' || !serverDropdownOpen) return;
+            event.preventDefault();
+            setServerDropdownOpen(false);
+            dropdownRef.current?.querySelector('button')?.focus({ preventScroll: true });
+          }}>
             <button
               onClick={() => setServerDropdownOpen((v) => !v)}
               aria-label={`Tùy chọn kênh: ${currentServer.name}`}
               aria-expanded={serverDropdownOpen}
+              aria-controls={serverDropdownOpen ? 'channel-options-menu' : undefined}
               className={`workspace-action max-w-full flex items-center gap-2.5 px-3.5 py-1.5 rounded-xl transition border font-semibold ${
                 serverDropdownOpen
                   ? "bg-[#261e3a] border-[#c8b2f1]/60 text-[#f4effa]"
@@ -694,7 +824,7 @@ function Workspace({
 
             {/* SERVER DROPDOWN MENU */}
             {serverDropdownOpen && (
-              <div className="absolute left-0 top-full mt-16 sm:mt-2 w-64 max-w-[calc(100vw-5rem)] rounded-2xl bg-[#110e18]/98 backdrop-blur-xl border border-white/15 shadow-[0_20px_60px_rgba(0,0,0,0.85)] p-2 z-50 space-y-1">
+              <div id="channel-options-menu" className="absolute left-0 top-full z-50 mt-16 w-64 max-w-[calc(100vw-5rem)] max-h-[calc(100dvh-10rem)] space-y-1 overflow-y-auto overscroll-contain rounded-2xl border border-white/15 bg-[#110e18]/98 p-2 shadow-[0_20px_60px_rgba(0,0,0,0.85)] backdrop-blur-xl sm:mt-2">
                 <div className="px-3 py-2 rounded-xl bg-[#1c172c]/70 border border-white/5 flex items-center justify-between mb-1">
                   <span className="text-xs font-semibold text-[#b7aabe]">
                     Vai trò:
@@ -712,10 +842,8 @@ function Workspace({
                 </div>
 
                 <button
-                  onClick={() => {
-                    setServerDropdownOpen(false);
-                    setInviteModalOpen(true);
-                  }}
+                   aria-haspopup="dialog"
+                   onClick={() => setInviteModalOpen(true)}
                   className="w-full px-3 py-2.5 rounded-xl text-xs font-semibold text-[#c8b2f1] hover:bg-[#c8b2f1] hover:text-[#271737] flex items-center justify-between transition"
                 >
                   <span>Mời vào Kênh</span>
@@ -723,27 +851,25 @@ function Workspace({
                 </button>
 
                 {isCreator && (
-                  <>
-                    <button
-                      onClick={() => {
-                        setServerDropdownOpen(false);
-                        setCreateChannelModal("chat");
-                      }}
-                      className="w-full px-3 py-2 rounded-xl text-xs font-medium text-[#f4effa] hover:bg-white/10 flex items-center justify-between transition"
+                  <div role="group" aria-label="Quản trị kênh" className="space-y-1 border-t border-white/10 pt-1">
+                    {channelAdminActions.map(({ section, label, icon: Icon }) => <button
+                      key={section}
+                      type="button"
+                      aria-haspopup="dialog"
+                      onClick={() => openChannelSettings(section)}
+                      className="flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-xs font-medium text-[#f4effa] hover:bg-white/10"
                     >
-                      <span>Tạo Kênh / Phòng mới</span>
-                      <Plus className="w-4 h-4 text-[#a2d9d3] shrink-0" />
-                    </button>
-                  </>
+                      <span>{label}</span>
+                      <Icon aria-hidden="true" className="size-4 shrink-0 text-[#b7aabe]" />
+                    </button>)}
+                  </div>
                 )}
 
                 <div className="h-[1px] bg-white/10 my-1" />
 
                 <button
-                  onClick={() => {
-                    setServerDropdownOpen(false);
-                    setQuickPopupType("notifications");
-                  }}
+                   aria-haspopup="dialog"
+                   onClick={() => setQuickPopupType("notifications")}
                   className="w-full px-3 py-2.5 rounded-xl text-xs font-medium text-[#f4effa] hover:bg-white/10 flex items-center justify-between transition"
                 >
                   <span>Cài đặt thông báo</span>
@@ -751,10 +877,8 @@ function Workspace({
                 </button>
 
                 <button
-                  onClick={() => {
-                    setServerDropdownOpen(false);
-                    setQuickPopupType("privacy");
-                  }}
+                   aria-haspopup="dialog"
+                   onClick={() => setQuickPopupType("privacy")}
                   className="w-full px-3 py-2.5 rounded-xl text-xs font-medium text-[#f4effa] hover:bg-white/10 flex items-center justify-between transition"
                 >
                   <span>Cài đặt bảo mật</span>
@@ -764,10 +888,8 @@ function Workspace({
                 <div className="h-[1px] bg-white/10 my-1" />
 
                 <button
-                  onClick={() => {
-                    setServerDropdownOpen(false);
-                    setQuickPopupType("leave");
-                  }}
+                   aria-haspopup="dialog"
+                   onClick={() => setQuickPopupType("leave")}
                   className="w-full px-3 py-2.5 rounded-xl text-xs font-semibold text-red-400 hover:bg-red-500/20 hover:text-red-300 flex items-center justify-between transition"
                 >
                   <span>Rời khỏi kênh</span>
@@ -789,27 +911,29 @@ function Workspace({
                     <Copy className="w-4 h-4 shrink-0" />
                   )}
                 </button>
+                {!backend && <button type="button" onClick={toggleRoleForDemo}
+                  className="w-full rounded-xl px-3 py-2 text-left text-xs font-medium text-[#d4c9df] hover:bg-white/10">
+                  {isCreator ? 'Xem thử vai trò thành viên' : 'Xem thử vai trò chủ kênh'}
+                </button>}
               </div>
             )}
           </div>}
 
           <nav aria-label="Đường dẫn hiện tại" className="flex min-w-0 items-center gap-1 whitespace-nowrap text-xs sm:gap-2 sm:text-sm text-[#d4c9dd]">
             {isInLobby ? (
-              <span aria-current="page" className="font-semibold text-[#c8b2f1]">Sảnh chờ</span>
+              <span aria-current="page" className="font-semibold text-[#c8b2f1]">Tổng quan</span>
             ) : (
               <>
-                <button onClick={() => navigate(true, "overview")} className="min-h-8 hover:text-[#c8b2f1]">Sảnh chờ</button>
+                <button onClick={() => navigate(true, "overview")} className="min-h-8 hover:text-[#c8b2f1]">Tổng quan</button>
                 <span aria-hidden="true" className="text-white/20">/</span>
                 {isInDm ? (
                   <span aria-current="page" className="font-semibold text-[#a2d9d3]">Tin nhắn trực tiếp</span>
                 ) : (
-                  <button
-                    onClick={() => navigate(false, "overview")}
-                    aria-current={activeTab === "overview" ? "page" : undefined}
-                    className="min-h-8 font-semibold text-[#f4effa] hover:text-[#c8b2f1]"
-                  >
-                    Kênh & Phòng
-                  </button>
+                  activeTab === 'overview' ? <span aria-current="page" className="font-semibold text-[#f4effa]">Hồ sơ kênh</span> : <>
+                    <button type="button" aria-label="Về hồ sơ kênh" onClick={() => navigate(false, 'overview')} className="hidden min-h-8 shrink-0 hover:text-[#c8b2f1] lg:block">Hồ sơ kênh</button>
+                    <span aria-hidden="true" className="hidden shrink-0 text-white/20 lg:inline">/</span>
+                    <span aria-current="page" className="truncate font-semibold text-[#f4effa]" title={workspaceLocation}>{workspaceLocation}</span>
+                  </>
                 )}
               </>
             )}
@@ -818,19 +942,10 @@ function Workspace({
 
         {/* Right Controls */}
         <div className="flex shrink-0 items-center gap-2">
-          {showChannelControls && <button
-            disabled={!!backend}
-            onClick={toggleRoleForDemo}
-            title={backend ? currentRoleLabel : "Chuyển thử nghiệm Chủ kênh / Thành viên"}
-            className={`hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold transition ${
-              isCreator
-                ? "bg-[#a2d9d3]/15 border-[#a2d9d3]/40 text-[#a2d9d3]"
-                : "bg-white/5 border-white/15 text-[#b7aabe]"
-            }`}
-          >
-            {currentRole === 'CREATOR' ? <Crown className="w-3.5 h-3.5 shrink-0" /> : currentRole === 'MODERATOR' ? <Shield className="w-3.5 h-3.5 shrink-0" /> : <Users className="w-3.5 h-3.5 shrink-0" />}
-            <span>{currentRoleLabel}</span>
-          </button>}
+          <button type="button" aria-haspopup="dialog" aria-label="Tìm kênh hoặc phòng" aria-keyshortcuts="Control+K Meta+K" title="Tìm kênh hoặc phòng (Ctrl+K)"
+            onClick={() => setToolDialog('find')} className="workspace-icon-button rounded-lg border border-white/10 text-[#d4c9df] hover:bg-white/10"><Search size={17} aria-hidden="true" /></button>
+          <button type="button" aria-haspopup="dialog" aria-label="Trợ giúp" aria-keyshortcuts="F1" title="Trợ giúp (F1)"
+            onClick={() => setToolDialog('help')} className="workspace-icon-button rounded-lg text-[#d4c9df] hover:bg-white/10"><CircleHelp size={17} aria-hidden="true" /></button>
 
           {/* NÚT CHUÔNG THÔNG BÁO + THANH THẢ XUỐNG CỠ BÉ */}
           <div className="relative" ref={notifRef} onKeyDown={event => {
@@ -869,9 +984,8 @@ function Workspace({
           <HomeHubView
             channelCodes={channelCodes}
             servers={recentServerIds.flatMap(id => { const channel = channelsById.get(id); return channel ? [channel] : []; })}
-            onSelectServer={(srvId) => {
-              navigate(false, "overview", srvId);
-            }}
+            availableServers={joinedServers}
+            onSelectServer={srvId => openWorkspacePlace(() => navigate(false, "overview", srvId))}
             onOpenDm={(id) => {
               setDmFriendId(id);
               navigate(false, "dm");
@@ -904,35 +1018,18 @@ function Workspace({
               connectingVoiceRoomId={connectingVoiceRoomId}
               voiceMembersByRoom={voiceMembersByRoom}
               onOverview={() => navigate(false, "overview")}
-              onChatRoom={id => { selectChatRoom(id); navigate(false, "chat"); }}
+              onChatRoom={openChatRoom}
               onVoiceRoom={openVoiceRoom}
               onCreateRoom={isCreator ? setCreateChannelModal : undefined}
             />
             {activeTab === "overview" && (
               <OverviewView
                 channelId={currentServer.id}
-                serverName={currentServer.name}
-                serverDescription={currentServer.desc}
+                channelName={currentServer.name}
+                description={currentServer.desc}
                 memberCount={channelMembers.length}
-                currentUser={currentUser}
-                isCreator={isCreator}
-                onNavigate={(tab) =>
-                  navigate(false, tab)
-                }
-                chatChannels={chatChannels}
-                voiceRooms={voiceRooms}
-                selectedChatChannel={selectedChatRoom?.name ?? selectedChatChannel}
-                onSelectChatRoom={id => { selectChatRoom(id); navigate(false, "chat"); }}
-                onSelectChatChannel={(chName) => {
-                  selectChatChannel(chName);
-                  navigate(false, "chat");
-                }}
-                onSelectVoiceRoomId={openVoiceRoom}
-                onOpenInviteModal={() => setInviteModalOpen(true)}
-                onOpenSettingsModal={(section = 0) => {
-                  if (section === 0 || section === 1 || section === 2) openChannelSettings(section);
-                }}
-                onOpenCreateModal={(type) => setCreateChannelModal(type)}
+                entryRoom={entryRoom}
+                onCreateRoom={isCreator ? () => setCreateChannelModal('chat') : undefined}
               />
             )}
             {(activeTab === "chat" || voiceVisible) && (
@@ -940,7 +1037,8 @@ function Workspace({
                 <ChannelChatView
                   visible={!voiceVisible}
                   chatChannels={chatChannels}
-                  roomId={backend ? selectedChatRoom?.id : undefined}
+                  channelId={currentServer.id}
+                  roomId={selectedChatRoom?.id}
                   sendLimit={sendLimit}
                   currentUser={currentUser}
                   selectedChatChannel={selectedChatRoom?.name ?? selectedChatChannel}
@@ -948,9 +1046,10 @@ function Workspace({
               </section>
             )}
             {(voiceVisible || (!backend && activeVoiceRoomId)) && (
-              <section aria-label="Phòng đàm thoại" hidden={!voiceVisible} className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
+              <section aria-label="Phòng thoại" hidden={!voiceVisible} className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
                 <VoiceStageView
                   key={selectedVoiceRoomItem?.id}
+                  channelId={currentServer.id}
                   visible={voiceVisible}
                   boardFocusRequest={boardFocusRequest?.roomId === selectedVoiceRoomItem?.id ? boardFocusRequest?.collaboration : undefined}
                   onBoardFocused={() => setBoardFocusRequest(undefined)}
@@ -961,6 +1060,8 @@ function Workspace({
                   onShareStarted={backend ? backend.voice.publishScreen : sharing.start}
                   onStopSharing={backend ? () => void backend.voice.stopScreen() : sharing.stop}
                   onLeaveVoice={leaveVoiceRoom}
+                  micMuted={micMuted}
+                  onToggleMic={toggleVoiceMic}
                   onNavigate={() => navigate(false, selectedChatRoom ? "chat" : "overview")}
                   selectedVoiceRoom={selectedVoiceRoomItem?.name}
                 />
@@ -975,7 +1076,7 @@ function Workspace({
         )}
       </div>
 
-      {localShare && (!voiceVisible || activeVoiceRoomId !== selectedVoiceRoomItem?.id) && <aside aria-label="Màn hình chia sẻ thu nhỏ" className="fixed bottom-28 right-4 z-40 w-64 max-w-[calc(100vw-32px)] shadow-xl">
+      {localShare && (!voiceVisible || activeVoiceRoomId !== selectedVoiceRoomItem?.id) && <aside aria-label="Màn hình chia sẻ thu nhỏ" className={`fixed right-4 z-40 w-64 max-w-[calc(100vw-32px)] shadow-xl ${showCallBar ? 'bottom-40' : 'bottom-28'}`}>
         <ShareVideo compact share={localShare} onStop={backend ? () => void backend.voice.stopScreen() : sharing.stop} onOpen={() => {
           const room = backend?.data.rooms.find(room => room.room_id === backend.voice.roomId);
           if (room?.channel_id) openVoiceRoom(room.room_id, room.channel_id);
@@ -985,18 +1086,17 @@ function Workspace({
 
       {/* POPUP 1: MỜI BẠN BÈ */}
       {showChannelControls && inviteModalOpen && (
-        <div
-          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
-          onClick={() => setInviteModalOpen(false)}
+        <ChannelModal
+          labelledBy="channel-invite-heading"
+          dismissOnBackdrop
+          onDismiss={() => setInviteModalOpen(false)}
+          className="max-w-md overflow-y-auto workspace-corner-dialog bg-transparent p-0 backdrop:backdrop-blur-sm"
         >
-          <div
-              className="w-full max-w-md workspace-corner-dialog bg-[#1c172c] border border-white/15 shadow-2xl overflow-hidden flex flex-col"
-            onClick={(e) => e.stopPropagation()}
-          >
+          <div className="w-full workspace-corner-dialog bg-[#1c172c] border border-white/15 shadow-2xl overflow-hidden flex flex-col">
             <div className="px-5 py-4 bg-[#120f19] border-b border-white/10 flex items-center justify-between">
-              <h3 className="text-sm font-bold text-[#f4effa]">
+              <h2 id="channel-invite-heading" className="text-sm font-bold text-[#f4effa]">
                 Mời bạn bè vào {currentServer.name}
-              </h3>
+              </h2>
               <button
                 aria-label="Đóng lời mời"
                 onClick={() => setInviteModalOpen(false)}
@@ -1011,6 +1111,8 @@ function Workspace({
                 <Search className="w-3.5 h-3.5 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#b7aabe]" />
                 <input
                   type="text"
+                  aria-label="Tìm bạn bè"
+                  data-dialog-initial-focus
                   value={friendSearch}
                   onChange={(e) => setFriendSearch(e.target.value)}
                   placeholder="Tìm kiếm bạn bè..."
@@ -1066,7 +1168,7 @@ function Workspace({
                 </label>
                 <div className="flex items-center gap-2">
                   <input
-                    aria-label="Đường dẫn mời của máy chủ"
+                    aria-label="Đường dẫn mời vào kênh"
                     type="text"
                     readOnly
                     value={currentServer.inviteLink}
@@ -1092,32 +1194,27 @@ function Workspace({
               </div>
             </div>
           </div>
-        </div>
+        </ChannelModal>
       )}
 
       {/* POPUP 2: TẠO KÊNH / PHÒNG */}
       {showChannelControls && isCreator && createChannelModal && (
-        <div
-          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
-          onClick={() => { if (!creatingRoom) setCreateChannelModal(null); }}
+        <ChannelModal
+          labelledBy="create-room-title"
+          dismissOnBackdrop
+          onDismiss={dismissCreateRoom}
+          className="max-w-md overflow-y-auto workspace-corner-dialog bg-transparent p-0 backdrop:backdrop-blur-sm"
         >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="create-room-title"
-            className="w-full max-w-md workspace-corner-dialog bg-[#1c172c] border border-white/15 shadow-2xl overflow-hidden"
-            onClick={(e) => e.stopPropagation()}
-          >
+          <div className="w-full workspace-corner-dialog bg-[#1c172c] border border-white/15 shadow-2xl overflow-hidden">
             <div className="px-5 py-4 bg-[#120f19] border-b border-white/10 flex items-center justify-between">
-              <h3 id="create-room-title" className="text-sm font-bold text-[#f4effa]">
+              <h2 id="create-room-title" className="text-sm font-bold text-[#f4effa]">
                 {createChannelModal === "chat" ? "Tạo phòng chat" : "Tạo phòng thoại"}
-              </h3>
+              </h2>
               <button
                 type="button"
                 aria-label="Đóng tạo phòng"
-                disabled={creatingRoom}
-                onClick={() => setCreateChannelModal(null)}
-                className="p-1.5 rounded-lg bg-white/5 text-[#b7aabe] disabled:opacity-50"
+                onClick={dismissCreateRoom}
+                className="p-1.5 rounded-lg bg-white/5 text-[#b7aabe] hover:bg-white/10"
               >
                 <X className="w-4 h-4 shrink-0" />
               </button>
@@ -1128,10 +1225,12 @@ function Workspace({
               className="p-5 space-y-4"
             >
               <div className="space-y-1.5">
-                <label className="block text-xs font-bold uppercase tracking-wider text-[#b7aabe]">
+                <label htmlFor="create-room-name" className="block text-xs font-bold uppercase tracking-wider text-[#b7aabe]">
                   TÊN PHÒNG
                 </label>
                 <input
+                  id="create-room-name"
+                  data-dialog-initial-focus
                   type="text"
                   required
                   value={newChannelName}
@@ -1142,10 +1241,11 @@ function Workspace({
               </div>
 
               <div className="space-y-1.5">
-                <label className="block text-xs font-bold uppercase tracking-wider text-[#b7aabe]">
+                <label htmlFor="create-room-description" className="block text-xs font-bold uppercase tracking-wider text-[#b7aabe]">
                   MÔ TẢ NGẮN
                 </label>
                 <input
+                  id="create-room-description"
                   type="text"
                   value={newChannelDesc}
                   onChange={(e) => setNewChannelDesc(e.target.value)}
@@ -1165,34 +1265,35 @@ function Workspace({
               </div>
             </form>
           </div>
-        </div>
+        </ChannelModal>
       )}
 
       {/* POPUP 3: THÔNG BÁO / BẢO MẬT / RỜI MÁY CHỦ */}
       {showChannelControls && quickPopupType && (
-        <div
-          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
-          onClick={() => setQuickPopupType(null)}
+        <ChannelModal
+          labelledBy="channel-quick-heading"
+          describedBy={quickPopupType === 'leave' ? 'channel-leave-description' : undefined}
+          alert={quickPopupType === 'leave'}
+          dismissOnBackdrop
+          onDismiss={() => setQuickPopupType(null)}
+          className="max-w-md overflow-y-auto workspace-corner-dialog bg-transparent p-0 backdrop:backdrop-blur-sm"
         >
-          <div
-              className="w-full max-w-md workspace-corner-dialog bg-[#1c172c] border border-white/15 shadow-2xl overflow-hidden p-5 space-y-4 text-xs"
-            onClick={(e) => e.stopPropagation()}
-          >
+          <div className="w-full workspace-corner-dialog bg-[#1c172c] border border-white/15 shadow-2xl overflow-hidden p-5 space-y-4 text-xs">
             <div className="flex items-center justify-between border-b border-white/10 pb-3">
-              <h3 className="text-sm font-bold text-[#f4effa]">
+              <h2 id="channel-quick-heading" className="text-sm font-bold text-[#f4effa]">
                 {quickPopupType === "notifications" && "Cài đặt thông báo"}
                 {quickPopupType === "privacy" && "Cài đặt bảo mật"}
                 {quickPopupType === "leave" &&
                   `Rời khỏi ${currentServer.name}?`}
-              </h3>
-              <button onClick={() => setQuickPopupType(null)}>
-                <X className="w-4 h-4 text-[#b7aabe]" />
+              </h2>
+              <button type="button" aria-label="Đóng" onClick={() => setQuickPopupType(null)} className="workspace-icon-button rounded-lg text-[#b7aabe] hover:bg-white/10">
+                <X aria-hidden="true" className="w-4 h-4" />
               </button>
             </div>
 
             {quickPopupType === "leave" ? (
               <div className="space-y-4">
-                <p className="text-[#b7aabe]">
+                <p id="channel-leave-description" className="text-[#b7aabe]">
                   Bạn có chắc chắn muốn rời khỏi kênh{" "}
                   <strong className="text-[#f4effa]">
                     {currentServer.name}
@@ -1201,6 +1302,7 @@ function Workspace({
                 </p>
                 <div className="flex justify-end gap-2">
                   <button
+                    data-dialog-initial-focus
                     onClick={() => setQuickPopupType(null)}
                     className="px-4 py-2 rounded-xl bg-white/5 text-[#f4effa]"
                   >
@@ -1257,27 +1359,27 @@ function Workspace({
               </div>
             )}
           </div>
-        </div>
+        </ChannelModal>
       )}
 
       {/* POPUP 4: HỒ SƠ MÁY CHỦ & QUẢN LÝ PHÂN QUYỀN */}
       {showChannelControls && isCreator && settingsModalOpen && (
-        <div
-          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 md:p-8"
-          onClick={() => setSettingsModalOpen(false)}
+        <ChannelModal
+          labelledBy="channel-settings-heading"
+          dismissOnBackdrop
+          onDismiss={() => setSettingsModalOpen(false)}
+          className="max-w-[1280px] md:w-[calc(100%-4rem)] overflow-hidden rounded-3xl bg-transparent p-0 backdrop:backdrop-blur-sm"
         >
-          <div
-            className="w-full max-w-[1280px] h-[85vh] rounded-3xl bg-[#15121d] border border-white/15 shadow-2xl overflow-hidden flex flex-col"
-            onClick={(e) => e.stopPropagation()}
-          >
+          <div className="w-full h-[85vh] rounded-3xl bg-[#15121d] border border-white/15 shadow-2xl overflow-hidden flex flex-col">
             <div className="h-13 px-6 bg-[#120f19] border-b border-white/10 flex items-center justify-between shrink-0">
               <div className="flex items-center gap-2.5 text-xs">
                 <span className="w-2.5 h-2.5 rounded-full bg-[#c8b2f1]" />
-                <span className="font-bold text-[#f4effa]">
-                  Cài đặt Kênh — {currentServer.name}
-                </span>
+                <h2 id="channel-settings-heading" className="font-bold text-[#f4effa]">
+                  Cài đặt kênh — {currentServer.name}
+                </h2>
               </div>
               <button
+                data-dialog-initial-focus
                 onClick={() => setSettingsModalOpen(false)}
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/5 hover:bg-red-500/20 text-[#b7aabe] hover:text-red-300 text-xs font-semibold transition"
               >
@@ -1286,25 +1388,35 @@ function Workspace({
               </button>
             </div>
 
-            <div className="flex-1 flex overflow-hidden">
+            <div className="flex min-h-0 flex-1 flex-col overflow-hidden sm:flex-row">
+              <nav aria-label="Mục cài đặt kênh" className="flex shrink-0 flex-wrap gap-1 border-b border-white/10 bg-[#120f19] p-2 sm:w-48 sm:flex-col sm:border-r sm:border-b-0 sm:p-3">
+                {channelAdminActions.map(({ section, label, icon: Icon }) => <button
+                  key={section}
+                  type="button"
+                  aria-pressed={channelSettingsSection === section}
+                  onClick={() => setChannelSettingsSection(section)}
+                  className={`workspace-action flex items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-semibold ${channelSettingsSection === section ? 'bg-[#3a2e49] text-[#f4effa]' : 'text-[#d4c9df] hover:bg-white/10'}`}
+                >
+                  <Icon size={16} aria-hidden="true" className="shrink-0" />{label}
+                </button>)}
+              </nav>
               {backend && currentChannel ? <LiveChannelAdminView
                 channel={currentChannel}
                 rooms={backend.data.rooms.filter(room => room.channel_id === currentServer.id)}
-                section={settingsInitialMenu}
-                onCreateRoom={type => { setSettingsModalOpen(false); setCreateChannelModal(type); }}
+                section={channelSettingsSection}
+                onCreateRoom={setCreateChannelModal}
               /> : <AdminRolesView
                 currentUser={currentUser}
                 isCreator={isCreator}
-                initialMenu={settingsInitialMenu}
+                activeMenu={channelSettingsSection}
                 serverName={currentServer.name}
                 serverDesc={currentServer.desc}
                 serverCode={currentServer.serverCode}
                 inviteLink={currentServer.inviteLink}
                 onUpdateServerProfile={handleUpdateServerProfile}
-                onOpenCreateChannel={() => {
-                  setSettingsModalOpen(false);
-                  setCreateChannelModal("chat");
-                }}
+                chatRooms={chatChannels}
+                voiceRooms={voiceRooms}
+                onCreateRoom={setCreateChannelModal}
                 onNavigate={(tab) => {
                   setSettingsModalOpen(false);
                   navigate(false, tab);
@@ -1312,10 +1424,18 @@ function Workspace({
               />}
             </div>
           </div>
-        </div>
+        </ChannelModal>
       )}
 
       {/* 5. DOWN-BAR (Đã xóa phần không gian làm việc, chỉ hiện icon mạng + số ping và số phiên bản) */}
+      {showCallBar && <ActiveCallBar
+        roomName={callRoomName ?? 'Phòng thoại'}
+        phase={callPhase}
+        micMuted={micMuted}
+        onToggleMic={toggleVoiceMic}
+        onReturn={callRoomId && callChannelId && callRoomName && channelsById.has(callChannelId) ? () => openVoiceRoom(callRoomId, callChannelId) : undefined}
+        onLeave={leaveVoiceRoom}
+      />}
       <WorkspaceDock
         servers={joinedServers}
         channelCodes={channelCodes}
@@ -1330,7 +1450,7 @@ function Workspace({
         onChannel={id => navigate(false, "overview", id)}
         onSettings={() => setUserSettingsOpen(true)}
       />
-      <WorkspaceFooter pingMs={backend?.pingMs ?? null} />
+      <WorkspaceFooter connected={backend?.connected} pingMs={backend?.pingMs ?? null} />
     </div>
   );
 }

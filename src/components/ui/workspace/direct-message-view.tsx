@@ -11,6 +11,7 @@ import {
 import { ViewProps } from "./types";
 import { ForwardDialog, ReplyBanner, MessageQuote, type ComposeMessage } from './message-context';
 import { MessageActions } from "./message-actions";
+import { useMessageDraft } from './workspace-drafts';
 import { messageRateWarning, type MessageSendLimit } from "@/lib/use-message-send-limit";
 import { PreviewAvatar } from "./preview-images";
 import { useBackend, useRoomMessages, messageView, messageHistoryKey, initials } from "@/lib/workspace-backend";
@@ -55,7 +56,6 @@ export const DirectMessageView: React.FC<Pick<ViewProps, 'currentUser'> & {
   onSelectFriend,
 }) => {
   const backend = useBackend();
-  const [files,setFiles] = useState<File[]>([]);
   const [dmFilter, setDmFilter] = useState<
     "all" | "online" | "pending"
   >("all");
@@ -63,8 +63,6 @@ export const DirectMessageView: React.FC<Pick<ViewProps, 'currentUser'> & {
   const [busyRequests, setBusyRequests] = useState<Set<string>>(new Set());
   const [requestNotice, setRequestNotice] = useState('');
   const selectedFriendId = friendId ?? '';
-  const [dmInput, setDmInput] = useState("");
-  const [reply, setReply] = useState<ComposeMessage | null>(null);
   const [forward, setForward] = useState<ComposeMessage | null>(null);
   const composer = useRef<DmEditor>(null);
   const editInput = useRef<DmEditor>(null);
@@ -246,22 +244,24 @@ export const DirectMessageView: React.FC<Pick<ViewProps, 'currentUser'> & {
   const suggestions = backend ? [] : previewSuggestions;
   const activeFriend = friends.find(f => f.id === selectedFriendId) || { id:"", name:"Chọn một người bạn", init:"", username:"", status:"", online:false, dot:"#b7aabe" };
   const dmRoom = backend?.data.dms.find(room => room.member_ids?.includes(activeFriend.id));
+  const conversationId = backend ? dmRoom?.room_id : activeFriend.id;
+  const draftKey = conversationId ? `dm:${conversationId}` : undefined;
+  const { draft: { text: dmInput, files, reply }, updateDraft, clearDraft } = useMessageDraft(draftKey);
   const live = useRoomMessages(dmRoom?.room_id);
   const locked = !!backend && (!dmRoom || dmRoom.is_read_only || !backend.connected || live.loading || !!live.error);
   const composerDisabled = locked;
   const overLimit = dmContentLength(dmInput) > DM_CONTENT_LIMIT;
   useEffect(() => {
-    setReply(null); setForward(null); setEdit(null); setReactionMessage(null); setMessageSearch('');
+    setForward(null); setEdit(null); setReactionMessage(null); setMessageSearch('');
     editRequest.current = null;
   }, [activeFriend.id]);
   useEffect(() => {
     if (dmRoom?.is_read_only || (backend && !backend.connected)) {
-      setReply(null); setForward(null); setEdit(null); editRequest.current = null;
+      setForward(null); setEdit(null); editRequest.current = null;
     }
   }, [dmRoom?.is_read_only, backend?.connected]);
   const editingId = edit?.id;
   useEffect(() => { if (editingId) editInput.current?.focus(); }, [editingId]);
-  useEffect(() => { if (backend) { setFiles([]); setDmInput(''); } },[activeFriend.id]);
   useEffect(() => {
     if (friendId && !activeFriend.id) onSelectFriend(undefined);
   }, [friendId, activeFriend.id, onSelectFriend]);
@@ -321,7 +321,7 @@ export const DirectMessageView: React.FC<Pick<ViewProps, 'currentUser'> & {
       if (!dmRoom) return;
       const sent = live.send(dmInput, files, reply ? { message_id: String(reply.id), room_id: dmRoom.room_id, sender_name: reply.sender, text: reply.text, has_attachments: !!reply.file } : undefined);
       if (sent) {
-        setDmInput(''); setFiles([]); setReply(null);
+        clearDraft();
         if (!matchesSearch(dmInput)) setMessageSearch('');
         scrollAfterSend(messageHistoryKey(sent));
       }
@@ -340,8 +340,7 @@ export const DirectMessageView: React.FC<Pick<ViewProps, 'currentUser'> & {
         reply: reply ? {message_id:String(reply.id),room_id:'preview',sender_name:reply.sender,text:reply.text} : undefined,
       },
     ] }));
-    setDmInput("");
-    setReply(null);
+    clearDraft();
     if (!matchesSearch(dmInput)) setMessageSearch('');
     scrollAfterSend(id);
   };
@@ -646,7 +645,7 @@ export const DirectMessageView: React.FC<Pick<ViewProps, 'currentUser'> & {
       </dialog>
 
       {/* Khu vực Trò chuyện 1-1 */}
-      <div className="flex-1 min-w-0 min-h-0 flex flex-col bg-[#15121d] overflow-hidden">
+      <main id="workspace-main" tabIndex={-1} aria-label="Tin nhắn trực tiếp" className="flex-1 min-w-0 min-h-0 flex flex-col bg-[#15121d] overflow-hidden">
         {!activeFriend.id ? <section aria-labelledby="dm-empty-title" className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 flex flex-col">
           <div className="m-auto flex max-w-sm flex-col items-center gap-3 text-center">
             <span className="grid size-12 place-items-center rounded-2xl bg-[#261e3a] text-[#c8b2f1]"><UserPlus size={23} aria-hidden="true" /></span>
@@ -663,7 +662,7 @@ export const DirectMessageView: React.FC<Pick<ViewProps, 'currentUser'> & {
             </div>
             <div>
               <div className="text-sm font-bold flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                {activeFriend.name}
+                <h1>{activeFriend.name}</h1>
                 <span className="text-xs font-normal text-[#b7aabe]">
                   {activeFriend.username}
                 </span>
@@ -695,11 +694,14 @@ export const DirectMessageView: React.FC<Pick<ViewProps, 'currentUser'> & {
               const editing = edit?.id === dm.id ? edit : null;
               return (
               <MessageActions
-                key={dm.id}
+                key={`${draftKey}:${dm.id}`}
                 messageId={String(dm.id)}
                 historyId={historyKey(dm.id)}
+                sender={dm.sender}
+                timestamp={dm.time}
+                edited={!!raw?.time_edited}
                 isMe={dm.isMe}
-                onDelete={() => { if (backend) { void live.remove(String(dm.id)); return; } setMessagesByFriend(previous => ({ ...previous, [selectedFriendId]: (previous[selectedFriendId] || []).filter(message => message.id !== dm.id) })); setPinnedMessages(previous => ({ ...previous, [selectedFriendId]: (previous[selectedFriendId] || []).filter(text => text !== dm.text) })); }}
+                onDelete={() => { if (backend) return live.remove(String(dm.id)); setMessagesByFriend(previous => ({ ...previous, [selectedFriendId]: (previous[selectedFriendId] || []).filter(message => message.id !== dm.id) })); setPinnedMessages(previous => ({ ...previous, [selectedFriendId]: (previous[selectedFriendId] || []).filter(text => text !== dm.text) })); }}
                 onReaction={backend ? emoji => live.react(String(dm.id), emoji) : undefined}
                 reactionCounts={raw?.reaction_counts}
                 myReaction={raw?.my_reaction}
@@ -708,12 +710,8 @@ export const DirectMessageView: React.FC<Pick<ViewProps, 'currentUser'> & {
                 hasAttachments={!!raw?.attachments.length}
                 onEdit={raw && dm.isMe ? () => { editRequest.current = null; setEdit({ id: raw.message_id, text: raw.content, busy: false, error: '' }); } : undefined}
                 onViewReactions={raw && Object.keys(raw.reaction_counts).length ? () => setReactionMessage(raw.message_id) : undefined}
-                text={dm.text} onReply={() => { setReply(dm); composer.current?.focus(); }} onForward={raw?.attachments.length ? undefined : () => setForward(dm)} onPin={(text, pinned) => setPinnedMessages(previous => ({ ...previous, [selectedFriendId]: pinned ? [...(previous[selectedFriendId] || []), text] : (previous[selectedFriendId] || []).filter(item => item !== text) }))}
+                text={dm.text} onReply={() => { updateDraft({ reply: dm }); composer.current?.focus(); }} onForward={raw?.attachments.length ? undefined : () => setForward(dm)} onPin={(text, pinned) => setPinnedMessages(previous => ({ ...previous, [selectedFriendId]: pinned ? [...(previous[selectedFriendId] || []), text] : (previous[selectedFriendId] || []).filter(item => item !== text) }))}
               >
-                <div className="text-xs text-[#b7aabe] mb-1.5 px-1">
-                  <strong className="text-[#f4effa]">{dm.sender}</strong> •{" "}
-                  {dm.time}{raw?.time_edited && ' · Đã chỉnh sửa'}
-                </div>
                 <div
                   className={`workspace-message-bubble w-fit max-w-full lg:max-w-xl p-4 workspace-corner-card text-sm leading-relaxed wrap-anywhere ${
                     dm.isMe
@@ -774,18 +772,18 @@ export const DirectMessageView: React.FC<Pick<ViewProps, 'currentUser'> & {
           className="px-3 lg:px-8 py-2 sm:py-4 border-t border-white/10 bg-[#120f19] shrink-0"
         >
           <div className="max-w-3xl mx-auto workspace-corner-panel bg-[#1c172c] border border-white/15 p-3 space-y-2 shadow-lg">
-            {reply && <ReplyBanner formatted message={reply} onCancel={() => {setReply(null);composer.current?.focus();}}/>}
+            {reply && <ReplyBanner formatted message={reply} onCancel={() => { updateDraft({ reply: null }); composer.current?.focus(); }}/>}
             <div className="flex flex-wrap items-center justify-between gap-x-2 text-xs text-[#b7aabe]">
-              <DmComposerToolbar key={activeFriend.id} input={composer} disabled={composerDisabled} active={composeStyle}/>
+              <DmComposerToolbar key={draftKey} input={composer} disabled={composerDisabled} active={composeStyle}/>
             </div>
 
             <DmRichEditor
-              key={activeFriend.id}
+              key={draftKey}
               disabled={composerDisabled}
               editorRef={composer}
               value={dmInput}
               label={`Nhắn tin riêng cho ${activeFriend.name}`}
-              onChange={setDmInput}
+              onChange={text => updateDraft({ text })}
               onStyle={setComposeStyle}
               onSend={() => void handleSendDm()}
               invalid={overLimit}
@@ -802,7 +800,7 @@ export const DirectMessageView: React.FC<Pick<ViewProps, 'currentUser'> & {
             )}
             <div className="flex items-center justify-between pt-1">
               <div className="flex items-center gap-2.5">
-                {backend && <BackendFilePicker files={files} onChange={setFiles} disabled={composerDisabled}/>}
+                {backend && <BackendFilePicker files={files} onChange={files => updateDraft({ files })} disabled={composerDisabled}/>}
               </div>
               <button
                 type="submit"
@@ -815,7 +813,7 @@ export const DirectMessageView: React.FC<Pick<ViewProps, 'currentUser'> & {
           </div>
         </form>
         </>}
-      </div>
+      </main>
     </div>
   );
 };

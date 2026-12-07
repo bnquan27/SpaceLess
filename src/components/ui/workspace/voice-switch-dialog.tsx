@@ -1,5 +1,6 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useId, useState } from 'react';
 import { X } from 'lucide-react';
+import { ChannelModal } from './channel-modal';
 
 interface VoiceSwitchDialogProps {
   roomName: string;
@@ -8,29 +9,17 @@ interface VoiceSwitchDialogProps {
 }
 
 export function VoiceSwitchDialog({ roomName, onCancel, onConfirm }: VoiceSwitchDialogProps) {
-  const dialogRef = useRef<HTMLDialogElement>(null);
-  const cancelRef = useRef<HTMLButtonElement>(null);
   const titleId = useId();
   const descriptionId = useId();
   const [skipConfirmation, setSkipConfirmation] = useState(false);
 
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-    dialog.showModal();
-    cancelRef.current?.focus();
-    return () => dialog.close();
-  }, []);
-
   return (
-    <dialog
-      ref={dialogRef}
-      role="alertdialog"
-      aria-modal="true"
-      aria-labelledby={titleId}
-      aria-describedby={descriptionId}
-      onCancel={event => { event.preventDefault(); onCancel(); }}
-      className="fixed inset-0 m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg overflow-y-auto workspace-corner-dialog border border-white/15 bg-[#1c172c] p-0 text-[#f4effa] shadow-2xl backdrop:bg-black/70 backdrop:backdrop-blur-sm"
+    <ChannelModal
+      alert
+      labelledBy={titleId}
+      describedBy={descriptionId}
+      onDismiss={onCancel}
+      className="max-w-lg overflow-y-auto workspace-corner-dialog border border-white/15 bg-[#1c172c] p-0 text-[#f4effa] shadow-2xl backdrop:backdrop-blur-sm"
     >
       <div className="relative p-5 sm:p-6">
         <button
@@ -61,7 +50,7 @@ export function VoiceSwitchDialog({ roomName, onCancel, onConfirm }: VoiceSwitch
           </label>
           <div className="flex justify-end gap-3">
             <button
-              ref={cancelRef}
+              data-dialog-initial-focus
               type="button"
               onClick={onCancel}
               className="min-h-11 flex-1 rounded-xl border border-white/15 bg-white/5 px-4 py-2.5 text-sm font-semibold transition hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c8b2f1] min-[500px]:min-w-28"
@@ -77,6 +66,6 @@ export function VoiceSwitchDialog({ roomName, onCancel, onConfirm }: VoiceSwitch
           </div>
         </form>
       </div>
-    </dialog>
+    </ChannelModal>
   );
 }

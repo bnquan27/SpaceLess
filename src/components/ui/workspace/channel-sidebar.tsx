@@ -52,6 +52,7 @@ function RoomGroup({ label, createLabel, onCreate, children }: RoomGroupProps) {
           <button
             type="button"
             aria-label={createLabel}
+            aria-haspopup="dialog"
             title={createLabel}
             onClick={() => {
               setExpanded(true);
@@ -84,8 +85,8 @@ export function ChannelSidebar({
 }: ChannelSidebarProps) {
   const callHintId = useId();
   const groups = [
-    { type: 'chat', label: 'Phòng Chat', createLabel: 'Tạo phòng chat', roomLabel: 'Vào phòng chat', rooms: chatRooms, selectedId: selectedChatRoomId, onSelect: onChatRoom, icon: Hash, color: 'text-[#c8b2f1]' },
-    { type: 'voice', label: 'Phòng Thoại', createLabel: 'Tạo phòng thoại', roomLabel: 'Vào phòng thoại', rooms: voiceRooms, selectedId: selectedVoiceRoomId, onSelect: onVoiceRoom, icon: Volume2, color: 'text-[#a2d9d3]' },
+    { type: 'chat', label: 'Phòng chat', createLabel: 'Tạo phòng chat', roomLabel: 'Vào phòng chat', rooms: chatRooms, selectedId: selectedChatRoomId, onSelect: onChatRoom, icon: Hash, color: 'text-[#c8b2f1]' },
+    { type: 'voice', label: 'Phòng thoại', createLabel: 'Tạo phòng thoại', roomLabel: 'Vào phòng thoại', rooms: voiceRooms, selectedId: selectedVoiceRoomId, onSelect: onVoiceRoom, icon: Volume2, color: 'text-[#a2d9d3]' },
   ] as const;
 
   return (
@@ -123,7 +124,7 @@ export function ChannelSidebar({
                   className={roomClass(active || inCall)}
                 >
                   <group.icon aria-hidden="true" className={'size-4 shrink-0 ' + group.color} />
-                  <span className="line-clamp-2 min-w-0 w-full text-[10px] leading-relaxed [overflow-wrap:anywhere] sm:truncate sm:text-xs">{room.name}</span>
+                  <span className="line-clamp-2 min-w-0 w-full text-[10px] leading-relaxed wrap-anywhere sm:text-xs">{room.name}</span>
                   {'badge' in room && room.badge && <span className="hidden shrink-0 rounded-full bg-[#c8b2f1]/20 px-1.5 text-[10px] text-[#ded0fa] sm:block">{room.badge}</span>}
                   {inCall && <span aria-hidden="true" className={`size-1.5 shrink-0 rounded-full ${connecting ? 'animate-pulse bg-[#c8b2f1]' : 'bg-[#a2d9d3]'}`} />}
                 </button>

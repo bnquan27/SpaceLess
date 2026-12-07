@@ -53,7 +53,7 @@ export function ChannelMemberSidebar({ members, currentUserId, onOpenDm }: Chann
                   <span className="relative grid size-7 shrink-0 place-items-center rounded-full bg-[#30243f] text-[10px] font-semibold text-[#c8b2f1] sm:size-8 sm:text-xs">
                     <PreviewAvatar userId={member.id} name={member.name} initials={initials(member.name)} />
                   </span>
-                  <span className="hidden min-w-0 flex-1 truncate text-xs font-medium sm:inline">{member.name}</span>
+                  <span className="hidden min-w-0 flex-1 wrap-anywhere text-xs font-medium sm:inline">{member.name}</span>
                   {member.role === 'CREATOR' && <Crown aria-label="Chủ kênh" className="hidden size-3.5 shrink-0 text-[#c8b2f1] sm:block" />}
                   {member.role === 'MODERATOR' && <Shield aria-label="Điều hành viên" className="hidden size-3.5 shrink-0 text-[#a2d9d3] sm:block" />}
                 </button>

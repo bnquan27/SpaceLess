@@ -26,6 +26,7 @@ export interface HomeServerItem {
 
 interface HomeHubViewProps {
   servers: HomeServerItem[];
+  availableServers: HomeServerItem[];
   channelCodes: ReadonlyMap<string, string>;
   onSelectServer: (serverId: string) => void;
   onOpenDm: (friendId?: string) => void;
@@ -34,6 +35,7 @@ interface HomeHubViewProps {
 
 export const HomeHubView: React.FC<HomeHubViewProps> = ({
   servers,
+  availableServers,
   channelCodes,
   onSelectServer,
   onOpenDm,
@@ -43,6 +45,7 @@ export const HomeHubView: React.FC<HomeHubViewProps> = ({
   const [creatingChannel, setCreatingChannel] = useState(false);
   const [channelName, setChannelName] = useState("");
   const [creating, setCreating] = useState(false);
+  const channelShortcuts = servers.length ? servers : availableServers;
   const activeVoiceRooms = backend ? backend.data.rooms.filter(room => room.type === "VOICE" && backend.data.voice_states.some(state => state.room_id === room.room_id && state.state === "CONNECTED" && backend.data.friends.some(person => person.user_id === state.user_id))).map(room => ({ name: room.room_name, serverId: room.channel_id!, friends: backend.data.voice_states.filter(state => state.room_id === room.room_id && state.state === "CONNECTED").filter(state => backend.data.friends.some(person => person.user_id === state.user_id)).map(state => ({ name: backend.nameOf(state.user_id), init: initials(backend.nameOf(state.user_id)) })) })) : Object.entries(VOICE_ROOMS_DATA).map(([name, room]) => ({
     name,
     serverId: "uiux",
@@ -64,7 +67,7 @@ export const HomeHubView: React.FC<HomeHubViewProps> = ({
     { id: 'f4', name: 'Minh Anh', unread: false, readOnly: true, preview: 'Bạn đã chuyển tiếp một tin nhắn', time: '2026-12-04T09:18:00' },
   ];
   return (
-    <main className="min-h-0 w-full flex-1 overflow-y-auto px-4 py-6 sm:px-7 lg:px-10 xl:px-12">
+    <main id="workspace-main" tabIndex={-1} aria-labelledby="lobby-title" className="min-h-0 w-full flex-1 overflow-y-auto px-4 py-6 sm:px-7 lg:px-10 xl:px-12">
       <div className="mx-auto max-w-[1370px]">
         <header className="mb-6 flex items-center justify-between gap-3">
           <h1 id="lobby-title" className="text-2xl font-bold tracking-tight text-[#f4effa]">Tổng quan</h1>
@@ -84,7 +87,7 @@ export const HomeHubView: React.FC<HomeHubViewProps> = ({
           <button disabled={!backend || creating || !channelName.trim()} className="rounded-lg bg-[#c8b2f1] px-4 py-2.5 text-sm font-semibold text-[#271737] disabled:opacity-50">{creating ? 'Đang tạo…' : 'Lưu kênh'}</button>
           {!backend && <p role="status" className="w-full text-xs text-[#b7aabe]">Đăng nhập để tạo kênh của bạn.</p>}
         </form>}
-        <div className="grid grid-cols-1 gap-7 lg:grid-cols-[minmax(0,1.55fr)_minmax(18rem,1fr)] lg:gap-9">
+        <div className="grid grid-cols-1 gap-7 min-[740px]:grid-cols-[minmax(0,1.55fr)_minmax(16rem,1fr)] lg:gap-9">
           <section aria-labelledby="lobby-dms-title" className="min-w-0">
             <div className="mb-3 flex items-center justify-between gap-3">
               <h2 id="lobby-dms-title" className="text-base font-semibold text-[#f4effa]">Tin nhắn trực tiếp</h2>
@@ -104,6 +107,16 @@ export const HomeHubView: React.FC<HomeHubViewProps> = ({
             </div>
           </section>
           <aside className="min-w-0 space-y-6">
+            <section aria-labelledby="recent-channel-title">
+              <div className="mb-3 flex items-center gap-2"><FolderGit2 aria-hidden="true" className="size-4 text-[#c8b2f1]" /><h2 id="recent-channel-title" className="text-base font-semibold text-[#f4effa]">{servers.length ? 'Kênh gần đây' : 'Kênh của bạn'}</h2></div>
+              {channelShortcuts.length === 0 && <p className="text-sm leading-relaxed text-[#b7aabe]">Chưa có kênh. Dùng nút dấu cộng ở thanh điều hướng để nhập mã mời, hoặc chọn Tạo kênh.</p>}
+              <div data-recent-channels={servers.length ? '' : undefined} className="overflow-hidden rounded-xl border border-white/10 bg-[#1c172c]/70 empty:hidden">
+                {channelShortcuts.map(server => <article key={server.id} className="border-b border-white/10 last:border-0"><button type="button" aria-label={`Mở kênh ${server.name}${channelCodes.get(server.id) ? ` (${channelCodes.get(server.id)})` : ''}`} onClick={() => onSelectServer(server.id)} className="lobby-card-action flex w-full min-w-0 items-center gap-3 p-3 text-left hover:bg-[#30243f] focus-visible:-outline-offset-2">
+                  <ChannelMark id={server.id} initials={server.shortName} className="size-9 rounded-lg text-xs" />
+                  <span className="min-w-0 flex-1"><span className="block wrap-anywhere text-sm font-semibold">{server.name}</span><span className="mt-0.5 block text-xs text-[#b7aabe]">{server.membersCount} thành viên{channelCodes.get(server.id) ? ` · ${channelCodes.get(server.id)}` : ''}</span></span><ArrowRight aria-hidden="true" className="size-3.5 shrink-0 text-[#b7aabe]" />
+                </button></article>)}
+              </div>
+            </section>
             <section aria-label="Bạn bè trong phòng thoại">
               <h2 className="mb-3 text-base font-semibold text-[#f4effa]">Hoạt động bạn bè</h2>
               <div className="overflow-hidden rounded-xl border border-white/10 bg-[#1c172c]/70">
@@ -113,16 +126,6 @@ export const HomeHubView: React.FC<HomeHubViewProps> = ({
                   <div className="min-w-0 flex-1 basis-24"><p className="truncate text-sm font-semibold">{room.name}</p><p className="mt-1 truncate text-xs text-[#c5b5cf]">{room.friends.map(friend => friend.name).join(', ')}</p><p className="mt-0.5 truncate text-xs text-[#b7aabe]">{backend ? backend.data.channels.find(channel => channel.channel_id === room.serverId)?.channel_name : 'Nhóm Đồ Án - UI/UX'}</p></div>
                   <button onClick={() => onQuickJoinVoice(room.serverId, room.name)} aria-label={`Tham gia ${room.name}`} className="workspace-action rounded-lg border border-[#a2d9d3]/30 px-2.5 py-1.5 text-xs font-semibold text-[#a2d9d3] hover:bg-[#a2d9d3]/10">Tham gia</button>
                 </div>)}
-              </div>
-            </section>
-            <section aria-labelledby="recent-channel-title">
-              <div className="mb-3 flex items-center gap-2"><FolderGit2 className="size-4 text-[#c8b2f1]" /><h2 id="recent-channel-title" className="text-base font-semibold text-[#f4effa]">Kênh gần đây</h2></div>
-              {servers.length === 0 && <p className="text-sm leading-relaxed text-[#b7aabe]">Chọn kênh từ thanh điều hướng phía dưới để bắt đầu.</p>}
-              <div data-recent-channels className="overflow-hidden rounded-xl border border-white/10 bg-[#1c172c]/70 empty:hidden">
-                {servers.map(server => <article key={server.id}><button type="button" aria-label={`Mở kênh ${server.name}${channelCodes.get(server.id) ? ` (${channelCodes.get(server.id)})` : ''}`} onClick={() => onSelectServer(server.id)} className="lobby-card-action flex w-full min-w-0 items-center gap-3 border-b border-white/10 p-3 text-left hover:bg-[#30243f] focus-visible:-outline-offset-2">
-                  <ChannelMark id={server.id} initials={server.shortName} className="size-9 rounded-lg text-xs" />
-                  <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{server.name}</span><span className="mt-0.5 block text-xs text-[#b7aabe]">{server.membersCount} thành viên{channelCodes.get(server.id) ? ` · ${channelCodes.get(server.id)}` : ''}</span></span><ArrowRight className="size-3.5 shrink-0 text-[#b7aabe]" />
-                </button></article>)}
               </div>
             </section>
           </aside>

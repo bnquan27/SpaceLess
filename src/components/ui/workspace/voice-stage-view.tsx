@@ -142,7 +142,7 @@ export function getPreviewVoiceRoom(name: string) {
   return Object.hasOwn(VOICE_ROOMS_DATA, name) ? VOICE_ROOMS_DATA[name] : undefined;
 }
 
-export const VoiceStageView: React.FC<ViewProps & { visible?: boolean; boardFocusRequest?: VoiceRoomCollaboration; onBoardFocused?: () => void }> = ({
+export const VoiceStageView: React.FC<ViewProps & { visible?: boolean; boardFocusRequest?: VoiceRoomCollaboration; onBoardFocused?: () => void; micMuted: boolean; onToggleMic: () => void }> = ({
   visible = true,
   currentUser,
   onNavigate,
@@ -151,7 +151,10 @@ export const VoiceStageView: React.FC<ViewProps & { visible?: boolean; boardFocu
   onShareStarted,
   onStopSharing,
   onLeaveVoice,
+  micMuted,
+  onToggleMic,
   roomId,
+  channelId,
   onOpenInviteModal,
   boardFocusRequest,
   onBoardFocused,
@@ -172,8 +175,6 @@ export const VoiceStageView: React.FC<ViewProps & { visible?: boolean; boardFocu
     onBoardFocused?.();
   }, [boardFocusRequest, collaboration, onBoardFocused]);
   const [sharePickerOpen, setSharePickerOpen] = useState(false);
-  const [previewMicMuted, setMicMuted] = useState(false);
-  const micMuted = backend ? backend.voice.micMuted : previewMicMuted;
   const [previewDeafened, setDeafened] = useState(false);
   const deafened = backend ? backend.voice.deafened : previewDeafened;
   const [previewCameraOn, setCameraOn] = useState(false);
@@ -212,11 +213,11 @@ export const VoiceStageView: React.FC<ViewProps & { visible?: boolean; boardFocu
   }
 
   return (
-    <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+    <main id={visible ? 'workspace-main' : undefined} tabIndex={-1} aria-labelledby={visible ? 'voice-room-title' : undefined} className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
       {visible && (!backend || joinedHere) && sharePickerOpen && onShareStarted && <SharePicker onClose={() => setSharePickerOpen(false)} onShareStarted={onShareStarted} />}
         <header className="flex shrink-0 items-center justify-between gap-2 border-b border-white/10 px-3 py-2 lg:px-5 lg:py-3">
           <div className="min-w-0">
-            <h2 className="flex items-center gap-2 text-sm font-semibold text-[#f4effa]"><Volume2 size={17} className="shrink-0 text-[#a2d9d3]" /><span className="truncate">{selectedVoiceRoom}</span></h2>
+            <h1 id={visible ? 'voice-room-title' : undefined} className="flex items-center gap-2 text-sm font-semibold text-[#f4effa]"><Volume2 size={17} className="shrink-0 text-[#a2d9d3]" aria-hidden="true" /><span className="truncate">{selectedVoiceRoom}</span></h1>
             <div className="mt-1.5 flex flex-wrap items-center gap-3 text-xs text-[#aaa4b3]">
               <span className="flex items-center gap-1.5"><Users size={13} />{allParticipants.length} thành viên</span>
               {roomData.subtitle && <span className="hidden lg:inline">{roomData.subtitle}</span>}
@@ -233,7 +234,10 @@ export const VoiceStageView: React.FC<ViewProps & { visible?: boolean; boardFocu
           <div className="min-h-0 min-w-0 flex-1 overflow-y-auto p-3 sm:p-4 lg:p-5" aria-label="Nội dung phòng thoại" role="region" tabIndex={0}>
             {visible && <VoiceStageMedia key={roomId ?? selectedVoiceRoom} participants={allParticipants} screenShares={backend && !joinedHere ? [] : screenShares} />}
           </div>
-          {collaboration && panelMode && <VoiceCollaborationPanel collaboration={collaboration} mode={panelMode} onModeChange={setPanelMode} onClose={() => setPanelMode(null)} />}
+          {collaboration && panelMode && roomId && <VoiceCollaborationPanel
+            draftKey={backend ? `voice:${roomId}` : `voice:${channelId}:${roomId}`}
+            collaboration={collaboration} mode={panelMode} onModeChange={setPanelMode} onClose={() => setPanelMode(null)}
+          />}
         </div>
 
         {connectingHere && <div className="flex shrink-0 justify-center border-t border-white/10 bg-[#15121d] px-2 py-2">
@@ -242,7 +246,7 @@ export const VoiceStageView: React.FC<ViewProps & { visible?: boolean; boardFocu
         {(!backend || joinedHere) && <div className="flex shrink-0 justify-center border-t border-white/10 bg-[#15121d] px-2 py-1.5">
           <div role="group" aria-label="Điều khiển cuộc gọi" className="flex items-center justify-center gap-1 rounded-2xl border border-white/15 bg-[#1c172c] px-1 py-1.5 sm:gap-2 sm:px-2">
             <button
-              onClick={() => backend ? void backend.voice.mic() : setMicMuted(!micMuted)}
+              onClick={onToggleMic}
               aria-label="Tắt mic"
               aria-pressed={micMuted}
               title={micMuted ? "Bật mic" : "Tắt mic"}
@@ -303,6 +307,6 @@ export const VoiceStageView: React.FC<ViewProps & { visible?: boolean; boardFocu
             </button>
           </div>
         </div>}
-    </div>
+    </main>
   );
 };

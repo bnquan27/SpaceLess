@@ -1,9 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { PreviewAvatar } from "./preview-images";
 import {
-  Sliders,
   FolderGit2,
-  Users,
   Shield,
   Check,
   X,
@@ -12,90 +10,46 @@ import {
   Copy,
   Cloud,
   Volume2,
-  Code,
-  Eye,
-  SlidersHorizontal,
   Layers,
   Lock,
   Save,
 } from "lucide-react";
-import { ViewProps } from "./types";
+import type { ChatChannelItem, ViewProps, VoiceRoomItem } from "./types";
 
 interface AdminExtendedProps extends ViewProps {
-  initialMenu?: number;
+  activeMenu: 0 | 1 | 2;
   serverName?: string;
   serverDesc?: string;
   serverCode?: string;
   inviteLink?: string;
   onUpdateServerProfile?: (name: string, desc: string) => void;
-  onOpenCreateChannel?: () => void;
+  chatRooms: ChatChannelItem[];
+  voiceRooms: VoiceRoomItem[];
+  onCreateRoom: (type: "chat" | "voice") => void;
 }
 
 export const AdminRolesView: React.FC<AdminExtendedProps> = ({
   currentUser,
   isCreator = true,
-  initialMenu = 0,
+  activeMenu,
   serverName = "Nhóm Đồ Án - UI/UX",
   serverDesc = "Nghiên cứu kiến trúc hệ thống, wireframe prototype đa nền tảng cho đồ án tốt nghiệp.",
   serverCode = "WS-8849-VN",
   inviteLink = "https://meet.space.vn/inv/ui-ux-k21-992a",
   onUpdateServerProfile,
-  onOpenCreateChannel,
+  chatRooms,
+  voiceRooms,
+  onCreateRoom,
 }) => {
-  // Chỉ còn 3 menu: 0 (Hồ sơ), 1 (Quản lý Kênh & Phòng), 2 (Thành viên & Phân quyền)
-  const [activeMenu, setActiveMenu] = useState<number>(
-    initialMenu > 2 ? 0 : initialMenu,
-  );
   const [editName, setEditName] = useState(serverName);
   const [editDesc, setEditDesc] = useState(serverDesc);
   const [savedToast, setSavedToast] = useState(false);
   const [copiedText, setCopiedText] = useState<string | null>(null);
 
   useEffect(() => {
-    setActiveMenu(initialMenu > 2 ? 0 : initialMenu);
-  }, [initialMenu]);
-
-  useEffect(() => {
     setEditName(serverName);
     setEditDesc(serverDesc);
   }, [serverName, serverDesc]);
-
-  const [channels] = useState([
-    {
-      id: "c1",
-      name: "chung",
-      badge: "CHÍNH",
-      badgeType: "live",
-      sub: "Sảnh trò chuyện toàn nhóm",
-      access: "Tất cả (18)",
-      accessStyle: "bg-white/5 text-[#f4effa] border-white/10",
-    },
-    {
-      id: "c2",
-      name: "thông-báo-nội-bộ",
-      icon: "megaphone",
-      sub: "Chỉ quản trị viên đăng tin",
-      access: "Chỉ đọc",
-      accessStyle: "bg-white/5 text-[#b7aabe] border-white/10",
-    },
-    {
-      id: "c3",
-      name: "thiết-kế-ui-ux",
-      badge: "Figma",
-      badgeType: "sync",
-      sub: "Đánh giá hệ thống giao diện",
-      access: "Designers (6)",
-      accessStyle: "bg-[#a2d9d3]/15 text-[#a2d9d3] border-[#a2d9d3]/30",
-    },
-    {
-      id: "c4",
-      name: "kỹ-thuật-dev",
-      icon: "code",
-      sub: "Phát triển Backend & Frontend",
-      access: "Devs (8)",
-      accessStyle: "bg-[#a2d9d3]/15 text-[#a2d9d3] border-[#a2d9d3]/30",
-    },
-  ]);
 
   const handleSaveProfile = () => {
     if (!isCreator) return;
@@ -112,47 +66,13 @@ export const AdminRolesView: React.FC<AdminExtendedProps> = ({
 
   return (
     <div className="flex-1 min-h-0 flex flex-col sm:flex-row overflow-hidden">
-      {/* CỘT MENU QUẢN TRỊ BÊN TRÁI (Đã bỏ Bảo mật & WebRTC và Tích hợp API) */}
-      <aside className="w-full sm:w-52 lg:w-64 bg-[#120f19] border-b sm:border-b-0 sm:border-r border-white/10 p-3 sm:p-5 flex flex-col justify-between shrink-0">
-        <div className="space-y-2">
-          <div className="text-xs font-bold uppercase tracking-wider text-[#b7aabe] px-2 mb-3">
-            CÀI ĐẶT MÁY CHỦ
-          </div>
-          {[
-            { icon: Sliders, label: "Hồ sơ & Cài đặt chung" },
-            { icon: FolderGit2, label: "Quản lý Kênh & Phòng" },
-            { icon: Users, label: "Thành viên & Phân quyền" },
-          ].map((item, idx) => {
-            const Icon = item.icon;
-            const isSelected = activeMenu === idx;
-            return (
-              <button
-                key={idx}
-                onClick={() => setActiveMenu(idx)}
-                aria-pressed={isSelected}
-                className={`workspace-action w-full px-3.5 py-2.5 rounded-xl text-left flex items-center gap-3 transition ${
-                  isSelected
-                    ? "bg-[#c8b2f1] text-[#271737] font-bold shadow"
-                    : "text-[#b7aabe] hover:bg-white/5 hover:text-[#f4effa]"
-                }`}
-              >
-                <Icon className="w-4 h-4 shrink-0" />
-                <span>{item.label}</span>
-              </button>
-            );
-          })}
-        </div>
-      </aside>
-
-      {/* KHU VỰC NỘI DUNG CHÍNH */}
       <div className="flex-1 min-w-0 overflow-y-auto px-4 lg:px-8 py-4 sm:py-6">
         {!isCreator && (
           <div className="max-w-[1250px] mx-auto mb-5 px-4 py-3 rounded-xl bg-amber-500/10 border border-amber-400/30 flex items-center justify-between text-xs text-amber-200">
             <span className="flex items-center gap-2">
               <Lock className="w-4 h-4 text-amber-300 shrink-0" />
               Bạn đang xem với tư cách <strong>Thành viên</strong>. Chỉ{" "}
-              <strong>Chủ kênh (Creator)</strong> mới có thể sửa Hồ sơ máy chủ
-              hoặc thêm kênh/phòng.
+              <strong>Chủ kênh</strong> mới có thể sửa hồ sơ kênh hoặc thêm phòng.
             </span>
           </div>
         )}
@@ -162,10 +82,10 @@ export const AdminRolesView: React.FC<AdminExtendedProps> = ({
           <div className="max-w-[1250px] mx-auto space-y-6">
             <div>
               <h2 className="text-2xl font-bold text-[#f4effa]">
-                {activeMenu === 0 ? "Cài đặt Không gian làm việc" : "Quản lý phòng"}
+                {activeMenu === 0 ? "Cài đặt kênh" : "Quản lý phòng"}
               </h2>
               <p className="text-xs text-[#b7aabe] mt-1">
-                Quản lý thông tin máy chủ và danh sách các kênh trong{" "}
+                {activeMenu === 0 ? 'Chỉnh sửa tên và giới thiệu của kênh ' : 'Quản lý các phòng trong kênh '}
                 <strong className="text-[#f4effa]">{editName}</strong>.
               </p>
             </div>
@@ -180,7 +100,7 @@ export const AdminRolesView: React.FC<AdminExtendedProps> = ({
                         <Layers className="w-4 h-4 shrink-0" />
                       </div>
                       <h3 className="text-base font-bold text-[#f4effa]">
-                        Hồ sơ Máy chủ
+                        Hồ sơ kênh
                       </h3>
                     </div>
                     <span className="px-2.5 py-1 rounded-lg bg-[#15121d] border border-white/10 text-xs font-mono text-[#b7aabe]">
@@ -189,10 +109,11 @@ export const AdminRolesView: React.FC<AdminExtendedProps> = ({
                   </div>
 
                   <div className="space-y-1.5">
-                    <label className="block text-xs font-bold uppercase tracking-wider text-[#b7aabe]">
-                      TÊN MÁY CHỦ
+                    <label htmlFor="preview-channel-name" className="block text-xs font-bold uppercase tracking-wider text-[#b7aabe]">
+                      Tên kênh
                     </label>
                     <input
+                      id="preview-channel-name"
                       type="text"
                       disabled={!isCreator}
                       value={editName}
@@ -206,10 +127,11 @@ export const AdminRolesView: React.FC<AdminExtendedProps> = ({
                   </div>
 
                   <div className="space-y-2">
-                    <label className="block text-xs font-bold uppercase tracking-wider text-[#b7aabe]">
-                      GIỚI THIỆU MÁY CHỦ
+                    <label htmlFor="preview-channel-description" className="block text-xs font-bold uppercase tracking-wider text-[#b7aabe]">
+                      Giới thiệu kênh
                     </label>
                     <textarea
+                      id="preview-channel-description"
                       rows={3}
                       disabled={!isCreator}
                       value={editDesc}
@@ -231,7 +153,7 @@ export const AdminRolesView: React.FC<AdminExtendedProps> = ({
                         </span>
                       ) : (
                         <span className="text-xs text-[#b7aabe]">
-                          Cập nhật tên máy chủ trực tiếp
+                          Thay đổi hiển thị trong bản xem thử
                         </span>
                       )}
                       <button
@@ -284,7 +206,6 @@ export const AdminRolesView: React.FC<AdminExtendedProps> = ({
                 </div>
               </div>}
 
-              {/* CỘT PHẢI (7/12): Bảng Quản lý Kênh & Phòng (Đã bỏ cột Mã hóa E2E) */}
               {activeMenu === 1 && <div className="p-6 rounded-2xl bg-[#1c172c] border border-white/10 space-y-5 shadow-lg">
                 <div className="flex flex-wrap items-center justify-between gap-4">
                   <div className="flex items-center gap-3">
@@ -293,96 +214,29 @@ export const AdminRolesView: React.FC<AdminExtendedProps> = ({
                     </div>
                     <div>
                       <h3 className="text-base font-bold text-[#f4effa]">
-                        Quản lý Kênh & Phòng
+                        Danh sách phòng
                       </h3>
                       <p className="text-xs text-[#b7aabe] mt-0.5">
-                        Danh sách các kênh văn bản và phòng đàm thoại trong máy
-                        chủ.
+                        Phòng chat và phòng thoại trong kênh
                       </p>
                     </div>
                   </div>
 
-                  {isCreator ? (
-                    <button
-                      onClick={() => onOpenCreateChannel?.()}
-                      className="px-4 py-2.5 rounded-xl bg-[#f4effa] hover:bg-white text-[#15121d] text-xs font-bold flex items-center gap-1.5 transition shadow"
-                    >
-                      <Plus className="w-4 h-4 shrink-0" />
-                      <span>Thêm kênh mới</span>
-                    </button>
-                  ) : (
-                    <span className="px-3 py-2 rounded-xl bg-[#15121d] border border-white/10 text-xs text-[#b7aabe] flex items-center gap-1.5">
-                      <Lock className="w-3.5 h-3.5 shrink-0" /> Chỉ Chủ kênh
-                      được thêm
-                    </span>
-                  )}
+                  {isCreator && <div className="flex flex-wrap gap-2">
+                    <button type="button" aria-haspopup="dialog" onClick={() => onCreateRoom('chat')} className="workspace-action rounded-lg border border-white/15 px-3 py-2 text-xs font-semibold hover:bg-white/10">Tạo phòng chat</button>
+                    <button type="button" aria-haspopup="dialog" onClick={() => onCreateRoom('voice')} className="workspace-action rounded-lg border border-white/15 px-3 py-2 text-xs font-semibold hover:bg-white/10">Tạo phòng thoại</button>
+                  </div>}
                 </div>
-
-                {/* Bảng 3 Cột: KÊNH / KHÔNG GIAN | QUYỀN TRUY CẬP | TÁC VỤ */}
-                <div className="grid grid-cols-12 gap-3 px-3 py-2 border-y border-white/10 text-xs font-bold uppercase tracking-wider text-[#b7aabe]">
-                  <div className="col-span-6">KÊNH / KHÔNG GIAN</div>
-                  <div className="col-span-4 text-center">QUYỀN TRUY CẬP</div>
-                  <div className="col-span-2 text-right">TÁC VỤ</div>
-                </div>
-
-                <div className="divide-y divide-white/10">
-                  {channels.map((ch) => (
-                    <div
-                      key={ch.id}
-                      className="grid grid-cols-12 gap-3 items-center px-3 py-4 hover:bg-white/[0.02] transition"
-                    >
-                      <div className="col-span-6 flex items-center gap-3 min-w-0">
-                        <div className="w-9 h-9 rounded-xl bg-[#15121d] border border-white/10 text-[#b7aabe] grid place-items-center shrink-0">
-                          <Hash className="w-4 h-4 shrink-0" />
-                        </div>
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-2">
-                            <span className="text-xs font-bold text-[#f4effa] truncate">
-                              {ch.name}
-                            </span>
-                            {ch.badge && (
-                              <span className="text-xs px-2 py-0.5 rounded font-bold bg-[#a2d9d3]/20 text-[#a2d9d3]">
-                                {ch.badge}
-                              </span>
-                            )}
-                            {ch.icon === "megaphone" && (
-                              <Volume2 className="w-3.5 h-3.5 text-[#b7aabe] shrink-0" />
-                            )}
-                            {ch.icon === "code" && (
-                              <Code className="w-3.5 h-3.5 text-[#b7aabe] shrink-0" />
-                            )}
-                          </div>
-                          <p className="text-xs text-[#b7aabe] truncate mt-0.5">
-                            {ch.sub}
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className="col-span-4 flex justify-center">
-                        <span
-                          className={`px-3 py-1 rounded-lg text-xs font-semibold border ${ch.accessStyle}`}
-                        >
-                          {ch.access}
-                        </span>
-                      </div>
-
-                      <div className="col-span-2 flex items-center justify-end gap-2 text-[#b7aabe]">
-                        <button
-                          disabled={!isCreator}
-                          className="p-1.5 rounded-lg hover:bg-white/10 hover:text-[#f4effa] disabled:opacity-40"
-                        >
-                          <Eye className="w-4 h-4 shrink-0" />
-                        </button>
-                        <button
-                          disabled={!isCreator}
-                          className="p-1.5 rounded-lg hover:bg-white/10 hover:text-[#f4effa] disabled:opacity-40"
-                        >
-                          <SlidersHorizontal className="w-4 h-4 shrink-0" />
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
+                {!chatRooms.length && !voiceRooms.length && <p className="text-sm text-[#b7aabe]">Chưa có phòng trong kênh.</p>}
+                <ul className="divide-y divide-white/10 border-t border-white/10">
+                  {[{ rooms: chatRooms, Icon: Hash, label: 'Phòng chat' }, { rooms: voiceRooms, Icon: Volume2, label: 'Phòng thoại' }].flatMap(({ rooms, Icon, label }) => rooms.map(room => (
+                    <li key={label + ':' + room.id} className="flex min-w-0 items-center gap-3 py-2.5">
+                      <Icon size={16} aria-hidden="true" className="shrink-0 text-[#c8b2f1]" />
+                      <span className="min-w-0 flex-1 wrap-anywhere text-sm font-semibold">{room.name}</span>
+                      <span className="shrink-0 text-xs text-[#b7aabe]">{label}</span>
+                    </li>
+                  )))}
+                </ul>
               </div>}
             </div>
           </div>
@@ -394,10 +248,10 @@ export const AdminRolesView: React.FC<AdminExtendedProps> = ({
             <div className="xl:col-span-2 space-y-5">
               <div>
                 <h2 className="text-2xl font-bold text-[#f4effa]">
-                  Thành viên & Phân quyền
+                  Thành viên & phân quyền
                 </h2>
                 <p className="text-xs text-[#b7aabe] mt-1">
-                  Quản lý danh sách thành viên và vai trò trong máy chủ.
+                  Quản lý danh sách thành viên và vai trò trong kênh.
                 </p>
               </div>
 
@@ -476,13 +330,13 @@ export const AdminRolesView: React.FC<AdminExtendedProps> = ({
               </h3>
               {[
                 {
-                  title: "Người sáng lập (Creator)",
+                  title: "Chủ kênh",
                   badge: "Toàn quyền",
                   badgeColor: "text-[#a2d9d3] bg-[#a2d9d3]/15",
-                  desc: "Người tạo máy chủ. Có toàn quyền sửa hồ sơ máy chủ, tạo/xóa kênh & phòng và phân quyền.",
+                  desc: "Người tạo kênh. Có thể sửa hồ sơ kênh, quản lý phòng và phân quyền.",
                   allowed: [
-                    "Sửa Hồ sơ Máy chủ",
-                    "Tạo / Xóa Kênh & Phòng",
+                    "Sửa hồ sơ kênh",
+                    "Tạo hoặc xóa phòng",
                     "Quản lý Phân quyền",
                     "Xóa thành viên",
                   ],
@@ -492,9 +346,9 @@ export const AdminRolesView: React.FC<AdminExtendedProps> = ({
                   title: "Điều hành viên (Moderator)",
                   badge: "Trung cấp",
                   badgeColor: "text-[#c8b2f1] bg-[#c8b2f1]/15",
-                  desc: "Quản lý tin nhắn trong kênh và điều phối micro trong phòng đàm thoại.",
-                  allowed: ["Quản lý Mic Voice", "Xóa tin sai phạm"],
-                  denied: ["Sửa Hồ sơ Máy chủ"],
+                  desc: "Quản lý tin nhắn trong kênh và điều phối micro trong phòng thoại.",
+                  allowed: ["Quản lý mic trong phòng thoại", "Xóa tin sai phạm"],
+                  denied: ["Sửa hồ sơ kênh"],
                 },
                 {
                   title: "Thành viên (Member)",
@@ -502,7 +356,7 @@ export const AdminRolesView: React.FC<AdminExtendedProps> = ({
                   badgeColor: "text-[#b7aabe] bg-white/5",
                   desc: "Tham gia nhắn tin, gửi tệp và trò chuyện trong phòng thoại.",
                   allowed: ["Gửi tin nhắn & tệp", "Tham gia Phòng thoại"],
-                  denied: ["Tạo Kênh / Phòng", "Sửa Hồ sơ Máy chủ"],
+                  denied: ["Tạo phòng", "Sửa hồ sơ kênh"],
                 },
               ].map((r, i) => (
                 <div

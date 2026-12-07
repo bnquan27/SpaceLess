@@ -22,7 +22,7 @@ const actionClass = "workspace-action shrink-0 rounded-lg border border-white/15
 export function LiveChannelAdminView({ channel, rooms, section, onCreateRoom }: LiveChannelAdminViewProps) {
   const backend = useBackend();
   const [pending, setPending] = useState(false);
-  const [feedback, setFeedback] = useState<{ text: string; failed: boolean }>();
+  const [feedback, setFeedback] = useState<{ section: number; text: string; failed: boolean }>();
 
   if (!backend || (channel.role !== "CREATOR" && channel.role !== "MODERATOR")) return null;
 
@@ -33,9 +33,9 @@ export function LiveChannelAdminView({ channel, rooms, section, onCreateRoom }: 
     try {
       await backend.api.request(path, "PATCH", body);
       await backend.refresh();
-      setFeedback({ text: "Đã lưu thay đổi.", failed: false });
+      setFeedback({ section, text: "Đã lưu thay đổi.", failed: false });
     } catch (error) {
-      setFeedback({ text: errorText(error), failed: true });
+      setFeedback({ section, text: errorText(error), failed: true });
     } finally {
       setPending(false);
     }
@@ -68,8 +68,8 @@ export function LiveChannelAdminView({ channel, rooms, section, onCreateRoom }: 
         {section === 1 && (
           <>
             <div className="flex flex-wrap gap-2">
-              <button type="button" onClick={() => onCreateRoom("chat")} className={actionClass}>Tạo phòng văn bản</button>
-              <button type="button" onClick={() => onCreateRoom("voice")} className={actionClass}>Tạo phòng thoại</button>
+              <button type="button" aria-haspopup="dialog" onClick={() => onCreateRoom("chat")} className={actionClass}>Tạo phòng chat</button>
+              <button type="button" aria-haspopup="dialog" onClick={() => onCreateRoom("voice")} className={actionClass}>Tạo phòng thoại</button>
             </div>
             {rooms.length === 0 && <p className="text-sm text-[#b7aabe]">Chưa có phòng trong kênh.</p>}
             <ul className="divide-y divide-white/10">
@@ -128,7 +128,7 @@ export function LiveChannelAdminView({ channel, rooms, section, onCreateRoom }: 
             ))}
           </ul>
         )}
-        {feedback && <p role={feedback.failed ? "alert" : "status"} className={feedback.failed ? "text-sm text-red-300" : "text-sm text-[#a2d9d3]"}>{feedback.text}</p>}
+        {feedback?.section === section && <p role={feedback.failed ? "alert" : "status"} className={feedback.failed ? "text-sm text-red-300" : "text-sm text-[#a2d9d3]"}>{feedback.text}</p>}
       </div>
     </section>
   );

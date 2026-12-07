@@ -79,7 +79,7 @@ export function WorkspaceDock({ servers, channelCodes, currentChannelId, inLobby
   );
   return <nav onKeyDown={event => { if (event.key === "Escape") setHint(null); }} aria-label="Điều hướng kênh và tin nhắn" className="relative z-40 flex min-h-16 shrink-0 items-center justify-center border-t border-white/10 bg-[#120f19] px-2 pb-[env(safe-area-inset-bottom)]">
     <div className="flex min-w-0 max-w-full items-center justify-center gap-1 sm:gap-2">
-      {dockButton({ label: 'Sảnh chờ', tooltip: 'Tổng quan', active: inLobby, onClick: onHome, children: <Home className="size-5" /> })}
+      {dockButton({ label: 'Tổng quan', active: inLobby, onClick: onHome, children: <Home className="size-5" /> })}
       {dockButton({ label: 'Tin nhắn trực tiếp', active: inDm, onClick: onDm, children: <><MessageSquare className="size-5" />{unreadDms > 0 && <span className="absolute right-0.5 top-0.5 grid min-w-4 place-items-center rounded-full bg-[#a2d9d3] px-1 text-[10px] font-bold text-[#15121d]">{unreadDms > 99 ? '99+' : unreadDms}</span>}</> })}
       <span aria-hidden="true" className="mx-0.5 h-6 w-px shrink-0 bg-white/10" />
       <div aria-label="Danh sách kênh" className="flex min-w-0 items-center gap-1 overflow-x-auto py-1 sm:gap-2" onScroll={() => setHint(null)}>

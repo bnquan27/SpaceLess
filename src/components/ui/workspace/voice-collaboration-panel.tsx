@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ArrowUp, MessageSquare, Presentation, X } from "lucide-react";
 import { type VoiceRoomCollaboration } from "@/lib/voice-collaboration";
+import { useMessageDraft } from "./workspace-drafts";
 
 export type VoicePanelMode = "chat" | "board";
 const VoiceWhiteboard = lazy(() => {
@@ -25,14 +26,15 @@ export function VoiceBoardInvitationNotice({ collaboration, onJoin }: {
   </aside>;
 }
 
-export function VoiceCollaborationPanel({ collaboration, mode, onModeChange, onClose }: {
+export function VoiceCollaborationPanel({ draftKey, collaboration, mode, onModeChange, onClose }: {
+  draftKey: string;
   collaboration: VoiceRoomCollaboration;
   mode: VoicePanelMode;
   onModeChange: (mode: VoicePanelMode) => void;
   onClose: () => void;
 }) {
   const snapshot = useSyncExternalStore(collaboration.subscribe, collaboration.getSnapshot);
-  const [text, setText] = useState("");
+  const { draft: { text }, updateDraft, clearDraft } = useMessageDraft(draftKey);
   const [sendError, setSendError] = useState("");
   const messageEnd = useRef<HTMLDivElement>(null);
   useEffect(() => { messageEnd.current?.scrollIntoView({ block: "nearest" }); }, [snapshot.messages, mode]);
@@ -64,12 +66,12 @@ export function VoiceCollaborationPanel({ collaboration, mode, onModeChange, onC
       <form className="shrink-0 border-t border-white/10 p-3" onSubmit={event => {
         event.preventDefault();
         if (!text.trim()) return;
-        if (collaboration.sendMessage(text)) { setText(""); setSendError(""); }
+        if (collaboration.sendMessage(text)) { clearDraft(); setSendError(""); }
         else setSendError("Chưa gửi được tin nhắn. Hãy thử lại.");
       }}>
         <div className="flex items-end gap-2 rounded-xl border border-white/15 bg-[#120f19] p-2 focus-within:border-[#a2d9d3]/60">
           <textarea aria-label="Tin nhắn phòng thoại" placeholder="Nhắn vào phòng thoại…" rows={2} maxLength={1000} value={text}
-            onChange={event => setText(event.target.value)} onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }}
+            onChange={event => updateDraft({ text: event.target.value })} onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }}
             className="min-h-10 min-w-0 flex-1 resize-none bg-transparent px-1 py-1 text-sm text-[#f4effa] outline-none placeholder:text-[#aaa4b3]" />
           <button type="submit" aria-label="Gửi tin nhắn phòng thoại" disabled={!text.trim()} className="grid size-9 shrink-0 place-items-center rounded-lg bg-[#a2d9d3] text-[#15121d] hover:bg-[#b8e5e0] disabled:opacity-40"><ArrowUp size={18} /></button>
         </div>
