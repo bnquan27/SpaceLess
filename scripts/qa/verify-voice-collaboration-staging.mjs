@@ -176,7 +176,7 @@ async function client(account) {
   await page.goto(server.resolvedUrls.local[0]);
   await page.getByLabel('Tên đăng nhập', { exact: true }).fill(account.username);
   await page.getByLabel('Mật khẩu', { exact: true }).fill(account.password);
-  await button(page, 'Đăng nhập').click();
+  await button(page, 'Đăng nhập SpaceLessApp').click();
   await button(page, 'Kênh: ' + mark).click();
   await button(page, 'Vào phòng thoại Studio').click();
   await button(page, 'Hiện trò chuyện').waitFor();

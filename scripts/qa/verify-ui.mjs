@@ -299,16 +299,16 @@ try {
     const viewerToken = (await request('/auth/login', 'POST', { username, password })).access_token;
     await field('Tên đăng nhập').fill(username);
     await field('Mật khẩu').fill('invalid fixture password');
-    await button('Đăng nhập').click();
+    await button('Đăng nhập SpaceLessApp').click();
     const authNotice = page.getByRole('dialog', { name: 'Chưa thể đăng nhập' });
     await authNotice.waitFor();
     assert(await button('Đã hiểu').evaluate(node => node === document.activeElement));
     await page.keyboard.press('Escape');
     await authNotice.waitFor({ state: 'hidden' });
-    await page.waitForFunction(() => document.activeElement?.textContent?.trim() === 'Đăng nhập');
+    await page.waitForFunction(() => document.activeElement?.textContent?.trim() === 'Đăng nhập SpaceLessApp');
     assert.equal(await field('Mật khẩu').inputValue(), 'invalid fixture password');
     await field('Mật khẩu').fill(password);
-    await button('Đăng nhập').click();
+    await button('Đăng nhập SpaceLessApp').click();
     await headingVisible('Tổng quan');
     await textVisible('Chưa có bạn bè trong phòng thoại.');
     assert.equal(await page.getByText(/Trạng thái từ API|Dữ liệu mẫu/).count(), 0);
@@ -447,7 +447,7 @@ try {
     await page.reload();
     await field('Tên đăng nhập').fill(username);
     await field('Mật khẩu').fill(password);
-    await button('Đăng nhập').click();
+    await button('Đăng nhập SpaceLessApp').click();
     await headingVisible('Tổng quan');
     assert.deepEqual(await recent.getByRole('heading').allTextContents(), ['QA Desktop', 'Lobby QA B']);
     await button('Kênh: QA Desktop').click();
@@ -734,7 +734,7 @@ try {
     await headingVisible('Đăng nhập không gian trò chuyện nhóm');
     await field('Tên đăng nhập').fill(peer.username);
     await field('Mật khẩu').fill(password);
-    await button('Đăng nhập').click();
+    await button('Đăng nhập SpaceLessApp').click();
     await headingVisible('Tổng quan');
     assert.equal(await recent.getByRole('article').count(), 0, 'The second account must not inherit recents');
     await button('Tin nhắn trực tiếp').click();
@@ -751,7 +751,7 @@ try {
     await headingVisible('Đăng nhập không gian trò chuyện nhóm');
     await field('Tên đăng nhập').fill(username);
     await field('Mật khẩu').fill(password);
-    await button('Đăng nhập').click();
+    await button('Đăng nhập SpaceLessApp').click();
     await headingVisible('Tổng quan');
     await recent.getByRole('heading', { name: 'Lobby QA B' }).waitFor();
     assert.deepEqual(await recent.getByRole('heading').allTextContents(), ['QA Desktop', 'Lobby QA B']);
@@ -826,13 +826,15 @@ try {
   if (feature !== 'live') await capture('before');
 
   if (feature === 'sign-in') {
+    assert.equal(await page.locator('.app-login-layout').evaluate(node => getComputedStyle(node).backgroundColor),
+      'rgb(30, 30, 46)', 'A fresh profile starts on Catppuccin Mocha');
     if (surface === 'web') {
       const astronaut = page.getByRole('img', { name: /^Phi hành gia SpaceLessApp/ });
       await astronaut.waitFor();
       assert(await astronaut.evaluate(node => node.complete && node.naturalWidth > 0 && new URL(node.src).pathname === '/assets/astronaut.png'));
       const stage = page.locator('.app-login-scene[data-moment-mounted="1"]');
       await stage.waitFor();
-      const skip = page.getByRole('link', { name: 'Đến biểu mẫu', exact: true });
+      const skip = page.getByRole('link', { name: 'Đến biểu mẫu · Skip to form', exact: true });
       await page.keyboard.press('Tab');
       assert(await skip.evaluate(node => node === document.activeElement));
       await skip.press('Enter');
@@ -853,10 +855,36 @@ try {
     if (surface === 'desktop' && process.env.SPACELESS_VERIFY_GOOGLE_AUTH === '1') {
       const availability = await page.evaluate(() => window.__TAURI_INTERNALS__.invoke('auth_availability'));
       assert.equal(availability.google, true, 'Release desktop must have a Google Client ID');
-      assert(await button('Đăng nhập bằng Google').isEnabled(), 'Google sign-in must be enabled');
+      const google = button('Vào SpaceLessApp bằng Google');
+      assert(await google.isEnabled(), 'Google sign-in must be enabled');
       result.steps.push('Google auth is available through Tauri and the Google sign-in button is enabled.');
+      const googleFrames = new Set();
+      for (const [theme, background, googleSurface = 'rgb(19, 19, 20)'] of [
+        ['catppuccin', 'rgb(30, 30, 46)'],
+        ['rose-pine', 'rgb(25, 23, 36)'],
+        ['tokyo-night', 'rgb(26, 27, 38)'],
+        ['catppuccin-frappe', 'rgb(48, 52, 70)'],
+        ['catppuccin-macchiato', 'rgb(36, 39, 58)'],
+        ['catppuccin-latte', 'rgb(239, 241, 245)', 'rgb(255, 255, 255)'],
+      ]) {
+        await page.evaluate(value => {
+          localStorage.setItem('spaceless.personal-preferences.v1', JSON.stringify({ theme: value }));
+        }, theme);
+        await page.reload({ waitUntil: 'domcontentloaded' });
+        await page.waitForFunction(() => {
+          const control = document.querySelector('.google-signin');
+          return control && !control.disabled;
+        });
+        assert.equal(await page.locator('.app-login-layout').evaluate(node => getComputedStyle(node).backgroundColor), background);
+        assert.equal(await google.evaluate(node => getComputedStyle(node).backgroundColor), googleSurface, 'Google uses the neutral button surface for the selected color scheme');
+        googleFrames.add(await google.evaluate(node => getComputedStyle(node).boxShadow));
+        await capture(`theme-${theme}`);
+      }
+      assert.equal(googleFrames.size, 6, 'The enabled Google button frame follows the saved palette');
+      await page.evaluate(() => localStorage.removeItem('spaceless.personal-preferences.v1'));
+      result.steps.push('All four Catppuccin palettes, Rosé Pine and Tokyo Night persisted across WebView reloads and styled the enabled Google button.');
     }
-    await button('Đăng nhập').click();
+    await button('Đăng nhập SpaceLessApp').click();
     await textVisible('Vui lòng nhập tên đăng nhập.');
     await textVisible('Vui lòng nhập mật khẩu.');
     assert(await field('Tên đăng nhập').evaluate(input => input === document.activeElement), 'Username should take focus after empty submit');
@@ -1170,7 +1198,7 @@ try {
     await page.getByRole('button', { name: /^Orbit/ }).click();
     await field('Tên đăng nhập').fill('orbit_probe');
     await field('Mật khẩu').fill('synthetic-password');
-    await button('Đăng nhập').click();
+    await button('Đăng nhập SpaceLessApp').click();
     await textVisible('Thông tin đã hợp lệ. Đây là bản xem thử giao diện, chưa kết nối đăng nhập.');
     await capture('embedded-sign-in');
     await button('Đã hiểu').click();

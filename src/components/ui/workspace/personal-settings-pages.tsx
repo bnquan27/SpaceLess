@@ -1,10 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useState } from 'react';
 import { Check, Laptop, LockKeyhole } from 'lucide-react';
-import { usePersonalPreferences, type PersonalPreferences } from '@/lib/personal-preferences';
+import { isWorkspaceTheme, usePersonalPreferences, workspaceThemes, type PersonalPreferences, type WorkspaceTheme } from '@/lib/personal-preferences';
 import { useSpellcheck } from '@/lib/spellcheck';
 import './personal-settings.css';
 
-type PreferenceField = { key: keyof PersonalPreferences; label: string; description: string };
+type PreferenceField = { key: Exclude<keyof PersonalPreferences, 'theme'>; label: string; description: string };
 const devicePages: Record<string, { title: string; description: string; fields: PreferenceField[] }> = {
   'Hiển thị': {
     title: 'Bố cục tin nhắn',
@@ -19,7 +19,7 @@ const devicePages: Record<string, { title: string; description: string; fields: 
     description: 'Một không gian dễ đọc và dễ sử dụng hơn.',
     fields: [
       { key: 'reduceMotion', label: 'Giảm chuyển động', description: 'Tắt hiệu ứng chuyển động trong không gian làm việc. Tùy chọn của hệ điều hành luôn được tôn trọng.' },
-      { key: 'highContrast', label: 'Tăng tương phản', description: 'Làm rõ chữ phụ và đường phân cách trên nền tối.' },
+      { key: 'highContrast', label: 'Tăng tương phản', description: 'Tăng độ tương phản của chữ phụ và đường phân cách.' },
     ],
   },
 };
@@ -67,7 +67,7 @@ const unavailablePages: Record<string, { title: string; description: string; not
 
 export function WorkspacePreferences() {
   const [preferences] = usePersonalPreferences();
-  useEffect(() => {
+  useLayoutEffect(() => {
     const root = document.documentElement;
     root.toggleAttribute('data-chat-condensed', preferences.condensed);
     root.toggleAttribute('data-chat-large', preferences.largeChat);
@@ -81,6 +81,39 @@ export function WorkspacePreferences() {
     };
   }, [preferences]);
   return null;
+}
+
+const themeOptions = Object.keys(workspaceThemes).filter(isWorkspaceTheme);
+const catppuccinOptions: WorkspaceTheme[] = ['catppuccin-latte', 'catppuccin-frappe', 'catppuccin-macchiato', 'catppuccin'];
+const themeGroups = [
+  { options: themeOptions.filter(theme => !catppuccinOptions.includes(theme)) },
+  { title: 'Catppuccin', options: catppuccinOptions },
+];
+
+function ThemePicker({ value, onChange }: { value: WorkspaceTheme; onChange: (theme: WorkspaceTheme) => void }) {
+  const id = useId();
+  return <fieldset aria-describedby={`${id}-help`} className="theme-picker">
+    <legend>Màu nền chủ đề</legend>
+    <p id={`${id}-help`} className="mb-4 text-sm leading-6 text-ui-muted">Áp dụng cho không gian làm việc và màn hình đăng nhập trên thiết bị này.</p>
+    {themeGroups.map(({ title, options }) => <div key={options[0]} className="theme-group">
+      {title && <h2 className="theme-group-title">{title}</h2>}
+      <div className={title ? 'theme-options theme-options-catppuccin' : 'theme-options'}>
+        {options.map(theme => <label className="theme-option" key={theme}>
+          <input type="radio" className="sr-only" name={id} value={theme} checked={value === theme} onChange={() => onChange(theme)} />
+          <span className="theme-art" data-workspace-theme={theme} aria-hidden="true">
+            <span className="theme-art-window">
+              <span className="theme-art-rail" />
+              <span className="theme-art-content"><i /><i /></span>
+            </span>
+          </span>
+          <span className="theme-option-caption">
+            {workspaceThemes[theme]}
+            {value === theme && <Check size={16} aria-hidden="true" />}
+          </span>
+        </label>)}
+      </div>
+    </div>)}
+  </fieldset>;
 }
 
 function PreferenceToggle({ label, description, checked, onChange }: { label: string; description: string; checked: boolean; onChange: (checked: boolean) => void }) {
@@ -97,17 +130,22 @@ export function PersonalSettingsPage({ section }: { section: string }) {
   const page = devicePages[section];
   const unavailable = unavailablePages[section];
   useEffect(() => { setSaveNotice(''); }, [section]);
+  function announcePreference(persisted: boolean, detail = 'Đã lưu lựa chọn trên thiết bị này.') {
+    setSaveNotice(persisted ? detail : 'Đã áp dụng cho phiên này. Thiết bị không cho phép lưu lựa chọn.');
+  }
 
   if (page) return <div className="mt-8 space-y-6">
-    <p className="text-sm leading-6 text-ui-secondary">{page.description}</p>
+    {section === 'Hiển thị' ? <ThemePicker value={preferences.theme} onChange={theme => {
+      announcePreference(setPreference('theme', theme), `Đã lưu chủ đề ${workspaceThemes[theme]} trên thiết bị này.`);
+    }} /> : <p className="text-sm leading-6 text-ui-secondary">{page.description}</p>}
+    {section === 'Hiển thị' && <p role="status" className="theme-save-status text-sm text-ui-signal">{saveNotice}</p>}
     <section className="rounded-xl border border-white/10 bg-ui-canvas p-5 sm:p-6">
       <h2 className="text-base font-semibold">{page.title}</h2>
       <p className="mt-2 flex items-start gap-2 text-sm leading-6 text-ui-muted"><Laptop size={16} className="mt-1 shrink-0"/>Ap dụng ngay trong SpaceLess và lưu trên thiết bị này.</p>
       {page.fields.map(field => <PreferenceToggle key={field.key} label={field.label} description={field.description} checked={preferences[field.key]} onChange={enabled => {
-        const persisted = setPreference(field.key, enabled);
-        setSaveNotice(persisted ? 'Đã lưu lựa chọn trên thiết bị này.' : 'Đã áp dụng cho phiên này. Thiết bị không cho phép lưu lựa chọn.');
+        announcePreference(setPreference(field.key, enabled));
       }}/>)}
-      <p role="status" className="mt-3 text-sm text-ui-signal">{saveNotice}</p>
+      {section !== 'Hiển thị' && <p role="status" className="mt-3 text-sm text-ui-signal">{saveNotice}</p>}
     </section>
     {section === 'Hiển thị' && <section aria-label="Xem trước tin nhắn" className="rounded-xl border border-white/10 p-5">
       <h2 className="mb-4 text-sm font-semibold text-ui-muted">Xem trước tin nhắn</h2>

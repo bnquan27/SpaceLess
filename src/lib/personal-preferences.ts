@@ -2,21 +2,44 @@ import { useSyncExternalStore } from 'react';
 
 const storageKey = 'spaceless.personal-preferences.v1';
 const changed = 'spaceless-personal-preferences-changed';
-const defaults = { condensed: false, largeChat: false, reduceMotion: false, highContrast: false };
-export type PersonalPreferences = typeof defaults;
-type PreferenceKey = keyof PersonalPreferences;
+export const workspaceThemes = {
+  moss: 'Rêu đêm',
+  ocean: 'Lam sâu',
+  copper: 'Đồng hun',
+  graphite: 'Than chì',
+  'rose-pine': 'Rosé Pine',
+  'tokyo-night': 'Tokyo Night',
+  'catppuccin-latte': 'Latte',
+  'catppuccin-frappe': 'Frappé',
+  'catppuccin-macchiato': 'Macchiato',
+  catppuccin: 'Mocha',
+};
+export type WorkspaceTheme = keyof typeof workspaceThemes;
+export type PersonalPreferences = {
+  theme: WorkspaceTheme;
+  condensed: boolean;
+  largeChat: boolean;
+  reduceMotion: boolean;
+  highContrast: boolean;
+};
+const defaults: PersonalPreferences = { theme: 'catppuccin', condensed: false, largeChat: false, reduceMotion: false, highContrast: false };
 let current: PersonalPreferences | undefined;
+
+export function isWorkspaceTheme(value: unknown): value is WorkspaceTheme {
+  return typeof value === 'string' && Object.hasOwn(workspaceThemes, value);
+}
 
 function read(): PersonalPreferences {
   if (current) return current;
   try {
     const stored: unknown = JSON.parse(localStorage.getItem(storageKey) ?? 'null');
-    current = {
-      condensed: typeof stored === 'object' && stored !== null && 'condensed' in stored && stored.condensed === true,
-      largeChat: typeof stored === 'object' && stored !== null && 'largeChat' in stored && stored.largeChat === true,
-      reduceMotion: typeof stored === 'object' && stored !== null && 'reduceMotion' in stored && stored.reduceMotion === true,
-      highContrast: typeof stored === 'object' && stored !== null && 'highContrast' in stored && stored.highContrast === true,
-    };
+    current = stored && typeof stored === 'object' ? {
+      theme: 'theme' in stored && isWorkspaceTheme(stored.theme) ? stored.theme : defaults.theme,
+      condensed: 'condensed' in stored && stored.condensed === true,
+      largeChat: 'largeChat' in stored && stored.largeChat === true,
+      reduceMotion: 'reduceMotion' in stored && stored.reduceMotion === true,
+      highContrast: 'highContrast' in stored && stored.highContrast === true,
+    } : defaults;
   } catch { current = defaults; }
   return current;
 }
@@ -30,8 +53,8 @@ function subscribe(update: () => void) {
   return () => { window.removeEventListener(changed, update); window.removeEventListener('storage', storage); };
 }
 
-function setPreference(key: PreferenceKey, enabled: boolean) {
-  current = { ...read(), [key]: enabled };
+function setPreference<Key extends keyof PersonalPreferences>(key: Key, value: PersonalPreferences[Key]) {
+  current = { ...read(), [key]: value };
   let persisted = true;
   try { localStorage.setItem(storageKey, JSON.stringify(current)); }
   catch { persisted = false; }

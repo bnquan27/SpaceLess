@@ -1457,6 +1457,7 @@ function Workspace({
       <WorkspaceDock
         servers={joinedServers}
         channelCodes={channelCodes}
+        settingsOpen={userSettingsOpen}
         currentChannelId={channelContextId}
         inLobby={isInLobby}
         inDm={isInDm}

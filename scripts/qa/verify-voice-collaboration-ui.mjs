@@ -162,7 +162,7 @@ const enterWorkspace = async (context, userId) => {
   await page.goto('http://127.0.0.1:' + server.httpServer.address().port);
   await page.getByLabel('Tên đăng nhập', { exact: true }).fill('qa');
   await page.getByLabel('Mật khẩu', { exact: true }).fill('local-fixture-password');
-  await button(page, 'Đăng nhập').click();
+  await button(page, 'Đăng nhập SpaceLessApp').click();
   await button(page, 'Kênh: Nhóm kiểm tra').click();
   return page;
 };
@@ -178,7 +178,7 @@ async function checkVoiceJoin(context) {
   const studio = button(page, 'Vào phòng thoại Studio');
   const next = button(page, 'Vào phòng thoại Phòng bên');
   const confirmSwitch = page.getByRole('alertdialog', { name: 'Bạn chắc chứ?', exact: true });
-  const stage = page.getByRole('region', { name: 'Phòng đàm thoại', exact: true });
+  const stage = page.getByRole('region', { name: 'Phòng thoại', exact: true });
   const joins = () => page.evaluate(() => voiceCollaborationRequests.filter(({ method, path }) => method === 'POST' && path.endsWith('/voice/join')).map(({ path }) => path));
   const hold = room => page.evaluate(id => holdVoiceGrant(id), room);
   const release = (room, reason) => page.evaluate(([id, error]) => releaseVoiceGrant(id, error), [room, reason]);

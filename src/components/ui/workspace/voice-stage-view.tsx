@@ -47,7 +47,7 @@ export function VoiceStageMedia({ participants, screenShares, onStopSharing }: {
           : candidate.isLocal === person.isLocal && candidate.owner === person.name.replace(/ \(Bạn\)$/, ""));
         const selected = !!share && share === selectedShare;
         return <article key={person.id} data-voice-participant={person.id} data-speaking={person.speaking}
-          className={`relative min-w-0 overflow-hidden rounded-xl border bg-[#202025] ${selectedShare ? "w-48 shrink-0" : ""} ${person.speaking ? "border-ui-signal ring-1 ring-ui-signal/60" : "border-white/10"}`}>
+          className={`relative min-w-0 overflow-hidden rounded-xl border bg-[var(--ui-voice-tile,#202025)] ${selectedShare ? "w-48 shrink-0" : ""} ${person.speaking ? "border-ui-signal ring-1 ring-ui-signal/60" : "border-white/10"}`}>
           <div className="relative aspect-video overflow-hidden">
             {share ? <button type="button" onClick={() => setSelectedStream(share.stream)} aria-label={`Xem màn hình của ${person.name}`} aria-pressed={selected}
               className="block h-full w-full [&>div]:h-full [&>div]:rounded-none [&>div]:border-0">
@@ -55,7 +55,7 @@ export function VoiceStageMedia({ participants, screenShares, onStopSharing }: {
               <span className={`absolute left-2 top-2 flex items-center gap-1 rounded-md px-2 py-1 text-[10px] font-semibold ${selected ? "bg-ui-signal text-ui-canvas" : "bg-black/70 text-white"}`}><MonitorUp size={12} />{selected ? "Đang xem" : "Xem chia sẻ"}</span>
             </button> : person.cameraTrack ? <div className="absolute inset-0 [&>div]:mb-0 [&>div]:h-full [&>div]:rounded-none [&>div]:aspect-auto">
               <CameraVideo track={person.cameraTrack} name={person.name} isLocal={person.isLocal} />
-            </div> : <div className="flex h-full items-center justify-center bg-[radial-gradient(ellipse_at_top,var(--ui-raised),#202025)]">
+            </div> : <div className="flex h-full items-center justify-center bg-[radial-gradient(ellipse_at_top,var(--ui-raised),var(--ui-voice-tile,#202025))]">
               <div className={`relative grid size-14 place-items-center rounded-full text-lg font-bold sm:size-20 ${person.speaking ? "bg-ui-signal text-ui-canvas ring-4 ring-ui-signal/20" : "bg-ui-raised text-ui-accent-hover"}`}>
                 <PreviewAvatar name={person.name} initials={person.init} />
               </div>

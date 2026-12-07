@@ -16,6 +16,7 @@
   min-height: 100svh;
   padding-block: clamp(24px, 5svh, 48px);
 }
+:root[data-workspace-theme="catppuccin-latte"] .app-login-layout { --line: var(--ui-edge); }
 .app-login-layout > .wrap {
   display: flex;
   width: min(100% - var(--gut) * 2, 1296px);
@@ -80,12 +81,35 @@
 .app-login-layout .login-submit, .app-login-layout .google-signin { border-radius: 9px; }
 .app-login-layout .google-auth { margin-top: 14px; }
 .app-login-layout .auth-divider { margin-bottom: 13px; }
+.app-login-layout .google-signin:enabled {
+  background: #131314;
+  background: light-dark(#fff, #131314);
+  border-color: #8e918f;
+  border-color: light-dark(#747775, #8e918f);
+  color: #e3e3e3;
+  color: light-dark(#1f1f1f, #e3e3e3);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 27%, var(--surface));
+  transition: background-color 160ms, box-shadow 160ms;
+}
+.app-login-layout .google-signin:hover:enabled {
+  background: #212122;
+  background: light-dark(#f2f2f2, #212122);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 52%, var(--surface));
+}
+.app-login-layout .google-signin:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
 .app-login-layout .google-signin:disabled { background: var(--ui-panel); border-color: var(--ui-line); color: var(--ui-muted); cursor: not-allowed; opacity: 1; }
 .app-login-layout .signup-prompt { text-align: left; margin-top: 4px; }
 .auth-copyright { display: block; margin-top: 14px; color: var(--ui-muted); font-size: 12px; }
 
+:root[data-workspace-theme="catppuccin-latte"] .app-login-layout :is(.login-submit, .auth-notice-dialog button):hover {
+  background: var(--ui-accent-hover);
+}
+:root[data-workspace-theme="catppuccin-latte"] .app-login-layout .form-error { color: #a31239; }
+
 .app-login-scene {
-  --mo-light: #9dc66445;
+  --mo-light: color-mix(in srgb, var(--ui-accent) 27%, transparent);
+  --scene-glow: color-mix(in srgb, var(--ui-stage-glow) 55%, var(--ui-stage-end));
+  --scene-ground: color-mix(in srgb, var(--ui-chrome) 50%, var(--ui-stage-end));
   grid-column: 7 / -1;
   position: relative;
   display: grid;
@@ -94,9 +118,9 @@
   min-height: 500px;
   overflow: hidden;
   isolation: isolate;
-  border: 1px solid #40543a;
+  border: 1px solid color-mix(in srgb, var(--ui-edge) 40%, var(--ui-stage-glow));
   border-radius: 18px;
-  background: radial-gradient(ellipse at 52% 55%, #45613a, transparent 69%), #192418;
+  background: radial-gradient(ellipse at 52% 55%, var(--scene-glow), transparent 69%), var(--scene-ground);
 }
 .login-orbit-art {
   display: grid;
@@ -104,14 +128,17 @@
   place-items: center;
   overflow: hidden;
   isolation: isolate;
-  background: repeating-radial-gradient(circle at 50% 50%, transparent 0 47px, #dafa9c26 48px, transparent 49px 68px);
+  background: repeating-radial-gradient(circle at 50% 50%, transparent 0 47px, color-mix(in srgb, var(--ui-accent) 15%, transparent) 48px, transparent 49px 68px);
 }
 .login-astronaut {
   display: block;
   width: min(100%, 346px, calc(100svh - 68px));
   height: auto;
-  filter: drop-shadow(10px 20px 24px #0b160bb3);
+  filter: drop-shadow(10px 20px 24px #000b);
   animation: login-orbit-drift 4s ease-in-out infinite paused;
+}
+:root[data-workspace-theme="catppuccin-latte"] .login-astronaut {
+  filter: brightness(.31) sepia(.3) hue-rotate(202deg) saturate(1.75) drop-shadow(8px 15px 16px #4c4f6940);
 }
 .app-login-scene[data-motion-playing=true] .login-astronaut { animation-play-state: running; }
 @media (prefers-reduced-motion: reduce) {
@@ -124,9 +151,9 @@
   right: 16px;
   bottom: 16px;
   z-index: 2;
-  border-color: #b8d59b59;
+  border-color: color-mix(in srgb, var(--ui-accent) 35%, transparent);
   border-radius: 9px;
-  background: #152114;
+  background: var(--ui-chrome);
   color: var(--ui-secondary);
   font-size: 12px;
 }
@@ -165,7 +192,7 @@
     object-fit: cover;
     object-position: center;
   }
-  .app-login-scene > .motion-toggle { position: relative; inset: auto; justify-self: end; margin: 0 10px 10px; }
+  .app-login-scene > .motion-toggle { position: relative; inset: auto; justify-self: stretch; justify-content: center; margin: 0 10px 10px; }
 }
 @media (max-width: 359px) {
   .app-login-layout .form-options, .app-login-layout .form-options > button { font-size: 12px; }

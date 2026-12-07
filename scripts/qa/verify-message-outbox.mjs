@@ -149,7 +149,7 @@ try {
   const button = name => page.getByRole('button', { name, exact: true });
   await field('Tên đăng nhập').fill('qa');
   await field('Mật khẩu').fill('only-a-local-fixture');
-  await button('Đăng nhập').click();
+  await button('Đăng nhập SpaceLessApp').click();
   const dock = page.getByRole('navigation', { name: 'Điều hướng kênh và tin nhắn' });
   const openChat = async () => {
     await dock.getByRole('button', { name: /Testing/ }).click();

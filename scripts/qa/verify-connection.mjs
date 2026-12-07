@@ -154,7 +154,7 @@ try {
   mode = 'ready';
   await page.locator('input[name=username]').fill('fixture');
   await page.locator('input[name=password]').fill('fixture-only-password');
-  await button('Đăng nhập').click();
+  await button('Đăng nhập SpaceLessApp').click();
   await heading('Tổng quan').waitFor();
   const dmCard = page.getByRole('complementary', { name: 'TIN NHẮN GẦN ĐÂY' }).getByRole('button', { name: /Bạn QA/ });
   const dmPreview = dmCard.locator('[data-dm-preview]');

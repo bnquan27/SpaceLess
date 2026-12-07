@@ -554,7 +554,7 @@ try {
   await livePage.goto(origin);
   await livePage.getByLabel('Tên đăng nhập', { exact: true }).fill('qa');
   await livePage.getByLabel('Mật khẩu', { exact: true }).fill('local-fixture-password');
-  await livePage.getByRole('button', { name: 'Đăng nhập', exact: true }).click();
+  await livePage.getByRole('button', { name: 'Đăng nhập SpaceLessApp', exact: true }).click();
   const active = livePage.getByRole('button', { name: 'Kênh: Thiết kế', exact: true });
   await active.locator('[data-channel-activity="voice"]').waitFor();
   const idle = livePage.getByRole('button', { name: 'Kênh: Yên tĩnh', exact: true });

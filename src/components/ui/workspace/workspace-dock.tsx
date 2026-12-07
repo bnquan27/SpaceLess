@@ -1,4 +1,4 @@
-import { useId, useMemo, useState, type ReactNode } from "react";
+import { useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { Home, MessageSquare, MonitorUp, Volume2 } from "lucide-react";
 import { initials, useBackend } from "@/lib/workspace-backend";
 import { ChannelMark } from "./channel-mark";
@@ -14,6 +14,7 @@ interface WorkspaceDockProps {
   inLobby: boolean;
   inDm: boolean;
   currentUser: string;
+  settingsOpen: boolean;
   unreadDms: number;
   previewSharingChannelId?: string;
   onHome: () => void;
@@ -26,7 +27,7 @@ type DockHint = { label: string; left: number; bottom: number; channelId?: strin
 type ChannelVoice = { members: Map<string, string>; sharing: boolean };
 const previewVoiceMembers = Object.values(VOICE_ROOMS_DATA).flatMap(room => room.participants.map(member => member.name));
 
-export function WorkspaceDock({ servers, channelCodes, currentChannelId, inLobby, inDm, currentUser, unreadDms, previewSharingChannelId, onHome, onDm, onChannel, onSettings }: WorkspaceDockProps) {
+export function WorkspaceDock({ servers, channelCodes, currentChannelId, inLobby, inDm, currentUser, settingsOpen, unreadDms, previewSharingChannelId, onHome, onDm, onChannel, onSettings }: WorkspaceDockProps) {
   const backend = useBackend();
   const data = backend?.data;
   const sdkRoomId = backend?.voice.connected ? backend.voice.roomId : undefined;
@@ -62,17 +63,35 @@ export function WorkspaceDock({ servers, channelCodes, currentChannelId, inLobby
     return activity;
   }, [data, sdkRoomId, sdkSharing, localSharing, previewSharingChannelId, currentUser]);
   const [hint, setHint] = useState<DockHint | null>(null);
+  const skipSettingsFocusHint = useRef(false);
   const hintId = useId();
   const hintVoice = hint?.channelId ? channelVoice.get(hint.channelId) : undefined;
   const showHint = (element: HTMLElement, label: string, channelId?: string) => {
     const rect = element.getBoundingClientRect();
     setHint({ label, channelId, left: Math.max(112, Math.min(window.innerWidth - 112, rect.left + rect.width / 2)), bottom: window.innerHeight - (element.closest('nav')?.getBoundingClientRect().top ?? rect.top) + 8 });
   };
-  const dockButton = ({ label, caption, tooltip = label, channelId, active = false, children, onClick }: { label: string; caption?: string; tooltip?: string; channelId?: string; active?: boolean; children: ReactNode; onClick: () => void }) => (
-    <button type="button" aria-label={label} aria-current={active ? channelId ? 'location' : 'page' : undefined} aria-describedby={channelId && hint?.channelId === channelId ? hintId : undefined}
-      onClick={() => { setHint(null); onClick(); }}
-      onPointerEnter={event => showHint(event.currentTarget, tooltip, channelId)} onPointerLeave={() => setHint(null)}
-      onFocus={event => showHint(event.currentTarget, tooltip, channelId)} onBlur={() => setHint(null)}
+  const dockButton = ({ label, caption, tooltip = label, channelId, active = false, opensSettings = false, children, onClick }: { label: string; caption?: string; tooltip?: string; channelId?: string; active?: boolean; opensSettings?: boolean; children: ReactNode; onClick: () => void }) => (
+    <button type="button" aria-label={label} aria-haspopup={opensSettings ? 'dialog' : undefined} aria-expanded={opensSettings ? settingsOpen : undefined} aria-current={active ? channelId ? 'location' : 'page' : undefined} aria-describedby={channelId && hint?.channelId === channelId ? hintId : undefined}
+      onClick={event => {
+        if (opensSettings) skipSettingsFocusHint.current = document.activeElement === event.currentTarget;
+        setHint(null);
+        onClick();
+      }}
+      onPointerEnter={opensSettings ? undefined : event => showHint(event.currentTarget, tooltip, channelId)}
+      onPointerMove={opensSettings ? event => {
+        if (!settingsOpen && event.pointerType !== 'touch' && hint?.label !== tooltip) showHint(event.currentTarget, tooltip);
+      } : undefined}
+      onPointerLeave={() => setHint(null)}
+      onFocus={event => {
+        if (opensSettings) {
+          if (settingsOpen) return;
+          const returnedFromSettings = skipSettingsFocusHint.current;
+          skipSettingsFocusHint.current = false;
+          if (returnedFromSettings || !event.currentTarget.matches(':focus-visible')) return;
+        }
+        showHint(event.currentTarget, tooltip, channelId);
+      }}
+      onBlur={() => setHint(null)}
       className="workspace-dock-button">
       {children}{caption && <span className="workspace-dock-caption" aria-hidden="true">{caption}</span>}
     </button>
@@ -101,7 +120,7 @@ export function WorkspaceDock({ servers, channelCodes, currentChannelId, inLobby
       </div>
       <div className="shrink-0" onPointerEnter={event => showHint(event.currentTarget, 'Tham gia kênh')} onPointerLeave={() => setHint(null)} onFocus={event => showHint(event.currentTarget, 'Tham gia kênh')} onBlur={() => setHint(null)}><JoinChannelDialog /></div>
       <span aria-hidden="true" className="mx-0.5 h-6 w-px shrink-0 bg-white/10" />
-      {dockButton({ label: `Cài đặt người dùng ${currentUser}`, caption: 'Cài đặt', tooltip: 'Cài đặt cá nhân', onClick: onSettings, children: <span className="relative block size-8 rounded-full bg-ui-raised"><PreviewAvatar name={currentUser} initials={currentUser.slice(0, 2)} /></span> })}
+      {dockButton({ label: `Cài đặt người dùng ${currentUser}`, caption: 'Cài đặt', tooltip: 'Cài đặt cá nhân', opensSettings: true, onClick: onSettings, children: <span className="relative block size-8 rounded-full bg-ui-raised"><PreviewAvatar name={currentUser} initials={currentUser.slice(0, 2)} /></span> })}
     </div>
     {hint && <div id={hintId} role="tooltip" className={`pointer-events-none fixed z-50 w-max max-w-[220px] -translate-x-1/2 rounded-lg border border-ui-edge bg-ui-raised px-2.5 py-1.5 text-xs font-medium text-ui-ink shadow-lg [overflow-wrap:anywhere] ${hintVoice ? '' : 'text-center'}`} style={{ left: hint.left, bottom: hint.bottom }}>
       <div className="font-semibold">{hint.label}</div>
