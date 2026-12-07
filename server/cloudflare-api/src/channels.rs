@@ -409,6 +409,8 @@ async fn channel_manager(conn: &Transaction<'_>, channel: Id, user: Id) -> Resul
     Ok(data)
 }
 
+const MAX_INITIAL_INVITEES: usize = 50;
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct CreateChannel {
@@ -423,6 +425,9 @@ async fn create_channel(
     body: CreateChannel,
 ) -> Result<Response> {
     let name = name(&body.channel_name)?;
+    if body.invitee_ids.len() > MAX_INITIAL_INVITEES {
+        return Err(bad("TOO_MANY_INVITEES"));
+    }
     let tx = client.transaction().await?;
     auth::lock_session(&tx, actor, false).await?;
     let invitees: BTreeSet<_> = body.invitee_ids.iter().map(|id| id.0).collect();
@@ -462,7 +467,7 @@ async fn create_channel(
     )
     .await?;
 
-    let mut invitations = Vec::with_capacity(body.invitee_ids.len());
+    let mut invitations = Vec::new();
     for invitee in body.invitee_ids {
         let outcome = if let Some(invitation) =
             create_invitation(&tx, channel, Id(actor.user_id), invitee).await?
