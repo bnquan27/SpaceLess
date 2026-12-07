@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { ArrowLeft, ArrowUpRight, Check, Eye, EyeOff, LoaderCircle, MessageCircle, Mic, MoveUpRight, Pause, Play } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { ResetPasswordForm } from './reset-password-form'
 import { SpaceSignup } from '@/components/ui/space-signup'
 import { errorText, type Registration } from '@/lib/api'
 
@@ -10,6 +11,8 @@ export interface SpaceLoginProps {
   onSubmit?: (data: { username: string; password: string; rememberMe: boolean }) => Promise<void> | void
   onRegister?: (data: Registration) => Promise<void>
   onRecover?: (email: string) => Promise<void>
+  resetToken?: string
+  onReset?: (token: string, password: string) => Promise<void>
   sessionOnly?: boolean
   className?: string
 }
@@ -41,9 +44,9 @@ function SpaceArtwork({ direction, paused }: { direction: DesignDirection; pause
   </div>
 }
 
-export function SpaceLogin({ direction = 'orbit', onSubmit, onRegister, onRecover, sessionOnly = false, className }: SpaceLoginProps) {
+export function SpaceLogin({ direction = 'orbit', onSubmit, onRegister, onRecover, resetToken, onReset, sessionOnly = false, className }: SpaceLoginProps) {
   const id = useId()
-  const [mode, setMode] = useState<'login' | 'reset' | 'register'>('login')
+  const [mode, setMode] = useState<'login' | 'reset' | 'register' | 'new-password'>(resetToken !== undefined ? 'new-password' : 'login')
   const [showPassword, setShowPassword] = useState(false)
   const [loading, setLoading] = useState(false)
   const [notice, setNotice] = useState('')
@@ -59,7 +62,7 @@ export function SpaceLogin({ direction = 'orbit', onSubmit, onRegister, onRecove
     return () => preference.removeEventListener('change', update)
   }, [])
 
-  function changeMode(next: typeof mode) { setMode(next); setNotice(''); setError(''); setFieldErrors({}) }
+  function changeMode(next: typeof mode) { if (next === 'login' && window.location.pathname === '/reset-password') window.history.replaceState(null, '', '/'); setMode(next); setNotice(''); setError(''); setFieldErrors({}) }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -103,13 +106,13 @@ export function SpaceLogin({ direction = 'orbit', onSubmit, onRegister, onRecove
       <div className="login-form-inner">
         {mode !== 'login' && <button className="back-link" onClick={() => changeMode('login')}><ArrowLeft size={15} /> Quay lại đăng nhập</button>}
         <div className="form-symbol"><MessageCircle size={24} strokeWidth={1.6} /><span /></div>
-        <h2>{mode === 'login' ? 'Kết nối lại nhé.' : mode === 'reset' ? 'Tìm lại kết nối.' : 'Bắt đầu kết nối.'}</h2>
-        <p className="form-intro">{mode === 'login' ? 'Đăng nhập và tiếp nối những câu chuyện.' : mode === 'reset' ? 'Nhập email đã đăng ký để khôi phục mật khẩu.' : 'Tạo tài khoản để bắt đầu những cuộc trò chuyện.'}</p>
-        {mode === 'register' ? <SpaceSignup onBack={() => changeMode('login')} onSubmit={onRegister} /> : <form onSubmit={submit} noValidate>
+        <h2>{mode === 'login' ? 'Kết nối lại nhé.' : mode === 'reset' ? 'Tìm lại kết nối.' : mode === 'new-password' ? 'Đặt lại mật khẩu.' : 'Bắt đầu kết nối.'}</h2>
+        <p className="form-intro">{mode === 'login' ? 'Đăng nhập và tiếp nối những câu chuyện.' : mode === 'reset' ? 'Nhập email đã đăng ký để khôi phục mật khẩu.' : mode === 'new-password' ? 'Chọn mật khẩu mới cho tài khoản SpaceLessApp.' : 'Tạo tài khoản để bắt đầu những cuộc trò chuyện.'}</p>
+        {mode === 'new-password' ? <ResetPasswordForm token={resetToken || ''} onReset={onReset} onLogin={() => changeMode('login')} onRequest={() => changeMode('reset')}/> : mode === 'register' ? <SpaceSignup onBack={() => changeMode('login')} onSubmit={onRegister} /> : <form onSubmit={submit} noValidate>
           <div className="field"><label htmlFor={`${id}-username`}>{mode === 'reset' ? 'Email' : 'Tên đăng nhập'}</label><input ref={usernameRef} id={`${id}-username`} key={mode} name={mode === 'reset' ? 'email' : 'username'} type={mode === 'reset' ? 'email' : 'text'} placeholder={mode === 'reset' ? 'ban@example.com' : 'Tên đăng nhập của bạn'} required maxLength={mode === 'reset' ? 100 : 50} autoComplete={mode === 'reset' ? 'email' : 'username'} disabled={loading} aria-invalid={!!fieldErrors.username} aria-describedby={fieldErrors.username ? `${id}-username-error` : undefined} onChange={() => { setError(''); setNotice(''); setFieldErrors(prev => ({ ...prev, username: undefined })) }} />{fieldErrors.username && <p id={`${id}-username-error`} className="field-error" role="alert">{fieldErrors.username}</p>}</div>
           {mode === 'login' && <><div className="field"><label htmlFor={`${id}-password`}>Mật khẩu</label><div className="password-field"><input ref={passwordRef} id={`${id}-password`} name="password" type={showPassword ? 'text' : 'password'} placeholder="Nhập mật khẩu" autoComplete="current-password" required maxLength={128} disabled={loading} aria-invalid={!!fieldErrors.password} aria-describedby={fieldErrors.password ? `${id}-password-error` : undefined} onChange={() => { setError(''); setNotice(''); setFieldErrors(prev => ({ ...prev, password: undefined })) }} /><button type="button" className="password-toggle" onClick={() => setShowPassword(v => !v)} aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'} aria-pressed={showPassword}>{showPassword ? <EyeOff size={18} /> : <Eye size={18} />}</button></div>{fieldErrors.password && <p id={`${id}-password-error`} className="field-error" role="alert">{fieldErrors.password}</p>}</div><div className="form-options"><label>{!sessionOnly && <input type="checkbox" name="remember" disabled={loading} />}{sessionOnly ? 'Phiên đăng nhập chỉ lưu trong lần mở này' : 'Ghi nhớ đăng nhập'}</label><button type="button" onClick={() => changeMode('reset')}>Quên mật khẩu?</button></div></>}
           {error && <p className="form-error" role="alert">{error}</p>}
-          <button className="login-submit" type="submit" disabled={loading}>{loading ? <><LoaderCircle className="spin" size={18} /> Đang đăng nhập…</> : <>{mode === 'login' ? 'Đăng nhập' : 'Gửi yêu cầu khôi phục'}<ArrowUpRight size={18} /></>}</button>
+          <button className="login-submit" type="submit" disabled={loading}>{loading ? <><LoaderCircle className="spin" size={18} /> {mode === 'reset' ? 'Đang gửi yêu cầu…' : 'Đang đăng nhập…'}</> : <>{mode === 'login' ? 'Đăng nhập' : 'Gửi yêu cầu khôi phục'}<ArrowUpRight size={18} /></>}</button>
           {notice && <p className="form-notice" role="status">{notice}</p>}
           {mode === 'login' && <p className="signup-prompt">Chưa có tài khoản? <button type="button" onClick={() => changeMode('register')}>Tạo tài khoản <ArrowUpRight size={13} /></button></p>}
         </form>}

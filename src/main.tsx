@@ -10,7 +10,21 @@ import { ApiClient, type Session } from "@/lib/api";
 import { BackendProvider, useBackend } from "@/lib/workspace-backend";
 import "./index.css";
 
+// Consume the email token once, before any network request; keep it out of URLs and storage.
+const recoveryToken = (() => {
+  if (window.location.pathname !== '/reset-password') return undefined;
+  const url = new URL(window.location.href);
+  const token = new URLSearchParams(url.hash.slice(1)).get('token') || url.searchParams.get('token') || '';
+  window.history.replaceState(null, '', '/reset-password');
+  return token;
+})();
+
 function AppRoot() {
+  useEffect(() => {
+    const openRecovery = () => { if (window.location.pathname === '/reset-password' && new URLSearchParams(window.location.hash.slice(1)).has('token')) window.location.reload(); };
+    window.addEventListener('hashchange', openRecovery);
+    return () => window.removeEventListener('hashchange', openRecovery);
+  }, []);
   const api = useRef(new ApiClient()).current;
   const [session, setSession] = useState<Session | null>(null);
   const [expired, setExpired] = useState(false);
@@ -27,6 +41,8 @@ function AppRoot() {
       {expired && <p role="alert" className="fixed top-3 left-1/2 z-50 -translate-x-1/2 rounded-xl bg-[#261e3a] p-3 text-sm text-[#f4effa]">Phiên đăng nhập đã kết thúc. Vui lòng đăng nhập lại.</p>}
       <SpaceLogin
         direction="orbit"
+        resetToken={recoveryToken}
+        onReset={async (token, new_password) => { await api.request('/auth/reset-password', 'POST', { token, new_password }); }}
         sessionOnly
         onSubmit={async ({ username, password }) => { const value = await api.request<Session>('/auth/login', 'POST', { username, password }); api.setToken(value.access_token); setExpired(false); setSession(value); }}
         onRegister={async data => { await api.request('/auth/register', 'POST', data); }}

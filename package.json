@@ -13,7 +13,10 @@
     "preview": "vite preview --host 127.0.0.1",
     "tauri": "tauri",
     "desktop:dev": "tauri dev",
-    "desktop:build": "tauri build"
+    "desktop:build": "tauri build",
+    "mailbox": "node scripts/local-mailbox.mjs",
+    "backend:mail": "pwsh -NoProfile -File scripts/start-local-api.ps1 -LocalMail",
+    "test:recovery": "node server/test/recovery-smtp.mjs"
   },
   "dependencies": {
     "@fontsource/be-vietnam-pro": "^5.2.8",

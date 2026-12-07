@@ -68,19 +68,28 @@ impl MailConfig {
             .ok()
             .and_then(|value| Url::parse(&value).ok())
             .filter(|url| {
-                matches!(url.scheme(), "https" | "spacelessapp")
+                (matches!(url.scheme(), "https" | "spacelessapp")
+                    || (url.scheme() == "http" && matches!(url.host_str(), Some("127.0.0.1" | "localhost" | "[::1]"))))
                     && url.host_str().is_some()
                     && url.username().is_empty()
                     && url.password().is_none()
                     && !url.query_pairs().any(|(key, _)| key == "token")
+                    && url.fragment().is_none()
             })
             .ok_or_else(|| ApiError::bad("PASSWORD_RESET_URL không hợp lệ."))?;
-        let mut transport = if port == 587 {
+        let local_plain = env::var("SMTP_TLS").as_deref() == Ok("none");
+        if local_plain && host != "127.0.0.1" && host != "::1" {
+            return Err(ApiError::bad("SMTP không mã hóa chỉ được dùng với loopback."));
+        }
+        let mut transport = if local_plain {
+            AsyncSmtpTransport::<Tokio1Executor>::builder_dangerous(&host)
+        } else if port == 587 {
             AsyncSmtpTransport::<Tokio1Executor>::starttls_relay(&host)
+                .map_err(|_| ApiError::bad("SMTP_HOST không hợp lệ."))?
         } else {
             AsyncSmtpTransport::<Tokio1Executor>::relay(&host)
+                .map_err(|_| ApiError::bad("SMTP_HOST không hợp lệ."))?
         }
-        .map_err(|_| ApiError::bad("SMTP_HOST không hợp lệ."))?
         .port(port)
         .timeout(Some(Duration::from_secs(15)));
         match (env::var("SMTP_USERNAME"), env::var("SMTP_PASSWORD")) {
@@ -99,8 +108,7 @@ impl MailConfig {
 
     async fn send_reset(self, email: Address, username: String, token: [u8; 32]) {
         let mut url = self.reset_url;
-        url.query_pairs_mut()
-            .append_pair("token", &hex::encode(token));
+        url.set_fragment(Some(&format!("token={}", hex::encode(token))));
         let message = Message::builder()
             .from(self.sender)
             .to(Mailbox::new(None, email))

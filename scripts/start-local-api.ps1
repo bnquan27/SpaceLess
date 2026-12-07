@@ -1,22 +1,40 @@
 param(
     [string]$DatabaseUrl = $env:DATABASE_URL,
-    [string]$ToolRoot = (Join-Path $env:TEMP 'spaceless-api-tools'),
-    [int]$Port = 18080
+    [string]$ToolRoot = '',
+    [int]$Port = 18080,
+    [switch]$LocalMail
 )
 $ErrorActionPreference = 'Stop'
 $repoRoot = Split-Path $PSScriptRoot -Parent
 Set-Location -LiteralPath $repoRoot
+if (!$ToolRoot) {
+    $ToolRoot = Join-Path $repoRoot '.runtime.local'
+    $legacyRoot = Join-Path $env:TEMP 'spaceless-api-tools'
+    if (!(Test-Path -LiteralPath (Join-Path $ToolRoot 'pgsql/bin/pg_ctl.exe')) -and
+        (Test-Path -LiteralPath (Join-Path $legacyRoot 'pgsql/bin/pg_ctl.exe')) -and
+        (Test-Path -LiteralPath (Join-Path $legacyRoot 'data-20261126/PG_VERSION'))) {
+        $ToolRoot = $legacyRoot
+    }
+}
 
 # This fallback uses only the isolated database created for the local UI test.
 if (!$DatabaseUrl) {
     $pgCtl = Join-Path $ToolRoot 'pgsql/bin/pg_ctl.exe'
-    $dataDir = Join-Path $ToolRoot 'data-20261126'
-    if (!(Test-Path -LiteralPath $pgCtl) -or !(Test-Path -LiteralPath $dataDir)) {
-        throw 'Set DATABASE_URL for an existing PostgreSQL database with und-x-icu. See docs/ui-api-integration.md.'
+    $dataDir = Join-Path $ToolRoot 'data'
+    if (Test-Path -LiteralPath (Join-Path $ToolRoot 'data-20261126/PG_VERSION')) { $dataDir = Join-Path $ToolRoot 'data-20261126' }
+    if (!(Test-Path -LiteralPath $pgCtl)) {
+        throw 'Run scripts/setup-local-postgres.ps1 first, or set DATABASE_URL for an existing PostgreSQL database. See docs/backend-current-ui.md.'
+    }
+    if (!(Test-Path -LiteralPath (Join-Path $dataDir 'PG_VERSION'))) {
+        if ((Test-Path -LiteralPath $dataDir) -and (Get-ChildItem -LiteralPath $dataDir -Force | Select-Object -First 1)) {
+            throw 'The local database directory is incomplete. Preserve it and choose a separate ToolRoot; no existing data was overwritten.'
+        }
+        & (Join-Path $ToolRoot 'pgsql/bin/initdb.exe') -D $dataDir -U spaceless_test -A trust --encoding=UTF8 --locale=C --no-instructions
+        if ($LASTEXITCODE -ne 0) { throw 'Could not initialize local PostgreSQL.' }
     }
     & $pgCtl -D $dataDir status *> $null
     if ($LASTEXITCODE -ne 0) {
-        & $pgCtl -D $dataDir -o '-h 127.0.0.1 -p 55432' -l (Join-Path $ToolRoot 'postgresql-test.log') -w start
+        & $pgCtl -D $dataDir -o '-h 127.0.0.1 -p 55432' -l (Join-Path $ToolRoot 'postgresql.log') -w start
         if ($LASTEXITCODE -ne 0) { throw 'Local PostgreSQL could not start.' }
     }
     $psql = Join-Path $ToolRoot 'pgsql/bin/psql.exe'
@@ -30,6 +48,15 @@ if (!$DatabaseUrl) {
 }
 $env:DATABASE_URL = $DatabaseUrl
 $env:SERVER_BIND = "127.0.0.1:$Port"
+if ($LocalMail) {
+    $env:SMTP_HOST = '127.0.0.1'
+    $env:SMTP_PORT = '11025'
+    $env:SMTP_TLS = 'none'
+    $env:SMTP_FROM = 'SpaceLess Local <no-reply@example.test>'
+    $env:PASSWORD_RESET_URL = 'http://127.0.0.1:1421/reset-password'
+    Remove-Item Env:SMTP_USERNAME,Env:SMTP_PASSWORD -ErrorAction SilentlyContinue
+    Write-Host 'Local mail mode: start npm run mailbox, then open http://127.0.0.1:18025.'
+}
 $publicConfig = Join-Path $repoRoot '.env.local'
 if (!(Test-Path -LiteralPath $publicConfig)) {
     Set-Content -LiteralPath $publicConfig -Value "VITE_API_ORIGIN=http://127.0.0.1:$Port`nVITE_FILE_ORIGIN=http://127.0.0.1:18081"

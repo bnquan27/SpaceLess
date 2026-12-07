@@ -18,6 +18,20 @@ Thư mục: `C:\Users\Admin\Documents\ttcs\SpaceLess\SpaceLess-ui-old`. Nhánh: 
 
 ## Chạy từ terminal VS Code
 
+### Cập nhật khôi phục local — 07/12/2026
+
+API đã từng dừng vì PostgreSQL portable và dữ liệu đặt trong `%TEMP%/spaceless-api-tools` không còn file nào. Môi trường local được khởi tạo lại tại `.runtime.local/` trong thư mục dự án. Dữ liệu cũ không thể phục hồi từ thư mục trống; hai tài khoản fixture được tạo lại, không phục hồi các kênh/tin nhắn cũ.
+
+Nếu bộ PostgreSQL local chưa có, chạy một lần:
+
+```powershell
+pwsh -NoProfile -File scripts/setup-local-postgres.ps1
+```
+
+Script tải PostgreSQL 17.12 từ [EDB](https://www.enterprisedb.com/download-postgresql-binaries), xác minh SHA256 của bản ZIP trước khi giải nén. `npm run backend` tạo cluster nếu chưa có và từ chối ghi đè thư mục dữ liệu dở dang. Nếu cluster cũ trong TEMP còn đầy đủ và chưa có runtime mới thì script vẫn dùng cluster đó. Có thể dùng `DATABASE_URL` cho PostgreSQL tự quản lý.
+
+Giữ `.runtime.local/data` để bảo toàn tài khoản/tin nhắn qua các lần chạy; toàn bộ `.runtime.local` được Git bỏ qua theo quy tắc `*.local`. Không đặt database đang dùng vào TEMP. Kiểm tra `npm run backend:check` hiện yêu cầu đủ 7 migration. Đây là database phát triển chỉ lắng nghe loopback; chế độ local dùng trust auth như môi trường trước.
+
 Trong thư mục `SpaceLess-ui-old`, terminal thứ nhất:
 
 ```powershell
@@ -44,7 +58,7 @@ Build và chạy unit test Rust khi sửa mã server:
 npm run backend:build
 ```
 
-Script build dùng Cargo có sẵn, hoặc bộ Rust GNU/MinGW portable đã chuẩn bị trong `%TEMP%/spaceless-api-tools`. Script chạy API tự mở lại PostgreSQL portable, tạo DB `spaceless_current_ui` nếu chưa tồn tại và áp dụng migration qua server. Nó không xóa dữ liệu hoặc đổi DB của bản thử trước. Chữ ký phiên local được tạo ngẫu nhiên trong bộ nhớ nếu chưa có `APP_JWT_SECRET`; khởi động lại với khóa mới yêu cầu đăng nhập lại.
+Script build dùng Cargo có sẵn, hoặc bộ Rust GNU/MinGW portable đã chuẩn bị trong `%TEMP%/spaceless-api-tools` (nếu bộ tạm bị dọn thì cần cài lại toolchain trước khi build). Script chạy API dùng binary đã build, tự mở lại PostgreSQL portable, tạo DB `spaceless_current_ui` nếu chưa tồn tại và áp dụng migration qua server. Nó không xóa dữ liệu hoặc đổi DB của bản thử trước. Chữ ký phiên local được tạo ngẫu nhiên trong bộ nhớ nếu chưa có `APP_JWT_SECRET`; khởi động lại với khóa mới yêu cầu đăng nhập lại.
 
 `.env.local` chỉ chứa địa chỉ public của API/gateway. Nếu chưa có, script backend tạo cấu hình local; mẫu có trong `.env.example`. Không đặt JWT signing key, mật khẩu DB, khóa S3 hoặc LiveKit secret vào biến `VITE_*`.
 
