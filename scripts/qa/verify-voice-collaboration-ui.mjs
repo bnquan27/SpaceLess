@@ -21,6 +21,7 @@ const sdkFixture = {
     if (id !== '\0voice-collaboration-browser-fixture') return;
     return [
       'export const RoomEvent = new Proxy({}, { get: (_, event) => event });',
+      'export const ConnectionState = { Disconnected: "disconnected" };',
       'export const ParticipantEvent = { IsSpeakingChanged: "speaking" };',
       'export const Track = { Source: { Microphone: "microphone", Camera: "camera", ScreenShare: "screen" } };',
       'export class Room {',

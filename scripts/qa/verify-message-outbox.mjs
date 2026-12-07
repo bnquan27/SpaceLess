@@ -16,6 +16,7 @@ const voiceFixture = {
     if (id !== '\0chat-during-voice-fixture') return;
     return `
       export const RoomEvent = {};
+      export const ConnectionState = { Disconnected: 'disconnected' };
       export const ParticipantEvent = { IsSpeakingChanged: "speaking" };
       export const Track = { Source: { Microphone: 'microphone', Camera: 'camera', ScreenShare: 'screen' } };
       export class Room {
@@ -32,8 +33,8 @@ const voiceFixture = {
         };
         on() {}
         registerTextStreamHandler() {}
-        async connect() { window.outboxQa.voice.connections++; }
-        async disconnect() { window.outboxQa.voice.disconnects++; }
+        async connect() { this.state = 'connected'; window.outboxQa.voice.connections++; }
+        async disconnect() { this.state = 'disconnected'; window.outboxQa.voice.disconnects++; }
         async startAudio() {}
       }
     `;
