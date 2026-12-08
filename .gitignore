@@ -25,4 +25,7 @@ AGENTS.md
 start_backend.ps1
 DESIGN.md
 PRODUCT.md
-CHANGELOG.md
+CHANGELOG.md.impeccable
+.wrangler
+.agents
+.curssor
