@@ -110,14 +110,15 @@ impl EditableRole {
 #[derive(Deserialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 enum JoinMode {
-    InviteOnly,
+    Private,
+    #[serde(alias = "INVITE_ONLY")]
     PublicLink,
 }
 
 impl JoinMode {
     fn as_str(&self) -> &'static str {
         match self {
-            Self::InviteOnly => "INVITE_ONLY",
+            Self::Private => "PRIVATE",
             Self::PublicLink => "PUBLIC_LINK",
         }
     }
@@ -137,6 +138,18 @@ struct Channel {
 }
 
 impl Channel {
+    fn allows_invitations_from(&self, role: ChannelRole) -> bool {
+        match self.join_mode.as_str() {
+            "INVITE_ONLY" | "PUBLIC_LINK" => true,
+            "PRIVATE" => role.manages_channel(),
+            _ => false,
+        }
+    }
+
+    fn public_link_enabled(&self) -> bool {
+        matches!(self.join_mode.as_str(), "PUBLIC_LINK" | "INVITE_ONLY")
+    }
+
     fn preview(&self) -> Value {
         json!({
             "channel_id": Id(self.id),
@@ -150,8 +163,9 @@ impl Channel {
     fn view(&self, manager: bool) -> Value {
         let mut view = self.preview();
         view["creator_id"] = json!(Id(self.creator_id));
-        view["join_mode"] = json!(self.join_mode);
-        if manager {
+        let public_link_enabled = self.public_link_enabled();
+        view["join_mode"] = json!(if public_link_enabled { "PUBLIC_LINK" } else { "PRIVATE" });
+        if manager || public_link_enabled {
             view["invite_code"] = json!(self.invite_code);
         }
         view
@@ -236,7 +250,7 @@ async fn create_channel(
     let channel = state.id().await?;
     let created: Channel = sqlx::query_as(
         "INSERT INTO channels (id, creator_id, name, join_mode, invite_code)
-         VALUES ($1, $2, $3, 'INVITE_ONLY', $4) RETURNING *",
+         VALUES ($1, $2, $3, 'PUBLIC_LINK', $4) RETURNING *",
     )
     .bind(channel.0)
     .bind(actor.user_id.0)
@@ -356,6 +370,9 @@ async fn update_channel(
     .bind(background)
     .fetch_one(&mut *tx)
     .await?;
+    if current.join_mode != "PRIVATE" && updated.join_mode == "PRIVATE" {
+        cancel_ineligible_invitations(&mut tx, channel, None).await?;
+    }
     sync::emit(
         &mut tx,
         sync::Scope::Channel(channel),
@@ -390,7 +407,7 @@ async fn delete_channel(
         .bind(channel.0)
         .execute(&mut *tx)
         .await?;
-    cancel_invitations(&mut tx, channel, None).await?;
+    cancel_ineligible_invitations(&mut tx, channel, None).await?;
     voice::revoke_invalid(&mut tx).await?;
     sync::emit(
         &mut tx,
@@ -485,15 +502,13 @@ async fn create_invitation(
     Ok(invitation)
 }
 
-async fn cancel_invitations(
+async fn cancel_ineligible_invitations(
     conn: &mut PgConnection,
     channel: Id,
     inviter: Option<Id>,
 ) -> Result<()> {
     let cancelled: Vec<Invitation> = sqlx::query_as(
-        "UPDATE channel_invitations SET status = 'CANCELLED', resolved_at = now()
-         WHERE channel_id = $1 AND status = 'PENDING' AND ($2::bigint IS NULL OR inviter_id = $2)
-         RETURNING *",
+        include_str!("sql/cancel_ineligible_invitations.sql"),
     )
     .bind(channel.0)
     .bind(inviter.map(|id| id.0))
@@ -523,9 +538,9 @@ async fn invite(
     if actor.user_id != target {
         db::lock_pair(&mut tx, actor.user_id, target).await?;
     }
-    let data = channel_manager(&mut tx, channel, actor.user_id).await?;
-    if data.join_mode != "INVITE_ONLY" {
-        return Err(ApiError::conflict("INVITATION_UNAVAILABLE"));
+    let (data, sender_role) = channel_member(&mut tx, channel, actor.user_id).await?;
+    if !data.allows_invitations_from(sender_role) {
+        return Err(ApiError::forbidden());
     }
     let invitation = create_invitation(&state, &mut tx, channel, actor.user_id, target)
         .await?
@@ -581,7 +596,7 @@ async fn resolve_invitation(
                 && role(&mut tx, channel, actor.user_id).await?.is_none()
                 && role(&mut tx, channel, inviter)
                     .await?
-                    .is_some_and(ChannelRole::manages_channel)
+                    .is_some_and(|sender_role| channel_data.allows_invitations_from(sender_role))
                 && can_invite(&mut tx, inviter, actor.user_id).await? =>
         {
             "ACCEPTED"
@@ -613,9 +628,9 @@ async fn resolve_invitation(
 
 async fn public_channel(conn: &mut PgConnection, code: &str, lock: bool) -> Result<Channel> {
     let query = if lock {
-        "SELECT * FROM channels WHERE invite_code = $1 AND is_available AND join_mode = 'PUBLIC_LINK' FOR UPDATE"
+        "SELECT * FROM channels WHERE invite_code = $1 AND is_available AND join_mode IN ('PUBLIC_LINK', 'INVITE_ONLY') FOR UPDATE"
     } else {
-        "SELECT * FROM channels WHERE invite_code = $1 AND is_available AND join_mode = 'PUBLIC_LINK'"
+        "SELECT * FROM channels WHERE invite_code = $1 AND is_available AND join_mode IN ('PUBLIC_LINK', 'INVITE_ONLY')"
     };
     sqlx::query_as(query)
         .bind(code)
@@ -730,7 +745,7 @@ async fn remove_member(
         .bind(target.0)
         .execute(&mut *tx)
         .await?;
-    cancel_invitations(&mut tx, channel, Some(target)).await?;
+    cancel_ineligible_invitations(&mut tx, channel, Some(target)).await?;
     voice::revoke_invalid(&mut tx).await?;
     let event = json!({ "channel_id": channel, "user_id": target });
     sync::emit(
@@ -782,7 +797,7 @@ async fn update_role(
         let before = visible_private_rooms(&mut tx, channel, target).await?;
         let removed_denials = set_role(&mut tx, channel, target, next).await?;
         if !promote {
-            cancel_invitations(&mut tx, channel, Some(target)).await?;
+            cancel_ineligible_invitations(&mut tx, channel, Some(target)).await?;
         }
         sync::emit(
             &mut tx,

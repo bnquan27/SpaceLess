@@ -14,7 +14,7 @@ export async function channels({ run, request, account }) {
         assert.match(body.channel.channel_id, /^[1-9]\d*$/);
         assert.equal(body.channel.creator_id, owner.id);
         assert.equal(body.channel.channel_name, channelName);
-        assert.equal(body.channel.join_mode, 'INVITE_ONLY');
+        assert.equal(body.channel.join_mode, 'PUBLIC_LINK');
         return body;
     }
 
@@ -25,15 +25,6 @@ export async function channels({ run, request, account }) {
         await request('PATCH', '/friends/requests/{request_id}', {
             params: { request_id: pending.request_id }, token: recipient.token, body: { decision: 'ACCEPT' },
         });
-    }
-
-    async function openLink(owner, channelId) {
-        const { body } = await request('PATCH', '/channels/{channel_id}', {
-            params: { channel_id: channelId }, token: owner.token, body: { join_mode: 'PUBLIC_LINK' },
-        });
-        assert.equal(body.join_mode, 'PUBLIC_LINK');
-        assert.ok(body.invite_code);
-        return { invite_code: body.invite_code };
     }
 
     async function joinLink(user, params) {
@@ -67,13 +58,12 @@ export async function channels({ run, request, account }) {
         const { channel } = await createChannel(owner, 'Kênh công khai');
         const params = { channel_id: channel.channel_id };
         const link = { invite_code: channel.invite_code };
-        await request('GET', '/channel-links/{invite_code}', {
-            params: link, token: visitor.token, status: 404, code: 'NOT_FOUND',
-        });
+        const { body: initialPreview } = await request('GET', '/channel-links/{invite_code}', { params: link, token: visitor.token });
+        assert.equal(initialPreview.channel_id, channel.channel_id);
 
         const { body: updated } = await request('PATCH', '/channels/{channel_id}', {
             params, token: owner.token,
-            body: { channel_name: 'Kênh thử nghiệm', description: 'Mô tả công khai', join_mode: 'PUBLIC_LINK' },
+            body: { channel_name: 'Kênh thử nghiệm', description: 'Mô tả công khai' },
         });
         assert.equal(updated.channel_name, 'Kênh thử nghiệm');
         assert.equal(updated.description, 'Mô tả công khai');
@@ -88,23 +78,29 @@ export async function channels({ run, request, account }) {
         const joined = await joinLink(visitor, link);
         assert.equal(joined.channel_id, channel.channel_id);
         assert.equal(joined.join_mode, 'PUBLIC_LINK');
-        assert.equal(Object.hasOwn(joined, 'invite_code'), false);
+        assert.equal(joined.invite_code, link.invite_code);
         assert.deepEqual(await joinLink(visitor, link), joined);
         const visitorChannel = (await snapshot(visitor)).channels.find((item) => item.channel_id === channel.channel_id);
         assert.equal(visitorChannel.role, 'MEMBER');
+        assert.equal(visitorChannel.invite_code, link.invite_code);
         assert.deepEqual(visitorChannel.members.filter((member) => member.user_id === visitor.id), [
             { user_id: visitor.id, role: 'MEMBER', username: visitor.username, full_name: 'Test account', avatar_url: null },
         ]);
 
         const { body: cleared } = await request('PATCH', '/channels/{channel_id}', {
-            params, token: owner.token, body: { description: null, join_mode: 'INVITE_ONLY' },
+            params, token: owner.token, body: { description: null, join_mode: 'PRIVATE' },
         });
         assert.equal(cleared.description, null);
         assert.equal(cleared.invite_code, link.invite_code);
         await request('POST', '/channel-links/{invite_code}/join', {
             params: link, token: visitor.token, status: 404, code: 'NOT_FOUND',
         });
-        await openLink(owner, channel.channel_id);
+        assert.equal((await snapshot(visitor)).channels.find(item => item.channel_id === channel.channel_id).invite_code, null);
+        const { body: reopened } = await request('PATCH', '/channels/{channel_id}', {
+            params, token: owner.token, body: { join_mode: 'PUBLIC_LINK' },
+        });
+        assert.equal(reopened.join_mode, 'PUBLIC_LINK');
+        assert.equal((await joinLink(visitor, link)).channel_id, channel.channel_id);
         await request('DELETE', '/channels/{channel_id}', { params, token: owner.token, status: 204 });
         assert.equal((await snapshot(visitor)).channels.some((item) => item.channel_id === channel.channel_id), false);
         await request('GET', '/channel-links/{invite_code}', {
@@ -128,7 +124,6 @@ export async function channels({ run, request, account }) {
             target_user_id: other.id, error: { code: 'INVITATION_UNAVAILABLE' },
         });
         assert.ok((await snapshot(friend)).invitations.some((item) => item.invitation_id === initial.invitation_id));
-        await openLink(owner, first.channel_id);
         const { body: accepted } = await request('PATCH', '/invitations/{invitation_id}', {
             params: { invitation_id: initial.invitation_id }, token: friend.token, body: { decision: 'ACCEPT' },
         });
@@ -164,13 +159,65 @@ export async function channels({ run, request, account }) {
         assert.equal((await snapshot(friend)).invitations.some((item) => item.invitation_id === waiting.invitation_id), false);
     });
 
+    await run('Member invitations follow channel privacy at send and acceptance', async () => {
+        const owner = await account();
+        const member = await account();
+        const moderator = await account();
+        const first = await account();
+        const second = await account();
+        await befriend(member, first);
+        await befriend(member, second);
+        await befriend(moderator, second);
+        await befriend(owner, second);
+        const { channel } = await createChannel(owner, 'Quyền mời bạn bè');
+        const params = { channel_id: channel.channel_id };
+        const link = { invite_code: channel.invite_code };
+        await joinLink(member, link);
+        await joinLink(moderator, link);
+        const setMode = (user, join_mode, status = 200) => request('PATCH', '/channels/{channel_id}', {
+            params, token: user.token, body: { join_mode }, status,
+        });
+        const setRole = (user, role) => request('PATCH', '/channels/{channel_id}/members/{user_id}/role', {
+            params: { ...params, user_id: user.id }, token: owner.token, body: { role },
+        });
+        const invite = async (sender, recipient, status = 201) => (await request('POST', '/channels/{channel_id}/invitations', {
+            params, token: sender.token, body: { target_user_id: recipient.id }, status,
+        })).body;
+        const accept = (recipient, invitation, status = 200) => request('PATCH', '/invitations/{invitation_id}', {
+            params: { invitation_id: invitation.invitation_id }, token: recipient.token, body: { decision: 'ACCEPT' }, status,
+        });
+
+        await setRole(moderator, 'MODERATOR');
+        const publicInvite = await invite(member, first);
+        const { body: defaultMode } = await setMode(moderator, 'INVITE_ONLY');
+        assert.equal(defaultMode.join_mode, 'PUBLIC_LINK');
+        await accept(first, publicInvite);
+        assert((await snapshot(first)).channels.some(item => item.channel_id === channel.channel_id));
+        const pending = await invite(member, second);
+        await setMode(member, 'PRIVATE', 403);
+        await setMode(moderator, 'PRIVATE');
+        assert(!(await snapshot(second)).invitations.some(item => item.invitation_id === pending.invitation_id));
+        await accept(second, pending, 409);
+        await invite(member, second, 403);
+        await request('POST', '/channel-links/{invite_code}/join', { params: link, token: second.token, status: 404 });
+        await accept(second, await invite(moderator, second));
+        assert((await snapshot(second)).channels.some(item => item.channel_id === channel.channel_id));
+        await request('DELETE', '/channels/{channel_id}/members/me', { params, token: second.token, status: 204 });
+        const fromMod = await invite(moderator, second);
+        await setRole(moderator, 'MEMBER');
+        await accept(second, fromMod, 409);
+        const fromOwner = await invite(owner, second);
+        await accept(second, fromOwner);
+        assert((await snapshot(second)).channels.some(item => item.channel_id === channel.channel_id));
+    });
+
     await run('Creator changes member roles, transfers ownership, kicks a member, and leaves', async () => {
         const owner = await account();
         const successor = await account();
         const member = await account();
         const { channel } = await createChannel(owner, 'Quản lý thành viên');
         const params = { channel_id: channel.channel_id };
-        const link = await openLink(owner, channel.channel_id);
+        const link = { invite_code: channel.invite_code };
         await joinLink(successor, link);
         await joinLink(member, link);
 
@@ -297,7 +344,7 @@ export async function channels({ run, request, account }) {
         const member = await account();
         const { channel } = await createChannel(owner, 'Quyền xem phòng');
         const params = { channel_id: channel.channel_id };
-        await joinLink(member, await openLink(owner, channel.channel_id));
+        await joinLink(member, { invite_code: channel.invite_code });
         const { body: room } = await request('POST', '/channels/{channel_id}/rooms', {
             params, token: owner.token, status: 201,
             body: { room_name: 'Phòng riêng', type: 'TEXT', is_private: true, member_ids: [] },

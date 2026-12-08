@@ -31,7 +31,7 @@ Máy local cần có Rust, target `wasm32-unknown-unknown` và `worker-build` 0.
 
 Sau deploy, kiểm tra phiên bản mới nhận 100% lưu lượng, ba namespace Durable Object giữ nguyên ID và đủ secret bindings. Pipeline đặt `SPACELESS_PUBLIC_API=true`: ứng dụng không cần staging token. `GET /api/v1/status` kiểm tra DB và trả `ready`; đăng nhập sai trả `401 INVALID_CREDENTIALS`. Các route dữ liệu và WebSocket vẫn xác minh JWT, phiên và quyền phòng. Secret staging chỉ bảo vệ request nội bộ giữa các Durable Object.
 
-DB staging cần migration 1–11 của `server/migrations`. Sau migration, áp dụng `worker-role.sql` với vai trò Hyperdrive để cấp quyền đăng ký, thao tác chat và bật RLS cho hai bảng chat mới. Không cấp quyền trực tiếp các bảng này cho Data API client.
+DB staging cần migration 1–12 của `server/migrations`. Áp dụng migration 0012 trước khi triển khai Worker API và giao diện. Migration này cho phép lưu chế độ kênh riêng tư và giữ nguyên chế độ của các kênh hiện có. Sau migration, áp dụng `worker-role.sql` với vai trò Hyperdrive để cấp quyền đăng ký, thao tác chat và bật RLS cho hai bảng chat mới. Không cấp quyền trực tiếp các bảng này cho Data API client.
 
 Để kiểm chứng, đặt `SPACELESS_TEST_TOOLS` thành đường dẫn tới `node_modules` chứa `pg`, `ws`, `playwright`; đặt `SPACELESS_STAGING_CA` thành tệp CA PostgreSQL và nạp `DATABASE_URL` từ nơi lưu bí mật. Chạy `node server/cloudflare-api/verify-public-client.mjs` từ gốc repo. Đặt thêm `SPACELESS_VERIFY_EXE` để kiểm tra qua Tauri IPC và form đăng nhập thật. Runner tạo tài khoản/phòng riêng và dọn dữ liệu sau lượt chạy; kết quả ở `docs/qa/public-client/`.
 

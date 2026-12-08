@@ -13,6 +13,7 @@ export interface Profile extends Person {
   address: string | null;
 }
 export interface Channel {
+  join_mode: 'PUBLIC_LINK' | 'PRIVATE';
   invite_code?: string | null;
   channel_id: string;
   channel_name: string;
@@ -58,7 +59,7 @@ export interface Bootstrap {
   friends: Person[];
   friend_presence?: Record<string, FriendPresence>;
   friend_requests: { request_id: string; requester_id: string; user: Person }[];
-  invitations: { invitation_id: string; invitee_id: string; channel_name: string }[];
+  invitations: { invitation_id: string; channel_id: string; invitee_id: string; channel_name: string }[];
   voice_states: VoiceState[];
   revisions: Record<string, string>;
 }
@@ -124,6 +125,18 @@ export class ApiClient {
   }
 
   async upload(roomId: string, file: File, signal?: AbortSignal): Promise<string> {
+    return this.uploadFile({ command: 'workspace_upload', roomId }, file, signal);
+  }
+
+  async uploadChannelIcon(channelId: string, file: File): Promise<string> {
+    return this.uploadFile({ command: 'workspace_upload_channel_icon', channelId }, file);
+  }
+
+  private async uploadFile(
+    { command, ...scope }: { command: 'workspace_upload'; roomId: string } | { command: 'workspace_upload_channel_icon'; channelId: string },
+    file: File,
+    signal?: AbortSignal,
+  ): Promise<string> {
     signal?.throwIfAborted();
     const encoded = await new Promise<string>((resolve, reject) => {
       const reader = new FileReader();
@@ -138,7 +151,7 @@ export class ApiClient {
     });
     await this.refreshing;
     signal?.throwIfAborted();
-    return workspaceInvoke('workspace_upload', { input: { roomId, fileName: file.name, mimeType: file.type || 'application/octet-stream', encoded } });
+    return workspaceInvoke(command, { input: { ...scope, fileName: file.name, mimeType: file.type || 'application/octet-stream', encoded } });
   }
 
   async saveAttachment(attachmentId: string, suggestedName: string) {

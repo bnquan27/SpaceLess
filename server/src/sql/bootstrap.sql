@@ -32,8 +32,8 @@ WITH my_channels AS (
 )
 SELECT jsonb_build_object(
   'channels',coalesce((SELECT jsonb_agg(jsonb_build_object('channel_id',c.id::text,'channel_name',c.name,'description',c.description,
-    'creator_id',c.creator_id::text,'role',c.role,'join_mode',c.join_mode,
-    'invite_code',CASE WHEN c.role IN ('CREATOR','MODERATOR') AND c.join_mode='PUBLIC_LINK' THEN c.invite_code END,
+    'creator_id',c.creator_id::text,'role',c.role,'join_mode',CASE WHEN c.join_mode='INVITE_ONLY' THEN 'PUBLIC_LINK' ELSE c.join_mode END,
+    'invite_code',CASE WHEN c.join_mode IN ('PUBLIC_LINK','INVITE_ONLY') THEN c.invite_code END,
     'icon_url',CASE WHEN c.icon_upload_id IS NOT NULL THEN '/api/v1/images/'||c.icon_upload_id||'/url' END,
     'background_url',CASE WHEN c.background_upload_id IS NOT NULL THEN '/api/v1/images/'||c.background_upload_id||'/url' END,
      'members',coalesce((SELECT jsonb_agg(jsonb_build_object('user_id',m.user_id::text,'role',d.role_type,

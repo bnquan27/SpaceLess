@@ -49,19 +49,19 @@ Rust API trả `friend_presence` trong bootstrap: map `user_id → { online, ver
 
 | Method và đường dẫn | Đầu vào | Kết quả và quyền |
 | --- | --- | --- |
-| `POST /channels` | `channel_name`, `invitee_ids?` | Tạo Kênh `INVITE_ONLY`, actor là Creator. Trả Kênh và kết quả từng lời mời. Tối đa 50 mục trong `invitee_ids`. Vượt ngưỡng trả `400 TOO_MANY_INVITEES`. |
-| `PATCH /channels/{channel_id}` | `channel_name`, `icon_upload_id`, `background_upload_id`, `description`, `join_mode` | Creator/Moderator. Giữ nguyên mã mời, chuyển chế độ không hủy lời mời đang chờ. |
+| `POST /channels` | `channel_name`, `invitee_ids?` | Tạo kênh ở chế độ mặc định (`PUBLIC_LINK`), người tạo là Creator. Trả Kênh và kết quả từng lời mời. Tối đa 50 mục trong `invitee_ids`. Vượt ngưỡng trả `400 TOO_MANY_INVITEES`. |
+| `PATCH /channels/{channel_id}` | `channel_name`, `icon_upload_id`, `background_upload_id`, `description`, `join_mode` | Creator/Moderator. Khi chuyển sang `PRIVATE`, máy chủ hủy lời mời đang chờ do thành viên thường gửi và ngừng nhận người qua liên kết công khai. |
 | `DELETE /channels/{channel_id}` | Path | Creator xóa mềm, hủy lời mời chờ và thu hồi voice. |
-| `POST /channels/{channel_id}/invitations` | `target_user_id` | Creator/Moderator mời bạn đủ điều kiện. Mỗi người nhận có tối đa một lời mời `PENDING` trong Kênh. |
+| `POST /channels/{channel_id}/invitations` | `target_user_id` | Mọi thành viên có thể mời bạn bè trong kênh ở chế độ mặc định (`PUBLIC_LINK`). Với `PRIVATE`, chỉ Creator/Moderator có quyền mời. Mỗi người nhận có tối đa một lời mời `PENDING` trong Kênh. |
 | `PATCH /invitations/{invitation_id}` | `decision: ACCEPT` hoặc `DECLINE` | Người nhận phản hồi. `ACCEPT` kiểm tra lại quan hệ, quyền của người mời và Kênh. Nếu điều kiện mất, commit `CANCELLED` và trả xung đột. |
 | `GET /channel-links/{invite_code}` | Path | Xem trước Kênh khả dụng ở `PUBLIC_LINK`. Đề xuất yêu cầu đăng nhập và chỉ trả dữ liệu xem trước. |
 | `POST /channel-links/{invite_code}/join` | Path | Gia nhập Kênh đang bật `PUBLIC_LINK`. Nếu đã là thành viên thì trả thành công idempotent. |
 | `DELETE /channels/{channel_id}/members/{user_id}` | Path | Creator khai trừ Moderator hoặc Member. Moderator chỉ khai trừ Member. |
 | `DELETE /channels/{channel_id}/members/me` | Path | Tự rời. Creator phải nhượng quyền trước. |
-| `PATCH /channels/{channel_id}/members/{user_id}/role` | `role: MODERATOR` hoặc `MEMBER` | Chỉ Creator đổi quyền người khác trong Kênh, hủy lời mời còn chờ khi hạ Moderator. |
+| `PATCH /channels/{channel_id}/members/{user_id}/role` | `role: MODERATOR` hoặc `MEMBER` | Chỉ Creator đổi quyền người khác trong Kênh, hủy lời mời đang chờ của Moderator bị hạ quyền trong kênh riêng tư. |
 | `POST /channels/{channel_id}/transfer-ownership` | `target_user_id` | Creator chuyển cho thành viên hoạt động, Creator cũ thành Moderator trong cùng giao dịch. |
 
-Mã mời công khai chỉ hiện với Creator/Moderator trong payload Kênh phù hợp. Khi rời hoặc bị khai trừ, server xóa membership Kênh/Phòng riêng, hủy lời mời còn chờ do người đó gửi và ngắt voice thuộc Kênh. Vào lại nhận vai trò `MEMBER` mới và mốc đọc ít nhất bằng sequence hiện tại. Việc chặn một người không ảnh hưởng tới việc gia nhập qua liên kết công khai hoặc đọc tin nhắn ở Phòng chung.
+Ở chế độ mặc định (`PUBLIC_LINK`), mọi thành viên có thể sao chép liên kết mời và người nhận có thể dùng liên kết để gia nhập. Kênh `PRIVATE` chỉ nhận thành viên qua lời mời trực tiếp. Máy chủ đọc giá trị cũ `INVITE_ONLY` theo chế độ mặc định và trả về `PUBLIC_LINK`. Khi rời hoặc bị khai trừ, server xóa membership Kênh/Phòng riêng, hủy lời mời còn chờ do người đó gửi và ngắt voice thuộc Kênh. Vào lại nhận vai trò `MEMBER` mới và mốc đọc ít nhất bằng sequence hiện tại. Việc chặn một người không ảnh hưởng tới việc gia nhập qua liên kết công khai hoặc đọc tin nhắn ở Phòng chung.
 
 ### Nhóm Phòng và Phòng (§4.3)
 

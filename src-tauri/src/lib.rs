@@ -85,6 +85,7 @@ pub fn run() {
             auth::workspace::workspace_refresh,
             auth::workspace::workspace_expiry,
             auth::workspace::workspace_upload,
+            auth::workspace::workspace_upload_channel_icon,
             auth::workspace::workspace_download,
             auth::workspace::workspace_save_attachment,
         ])

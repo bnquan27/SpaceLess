@@ -321,7 +321,7 @@ function Workspace({
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  const joinedServers: ServerExtendedItem[] = backend ? backend.data.channels.map(channel => ({ id: channel.channel_id, name: channel.channel_name, shortName: initials(channel.channel_name), category: "Kênh của bạn", desc: channel.description || "", membersCount: channel.members.length, onlineCount: 0, icon: LayoutGrid, serverCode: channel.channel_id, inviteLink: channelInviteUrl(channel.invite_code), isOwner: channel.role === "CREATOR" || channel.role === "MODERATOR" })) : previewServers;
+  const joinedServers: ServerExtendedItem[] = backend ? backend.data.channels.map(channel => ({ id: channel.channel_id, name: channel.channel_name, shortName: initials(channel.channel_name), category: "Kênh của bạn", desc: channel.description || "", membersCount: channel.members.length, onlineCount: 0, icon: LayoutGrid, serverCode: channel.channel_id, inviteLink: channel.join_mode === 'PRIVATE' ? '' : channelInviteUrl(channel.invite_code), isOwner: channel.role === "CREATOR" || channel.role === "MODERATOR" })) : previewServers;
   const channelsById = new Map(joinedServers.map(channel => [channel.id, channel]));
   const channelCodes = duplicateChannelCodes(joinedServers);
   const currentServer: ServerExtendedItem = joinedServers.find(s => s.id === activeServerId) || { id: "", name: "Chưa có kênh", shortName: "", category: "", membersCount: 0, onlineCount: 0, icon: LayoutGrid, serverCode: "", inviteLink: "", isOwner: false };
@@ -379,6 +379,7 @@ function Workspace({
     : previewChannelMembers;
   const currentRole = currentChannel?.role ?? (currentServer.isOwner ? 'CREATOR' : 'MEMBER');
   const isCreator = currentRole === 'CREATOR' || currentRole === 'MODERATOR';
+  const canInviteFriends = !backend || Boolean(currentChannel && (currentChannel.join_mode !== 'PRIVATE' || isCreator));
   const currentRoleLabel = currentRole === 'CREATOR' ? 'Chủ kênh' : currentRole === 'MODERATOR' ? 'Điều hành viên' : 'Thành viên';
   const selectedVoiceRoomItem = voiceRooms.find(room => room.id === selectedVoiceRoomIds[currentServer.id])
     ?? voiceRooms[0];
@@ -675,7 +676,7 @@ function Workspace({
     },
   ];
 
-  const filteredFriends = friendsList.filter(
+  const filteredFriends = friendsList.filter(friend => !currentChannel?.members.some(member => member.user_id === friend.id)).filter(
     (f) =>
       f.name.toLowerCase().includes(friendSearch.toLowerCase()) ||
       f.username.toLowerCase().includes(friendSearch.toLowerCase()),
@@ -869,14 +870,14 @@ function Workspace({
                   </span>
                 </div>
 
-                <button
-                   aria-haspopup="dialog"
-                   onClick={() => setInviteModalOpen(true)}
+                {canInviteFriends && <button
+                  aria-haspopup="dialog"
+                  onClick={() => setInviteModalOpen(true)}
                   className="w-full px-3 py-2.5 rounded-xl text-xs font-semibold text-ui-accent hover:bg-ui-accent hover:text-ui-accent-ink flex items-center justify-between transition"
                 >
                   <span>Mời vào Kênh</span>
                   <UserPlus className="w-4 h-4 shrink-0" />
-                </button>
+                </button>}
 
                 {isCreator && (
                   <div role="group" aria-label="Quản trị kênh" className="space-y-1 border-t border-white/10 pt-1">
@@ -1077,7 +1078,7 @@ function Workspace({
                   onBoardFocused={() => setBoardFocusRequest(undefined)}
                   roomId={selectedVoiceRoomItem?.id}
                   currentUser={currentUser}
-                  onOpenInviteModal={() => setInviteModalOpen(true)}
+                  onOpenInviteModal={canInviteFriends ? () => setInviteModalOpen(true) : undefined}
                   screenShares={screenShares}
                   onShareStarted={backend ? backend.voice.publishScreen : sharing.start}
                   onStopSharing={backend ? () => void backend.voice.stopScreen() : sharing.stop}
@@ -1103,7 +1104,7 @@ function Workspace({
       </aside>}
 
       {/* POPUP 1: MỜI BẠN BÈ */}
-      {showChannelControls && inviteModalOpen && (
+      {showChannelControls && canInviteFriends && inviteModalOpen && (
         <ChannelModal
           labelledBy="channel-invite-heading"
           dismissOnBackdrop
@@ -1140,7 +1141,10 @@ function Workspace({
 
               <div className="max-h-56 overflow-y-auto space-y-2">
                 {filteredFriends.map((fr) => {
-                  const isInvited = invitedIds.includes(fr.id);
+                  const inviteKey = currentServer.id + ':' + fr.id;
+                  const isInvited = invitedIds.includes(inviteKey) || backend?.data.invitations.some(
+                    invitation => invitation.channel_id === currentServer.id && invitation.invitee_id === fr.id,
+                  );
                   return (
                     <div
                       key={fr.id}
@@ -1161,11 +1165,20 @@ function Workspace({
                       </div>
 
                       <button
+                        disabled={isInvited}
                         onClick={async () => {
                           if (isInvited) return;
+                          setInvitedIds(previous => [...previous, inviteKey]);
                           if (backend) {
-                            try { await backend.api.request(`/channels/${currentServer.id}/invitations`, "POST", { target_user_id: fr.id }); setInvitedIds(previous => [...previous, fr.id]); await backend.refresh(); } catch (error) { backend.report(error); }
-                          } else setInvitedIds([...invitedIds, fr.id]);
+                            try {
+                              await backend.api.request(`/channels/${currentServer.id}/invitations`, "POST", { target_user_id: fr.id });
+                              await backend.refresh();
+                            } catch (error) {
+                              backend.report(error);
+                            } finally {
+                              setInvitedIds(previous => previous.filter(key => key !== inviteKey));
+                            }
+                          }
                         }}
                         className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition ${
                           isInvited

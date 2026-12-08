@@ -225,7 +225,7 @@ export const VoiceStageView: React.FC<ViewProps & { visible?: boolean; boardFocu
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-2">
-            <WorkspaceTooltip label="Mời vào kênh"><button onClick={() => onOpenInviteModal?.()} aria-label="Mời vào kênh" className="workspace-icon-button rounded-lg border border-white/10 text-ui-accent-hover hover:bg-white/5"><UserPlus size={17} aria-hidden="true" /></button></WorkspaceTooltip>
+            {onOpenInviteModal && <WorkspaceTooltip label="Mời vào kênh"><button onClick={onOpenInviteModal} aria-label="Mời vào kênh" className="workspace-icon-button rounded-lg border border-white/10 text-ui-accent-hover hover:bg-white/5"><UserPlus size={17} aria-hidden="true" /></button></WorkspaceTooltip>}
             {collaboration && <button type="button" aria-label={panelToggleLabel} aria-expanded={panelMode !== null}
               onClick={() => setPanelMode(mode => mode ? null : "chat")} className={`flex min-h-9 items-center gap-2 rounded-lg border px-2.5 text-xs font-semibold ${panelMode ? "border-ui-signal/40 bg-ui-signal/10 text-ui-signal" : "border-white/10 text-ui-accent-hover hover:bg-white/5"}`}><MessageSquare size={16} aria-hidden="true" /><span className="hidden sm:inline">{panelToggleLabel}</span></button>}
           </div>
