@@ -1,5 +1,5 @@
 /// <reference types="vite/client" />
-import React, { useCallback, useEffect, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import ReactDOM from 'react-dom/client'
 import { isTauri } from '@tauri-apps/api/core'
 import '@fontsource/be-vietnam-pro/400.css'
@@ -16,7 +16,10 @@ import { authAvailability, cancelLogin, googleLogin, logout, passwordLogin, regi
 import { ApiClient } from '@/lib/api'
 import { BackendProvider } from '@/lib/workspace-backend'
 import { ChannelInvitePage } from '@/components/ui/channel-invite-page'
+import { usePersonalPreferences } from '@/lib/personal-preferences'
 import './index.css'
+import './ui-redesign.css'
+import './login-screen.css'
 
 type AppSession = { kind: 'signed-out' } | { kind: 'authenticated'; api: ApiClient; fullName: string }
 
@@ -82,8 +85,7 @@ function AppRoot() {
   if (startup !== 'ready') return <AppStatusScreen issue={startup === 'checking' ? undefined : startup} onRetry={() => { setStartup('checking'); setRetry(value => value + 1) }} />
 
   return <main className={windowsDesktop ? 'app-login app-login-desktop' : 'app-login'}>
-    <SpaceLogin direction="orbit"
-      desktopLayout={windowsDesktop}
+    <SpaceLogin appLayout
       sessionNotice={logoutError}
       onDismissSessionNotice={() => setLogoutError('')}
       onRegister={isTauri() ? registerAccount : undefined}
@@ -99,8 +101,19 @@ const root = ReactDOM.createRoot(rootElement)
 const windowsDesktop = isTauri() && /Windows/i.test(navigator.userAgent)
 if (windowsDesktop) document.documentElement.classList.add('windows-desktop')
 
+function AppTheme() {
+  const [{ theme }] = usePersonalPreferences()
+  useLayoutEffect(() => {
+    document.documentElement.dataset.workspaceTheme = theme
+  }, [theme])
+  return null
+}
+
 function render(content: React.ReactNode) {
-  root.render(<React.StrictMode>{windowsDesktop ? <div className="desktop-shell"><DesktopTitlebar /><div className="desktop-content">{content}</div>{import.meta.env.PROD && <DesktopEditContextMenu />}</div> : content}</React.StrictMode>)
+  root.render(<React.StrictMode>
+    <AppTheme />
+    {windowsDesktop ? <div className="desktop-shell"><DesktopTitlebar /><div className="desktop-content">{content}</div>{import.meta.env.PROD && <DesktopEditContextMenu />}</div> : content}
+  </React.StrictMode>)
 }
 
 if (window.location.pathname.startsWith('/invite/')) {

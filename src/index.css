@@ -1,6 +1,20 @@
 @import "tailwindcss";
 
 @theme { --font-sans: 'Be Vietnam Pro', sans-serif; }
+@theme inline {
+  --color-ui-canvas: var(--ui-canvas);
+  --color-ui-chrome: var(--ui-chrome);
+  --color-ui-panel: var(--ui-panel);
+  --color-ui-raised: var(--ui-raised);
+  --color-ui-edge: var(--ui-edge);
+  --color-ui-ink: var(--ui-ink);
+  --color-ui-secondary: var(--ui-secondary);
+  --color-ui-muted: var(--ui-muted);
+  --color-ui-accent: var(--ui-accent);
+  --color-ui-accent-hover: var(--ui-accent-hover);
+  --color-ui-accent-ink: var(--ui-accent-ink);
+  --color-ui-signal: var(--ui-signal);
+}
 @layer base {
   button, input { font: inherit; }
   button { color: inherit; }
@@ -424,6 +438,7 @@ button svg { flex-shrink: 0; }
 .google-signin:hover:enabled { background: #f2f2f2; }
 .google-signin > img { flex-shrink: 0; }
 .auth-help { margin: 10px 0 0; color: var(--muted); font-size: 12px; line-height: 1.65; }
+.auth-progress:empty { margin: 0; }
 .auth-cancel { border: 0; background: none; color: var(--accent); min-height: 44px; padding: 6px 0; font-size: 13px; text-decoration: underline; text-underline-offset: 4px; }
 .app-login { position: relative; }
 html.windows-desktop { overscroll-behavior: none; }

@@ -152,8 +152,8 @@ export async function desktopDmCases({ run, observe, account, request, connect, 
     observe(`desktop${a ? 'A' : 'B'}Target`, target);
     await field(page, 'Tên đăng nhập').fill(user.username);
     await field(page, 'Mật khẩu').fill(user.password);
-    await button(page, 'Đăng nhập').click();
-    await page.getByRole('heading', { name: 'Sảnh chờ', exact: true }).waitFor();
+    await button(page, 'Đăng nhập SpaceLessApp').click();
+    await page.getByRole('heading', { name: 'Tổng quan', exact: true }).waitFor();
     return { page, target };
   };
   async function scenario(name, check, setup) {

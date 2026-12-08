@@ -50,13 +50,13 @@ export function ShareVideo({ share, compact = false, thumbnail = false, onOpen, 
       onClick={() => { void videoRef.current?.play(); onOpen?.(); }}
       onPlaying={() => setNotice("")}
       className={`w-full bg-black object-contain ${expanded ? "min-h-0 flex-1" : thumbnail ? "aspect-video" : compact ? "aspect-video max-h-40 cursor-pointer" : "aspect-video max-h-[65dvh]"}`} />
-    {!thumbnail && <div className="flex items-center justify-between gap-2 bg-[#1c172c] px-3 py-2 text-xs text-[#eee7f5]">
+    {!thumbnail && <div className="flex items-center justify-between gap-2 bg-ui-panel px-3 py-2 text-xs text-ui-ink">
       <span className="min-w-0 truncate">{share.isLocal ? "Màn hình của bạn · Xem trên máy" : `${share.owner} · Trực tiếp`}</span>
       <div className="flex shrink-0 gap-1">
         <button aria-label={expanded ? "Thu nhỏ màn hình" : "Toàn màn hình"} onClick={toggleFullscreen} className="workspace-icon-button rounded-md hover:bg-white/10">{expanded ? <Minimize size={16}/> : <Maximize size={16}/>}</button>
         {onStop && <button aria-label="Dừng chia sẻ màn hình" onClick={onStop} className="workspace-icon-button rounded-md text-[#ffa8b5] hover:bg-white/10"><MonitorOff size={16}/></button>}
       </div>
     </div>}
-    {!thumbnail && notice && <button className="bg-[#1c172c] px-3 pb-2 text-left text-xs text-[#c8b2f1]" onClick={() => { void videoRef.current?.play(); setNotice(""); }}>{notice}</button>}
+    {!thumbnail && notice && <button className="bg-ui-panel px-3 pb-2 text-left text-xs text-ui-accent" onClick={() => { void videoRef.current?.play(); setNotice(""); }}>{notice}</button>}
   </div>;
 }

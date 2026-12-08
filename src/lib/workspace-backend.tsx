@@ -13,7 +13,7 @@ export interface WorkspaceBackend {
   connected: boolean;
   friendPresence: Record<string, FriendPresence>;
   refresh: () => Promise<void>;
-  report: (error: unknown) => void;
+  report: (error: unknown, retryAction?: () => Promise<void>) => void;
   trackHistory: (id: symbol, completedEpoch: number | null) => () => void;
   subscribe: (listener: (event: ApiEvent) => void) => () => void;
   nameOf: (id: string) => string;
@@ -38,14 +38,20 @@ export function BackendProvider({ api, onExpired, onLogout, children }: { api: A
   });
   ownId.current = data?.profile.user_id;
   sendIssue.current = error => { if (error.status === 401) onExpired(); else reportConnection(error); };
-  const [notice, setNotice] = useState('');
+  const [notice, setNotice] = useState<{ message: string; retry: () => Promise<void> }>();
   const [history, setHistory] = useState<Map<symbol, number | null>>(() => new Map());
   const [settledRecovery, setSettledRecovery] = useState<number | null>(null);
   const trackHistory = useCallback((id: symbol, epoch: number | null) => {
     setHistory(previous => new Map(previous).set(id, epoch));
     return () => setHistory(previous => { const next = new Map(previous); next.delete(id); return next; });
   }, []);
-  const report = useCallback((error: unknown) => { if (error instanceof ApiError && error.status === 401) onExpired(); else { reportConnection(error); setNotice(errorText(error)); } }, [onExpired, reportConnection]);
+  const report = useCallback((error: unknown, retryAction = refresh) => {
+    if (error instanceof ApiError && error.status === 401) onExpired();
+    else {
+      reportConnection(error);
+      setNotice({ message: errorText(error), retry: retryAction });
+    }
+  }, [onExpired, refresh, reportConnection]);
   const voice = useBackendVoice(api, data, subscribe, report);
   const nameOf = (id: string) => id === data?.profile.user_id ? data.profile.full_name : data?.friends.find(person => person.user_id === id)?.full_name || data?.channels.flatMap(channel => channel.members).find(person => person.user_id === id)?.full_name || `Thành viên ${id}`;
   const waitingForHistory = recoveryEpoch !== null && recoveryEpoch !== settledRecovery && [...history.values()].some(epoch => epoch === null || epoch < recoveryEpoch);
@@ -62,7 +68,7 @@ export function BackendProvider({ api, onExpired, onLogout, children }: { api: A
   return <Context.Provider value={{ api, data, epoch: historyEpoch, refresh, report, subscribe, pingMs, connected: !blocked, friendPresence, nameOf, voice, trackHistory, outbox }}>
     <div className="workspace-connection-shell">
     <div ref={content} inert={blocked} data-workspace-content>
-    {notice && <div role="alert" className="fixed bottom-[calc(env(safe-area-inset-bottom)+6.25rem)] left-1/2 z-[150] flex max-w-[90vw] -translate-x-1/2 items-center gap-3 rounded-xl border border-[#c8b2f1]/40 bg-[#261e3a] p-4 text-sm text-[#f4effa]"><span>{notice}</span><button onClick={() => { setNotice(''); void refresh(); }}>Thử lại</button><button aria-label="Ẩn thông báo" onClick={() => setNotice('')}>×</button></div>}
+    {notice && <div role="alert" className="fixed bottom-[calc(env(safe-area-inset-bottom)+6.25rem)] left-1/2 z-[150] flex max-w-[90vw] -translate-x-1/2 items-center gap-3 rounded-xl border border-[#c8b2f1]/40 bg-[#261e3a] p-4 text-sm text-[#f4effa]"><span>{notice.message}</span><button onClick={() => { setNotice(undefined); void notice.retry(); }}>Thử lại</button><button aria-label="Ẩn thông báo" onClick={() => setNotice(undefined)}>×</button></div>}
     {children}
     <div id="workspace-popups" />
     </div>
@@ -100,6 +106,7 @@ export function useRoomMessages(roomId?: string) {
   const trackHistory = backend?.trackHistory;
   const activeRoom = useRef(roomId);
   const generation = useRef(0);
+  const pendingDeletes = useRef(new Set<string>());
   if (activeRoom.current !== roomId) {
     activeRoom.current = roomId;
     generation.current++;
@@ -244,11 +251,26 @@ export function useRoomMessages(roomId?: string) {
     // MESSAGE_UPDATE (or the reconnect snapshot) is the authoritative render update.
     await api.request<ApiMessage>(`/rooms/${roomId}/messages/${id}`, 'PATCH', { content });
   }
-  async function remove(id: string) {
+  function remove(id: string) {
     if (!api || !roomId) return;
-    const roomGeneration = generation.current;
-    try { await api.request(`/rooms/${roomId}/messages/${id}`, 'DELETE'); if (generation.current === roomGeneration) setRemoved(previous => new Set(previous).add(id)); }
-    catch (error) { current.current?.report(error); }
+    const path = `/rooms/${roomId}/messages/${id}`;
+    const attempt = async () => {
+      const pending = pendingDeletes.current;
+      if (pending.has(path)) return;
+      pending.add(path);
+      const roomGeneration = generation.current;
+      try {
+        await api.request(path, 'DELETE');
+        if (activeRoom.current === roomId && generation.current === roomGeneration) {
+          setRemoved(previous => new Set(previous).add(id));
+        }
+      } catch (error) {
+        current.current?.report(error, attempt);
+      } finally {
+        pending.delete(path);
+      }
+    };
+    return attempt();
   }
   async function react(id: string, emoji: string) {
     if (!api || !roomId) return;

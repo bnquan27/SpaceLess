@@ -16,13 +16,13 @@ const roleNames: Record<string, string> = {
   MODERATOR: "Điều hành viên",
   MEMBER: "Thành viên",
 };
-const fieldClass = "min-w-0 rounded-lg border border-white/15 bg-[#15121d] px-3 py-2 text-sm text-[#f4effa]";
-const actionClass = "workspace-action shrink-0 rounded-lg border border-white/15 px-3 py-2 text-xs font-semibold text-[#e2d7eb] hover:bg-white/10 disabled:opacity-50";
+const fieldClass = "min-w-0 rounded-lg border border-white/15 bg-ui-canvas px-3 py-2 text-sm text-ui-ink";
+const actionClass = "workspace-action shrink-0 rounded-lg border border-white/15 px-3 py-2 text-xs font-semibold text-ui-secondary hover:bg-white/10 disabled:opacity-50";
 
 export function LiveChannelAdminView({ channel, rooms, section, onCreateRoom }: LiveChannelAdminViewProps) {
   const backend = useBackend();
   const [pending, setPending] = useState(false);
-  const [feedback, setFeedback] = useState<{ text: string; failed: boolean }>();
+  const [feedback, setFeedback] = useState<{ section: number; text: string; failed: boolean }>();
 
   if (!backend || (channel.role !== "CREATOR" && channel.role !== "MODERATOR")) return null;
 
@@ -33,9 +33,9 @@ export function LiveChannelAdminView({ channel, rooms, section, onCreateRoom }: 
     try {
       await backend.api.request(path, "PATCH", body);
       await backend.refresh();
-      setFeedback({ text: "Đã lưu thay đổi.", failed: false });
+      setFeedback({ section, text: "Đã lưu thay đổi.", failed: false });
     } catch (error) {
-      setFeedback({ text: errorText(error), failed: true });
+      setFeedback({ section, text: errorText(error), failed: true });
     } finally {
       setPending(false);
     }
@@ -68,10 +68,10 @@ export function LiveChannelAdminView({ channel, rooms, section, onCreateRoom }: 
         {section === 1 && (
           <>
             <div className="flex flex-wrap gap-2">
-              <button type="button" onClick={() => onCreateRoom("chat")} className={actionClass}>Tạo phòng văn bản</button>
-              <button type="button" onClick={() => onCreateRoom("voice")} className={actionClass}>Tạo phòng thoại</button>
+              <button type="button" aria-haspopup="dialog" onClick={() => onCreateRoom("chat")} className={actionClass}>Tạo phòng chat</button>
+              <button type="button" aria-haspopup="dialog" onClick={() => onCreateRoom("voice")} className={actionClass}>Tạo phòng thoại</button>
             </div>
-            {rooms.length === 0 && <p className="text-sm text-[#b7aabe]">Chưa có phòng trong kênh.</p>}
+            {rooms.length === 0 && <p className="text-sm text-ui-muted">Chưa có phòng trong kênh.</p>}
             <ul className="divide-y divide-white/10">
               {rooms.map(room => {
                 const Icon = room.type === "VOICE" ? Volume2 : Hash;
@@ -84,7 +84,7 @@ export function LiveChannelAdminView({ channel, rooms, section, onCreateRoom }: 
                         void save(channelPath + '/rooms/' + room.room_id, { room_name: name });
                       }
                     }}>
-                      <Icon className="size-4 shrink-0 text-[#c8b2f1]" aria-hidden="true" />
+                      <Icon className="size-4 shrink-0 text-ui-accent" aria-hidden="true" />
                       <input
                         key={room.room_name}
                         name="name"
@@ -122,13 +122,13 @@ export function LiveChannelAdminView({ channel, rooms, section, onCreateRoom }: 
                     <button type="submit" disabled={pending} className={actionClass}>Lưu vai trò</button>
                   </form>
                 ) : (
-                  <span className="text-sm text-[#c8b2f1]">{roleNames[member.role] ?? member.role}</span>
+                  <span className="text-sm text-ui-accent">{roleNames[member.role] ?? member.role}</span>
                 )}
               </li>
             ))}
           </ul>
         )}
-        {feedback && <p role={feedback.failed ? "alert" : "status"} className={feedback.failed ? "text-sm text-red-300" : "text-sm text-[#a2d9d3]"}>{feedback.text}</p>}
+        {feedback?.section === section && <p role={feedback.failed ? "alert" : "status"} className={feedback.failed ? "text-sm text-red-300" : "text-sm text-ui-signal"}>{feedback.text}</p>}
       </div>
     </section>
   );

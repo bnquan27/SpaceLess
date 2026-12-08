@@ -122,9 +122,9 @@ export function DesktopEditContextMenu() {
   }
 
   return createPortal(<>
-    {notice && <p role="status" className="fixed bottom-4 left-1/2 z-[120] -translate-x-1/2 rounded-lg border border-white/15 bg-[#251e30] px-4 py-2 text-sm text-[#eee7f5]">{notice}</p>}
+    {notice && <p role="status" className="fixed bottom-4 left-1/2 z-[120] -translate-x-1/2 rounded-lg border border-white/15 bg-ui-panel px-4 py-2 text-sm text-ui-ink">{notice}</p>}
     {popup && <div ref={menuRef} role="menu" aria-label="Chỉnh sửa văn bản"
-      className="fixed z-[120] w-52 max-w-[calc(100vw-16px)] rounded-xl border border-white/15 bg-[#251e30] p-1.5 text-[#eee7f5] shadow-[0_12px_36px_#0008]"
+      className="fixed z-[120] w-52 max-w-[calc(100vw-16px)] rounded-xl border border-white/15 bg-ui-panel p-1.5 text-ui-ink shadow-[0_12px_36px_#0008]"
       style={{ left: popup.x, top: popup.y }}
       onKeyDown={event => {
         if (event.key === 'Escape') { event.stopPropagation(); close(popup); return }
@@ -138,8 +138,8 @@ export function DesktopEditContextMenu() {
         buttons[next]?.focus()
       }}>
       {items.map(({ action, label, shortcut, disabled }) => <button key={action} type="button" role="menuitem" disabled={disabled}
-        className="flex w-full items-center justify-between gap-2 rounded-md px-3 py-2 text-left text-sm hover:bg-[#55416d] focus-visible:bg-[#55416d] disabled:opacity-50"
-        onClick={() => void run(action, popup)}>{label}<kbd className="font-sans text-xs text-[#c8b2f1]">{shortcut}</kbd></button>)}
+        className="flex w-full items-center justify-between gap-2 rounded-md px-3 py-2 text-left text-sm hover:bg-ui-edge focus-visible:bg-ui-edge disabled:opacity-50"
+        onClick={() => void run(action, popup)}>{label}<kbd className="font-sans text-xs text-ui-accent">{shortcut}</kbd></button>)}
     </div>}
   </>, document.body)
 }

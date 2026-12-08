@@ -5,6 +5,7 @@ import {
   FolderGit2,
   Download,
   Send,
+  Hash,
 } from "lucide-react";
 import { ViewProps } from "./types";
 import { useBackend, useRoomMessages, messageView, messageHistoryKey } from "@/lib/workspace-backend";
@@ -17,25 +18,25 @@ import { JumpToLatest, OlderChatMessages } from './chat-history-controls';
 import { messageRateWarning, type MessageSendLimit } from "@/lib/use-message-send-limit";
 import { PendingMessage } from './pending-message';
 import { WorkspaceTooltip } from './workspace-tooltip';
+import { useMessageDraft } from './workspace-drafts';
 
 const previewRoomNames = ['chung', 'thiet-ke-ui-ux', 'bao-cao-tien-do', 'tai-nguyen-assets'];
 
-export const ChannelChatView: React.FC<Pick<ViewProps, "currentUser" | "roomId" | "chatChannels" | "selectedChatChannel"> & { sendLimit: MessageSendLimit; visible?: boolean }> = ({
+export const ChannelChatView: React.FC<Pick<ViewProps, "currentUser" | "channelId" | "roomId" | "chatChannels" | "selectedChatChannel"> & { sendLimit: MessageSendLimit; visible?: boolean }> = ({
   sendLimit,
   currentUser,
   selectedChatChannel = "chung",
+  channelId,
   roomId,
   chatChannels = [],
   visible = true,
 }) => {
   const backend = useBackend();
-  const live = useRoomMessages(roomId);
-  const [files,setFiles] = useState<File[]>([]);
-  const [msgInput, setMsgInput] = useState("");
-  const [reply, setReply] = useState<ComposeMessage | null>(null);
+  const live = useRoomMessages(backend ? roomId : undefined);
+  const draftKey = roomId ? (backend ? `channel:${roomId}` : `channel:${channelId}:${roomId}`) : undefined;
+  const { draft: { text: msgInput, files, reply }, updateDraft, clearDraft } = useMessageDraft(draftKey);
   const [forward, setForward] = useState<ComposeMessage | null>(null);
   const composer = useRef<HTMLInputElement>(null);
-  useEffect(() => { if (backend) { setFiles([]); setMsgInput(''); } },[roomId]);
 
   const activeChannel = selectedChatChannel;
 
@@ -107,7 +108,7 @@ export const ChannelChatView: React.FC<Pick<ViewProps, "currentUser" | "roomId" 
     ],
   })));
 
-  useEffect(() => { setReply(null); setForward(null); }, [roomId, activeChannel]);
+  useEffect(() => { setForward(null); }, [draftKey]);
 
   const currentMessages = backend ? live.items.map(item => messageView(item, backend)) : (messagesByChannel.get(activeChannel) ?? []);
   const rawMessages = new Map(live.items.map(item => [item.message_id, item]));
@@ -116,7 +117,7 @@ export const ChannelChatView: React.FC<Pick<ViewProps, "currentUser" | "roomId" 
     return raw?.client_id && raw.sender_id === backend?.data.profile.user_id ? messageHistoryKey(raw.client_id) : String(id);
   };
   const historyRows = [...currentMessages.map(message => ({ id: historyKey(message.id) })), ...live.pending.map(row => ({ id: messageHistoryKey(row.id) }))];
-  const composerDisabled = !!backend && (!roomId || !backend.connected || live.loading || !!live.error || !!backend.data.rooms.find(room => room.room_id === roomId)?.is_read_only);
+  const composerDisabled = !draftKey || !!backend && (!backend.connected || live.loading || !!live.error || !!backend.data.rooms.find(room => room.room_id === roomId)?.is_read_only);
   const chatHistory = useScrollAfterSend(roomId ?? activeChannel, historyRows, {
     ...live, ready: visible && (!backend || live.ready),
     autoOlder: live.hasMore && !live.olderError ? live.older : undefined,
@@ -125,11 +126,11 @@ export const ChannelChatView: React.FC<Pick<ViewProps, "currentUser" | "roomId" 
 
   const handleSend = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!msgInput.trim() && !files.length) return;
+    if (composerDisabled || (!msgInput.trim() && !files.length)) return;
     if (backend) {
-      if (composerDisabled || !roomId) return;
+      if (!roomId) return;
       const sent = live.send(msgInput, files, reply ? { message_id: String(reply.id), room_id: roomId, sender_name: reply.sender, text: reply.text, has_attachments: !!reply.file } : undefined);
-      if (sent) { setMsgInput(''); setFiles([]); setReply(null); scrollAfterSend(messageHistoryKey(sent)); }
+      if (sent) { clearDraft(); scrollAfterSend(messageHistoryKey(sent)); }
       return;
     }
     if (!msgInput.trim() || !sendLimit.trySend()) return;
@@ -142,43 +143,43 @@ export const ChannelChatView: React.FC<Pick<ViewProps, "currentUser" | "roomId" 
         reply: reply ? {message_id:String(reply.id),room_id:'preview',sender_name:reply.sender,text:reply.text} : undefined,
     };
     setMessagesByChannel(previous => new Map(previous).set(activeChannel, [...(previous.get(activeChannel) ?? []), newMsg]));
-    setMsgInput("");
-    setReply(null);
+    clearDraft();
     scrollAfterSend(newMsg.id);
   };
 
   return (
-    <div className="relative flex-1 min-h-0 flex overflow-hidden">
+    <main id={visible ? 'workspace-main' : undefined} tabIndex={-1} aria-labelledby={visible ? 'room-chat-title' : undefined} className="relative flex-1 min-h-0 flex overflow-hidden">
       {visible && forward && <ForwardDialog message={forward} sourceRoom={roomId} onClose={() => setForward(null)} previewTargets={(chatChannels.length ? chatChannels : previewRoomNames.map(name => ({ id: name, name }))).map(room => ({ id: room.name, name: room.name, detail: 'Phòng văn bản' }))} onPreviewSend={(target, message, note) => setMessagesByChannel(previous => new Map(previous).set(target, [...(previous.get(target) ?? []), {id:Date.now(),sender:currentUser,isMe:true,time:'Vừa xong',text:note,forwarded:message.forwarded || {message_id:String(message.id),room_id:'preview',sender_name:message.sender,text:message.text}}]))}/>}
-      <div className="flex-1 min-w-0 flex flex-col bg-[#15121d] overflow-hidden">
+      <div className="flex-1 min-w-0 flex flex-col bg-ui-canvas overflow-hidden">
+        <header className="workspace-conversation-header flex min-h-15 shrink-0 items-center gap-2.5 border-b border-white/10 px-3 sm:px-6">
+          <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-ui-accent/10 text-ui-accent"><Hash size={17} aria-hidden="true" /></span>
+          <h1 id={visible ? 'room-chat-title' : undefined} className="min-w-0 truncate text-base font-semibold" title={roomId ? activeChannel : undefined}>{roomId ? `#${activeChannel}` : 'Phòng chat'}</h1>
+        </header>
         <div ref={history} data-chat-history tabIndex={0} role="region" aria-label="Lịch sử tin nhắn" onScroll={chatHistory.onScroll} className="min-h-0 flex-1 overflow-y-auto px-3 py-3 [overflow-anchor:none] sm:px-6 sm:py-5">
           <div className="mx-auto max-w-3xl space-y-2">
             {backend && <MessageHistoryStatus {...live} />}
             {backend && live.hasMore && <OlderChatMessages loading={live.loadingOlder} error={live.olderError} onLoad={() => void live.older()} />}
             {currentMessages.map((m) => (
               <MessageActions
-                key={m.id}
+                key={`${draftKey}:${m.id}`}
                 messageId={String(m.id)}
                 historyId={historyKey(m.id)}
+                sender={m.sender}
+                timestamp={m.time}
                 isMe={m.isMe}
-                onDelete={() => backend ? void live.remove(String(m.id)) : setMessagesByChannel(previous => new Map(previous).set(activeChannel, (previous.get(activeChannel) ?? []).filter(message => message.id !== m.id)))}
+                onDelete={() => backend ? live.remove(String(m.id)) : setMessagesByChannel(previous => new Map(previous).set(activeChannel, (previous.get(activeChannel) ?? []).filter(message => message.id !== m.id)))}
                 onReaction={backend ? emoji => live.react(String(m.id), emoji) : undefined}
                 reactionCounts={rawMessages.get(String(m.id))?.reaction_counts}
                 myReaction={rawMessages.get(String(m.id))?.my_reaction}
                 readOnly={composerDisabled}
                 hasAttachments={!!rawMessages.get(String(m.id))?.attachments.length}
-                text={m.text} onReply={() => { setReply(m); composer.current?.focus(); }} onForward={() => setForward(m)}
+                text={m.text} onReply={() => { updateDraft({ reply: m }); composer.current?.focus(); }} onForward={() => setForward(m)}
               >
-                <div className="text-xs text-[#b7aabe] mb-1.5 px-1 flex items-center gap-1.5">
-                  <strong className="text-[#f4effa]">{m.sender}</strong>
-                  <span>• {m.time}</span>
-                </div>
-
                 <div
                     className={`workspace-message-bubble w-fit max-w-full lg:max-w-xl p-4 workspace-corner-card text-sm leading-relaxed wrap-anywhere ${
                     m.isMe
-                      ? "bg-[#c8b2f1] text-[#271737] font-medium rounded-br-none shadow-lg"
-                      : "bg-[#1c172c] border border-white/10 text-[#f4effa] rounded-bl-none"
+                      ? "workspace-outbound-bubble rounded-br-none"
+                      : "bg-ui-panel border border-white/10 text-ui-ink rounded-bl-none"
                   }`}
                 >
                   <MessageQuote context={m.reply}/>
@@ -188,19 +189,19 @@ export const ChannelChatView: React.FC<Pick<ViewProps, "currentUser" | "roomId" 
                   {backend && <BackendAttachments attachments={rawMessages.get(String(m.id))?.attachments || []}/>}
 
                   {!backend && m.file && (
-                    <div className="mt-3 p-3 rounded-xl bg-[#15121d] border border-white/10 flex items-center justify-between gap-4">
+                    <div className="mt-3 p-3 rounded-xl bg-ui-canvas border border-white/10 flex items-center justify-between gap-4">
                       <div className="flex items-center gap-2.5">
-                        <FolderGit2 className="w-4 h-4 text-[#c8b2f1] shrink-0" />
+                        <FolderGit2 className="w-4 h-4 text-ui-accent shrink-0" />
                         <div>
-                          <div className="font-semibold text-[#f4effa]">
+                          <div className="font-semibold text-ui-ink">
                             {m.file.name}
                           </div>
-                          <div className="text-xs text-[#a2d9d3]">
+                          <div className="text-xs text-ui-signal">
                             {m.file.size}
                           </div>
                         </div>
                       </div>
-                      <button className="workspace-action shrink-0 px-2.5 py-1.5 rounded-lg bg-[#c8b2f1] text-[#271737] font-bold flex items-center gap-1">
+                      <button className="workspace-action shrink-0 px-2.5 py-1.5 rounded-lg bg-ui-accent text-ui-accent-ink font-bold flex items-center gap-1">
                         <Download className="w-3 h-3 shrink-0" /> Tải về
                       </button>
                     </div>
@@ -208,7 +209,7 @@ export const ChannelChatView: React.FC<Pick<ViewProps, "currentUser" | "roomId" 
                 </div>
 
                 {m.isMe && (
-                  <span className="text-xs text-[#a2d9d3] mt-1">
+                  <span className="text-xs text-ui-signal mt-1">
                     ✓ Đã gửi
                   </span>
                 )}
@@ -221,10 +222,10 @@ export const ChannelChatView: React.FC<Pick<ViewProps, "currentUser" | "roomId" 
         {chatHistory.showJump && <JumpToLatest hasNew={chatHistory.hasNew} onJump={() => { live.showLatest(); chatHistory.jumpToLatest(); }} />}
         <form
           onSubmit={handleSend}
-          className="shrink-0 border-t border-white/10 bg-[#120f19] p-2 sm:px-6 sm:py-3"
+          className="shrink-0 border-t border-white/10 bg-ui-chrome p-2 sm:px-6 sm:py-3"
         >
-          <div className="workspace-corner-panel mx-auto max-w-3xl space-y-2 border border-white/15 bg-[#1c172c] p-2">
-            {reply && <ReplyBanner message={reply} onCancel={() => {setReply(null);composer.current?.focus();}}/>}
+          <div className="workspace-corner-panel mx-auto max-w-3xl space-y-2 border border-white/15 bg-ui-panel p-2">
+            {reply && <ReplyBanner message={reply} onCancel={() => { updateDraft({ reply: null }); composer.current?.focus(); }}/>}
             <div className="flex items-center gap-2">
               <input
                 type="text"
@@ -234,18 +235,18 @@ export const ChannelChatView: React.FC<Pick<ViewProps, "currentUser" | "roomId" 
                 disabled={composerDisabled}
                 aria-describedby={!backend && sendLimit.blocked ? "message-rate-warning" : undefined}
                 aria-label={`Nhắn tin tới #${activeChannel}`}
-                onChange={(e) => setMsgInput(e.target.value)}
+                onChange={event => updateDraft({ text: event.target.value })}
                 placeholder={reply ? `Nhắn @${reply.sender}` : `Nhắn tin tới #${activeChannel}…`}
-                className="workspace-corner-control min-w-0 flex-1 border border-white/10 bg-[#15121d]/80 px-3 py-2.5 text-sm text-[#f4effa] placeholder-[#b7aabe] transition focus:border-[#c8b2f1]"
+                className="workspace-corner-control min-w-0 flex-1 border border-white/10 bg-ui-canvas/80 px-3 py-2.5 text-sm text-ui-ink placeholder-ui-muted transition focus:border-ui-accent"
               />
               <WorkspaceTooltip label="Gửi tin nhắn">
                 <button type="submit" aria-label="Gửi" disabled={composerDisabled || (!msgInput.trim() && !files.length) || (!backend && sendLimit.blocked)}
-                  className="workspace-icon-button workspace-corner-control border border-transparent bg-[#c8b2f1] text-[#271737] transition hover:bg-[#d8c7f7] disabled:opacity-50">
+                  className="workspace-icon-button workspace-corner-control border border-transparent bg-ui-accent text-ui-accent-ink transition hover:bg-ui-accent-hover disabled:opacity-50">
                   <Send aria-hidden="true" size={16} />
                 </button>
               </WorkspaceTooltip>
             </div>
-            {backend && <BackendFilePicker files={files} onChange={setFiles} disabled={composerDisabled}/>}
+            {backend && <BackendFilePicker files={files} onChange={files => updateDraft({ files })} disabled={composerDisabled}/>}
             <DmLinkPreview key={`preview-${roomId || activeChannel}`} content={msgInput} draft/>
             {!backend && sendLimit.blocked && (
               <p id="message-rate-warning" role="alert" className="text-xs font-semibold text-[#ffc5b5]">
@@ -255,6 +256,6 @@ export const ChannelChatView: React.FC<Pick<ViewProps, "currentUser" | "roomId" 
           </div>
         </form>
       </div>
-    </div>
+    </main>
   );
 };
