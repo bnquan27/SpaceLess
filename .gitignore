@@ -6,6 +6,7 @@ src-tauri/gen/
 *.local
 *.tsbuildinfo
 docs/qa/
+scripts/
 BAO_CAO_HIEN_TRANG_MVP.md
 
 # Local environment and Wrangler state
@@ -24,4 +25,7 @@ AGENTS.md
 start_backend.ps1
 DESIGN.md
 PRODUCT.md
-CHANGELOG.md
+CHANGELOG.md.impeccable
+.wrangler
+.agents
+.curssor
