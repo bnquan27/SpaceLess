@@ -31,10 +31,32 @@ export function AddChannelDialog() {
 
   const avatarFile = avatar?.file;
   useEffect(() => {
-    if (!avatarFile) { setAvatarUrl(undefined); return; }
-    const url = URL.createObjectURL(avatarFile);
-    setAvatarUrl(url);
-    return () => URL.revokeObjectURL(url);
+    setAvatarUrl(undefined);
+    if (!avatarFile) return;
+
+    let active = true;
+    void createImageBitmap(avatarFile).then(bitmap => {
+      try {
+        if (!active) return;
+
+        const canvas = document.createElement('canvas');
+        canvas.width = canvas.height = 144;
+        const context = canvas.getContext('2d');
+        if (!context) return;
+
+        const cropSize = Math.min(bitmap.width, bitmap.height);
+        context.drawImage(bitmap,
+          (bitmap.width - cropSize) / 2, (bitmap.height - cropSize) / 2, cropSize, cropSize,
+          0, 0, canvas.width, canvas.height);
+        setAvatarUrl(canvas.toDataURL('image/png'));
+      } finally {
+        bitmap.close();
+      }
+    }).catch(() => {
+      if (active) setAvatarUrl(undefined);
+    });
+
+    return () => { active = false; };
   }, [avatarFile]);
 
   useLayoutEffect(() => {
