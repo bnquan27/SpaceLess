@@ -22,12 +22,12 @@ Cài [điều kiện phát triển Tauri trên Windows](https://v2.tauri.app/sta
 
 ```powershell
 npm run desktop:dev
-npm run desktop:build
+npm run desktop:build -- --no-bundle
 ```
 
-`src-tauri/` là shell desktop; backend xác thực và LiveKit chưa kết nối. Vite build kiểm tra frontend, không thay cho biên dịch Rust/Tauri.
+Mở `src-tauri/target/release/spaceless-app.exe` sau khi build. Với API Cloudflare staging mặc định, lệnh build lấy Google OAuth Client ID công khai từ môi trường hoặc từ dòng `GOOGLE_OAUTH_CLIENT_ID` trong `.env.staging.local`. Khi dùng API khác, đặt `VITE_SPACELESS_API_URL` và `VITE_GOOGLE_CLIENT_ID` cho API đó trước khi build. Giữ Google Client Secret trên máy chủ. [Hướng dẫn đăng nhập Google](docs/google-sign-in.md)
 
-Sau `npm run desktop:build`, mở trực tiếp `src-tauri/target/release/spaceless-app.exe` để kiểm tra. Bộ cài Windows nằm tại `src-tauri/target/release/bundle/nsis/SpaceLessApp_0.1.0_x64-setup.exe` và `src-tauri/target/release/bundle/msi/SpaceLessApp_0.1.0_x64_en-US.msi`.
+Để tạo bộ cài Windows, chạy `npm run desktop:build`. Các bộ cài nằm trong `src-tauri/target/release/bundle/`.
 
 ## Cấu trúc
 
