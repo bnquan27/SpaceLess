@@ -6,10 +6,10 @@ import type { ConnectionIssue } from '@/lib/connection'
 
 const messages: Record<ConnectionIssue, [string, string]> = {
   offline: ['Thiết bị đang mất kết nối mạng', 'Kiểm tra Wi-Fi hoặc cáp mạng rồi thử lại.'],
-  unreachable: ['Không thể kết nối tới máy chủ', 'SpaceLessApp chưa nhận được phản hồi. Bạn có thể thử lại hoặc thoát ứng dụng.'],
+  unreachable: ['Không thể kết nối tới máy chủ', 'SpaceLess chưa nhận được phản hồi. Bạn có thể thử lại hoặc thoát ứng dụng.'],
   unavailable: ['Máy chủ đang gặp sự cố', 'Dịch vụ tạm thời không khả dụng. Vui lòng quay lại sau.'],
-  maintenance: ['Máy chủ đang bảo trì', 'Bạn có thể thoát SpaceLessApp và quay lại sau.'],
-  configuration_error: ['Không thể đọc cấu hình kết nối', 'Vui lòng mở đúng bản SpaceLessApp hoặc khởi động lại ứng dụng.'],
+  maintenance: ['Máy chủ đang bảo trì', 'Bạn có thể thoát SpaceLess và quay lại sau.'],
+  configuration_error: ['Không thể đọc cấu hình kết nối', 'Vui lòng mở đúng bản SpaceLess hoặc khởi động lại ứng dụng.'],
 }
 
 export function AppStatusScreen({ issue, loading, error, overlay = false, onRetry, onLogout }: {
@@ -26,7 +26,7 @@ export function AppStatusScreen({ issue, loading, error, overlay = false, onRetr
   const Icon = busy ? LoaderCircle : issue === 'offline' ? WifiOff : issue === 'maintenance' ? Activity : CircleAlert
   return <section className={`app-status ${overlay ? 'app-status-overlay' : ''}`} aria-labelledby="app-status-title" role={overlay ? 'dialog' : undefined}>
     <div className="app-status-card">
-      <div className="app-status-brand">SpaceLessApp</div>
+      <div className="app-status-brand">SpaceLess</div>
       <Icon aria-hidden="true" className={`app-status-icon ${busy ? 'app-status-spin' : ''}`} />
       <div role={busy ? 'status' : 'alert'}>
         <h1 id="app-status-title" tabIndex={-1} ref={heading}>{title}</h1>

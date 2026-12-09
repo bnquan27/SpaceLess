@@ -66,9 +66,9 @@ function LoginScene({ paused, onToggleMotion }: { paused: boolean; onToggleMotio
 
   return <div ref={scene} className="app-login-scene" data-visual data-moment="cursor-spotlight" data-motion-playing={!paused}>
     <div className="login-orbit-art">
-      <img className="login-astronaut" src="/assets/astronaut.png" width="346" height="346" alt="Phi hành gia SpaceLessApp đang lơ lửng trong không gian" draggable={false} fetchPriority="high" />
+      <img className="login-astronaut" src="/assets/astronaut.png" width="346" height="346" alt="Phi hành gia SpaceLess đang lơ lửng trong không gian" draggable={false} fetchPriority="high" />
     </div>
-    <button type="button" className="motion-toggle" onClick={onToggleMotion} aria-pressed={paused}>{paused ? <Play size={14} /> : <Pause size={14} />}{paused ? 'Chạy chuyển động' : 'Dừng chuyển động'}</button>
+    <button type="button" className="motion-toggle" onClick={onToggleMotion} aria-label={paused ? 'Chạy chuyển động' : 'Dừng chuyển động'} title={paused ? 'Chạy chuyển động' : 'Dừng chuyển động'}>{paused ? <Play size={16} aria-hidden="true" /> : <Pause size={16} aria-hidden="true" />}</button>
   </div>
 }
 
@@ -166,7 +166,7 @@ export function SpaceLogin({ direction = 'orbit', onSubmit, onRegister, googleAu
 
   const form = <div className="login-form-area">
       <div className="login-form-inner" id={appLayout ? `${id}-auth-form` : undefined} tabIndex={appLayout ? -1 : undefined}>
-        {appLayout && <div className="workspace-brand auth-brand"><span>SpaceLess<span>App</span></span><SpaceLessMark /></div>}
+        {appLayout && <div className="workspace-brand auth-brand"><span>SpaceLess</span><SpaceLessMark /></div>}
         {mode !== 'login' && <button className="back-link" disabled={registerPending} onClick={() => changeMode('login')}><ArrowLeft size={15} /> Quay lại đăng nhập</button>}
         {!appLayout && <div className="form-symbol"><MessageCircle size={24} strokeWidth={1.6} /><span /></div>}
         <FormHeading data-enter={appLayout ? '' : undefined}>{heading}</FormHeading>
@@ -180,18 +180,18 @@ export function SpaceLogin({ direction = 'orbit', onSubmit, onRegister, googleAu
         }} /> : <form onSubmit={submit} noValidate>
           <div className="field"><label htmlFor={`${id}-username`}>{mode === 'reset' ? 'Email' : 'Tên đăng nhập'}</label><input ref={usernameRef} id={`${id}-username`} key={mode} name={mode === 'reset' ? 'email' : 'username'} type={mode === 'reset' ? 'email' : 'text'} defaultValue={mode === 'login' ? registeredUsername : undefined} placeholder={mode === 'reset' ? 'ban@example.com' : 'Tên đăng nhập của bạn'} required maxLength={mode === 'reset' ? 100 : 50} autoComplete={mode === 'reset' ? 'email' : 'username'} disabled={loading} aria-invalid={!!fieldErrors.username} aria-describedby={fieldErrors.username ? `${id}-username-error` : undefined} onChange={() => { setError(''); setNotice(''); setFieldErrors(prev => ({ ...prev, username: undefined })) }} />{fieldErrors.username && <p id={`${id}-username-error`} className="field-error" role="alert">{fieldErrors.username}</p>}</div>
           {mode === 'login' && <><div className="field"><label htmlFor={`${id}-password`}>Mật khẩu</label><div className="password-field"><input ref={passwordRef} id={`${id}-password`} name="password" type={showPassword ? 'text' : 'password'} placeholder="Nhập mật khẩu" autoComplete="current-password" required maxLength={128} disabled={loading} aria-invalid={!!fieldErrors.password} aria-describedby={fieldErrors.password ? `${id}-password-error` : undefined} onChange={() => { setError(''); setNotice(''); setFieldErrors(prev => ({ ...prev, password: undefined })) }} /><button type="button" className="password-toggle" onClick={() => setShowPassword(v => !v)} aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'} aria-pressed={showPassword}>{showPassword ? <EyeOff size={18} /> : <Eye size={18} />}</button></div>{fieldErrors.password && <p id={`${id}-password-error`} className="field-error" role="alert">{fieldErrors.password}</p>}</div><div className="form-options">{!onSubmit && <label><span>Ghi nhớ đăng nhập</span><input type="checkbox" name="remember" disabled={loading} /></label>}<button type="button" disabled={loading} onClick={() => changeMode('reset')}>Quên mật khẩu?</button></div></>}
-          <button className="login-submit" type="submit" disabled={loading}>{loading ? <><LoaderCircle className="spin" size={18} /> Đang đăng nhập…</> : <>{mode === 'login' ? 'Đăng nhập SpaceLessApp' : 'Gửi yêu cầu khôi phục'}<ArrowUpRight size={18} /></>}</button>
+          <button className="login-submit" type="submit" disabled={loading}>{loading ? <><LoaderCircle className="spin" size={18} /> Đang đăng nhập…</> : <>{mode === 'login' ? 'Đăng nhập SpaceLess' : 'Gửi yêu cầu khôi phục'}<ArrowUpRight size={18} /></>}</button>
           {mode === 'login' && googleAuth && <div className="google-auth">
             <div className="auth-divider"><span />hoặc<span /></div>
             <button type="button" className="google-signin" disabled={!googleAuth.enabled || loading} onClick={signInWithGoogle} aria-describedby={googleHelp ? `${id}-auth-progress` : undefined}>
-              <img src="/assets/google-g.svg" width="20" height="20" alt="" />Vào SpaceLessApp bằng Google
+              <img src="/assets/google-g.svg" width="20" height="20" alt="" />Vào SpaceLess bằng Google
             </button>
             {pending === 'google' && <button type="button" className="auth-cancel" onClick={cancelGoogle}>Hủy đăng nhập Google</button>}
           </div>}
           <p id={`${id}-auth-progress`} className="auth-help auth-progress" role="status">{pending === 'password' ? 'Đang xác thực tài khoản…' : googleHelp}</p>
           {mode === 'login' && <p className="signup-prompt">Chưa có tài khoản? <button type="button" disabled={loading} onClick={() => changeMode('register')}>Tạo tài khoản <ArrowUpRight size={13} /></button></p>}
         </form>}
-        {appLayout ? <small className="auth-copyright">© {new Date().getFullYear()} SpaceLessApp</small> : <>
+        {appLayout ? <small className="auth-copyright">© {new Date().getFullYear()} SpaceLess</small> : <>
           <div className="form-bottom"><span /><SpaceLessMark /><span /></div><p className="form-bottom-copy">Cuộc trò chuyện hay bắt đầu từ đây.</p>
         </>}
       </div>
@@ -205,7 +205,7 @@ export function SpaceLogin({ direction = 'orbit', onSubmit, onRegister, googleAu
       onDismiss={() => { if (sessionNotice) onDismissSessionNotice?.(); else { setError(''); setNotice('') } }}
     />
 
-  if (appLayout) return <section className={cn('space-login app-login-layout hero', mode === 'register' && 'is-register', className)} data-enter aria-label={mode === 'register' ? 'Đăng ký SpaceLessApp' : 'Đăng nhập SpaceLessApp'}>
+  if (appLayout) return <section className={cn('space-login app-login-layout hero', mode === 'register' && 'is-register', className)} data-enter aria-label={mode === 'register' ? 'Đăng ký SpaceLess' : 'Đăng nhập SpaceLess'}>
     <div className="wrap">
       <div className="hero-text auth-hero-grid">
         <a className="auth-skip-link skip-link" href={`#${id}-auth-form`}>Đến biểu mẫu <span lang="en">· Skip to form</span></a>
@@ -216,7 +216,7 @@ export function SpaceLogin({ direction = 'orbit', onSubmit, onRegister, googleAu
     </div>
   </section>
 
-  return <section className={cn('space-login', `direction-${direction}`, mode === 'register' && 'is-register', className)} data-motion-enabled={!motionPaused} aria-label={mode === 'register' ? 'Đăng ký SpaceLessApp' : 'Đăng nhập SpaceLessApp'}>
+  return <section className={cn('space-login', `direction-${direction}`, mode === 'register' && 'is-register', className)} data-motion-enabled={!motionPaused} aria-label={mode === 'register' ? 'Đăng ký SpaceLess' : 'Đăng nhập SpaceLess'}>
     <div className="login-brand"><SpaceLessMark /><span>SpaceLess<span className="brand-app">App</span></span></div>
     <div className="login-scene">
       <SpaceArtwork direction={direction} paused={motionPaused} />
@@ -225,7 +225,7 @@ export function SpaceLogin({ direction = 'orbit', onSubmit, onRegister, googleAu
       <div className="scene-caption"><span className="small-orbit" /> Không khoảng cách. Chỉ kết nối.<MoveUpRight size={15} /></div>
     </div>
     {form}
-    <div className="login-footer"><span>© {new Date().getFullYear()} SpaceLessApp</span><span>Không gian của bạn, kết nối của bạn.</span></div>
+    <div className="login-footer"><span>© {new Date().getFullYear()} SpaceLess</span><span>Không gian của bạn, kết nối của bạn.</span></div>
     {noticeDialog}
   </section>
 }

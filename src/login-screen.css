@@ -156,6 +156,11 @@
   background: var(--ui-chrome);
   color: var(--ui-secondary);
   font-size: 12px;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  align-items: center;
+  justify-content: center;
 }
 .app-login-scene > .motion-toggle:hover { background: var(--ui-raised); color: var(--ui-ink); }
 @keyframes login-orbit-drift {
@@ -167,6 +172,15 @@
 .app-login-desktop .auth-hero-grid { min-height: 0; }
 .app-login.app-login-desktop .app-login-layout .login-form-area { min-height: 0; overflow-y: auto; }
 .app-login-desktop .app-login-scene { min-height: 0; }
+
+@media (min-width: 740px) {
+  .app-login .app-login-layout { padding-block: 0; }
+  .app-login-layout > .wrap { width: 100%; }
+  .auth-hero-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0; }
+  .app-login .app-login-layout .login-form-area { grid-column: 1; padding: 32px clamp(24px, 5vw, 96px); }
+  .app-login-scene { grid-column: 2; border: 0; border-radius: 0; }
+  .login-astronaut { width: min(84%, 590px, 75svh); }
+}
 
 @media (max-width: 1023px) {
   .app-login { --gut: 40px; }
@@ -192,7 +206,7 @@
     object-fit: cover;
     object-position: center;
   }
-  .app-login-scene > .motion-toggle { position: relative; inset: auto; justify-self: stretch; justify-content: center; margin: 0 10px 10px; }
+  .app-login-scene > .motion-toggle { right: 10px; bottom: 10px; }
 }
 @media (max-width: 359px) {
   .app-login-layout .form-options, .app-login-layout .form-options > button { font-size: 12px; }

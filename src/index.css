@@ -219,6 +219,7 @@ button svg { flex-shrink: 0; }
 .field-error { margin: 8px 0 0; color: var(--ink); background: color-mix(in srgb, var(--accent) 15%, var(--surface)); border-radius: 6px; padding: 9px 12px; font-size: 11px; line-height: 1.6; }
 .password-field { position: relative; }
 .password-field input { padding-right: 43px; }
+.password-field > input[type="password"]::-ms-reveal { display: none; }
 .password-toggle { position: absolute; right: 0; top: 0; width: 45px; height: 45px; display: grid; place-items: center; background: transparent; border: 0; border-radius: 6px; color: var(--muted); }
 .password-toggle:hover { color: var(--ink); }
 .form-options { display: flex; align-items: center; justify-content: space-between; gap: 9px; margin: 4px 0 22px; font-size: 10px; }

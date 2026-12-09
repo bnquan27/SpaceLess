@@ -7,6 +7,64 @@ mod save_dialog;
 #[cfg(all(windows, not(debug_assertions)))]
 mod windows_webview;
 
+#[tauri::command]
+fn export_design_notes(window: tauri::WebviewWindow, direction: String, content: String) -> Result<(), String> {
+    #[cfg(windows)]
+    return save_dialog::export_design_notes(window, direction, content);
+    #[cfg(not(windows))]
+    {
+        let _ = (window, direction, content);
+        Err("Xuất ghi chú Desktop hiện chỉ hỗ trợ Windows.".into())
+    }
+}
+
+#[tauri::command]
+fn get_device_permissions(app: tauri::AppHandle) -> Result<serde_json::Value, String> {
+    #[cfg(all(windows, not(debug_assertions)))]
+    {
+        use tauri::Manager;
+        return Ok(serde_json::json!(app.state::<windows_webview::DevicePolicies>().get()));
+    }
+    #[cfg(not(all(windows, not(debug_assertions))))]
+    { let _ = app; Ok(serde_json::Value::Null) }
+}
+
+#[tauri::command]
+fn set_device_permission(app: tauri::AppHandle, device: String, allowed: bool) -> Result<serde_json::Value, String> {
+    #[cfg(all(windows, not(debug_assertions)))]
+    {
+        use tauri::Manager;
+        return app.state::<windows_webview::DevicePolicies>().set(&device, allowed).map(|policy| serde_json::json!(policy));
+    }
+    #[cfg(not(all(windows, not(debug_assertions))))]
+    { let _ = (app, device, allowed); Err("Không hỗ trợ tùy chọn quyền trên bản này.".into()) }
+}
+
+#[tauri::command]
+async fn prepare_media_permissions(app: tauri::AppHandle) -> Result<(), String> {
+    #[cfg(all(windows, not(debug_assertions)))]
+    {
+        use tauri::Manager;
+        if !app.state::<windows_webview::MediaPermissions>().ready().await {
+            return Err("Không thể chuẩn bị quyền thiết bị trong WebView2. Hãy mở lại app hoặc cập nhật WebView2.".into());
+        }
+    }
+    #[cfg(not(all(windows, not(debug_assertions))))]
+    let _ = app;
+    Ok(())
+}
+
+#[tauri::command]
+fn open_media_settings(app: tauri::AppHandle, device: String) -> Result<(), String> {
+    let uri = match device.as_str() {
+        "microphone" => "ms-settings:privacy-microphone",
+        "camera" => "ms-settings:privacy-webcam",
+        _ => return Err("Thiết bị không hợp lệ.".into()),
+    };
+    app.opener().open_url(uri, None::<&str>)
+        .map_err(|_| "Không mở được Cài đặt Windows.".into())
+}
+
 use tauri_plugin_deep_link::DeepLinkExt;
 use tauri_plugin_opener::OpenerExt;
 
@@ -72,6 +130,11 @@ pub fn run() {
             screen_capture::screen_capture_stop,
             invite_link::pending_channel_invite,
             invite_link::clear_channel_invite,
+            prepare_media_permissions,
+            get_device_permissions,
+            set_device_permission,
+            open_media_settings,
+            export_design_notes,
             auth::auth_availability,
             auth::app_connection_status,
             auth::auth_password_login,

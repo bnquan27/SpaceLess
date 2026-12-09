@@ -5,7 +5,8 @@ import type { ScreenShareSession } from '@/components/ui/workspace/types';
 import { observeLocalSpeech } from './local-speaking';
 import { VoiceRoomCollaboration, voiceEventTopic, voicePacketLimit, voiceSnapshotLimit, voiceSnapshotTopic } from './voice-collaboration';
 import { VoiceJoinSound } from './voice-join-sound';
-import { isTauri } from '@tauri-apps/api/core';
+import { invoke, isTauri } from '@tauri-apps/api/core';
+import { loadDevicePermissions, mayRequestDevice, useDevicePermissions, type MediaDevice as Device } from './device-permissions';
 
 const voiceCertificateAlgorithm: EcKeyGenParams = { name: 'ECDSA', namedCurve: 'P-256' };
 const certificatePreparationRetryMs = 5_000;
@@ -52,8 +53,10 @@ function takeCertificate(preparation: CertificatePreparation | undefined) {
 export type VoiceConnection = { kind: 'idle' } | { kind: 'joining' | 'connected' | 'reconnecting'; roomId: string };
 type JoinIntent = { roomId: string };
 type ActiveVoice = { roomId: string; sessionId: string; live: Room; intent: JoinIntent; audio: Set<HTMLMediaElement>; dispose: () => void; disconnect: () => Promise<void>; revoke: () => Promise<void> };
+type DeviceNotice = { device: Device; message: string; settings?: boolean };
 export type VoiceParticipant = { id: string; init: string; name: string; badge: string; speaking: boolean; sub: string; isLocal: boolean; cameraTrack: LocalVideoTrack | RemoteVideoTrack | null };
 export function useBackendVoice(api: ApiClient, data: Bootstrap | null, subscribe: (listener: (event: ApiEvent) => void) => () => void, report: (error: unknown) => void) {
+  const devicePermissions = useDevicePermissions();
   const active = useRef<ActiveVoice | null>(null);
   const intent = useRef<JoinIntent | null>(null);
   const transitions = useRef(Promise.resolve());
@@ -68,6 +71,9 @@ export function useBackendVoice(api: ApiClient, data: Bootstrap | null, subscrib
   const busy = connection.kind === 'joining';
   const [micMuted, setMicMuted] = useState(true);
   const [cameraOn, setCameraOn] = useState(false);
+  const pendingDevice = useRef(new Map<Device, ActiveVoice>());
+  const [deviceBusy, setDeviceBusy] = useState<Partial<Record<Device, boolean>>>({});
+  const [deviceNotice, setDeviceNotice] = useState<DeviceNotice>();
   const [deafened, setDeafened] = useState(false);
   const audioMuted = useRef(false);
   const [shares, setShares] = useState<ScreenShareSession[]>([]);
@@ -85,7 +91,7 @@ export function useBackendVoice(api: ApiClient, data: Bootstrap | null, subscrib
       certificatePreparation.current = undefined;
     };
   }, [data?.profile.user_id]);
-  const clearMedia = () => { setShares([]); setParticipants([]); setCollaboration(undefined); setMicMuted(true); setCameraOn(false); };
+  const clearMedia = () => { setShares([]); setParticipants([]); setCollaboration(undefined); setMicMuted(true); setCameraOn(false); pendingDevice.current.clear(); setDeviceBusy({}); setDeviceNotice(undefined); };
   const queue = (transition: () => Promise<void>) => {
     const pending = transitions.current.then(transition);
     transitions.current = pending.catch(() => {});
@@ -306,8 +312,73 @@ export function useBackendVoice(api: ApiClient, data: Bootstrap | null, subscrib
       }
     });
   }
-  async function mic() { const voice = active.current; if (!voice || connectionRef.current.kind !== 'connected') return; try { await voice.live.localParticipant.setMicrophoneEnabled(!voice.live.localParticipant.isMicrophoneEnabled); if (active.current === voice && intent.current === voice.intent) setMicMuted(!voice.live.localParticipant.isMicrophoneEnabled); } catch (error) { if (active.current === voice && intent.current === voice.intent) latest.current.report(error); } }
-  async function camera() { const voice = active.current; if (!voice || connectionRef.current.kind !== 'connected') return; try { await voice.live.localParticipant.setCameraEnabled(!voice.live.localParticipant.isCameraEnabled); if (active.current === voice && intent.current === voice.intent) setCameraOn(voice.live.localParticipant.isCameraEnabled); } catch (error) { if (active.current === voice && intent.current === voice.intent) latest.current.report(error); } }
+  async function releaseDevice(voice: ActiveVoice, device: Device) {
+    const local = voice.live.localParticipant;
+    const publication = [...local.trackPublications.values()].find(track => track.source === device);
+    if (!publication?.track) return;
+    const track = publication.track;
+    track.stop();
+    await local.unpublishTrack(track, true);
+  }
+
+  useEffect(() => {
+    const voice = active.current;
+    if (!voice || intent.current !== voice.intent || devicePermissions.status !== 'ready') return;
+    for (const device of ['microphone', 'camera'] as const) {
+      if (devicePermissions.policy[device]) continue;
+      void releaseDevice(voice, device).catch(latest.current.report);
+      if (device === 'microphone') setMicMuted(true);
+      else setCameraOn(false);
+    }
+  }, [devicePermissions]);
+
+  async function toggleDevice(device: Device) {
+    const voice = active.current;
+    if (!voice || connectionRef.current.kind !== 'connected' || intent.current !== voice.intent || pendingDevice.current.has(device)) return;
+    pendingDevice.current.set(device, voice);
+    setDeviceBusy(previous => ({ ...previous, [device]: true }));
+    setDeviceNotice(undefined);
+    const local = voice.live.localParticipant;
+    const enabled = device === 'microphone' ? local.isMicrophoneEnabled : local.isCameraEnabled;
+    try {
+      if (!enabled) {
+        await loadDevicePermissions();
+        if (active.current !== voice || intent.current !== voice.intent) return;
+        if (!mayRequestDevice(device)) throw 'SpaceLess không thể yêu cầu thiết bị. Hãy kiểm tra Cài đặt → Quyền ứng dụng.';
+        if (isTauri()) await invoke('prepare_media_permissions');
+      }
+      if (active.current !== voice || intent.current !== voice.intent) return;
+      if (!enabled && !mayRequestDevice(device)) return;
+      if (device === 'microphone') await local.setMicrophoneEnabled(!enabled);
+      else await local.setCameraEnabled(!enabled);
+      if (active.current !== voice || intent.current !== voice.intent || (!enabled && !mayRequestDevice(device))) {
+        if (!enabled) await releaseDevice(voice, device);
+        return;
+      }
+      setMicMuted(!local.isMicrophoneEnabled);
+      setCameraOn(local.isCameraEnabled);
+    } catch (error) {
+      if (active.current !== voice || intent.current !== voice.intent) return;
+      const label = device === 'microphone' ? 'micro' : 'camera';
+      const name = error instanceof Error ? error.name : '';
+      const message = typeof error === 'string' ? error
+        : name === 'NotAllowedError' ? `Quyền ${label} bị từ chối. Hãy kiểm tra cài đặt quyền thiết bị.`
+        : name === 'NotFoundError' ? `Không tìm thấy ${label}. Hãy kiểm tra kết nối thiết bị.`
+        : name === 'NotReadableError' ? `Không thể mở ${label}. Thiết bị có thể đang được ứng dụng khác sử dụng.`
+        : `Không thể ${enabled ? 'tắt' : 'bật'} ${label}. Vui lòng thử lại.`;
+      setDeviceNotice({ device, message, settings: name === 'NotAllowedError' && isTauri() && /Windows/i.test(navigator.userAgent) });
+    } finally {
+      if (pendingDevice.current.get(device) === voice) {
+        pendingDevice.current.delete(device);
+        setDeviceBusy(previous => ({ ...previous, [device]: false }));
+      }
+    }
+  }
+  async function openDeviceSettings(device: Device) {
+    const voice = active.current;
+    try { await invoke('open_media_settings', { device }); }
+    catch { if (voice && active.current === voice && intent.current === voice.intent) setDeviceNotice({ device, message: 'Không mở được Cài đặt Windows. Hãy mở Quyền riêng tư và bảo mật trong Cài đặt.' }); }
+  }
   async function listen(muted: boolean) {
     audioMuted.current = muted;
     setDeafened(muted);
@@ -340,5 +411,5 @@ export function useBackendVoice(api: ApiClient, data: Bootstrap | null, subscrib
     }
   }
   async function stopScreen() { try { await active.current?.live.localParticipant.setScreenShareEnabled(false); } catch (error) { latest.current.report(error); } }
-  return {connection,roomId,connected,busy,micMuted,cameraOn,deafened,shares,participants,collaboration,join,leave,mic,camera,listen,publishScreen,stopScreen};
+  return {connection,roomId,connected,busy,micMuted,cameraOn,deviceBusy,deviceNotice,openDeviceSettings,deafened,shares,participants,collaboration,join,leave,mic: () => toggleDevice('microphone'),camera: () => toggleDevice('camera'),listen,publishScreen,stopScreen};
 }

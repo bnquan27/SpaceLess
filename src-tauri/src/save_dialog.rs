@@ -7,9 +7,35 @@ use windows::{
         UI::Shell::{
             Common::COMDLG_FILTERSPEC, FileSaveDialog, IFileSaveDialog, FOS_DONTADDTORECENT,
             FOS_FORCEFILESYSTEM, FOS_NOCHANGEDIR, FOS_OVERWRITEPROMPT, SIGDN_FILESYSPATH,
+            FOLDERID_Downloads, KF_FLAG_DEFAULT, SHGetKnownFolderPath,
         },
     },
 };
+
+pub fn downloads() -> windows::core::Result<PathBuf> {
+    unsafe {
+        let value = SHGetKnownFolderPath(&FOLDERID_Downloads, KF_FLAG_DEFAULT, None)?;
+        let path = PathBuf::from(OsString::from_wide(value.as_wide()));
+        CoTaskMemFree(Some(value.0.cast()));
+        Ok(path)
+    }
+}
+
+pub fn export_design_notes(window: tauri::WebviewWindow, direction: String, content: String) -> Result<(), String> {
+    use std::io::Write;
+    if window.label() != "main" || !matches!(direction.as_str(), "orbit" | "deep-space" | "signal" | "daylight") || content.is_empty() || content.len() > 16_384 {
+        return Err("Ghi chú thiết kế không hợp lệ.".into());
+    }
+    let unavailable = |_| "Không thể lưu ghi chú vào Downloads.".to_owned();
+    let folder = downloads().map_err(|_| "Không tìm thấy thư mục Downloads.".to_owned())?;
+    let mut temp = tempfile::NamedTempFile::new_in(&folder).map_err(unavailable)?;
+    temp.write_all(content.as_bytes()).map_err(unavailable)?;
+    temp.persist_noclobber(folder.join(format!("spaceless-{direction}.md"))).map_err(|error| {
+        if error.error.kind() == std::io::ErrorKind::AlreadyExists { "Ghi chú đã tồn tại trong Downloads.".into() }
+        else { unavailable(error.error) }
+    })?;
+    Ok(())
+}
 
 fn file_type(suggested: &str) -> (&'static str, Option<String>) {
     let extension = std::path::Path::new(suggested)

@@ -14,6 +14,7 @@ const groups = [
   ] },
   { name: "Trải nghiệm", items: [
     { name: "Giọng nói và video", icon: Mic },
+    { name: "Quyền ứng dụng", icon: Shield },
     { name: "Hiển thị", icon: Monitor },
     { name: "Trợ năng", icon: Accessibility },
     { name: "Hệ thống", icon: Settings },
