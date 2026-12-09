@@ -1,4 +1,4 @@
-import { ApiError, errorText, type ApiClient, type ApiMessage, type MessageContext } from './api';
+import { ApiError, errorText, type ApiClient, type ApiMessage, type ApiRoom, type MessageContext } from './api';
 
 interface Draft {
   id: string;
@@ -20,6 +20,7 @@ export class MessageOutbox {
   private rooms = new Map<string, readonly OutboxRow[]>();
   private listeners = new Set<() => void>();
   private running = new Set<string>();
+  private dmRooms = new Map<string, string>();
   private lifetime = new AbortController();
 
   constructor(private api: Pick<ApiClient, 'request' | 'upload'>, private reportConnection: (error: ApiError) => void) {}
@@ -42,6 +43,8 @@ export class MessageOutbox {
   private replace(roomId: string, row: OutboxRow) {
     this.update(roomId, this.rows(roomId).map(previous => previous.id === row.id ? row : previous));
   }
+
+  dmRoom(peer: string) { return this.dmRooms.get(peer); }
 
   enqueue(roomId: string, content: string, files: readonly File[], reply?: MessageContext) {
     if (this.lifetime.signal.aborted) return;
@@ -75,6 +78,7 @@ export class MessageOutbox {
   close() {
     this.lifetime.abort();
     this.rooms.clear();
+    this.dmRooms.clear();
   }
 
   private async drain(roomId: string) {
@@ -97,6 +101,18 @@ export class MessageOutbox {
     const isCurrent = () => !signal.aborted && this.rows(roomId).some(row => row.id === draft.id);
     this.replace(roomId, delivering);
     try {
+      if (roomId.startsWith('dm:')) {
+        const peer = roomId.slice(3);
+        const room = await this.api.request<ApiRoom>('/dms', 'POST', { target_user_id: peer }, signal);
+        if (!isCurrent()) return;
+        const actual = room.room_id;
+        this.dmRooms.set(peer, actual);
+        const migrating = this.rows(roomId).map(row => row.id === draft.id ? { ...draft, status: 'queued' as const } : row);
+        this.rooms.delete(roomId);
+        this.update(actual, [...this.rows(actual), ...migrating]);
+        void this.drain(actual);
+        return;
+      }
       const uploads = await Promise.allSettled(draft.files.map(async (file, index) =>
         draft.uploadIds[index] ??= await this.api.upload(roomId, file, signal)));
       if (!isCurrent()) return;

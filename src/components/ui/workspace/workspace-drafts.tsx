@@ -1,11 +1,13 @@
 import { createContext, useContext, useLayoutEffect, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react';
 import type { ComposeMessage } from './message-context';
+import { escapeMessageText } from '@/lib/message-format';
 
 type MessageDraft = { text: string; files: File[]; reply: ComposeMessage | null };
 type Drafts = Map<string, MessageDraft>;
 
 const emptyDraft: MessageDraft = { text: '', files: [], reply: null };
 const DraftContext = createContext<{ drafts: Drafts; setDrafts: Dispatch<SetStateAction<Drafts>>; storagePrefix: string } | null>(null);
+const richDraftKey = (key: string) => key.startsWith('channel:') ? `rich-${key}` : key;
 
 function readSessionDrafts(storageKey: string): Drafts {
   const drafts: Drafts = new Map();
@@ -33,6 +35,12 @@ export function WorkspaceDrafts({ scope, children }: { scope: string; children: 
         if (text) saved.set(key.slice(storagePrefix.length), { ...emptyDraft, text });
       }
     } catch { /* Keep the drafts already loaded if storage is unavailable. */ }
+    for (const [key, draft] of saved) {
+      const target = richDraftKey(key);
+      if (key === target) continue;
+      if (!saved.has(target)) saved.set(target, { ...draft, text: escapeMessageText(draft.text) });
+      saved.delete(key);
+    }
     return saved;
   });
 
@@ -59,6 +67,8 @@ export function useMessageDraft(key: string | undefined) {
     if (changes.text !== undefined) {
       try {
         const storageKey = storagePrefix + key;
+        // Retire the plain-text entry before saving or clearing its rich replacement.
+        if (key.startsWith('rich-channel:')) localStorage.removeItem(storagePrefix + key.slice('rich-'.length));
         if (changes.text) localStorage.setItem(storageKey, changes.text);
         else localStorage.removeItem(storageKey);
       } catch { /* Keep the in-memory draft if storage is unavailable. */ }
