@@ -52,7 +52,12 @@ export function LiveChannelAdminView({ channel, rooms, section, onCreateRoom }: 
             event.preventDefault();
             const data = new FormData(event.currentTarget);
             const name = String(data.get("name")).trim();
-            if (name) void save(channelPath, { channel_name: name, description: String(data.get("description")) });
+            const joinMode = String(data.get("join_mode"));
+            if (name) void save(channelPath, {
+              channel_name: name,
+              description: String(data.get("description")),
+              ...(joinMode !== channel.join_mode && { join_mode: joinMode }),
+            });
           }}>
             <label className="grid gap-1.5 text-sm">
               Tên kênh
@@ -61,6 +66,13 @@ export function LiveChannelAdminView({ channel, rooms, section, onCreateRoom }: 
             <label className="grid gap-1.5 text-sm">
               Giới thiệu kênh
               <textarea name="description" rows={4} maxLength={2000} defaultValue={channel.description ?? ""} className={fieldClass} />
+            </label>
+            <label className="grid gap-1.5 text-sm">
+              Quyền mời và tham gia kênh
+              <select key={channel.join_mode} name="join_mode" defaultValue={channel.join_mode} className={fieldClass}>
+                <option value="PUBLIC_LINK">Mặc định — mọi thành viên được mời bạn bè và chia sẻ liên kết công khai</option>
+                <option value="PRIVATE">Riêng tư: chỉ chủ kênh và điều hành viên được mời</option>
+              </select>
             </label>
             <button type="submit" disabled={pending} className={actionClass}>Lưu cài đặt</button>
           </form>

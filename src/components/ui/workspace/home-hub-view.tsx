@@ -117,7 +117,7 @@ export const HomeHubView: React.FC<HomeHubViewProps> = ({
           <aside className="min-w-0 space-y-6">
             <section aria-labelledby="recent-channel-title">
               <div className="lobby-section-heading"><h2 id="recent-channel-title"><FolderGit2 aria-hidden="true" />{servers.length ? 'Kênh gần đây' : 'Kênh của bạn'}</h2></div>
-              {channelShortcuts.length === 0 && <p className="text-sm leading-relaxed text-ui-muted">Chưa có kênh. Dùng nút dấu cộng ở thanh điều hướng để nhập mã mời, hoặc chọn Tạo kênh.</p>}
+              {channelShortcuts.length === 0 && <p className="text-sm leading-relaxed text-ui-muted">Chưa có kênh. Chọn Thêm kênh ở thanh điều hướng để tạo kênh hoặc tham gia bằng liên kết mời.</p>}
               <div data-recent-channels={servers.length ? '' : undefined} className="lobby-list empty:hidden">
                 {channelShortcuts.map(server => <article key={server.id} className="border-b border-white/10 last:border-0"><button type="button" aria-label={`Mở kênh ${server.name}${channelCodes.get(server.id) ? ` (${channelCodes.get(server.id)})` : ''}`} onClick={() => onSelectServer(server.id)} className="lobby-card-action flex w-full min-w-0 items-center gap-3 p-3 text-left hover:bg-ui-raised focus-visible:-outline-offset-2">
                   <ChannelMark id={server.id} initials={server.shortName} className="size-9 rounded-lg text-xs" />

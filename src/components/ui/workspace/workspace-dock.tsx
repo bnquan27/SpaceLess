@@ -3,7 +3,7 @@ import { Home, MessageSquare, MonitorUp, Volume2 } from "lucide-react";
 import { initials, useBackend } from "@/lib/workspace-backend";
 import { ChannelMark } from "./channel-mark";
 import { PreviewAvatar } from "./preview-images";
-import { JoinChannelDialog } from "./join-channel-dialog";
+import { AddChannelDialog } from "./add-channel-dialog";
 import { VOICE_ROOMS_DATA } from "./voice-stage-view";
 import type { HomeServerItem } from "./home-hub-view";
 
@@ -118,7 +118,7 @@ export function WorkspaceDock({ servers, channelCodes, currentChannelId, inLobby
           })}</div>;
         })}
       </div>
-      <div className="shrink-0" onPointerEnter={event => showHint(event.currentTarget, 'Tham gia kênh')} onPointerLeave={() => setHint(null)} onFocus={event => showHint(event.currentTarget, 'Tham gia kênh')} onBlur={() => setHint(null)}><JoinChannelDialog /></div>
+      <div className="shrink-0" onPointerEnter={event => showHint(event.currentTarget, 'Thêm kênh')} onPointerLeave={() => setHint(null)} onFocus={event => showHint(event.currentTarget, 'Thêm kênh')} onBlur={() => setHint(null)}><AddChannelDialog /></div>
       <span aria-hidden="true" className="mx-0.5 h-6 w-px shrink-0 bg-white/10" />
       {dockButton({ label: `Cài đặt người dùng ${currentUser}`, caption: 'Cài đặt', tooltip: 'Cài đặt cá nhân', opensSettings: true, onClick: onSettings, children: <span className="relative block size-8 rounded-full bg-ui-raised"><PreviewAvatar name={currentUser} initials={currentUser.slice(0, 2)} /></span> })}
     </div>

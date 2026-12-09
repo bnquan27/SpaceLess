@@ -12,6 +12,7 @@ use tokio_tungstenite::{
 };
 
 const MAX_FILE: usize = 25_000_000;
+const MAX_CHANNEL_ICON: usize = 2_000_000;
 
 #[derive(Serialize)]
 pub struct WorkspaceError {
@@ -321,6 +322,21 @@ fn file_url(url: &Url) -> bool {
 #[serde(rename_all = "camelCase")]
 pub struct Upload {
     room_id: String,
+    #[serde(flatten)]
+    file: UploadFile,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ChannelIconUpload {
+    channel_id: String,
+    #[serde(flatten)]
+    file: UploadFile,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct UploadFile {
     file_name: String,
     mime_type: String,
     encoded: String,
@@ -329,21 +345,53 @@ pub struct Upload {
 #[tauri::command]
 pub async fn workspace_upload(state: State<'_, AuthState>, input: Upload) -> Result<String> {
     let session = session(&state)?;
-    if input.room_id.is_empty()
-        || !input.room_id.bytes().all(|byte| byte.is_ascii_digit())
-        || input.encoded.len() > MAX_FILE.div_ceil(3) * 4
-    {
+    if input.room_id.is_empty() || !input.room_id.bytes().all(|byte| byte.is_ascii_digit()) {
+        return Err(WorkspaceError::invalid());
+    }
+    let path = format!("rooms/{}/uploads/presign", input.room_id);
+    upload_file(session, &path, input.file, MAX_FILE, None).await
+}
+
+#[tauri::command]
+pub async fn workspace_upload_channel_icon(
+    state: State<'_, AuthState>,
+    input: ChannelIconUpload,
+) -> Result<String> {
+    let session = session(&state)?;
+    if input.channel_id.is_empty() || !input.channel_id.bytes().all(|byte| byte.is_ascii_digit()) {
+        return Err(WorkspaceError::invalid());
+    }
+    let path = format!("channels/{}/images/uploads/presign", input.channel_id);
+    upload_file(session, &path, input.file, MAX_CHANNEL_ICON, Some("ICON")).await
+}
+
+async fn upload_file(
+    session: Session,
+    path: &str,
+    input: UploadFile,
+    max_bytes: usize,
+    purpose: Option<&str>,
+) -> Result<String> {
+    if input.encoded.len() > max_bytes.div_ceil(3) * 4 {
         return Err(WorkspaceError::invalid());
     }
     let bytes = STANDARD
         .decode(input.encoded)
         .map_err(|_| WorkspaceError::invalid())?;
-    if bytes.is_empty() || bytes.len() > MAX_FILE {
+    if bytes.is_empty() || bytes.len() > max_bytes {
         return Err(WorkspaceError::invalid());
     }
+    let mut metadata = json!({
+        "file_name": input.file_name,
+        "mime_type": input.mime_type,
+        "file_size_bytes": bytes.len(),
+    });
+    if let Some(purpose) = purpose {
+        metadata["purpose"] = json!(purpose);
+    }
     let run = async {
-        let grant = json_response(session.api.request(Method::POST, &format!("rooms/{}/uploads/presign", input.room_id))
-            .bearer_auth(&session.token).json(&json!({"file_name":input.file_name,"mime_type":input.mime_type,"file_size_bytes":bytes.len()}))
+        let grant = json_response(session.api.request(Method::POST, path)
+            .bearer_auth(&session.token).json(&metadata)
             .send().await.map_err(|_| WorkspaceError::network())?).await?;
         let url = Url::parse(grant["put_url"].as_str().unwrap_or_default())
             .map_err(|_| WorkspaceError::invalid())?;
