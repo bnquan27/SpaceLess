@@ -18,14 +18,16 @@ npm run preview
 
 ## Chạy desktop
 
-Cài [điều kiện phát triển Tauri trên Windows](https://v2.tauri.app/start/prerequisites/) gồm Rust, C++ Build Tools và WebView2, rồi chạy:
+Cài Rust, C++ Build Tools và WebView2. [Điều kiện phát triển Tauri trên Windows](https://v2.tauri.app/start/prerequisites/)
+
+Để bật đăng nhập Google trong EXE, đặt `VITE_GOOGLE_CLIENT_ID` thành OAuth Client ID công khai của cùng ứng dụng Desktop đã cấu hình trên máy chủ. Với staging, dùng giá trị `GOOGLE_OAUTH_CLIENT_ID` trong `.env.staging.local` nếu đã có tệp này. Giữ Google Client Secret trên máy chủ. [Hướng dẫn đăng nhập Google](docs/google-sign-in.md)
 
 ```powershell
-npm run desktop:dev
+$env:VITE_GOOGLE_CLIENT_ID = '<Google Desktop Client ID>'
 npm run desktop:build -- --no-bundle
 ```
 
-Mở `src-tauri/target/release/spaceless-app.exe` sau khi build. Với API Cloudflare staging mặc định, lệnh build lấy Google OAuth Client ID công khai từ môi trường hoặc từ dòng `GOOGLE_OAUTH_CLIENT_ID` trong `.env.staging.local`. Khi dùng API khác, đặt `VITE_SPACELESS_API_URL` và `VITE_GOOGLE_CLIENT_ID` cho API đó trước khi build. Giữ Google Client Secret trên máy chủ. [Hướng dẫn đăng nhập Google](docs/google-sign-in.md)
+Mở `src-tauri/target/release/spaceless-app.exe` sau khi build. Để kết nối API khác, đặt thêm `VITE_SPACELESS_API_URL` trước khi build. Để chạy ở chế độ phát triển, dùng `npm run desktop:dev`.
 
 Để tạo bộ cài Windows, chạy `npm run desktop:build`. Các bộ cài nằm trong `src-tauri/target/release/bundle/`.
 

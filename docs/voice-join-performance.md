@@ -37,7 +37,7 @@ The independent source review reached the backend revocation and certificate-ord
 
 Install the existing QA dependencies in .tools/qa. The fixture helper reads the local staging database settings and CA file and checks the configured staging hostname. It creates and cleans only its disposable accounts, channel and private rooms.
 
-Build release binaries from the same Rust source and separate frontend distributions. Override the Tauri identifier with app.spaceless.voiceqa.sender for the sender and app.spaceless.voiceqa.receiver for both measured receivers. Keep the API set to the staging URL. The sender and receiver identifiers must differ. The existing scripts/desktop-build.mjs accepts these configuration overrides.
+Build release binaries from the same Rust source and separate frontend distributions. Override the Tauri identifier with app.spaceless.voiceqa.sender for the sender and app.spaceless.voiceqa.receiver for both measured receivers. Keep the API set to the staging URL. The sender and receiver identifiers must differ. Pass the configuration overrides to `npm run desktop:build -- --no-bundle --config <path>`.
 
 Run from the repository root on an unlocked Windows desktop.
 

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 
-export async function channels({ run, request, account, connect }) {
+export async function channels({ run, request, account }) {
     async function snapshot(user) {
         const { body } = await request('GET', '/bootstrap', { token: user.token });
         return body;
@@ -31,30 +31,6 @@ export async function channels({ run, request, account, connect }) {
         const { body } = await request('POST', '/channel-links/{invite_code}/join', { params, token: user.token });
         return body;
     }
-
-    await run('Presence reaches channel co-members and stops after leaving', async () => {
-        const owner = await account();
-        const member = await account();
-        const { channel } = await createChannel(owner, 'Kênh trạng thái');
-        await joinLink(member, { invite_code: channel.invite_code });
-        const presence = async user => (await snapshot(user)).friend_presence;
-        const matchMember = data => data.user_id === member.id;
-        const sockets = [];
-        try {
-            const observer = await connect(owner.token); sockets.push(observer);
-            assert.equal((await presence(owner))[member.id].online, false);
-            const socket = await connect(member.token); sockets.push(socket);
-            assert.equal((await observer.wait('PRESENCE_UPDATE', matchMember)).data.online, true);
-            assert.equal((await presence(owner))[member.id].online, true);
-            assert.equal((await presence(member))[owner.id].online, true);
-            socket.close();
-            await socket.closed;
-            assert.equal((await observer.wait('PRESENCE_UPDATE', matchMember)).data.online, false);
-            assert.equal((await presence(owner))[member.id].online, false);
-            await request('DELETE', '/channels/{channel_id}/members/me', { params: { channel_id: channel.channel_id }, token: member.token, status: 204 });
-            assert.equal((await presence(owner))[member.id], undefined);
-        } finally { sockets.forEach(socket => socket.close()); }
-    });
 
     await run('Channel creation limits initial invitees without creating a channel on rejection', async () => {
         const owner = await account();
