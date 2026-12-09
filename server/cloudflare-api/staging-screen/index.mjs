@@ -1,5 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
-import { createHmac } from 'node:crypto';
+import { SignJWT } from 'jose';
 import pg from 'pg';
 
 const stage = 'https://spaceless-staging-api.whgaming200.workers.dev';
@@ -20,10 +20,14 @@ function hidden() {
 function issue(env, subject, video, lifetime) {
   if (!env.LIVEKIT_API_KEY || !env.LIVEKIT_API_SECRET) throw new Error('Missing LiveKit credentials');
   const now = Math.floor(Date.now() / 1000);
-  const header = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9';
-  const claims = { iss: env.LIVEKIT_API_KEY, sub: subject, iat: now, nbf: now, exp: now + lifetime, video };
-  const signed = `${header}.${Buffer.from(JSON.stringify(claims)).toString('base64url')}`;
-  return `${signed}.${createHmac('sha256', env.LIVEKIT_API_SECRET).update(signed).digest('base64url')}`;
+  return new SignJWT({ video })
+    .setProtectedHeader({ alg: 'HS256', typ: 'JWT' })
+    .setIssuer(env.LIVEKIT_API_KEY)
+    .setSubject(subject)
+    .setIssuedAt(now)
+    .setNotBefore(now)
+    .setExpirationTime(now + lifetime)
+    .sign(new TextEncoder().encode(env.LIVEKIT_API_SECRET));
 }
 
 async function authorized(env, { roomId, voiceId, userId, sid }) {
@@ -44,7 +48,7 @@ async function authorized(env, { roomId, voiceId, userId, sid }) {
 async function livekit(env, method, { roomId, voiceId }) {
   const room = `room-${roomId}`;
   const url = new URL(`/twirp/livekit.RoomService/${method}`, env.LIVEKIT_URL.replace(/^wss:/, 'https:'));
-  const token = issue(env, '', { roomAdmin: true, room }, 30);
+  const token = await issue(env, '', { roomAdmin: true, room }, 30);
   const response = await fetch(url, {
     method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(4_000),
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
@@ -60,7 +64,7 @@ export class ScreenSession extends DurableObject {
   async grant(session) {
     return this.ctx.blockConcurrencyWhile(async () => {
       if (!await authorized(this.env, session)) return null;
-      const token = issue(this.env, `voice-${session.voiceId}-screen`, {
+      const token = await issue(this.env, `voice-${session.voiceId}-screen`, {
         room: `room-${session.roomId}`, roomJoin: true, canPublish: true,
         canPublishSources: ['screen_share', 'screen_share_audio'], canSubscribe: false, canPublishData: false,
         canUpdateOwnMetadata: false,
