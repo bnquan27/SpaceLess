@@ -89,7 +89,12 @@ function applyMessageEvent(items: ApiMessage[], event: ApiEvent) {
   return items;
 }
 
-export function useRoomMessages(roomId?: string) {
+export function useDmOutboxRoom(peer: string) {
+  const outbox = useBackend()?.outbox;
+  return useSyncExternalStore(outbox?.subscribe ?? subscribeToNoOutbox, () => outbox?.dmRoom(peer));
+}
+
+export function useRoomMessages(roomId?: string, provisionalRoom?: string) {
   const backend = useBackend();
   const api = backend?.api;
   const subscribe = backend?.subscribe;
@@ -97,6 +102,7 @@ export function useRoomMessages(roomId?: string) {
   const outbox = backend?.outbox;
   const ownId = backend?.data.profile.user_id;
   const outgoing = useSyncExternalStore(outbox?.subscribe ?? subscribeToNoOutbox, () => outbox?.rows(roomId) ?? emptyOutbox);
+  const provisional = useSyncExternalStore(outbox?.subscribe ?? subscribeToNoOutbox, () => outbox?.rows(provisionalRoom) ?? emptyOutbox);
   const [items, setItems] = useState<ApiMessage[]>([]);
   const [removed, setRemoved] = useState<ReadonlySet<string>>(() => new Set());
   const [readState, setReadState] = useState<Record<string, string>>({});
@@ -242,9 +248,9 @@ export function useRoomMessages(roomId?: string) {
     setItems(orderedMessages(tail.items)); setHasMore(tail.has_more); setTail(undefined); setLoadingOlder(false); setOlderError('');
   }
   function send(content: string, files: File[], reply?: MessageContext) {
-    if (!outbox || !roomId || !loadedRoom || !current.current?.connected) return;
+    if (!outbox || !current.current?.connected || (roomId ? !loadedRoom : !provisionalRoom)) return;
     showLatest();
-    return outbox.enqueue(roomId, content, files, reply);
+    return outbox.enqueue(roomId ?? provisionalRoom!, content, files, reply);
   }
   async function edit(id: string, content: string) {
     if (!api || !roomId) throw new Error('Hội thoại không còn khả dụng.');
@@ -309,11 +315,12 @@ export function useRoomMessages(roomId?: string) {
   const seenIds = new Set(visible.filter(item => item.sender_id === ownId).map(item => item.client_id));
   const through = requestMatches ? loaded.current.snapshot?.last_message_sequence ?? '0' : '0';
   const confirmed = outgoing.flatMap(row => row.status === 'confirmed' && !seenIds.has(row.id) && BigInt(row.message.room_sequence) > BigInt(through) ? [row.message] : []);
-  const pending = outgoing.filter(row => row.status !== 'confirmed').filter(row => !seenIds.has(row.id));
+  const pending = [...outgoing, ...provisional].filter(row => row.status !== 'confirmed').filter(row => !seenIds.has(row.id));
   const ordered = confirmed.length && !tail ? orderedMessages([...confirmed, ...visible]) : visible;
   const merged = removed.size ? ordered.filter(item => !removed.has(item.message_id)) : ordered;
-  const retrySend = (id: string) => { if (outbox && roomId && current.current?.connected) outbox.retry(roomId, id); };
-  const discardSend = (id: string) => { if (outbox && roomId) outbox.discard(roomId, id); };
+  const outboxRoom = (id: string) => provisional.some(row => row.id === id) ? provisionalRoom : roomId;
+  const retrySend = (id: string) => { const key = outboxRoom(id); if (outbox && key && current.current?.connected) outbox.retry(key, id); };
+  const discardSend = (id: string) => { const key = outboxRoom(id); if (outbox && key) outbox.discard(key, id); };
   return { items: merged, pending, retrySend, discardSend, readState: requestMatches ? readState : {}, loading, ready: !!loadedRoom, error, empty: loadedRoom && !merged.length && !pending.length, retry: () => setRetryCount(value => value + 1), send, edit, remove, react, older, hasMore: requestMatches && hasMore, loadingOlder, olderError, incomingSequence: requestMatches ? incomingSequence : '0', latestSequence: requestMatches ? latestSequence : '0', detached: requestMatches && !!tail, showLatest, markLatestRead, viewportAtEnd };
 }
 

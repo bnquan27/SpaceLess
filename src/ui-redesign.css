@@ -463,13 +463,13 @@ body { min-width: 320px; }
 }
 @media (max-width: 1023px) {
   .workspace-brand-in-context { display: none; }
+  .message-toolbar .message-quick-action, .message-toolbar > span:has(.message-quick-action) { display: none; }
 }
 @media (max-width: 639px) {
   .workspace-topbar { min-height: 54px; }
   .workspace-topbar .workspace-icon-button { min-height: 44px; min-width: 38px; }
   .workspace-channel-panel .workspace-icon-button, .dm-back { min-width: 44px; min-height: 44px; }
-  .message-toolbar { border-color: transparent; background: transparent; padding: 0; }
-  .message-toolbar .message-quick-action, .message-toolbar > span:has(.message-quick-action) { display: none; }
+  .message-toolbar { border: 0; background: transparent; padding: 0; }
   .message-toolbar .workspace-icon-button { min-width: 44px; min-height: 44px; }
   .workspace-topbar #channel-options-menu { margin-top: 7px; }
   .workspace-topbar [aria-label="Đường dẫn hiện tại"] [aria-current] { overflow: hidden; text-overflow: ellipsis; }

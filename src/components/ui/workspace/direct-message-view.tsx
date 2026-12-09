@@ -3,21 +3,20 @@ import {
   Menu,
   Download,
   Eye,
-  Send,
   UserPlus,
   Clock,
   X,
   ArrowLeft,
 } from "lucide-react";
 import { ViewProps } from "./types";
-import { ForwardDialog, ReplyBanner, MessageQuote, type ComposeMessage } from './message-context';
+import { ForwardDialog, MessageQuote, type ComposeMessage } from './message-context';
 import { MessageActions } from "./message-actions";
 import { useMessageDraft } from './workspace-drafts';
 import { messageRateWarning, type MessageSendLimit } from "@/lib/use-message-send-limit";
 import { PreviewAvatar } from "./preview-images";
-import { useBackend, useRoomMessages, messageView, messageHistoryKey, initials } from "@/lib/workspace-backend";
+import { useBackend, useDmOutboxRoom, useRoomMessages, messageView, messageHistoryKey, initials } from "@/lib/workspace-backend";
 import { MessageHistoryStatus } from '@/components/ui/app-status-screen';
-import { BackendAttachments, BackendFilePicker } from "./backend-files";
+import { BackendAttachments } from "./backend-files";
 import { ApiError, errorText } from "@/lib/api";
 import { DM_CONTENT_LIMIT, dmContentLength, visibleMessageText } from '@/lib/message-format';
 import { DmComposerToolbar } from './dm-composer-toolbar';
@@ -28,7 +27,7 @@ import { FormattedMessageText } from './formatted-message-text';
 import { MessageReactionsDialog } from './message-reactions-dialog';
 import { useScrollAfterSend } from '@/lib/use-scroll-after-send';
 import { JumpToLatest, OlderChatMessages } from './chat-history-controls';
-import { PendingMessage } from './pending-message';
+import { ChatComposer, ChatTimeline } from './chat-shared';
 
 interface FriendContact {
   id: string;
@@ -69,7 +68,6 @@ export const DirectMessageView: React.FC<Pick<ViewProps, 'currentUser'> & {
   const [forward, setForward] = useState<ComposeMessage | null>(null);
   const composer = useRef<DmEditor>(null);
   const editInput = useRef<DmEditor>(null);
-  const [composeStyle, setComposeStyle] = useState<'bold' | 'italic' | 'code' | null>(null);
   const [editStyle, setEditStyle] = useState<'bold' | 'italic' | 'code' | null>(null);
   const [edit, setEdit] = useState<{ id: string; text: string; busy: boolean; error: string } | null>(null);
   const editRequest = useRef<symbol | null>(null);
@@ -247,13 +245,15 @@ export const DirectMessageView: React.FC<Pick<ViewProps, 'currentUser'> & {
   const suggestions = backend ? [] : previewSuggestions;
   const activeFriend = friends.find(f => f.id === selectedFriendId) || { id:"", name:"Chọn một người bạn", init:"", username:"", status:"", online:false, dot:"var(--ui-muted)" };
   const dmRoom = backend?.data.dms.find(room => room.member_ids?.includes(activeFriend.id));
-  const conversationId = backend ? dmRoom?.room_id : activeFriend.id;
+  const resolvedRoom = useDmOutboxRoom(activeFriend.id);
+  const roomId = dmRoom?.room_id ?? resolvedRoom;
+  const conversationId = activeFriend.id;
   const draftKey = conversationId ? `dm:${conversationId}` : undefined;
   const { draft: { text: dmInput, files, reply }, updateDraft, clearDraft } = useMessageDraft(draftKey);
-  const live = useRoomMessages(dmRoom?.room_id);
-  const locked = !!backend && (!dmRoom || dmRoom.is_read_only || !backend.connected || live.loading || !!live.error);
+  const isFriend = !!backend?.data.friends.some(person => person.user_id === activeFriend.id);
+  const live = useRoomMessages(roomId, isFriend ? `dm:${activeFriend.id}` : undefined);
+  const locked = !!backend && (!isFriend || dmRoom?.is_read_only || !backend.connected || (!!roomId && (live.loading || !!live.error)));
   const composerDisabled = locked;
-  const overLimit = dmContentLength(dmInput) > DM_CONTENT_LIMIT;
   useEffect(() => {
     setForward(null); setEdit(null); setReactionMessage(null); setMessageSearch('');
     editRequest.current = null;
@@ -268,12 +268,6 @@ export const DirectMessageView: React.FC<Pick<ViewProps, 'currentUser'> & {
   useEffect(() => {
     if (friendId && !activeFriend.id) onSelectFriend(undefined);
   }, [friendId, activeFriend.id, onSelectFriend]);
-  useEffect(() => {
-    if (!backend || !activeFriend.id || dmRoom || !backend.data.friends.some(person => person.user_id === activeFriend.id)) return;
-    let active = true;
-    void backend.api.request('/dms', 'POST', {target_user_id:activeFriend.id}).then(() => { if (active) return backend.refresh(); }).catch(backend.report);
-    return () => { active = false; };
-  }, [backend?.api, activeFriend.id, dmRoom?.room_id]);
   const dmMessages = backend ? live.items.map(item => messageView(item, backend)) : messagesByFriend[selectedFriendId] || [];
   const searchTerm = messageSearch.trim().toLocaleLowerCase('vi');
   const matchesSearch = (text: string) => visibleMessageText(text).toLocaleLowerCase('vi').includes(searchTerm);
@@ -285,13 +279,12 @@ export const DirectMessageView: React.FC<Pick<ViewProps, 'currentUser'> & {
   };
   const pendingMessages = live.pending.filter(row => matchesSearch(row.content));
   const historyRows = [...visibleMessages.map(message => ({ id: historyKey(message.id) })), ...pendingMessages.map(row => ({ id: messageHistoryKey(row.id) }))];
-  const chatHistory = useScrollAfterSend(dmRoom?.room_id ?? activeFriend.id, historyRows, {
-    ...live, ready: !backend || live.ready, filtered: !!searchTerm,
+  const chatHistory = useScrollAfterSend(activeFriend.id, historyRows, {
+    ...live, ready: !backend || !roomId || live.ready, filtered: !!searchTerm,
     autoOlder: live.hasMore && !live.olderError ? live.older : undefined,
   });
   const { history, scrollAfterSend } = chatHistory;
   const peerRead = live.readState[activeFriend.id];
-  const seenId = peerRead && peerRead !== '0' ? live.items.filter(item => BigInt(item.room_sequence) <= BigInt(peerRead)).at(-1)?.message_id : undefined;
   const presenceKnown = !backend || (backend.connected && backend.data.friends.every(person => backend.friendPresence[person.user_id] !== undefined));
   const onlineCount = friends.filter(friend => friend.online).length;
   const detailFiles = live.items.flatMap(message => message.attachments).filter(file => detailTab === 'Tệp' || /^(image|video)\//i.test(file.mime_type ?? ''));
@@ -317,12 +310,11 @@ export const DirectMessageView: React.FC<Pick<ViewProps, 'currentUser'> & {
   const displayedFriends =
     dmFilter === "online" ? friends.filter((f) => f.online && (!backend || backend.connected)) : friends;
 
-  const handleSendDm = (e?: React.FormEvent) => {
-    e?.preventDefault();
-    if (composerDisabled || overLimit || (!dmInput.trim() && !files.length)) return;
+  const handleSendDm = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (composerDisabled || (!dmInput.trim() && !files.length)) return;
     if (backend) {
-      if (!dmRoom) return;
-      const sent = live.send(dmInput, files, reply ? { message_id: String(reply.id), room_id: dmRoom.room_id, sender_name: reply.sender, text: reply.text, has_attachments: !!reply.file } : undefined);
+      const sent = live.send(dmInput, files, reply && roomId ? { message_id: String(reply.id), room_id: roomId, sender_name: reply.sender, text: reply.text, has_attachments: !!reply.file } : undefined);
       if (sent) {
         clearDraft();
         if (!matchesSearch(dmInput)) setMessageSearch('');
@@ -694,23 +686,20 @@ export const DirectMessageView: React.FC<Pick<ViewProps, 'currentUser'> & {
         </header>
 
         {/* Lịch sử Tin nhắn 1-1 */}
-        <div ref={history} data-chat-history tabIndex={0} role="region" aria-label="Lịch sử tin nhắn" onScroll={chatHistory.onScroll} className="flex-1 min-h-0 overflow-y-auto [overflow-anchor:none] px-4 lg:px-8 py-4 sm:py-6">
-          <div className="mx-auto max-w-3xl space-y-2">
-            {backend && <MessageHistoryStatus {...live} />}
-            {backend && dmRoom?.is_read_only && <p role="status" className="rounded-xl bg-ui-raised p-3 text-sm text-ui-accent">DM đang ở chế độ chỉ đọc. Cần kết bạn để tiếp tục nhắn tin.</p>}
-            {backend && live.hasMore && !searchTerm && <OlderChatMessages loading={live.loadingOlder} error={live.olderError} onLoad={() => void live.older()} />}
-            {visibleMessages.map((dm) => {
+        <ChatTimeline history={history} onScroll={chatHistory.onScroll} messages={visibleMessages} raw={rawMessages} filtered={!!searchTerm} detached={live.detached} unreadAfter={dmRoom?.last_read_sequence} pending={pendingMessages} sender={currentUser} rowKey={historyKey} retry={locked ? undefined : id => { live.retrySend(id); scrollAfterSend(messageHistoryKey(id)); }} discard={live.discardSend} render={(dm, grouped, exactTime, showDelivery) => {
               const raw = rawMessages.get(String(dm.id));
+              const seen = raw && peerRead && BigInt(raw.room_sequence) <= BigInt(peerRead);
               const editing = edit?.id === dm.id ? edit : null;
               return (
               <MessageActions
-                key={`${draftKey}:${dm.id}`}
+                grouped={grouped} exactTime={exactTime}
                 messageId={String(dm.id)}
                 historyId={historyKey(dm.id)}
                 sender={dm.sender}
                 timestamp={dm.time}
                 edited={!!raw?.time_edited}
                 isMe={dm.isMe}
+                delivery={showDelivery ? (seen ? 'Đã xem' : 'Đã gửi') : undefined}
                 onDelete={() => { if (backend) return live.remove(String(dm.id)); setMessagesByFriend(previous => ({ ...previous, [selectedFriendId]: (previous[selectedFriendId] || []).filter(message => message.id !== dm.id) })); setPinnedMessages(previous => ({ ...previous, [selectedFriendId]: (previous[selectedFriendId] || []).filter(text => text !== dm.text) })); }}
                 onReaction={backend ? emoji => live.react(String(dm.id), emoji) : undefined}
                 reactionCounts={raw?.reaction_counts}
@@ -723,7 +712,7 @@ export const DirectMessageView: React.FC<Pick<ViewProps, 'currentUser'> & {
                 text={dm.text} onReply={() => { updateDraft({ reply: dm }); composer.current?.focus(); }} onForward={raw?.attachments.length ? undefined : () => setForward(dm)} onPin={(text, pinned) => setPinnedMessages(previous => ({ ...previous, [selectedFriendId]: pinned ? [...(previous[selectedFriendId] || []), text] : (previous[selectedFriendId] || []).filter(item => item !== text) }))}
               >
                 <div
-                  className={`workspace-message-bubble w-fit max-w-full lg:max-w-xl p-4 workspace-corner-card text-sm leading-relaxed wrap-anywhere ${
+                  className={`workspace-message-bubble min-h-11 w-fit max-w-full lg:max-w-xl px-3 py-2.5 workspace-corner-card text-sm leading-relaxed wrap-anywhere ${
                     dm.isMe
                       ? "workspace-outbound-bubble rounded-br-none"
                       : "bg-ui-panel border border-white/10 text-ui-ink rounded-bl-none"
@@ -764,64 +753,19 @@ export const DirectMessageView: React.FC<Pick<ViewProps, 'currentUser'> & {
 
 
                 </div>
-                {(dm.isMe || seenId === dm.id) && (
-                  <span className="text-xs text-ui-signal mt-1">
-                    {seenId === dm.id ? '✓ Đã xem' : '✓ Đã gửi'}
-                  </span>
-                )}
               </MessageActions>
-            ); })}
-            {pendingMessages.map(row => <PendingMessage key={row.id} row={row} sender={currentUser} onRetry={() => { live.retrySend(row.id); scrollAfterSend(messageHistoryKey(row.id)); }} onDiscard={() => live.discardSend(row.id)} />)}
-          </div>
-        </div>
+            ); }}>
+            {backend && <MessageHistoryStatus {...live} />}
+            {backend && dmRoom?.is_read_only && <p role="status" className="rounded-xl bg-ui-raised p-3 text-sm text-ui-accent">DM đang ở chế độ chỉ đọc. Cần kết bạn để tiếp tục nhắn tin.</p>}
+            {backend && live.hasMore && !searchTerm && <OlderChatMessages loading={live.loadingOlder} error={live.olderError} onLoad={() => void live.older()} />}
+            </ChatTimeline>
 
         {chatHistory.showJump && <JumpToLatest hasNew={chatHistory.hasNew} onJump={() => { setMessageSearch(''); live.showLatest(); chatHistory.jumpToLatest(); }} />}
         {/* Khung Nhập tin nhắn 1-1 (Đã bỏ chữ P2P Stream) */}
-        <form
-          onSubmit={handleSendDm}
-          className="px-3 lg:px-8 py-2 sm:py-4 border-t border-white/10 bg-ui-chrome shrink-0"
-        >
-          <div className="max-w-3xl mx-auto workspace-corner-panel bg-ui-panel border border-white/15 p-3 space-y-2 shadow-lg">
-            {reply && <ReplyBanner formatted message={reply} onCancel={() => { updateDraft({ reply: null }); composer.current?.focus(); }}/>}
-            <div className="flex flex-wrap items-center justify-between gap-x-2 text-xs text-ui-muted">
-              <DmComposerToolbar key={draftKey} input={composer} disabled={composerDisabled} active={composeStyle}/>
-            </div>
-
-            <DmRichEditor
-              key={draftKey}
-              disabled={composerDisabled}
-              editorRef={composer}
-              value={dmInput}
-              label={`Nhắn tin riêng cho ${activeFriend.name}`}
-              onChange={text => updateDraft({ text })}
-              onStyle={setComposeStyle}
-              onSend={() => void handleSendDm()}
-              invalid={overLimit}
-              placeholder={reply ? `Nhắn @${reply.sender}` : `Nhắn tin riêng cho ${activeFriend.name}...`}
-              className="w-full bg-ui-canvas/80 border border-white/10 workspace-corner-control px-4 py-2.5 text-sm text-ui-ink placeholder-ui-muted focus:border-ui-accent transition"
-            />
-            {!composerDisabled && <DmLinkPreview key={`preview-${activeFriend.id}`} content={dmInput} draft/>}
-            {overLimit && <p id="dm-length-error" role="alert" className="text-xs text-[#ffa8b5]">Tin nhắn vượt quá 4.000 ký tự.</p>}
-
-            {!backend && sendLimit.blocked && (
-              <p role="alert" className="text-xs font-semibold text-[#ffc5b5]">
-                {messageRateWarning}
-              </p>
-            )}
-            <div className="flex items-center justify-between pt-1">
-              <div className="flex items-center gap-2.5">
-                {backend && <BackendFilePicker files={files} onChange={files => updateDraft({ files })} disabled={composerDisabled}/>}
-              </div>
-              <button
-                type="submit"
-                disabled={composerDisabled || overLimit || (!dmInput.trim() && !files.length) || (!backend && sendLimit.blocked)}
-                className="workspace-action px-4 py-2 workspace-corner-control bg-ui-accent hover:bg-ui-accent-hover text-ui-accent-ink font-bold flex items-center gap-1.5 shadow transition disabled:opacity-50"
-              >
-                Gửi <Send size={13} />
-              </button>
-            </div>
-          </div>
-        </form>
+        <ChatComposer key={draftKey} onSubmit={handleSendDm} disabled={composerDisabled} text={dmInput} files={files} reply={reply}
+          editorRef={composer} label={`Nhắn tin riêng cho ${activeFriend.name}`} placeholder={reply ? `Nhắn @${reply.sender}` : `Nhắn tin riêng cho ${activeFriend.name}…`}
+          onChange={text => updateDraft({ text })} onCancelReply={() => { updateDraft({ reply: null }); composer.current?.focus(); }}
+          onFiles={backend ? files => updateDraft({ files }) : undefined} rateWarning={!backend && sendLimit.blocked ? messageRateWarning : undefined} />
         </>}
       </main>
     </div>

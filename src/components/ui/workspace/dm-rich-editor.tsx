@@ -80,9 +80,9 @@ function fragment(tokens: MessageToken[]) {
   return result;
 }
 
-export function DmRichEditor({ editorRef, value, onChange, onStyle, disabled, label, placeholder, id, onSend, className = '', invalid }: {
+export function DmRichEditor({ editorRef, value, onChange, onStyle, disabled, label, placeholder, id, onSend, className = '', invalid, describedBy }: {
   editorRef: Ref<DmEditor>; value: string; onChange: (value: string) => void; onStyle: (style: Style | null) => void;
-  disabled: boolean; label: string; placeholder?: string; id?: string; onSend?: () => void; className?: string; invalid?: boolean;
+  disabled: boolean; label: string; placeholder?: string; id?: string; onSend?: () => void; className?: string; invalid?: boolean; describedBy?: string;
 }) {
   const root = useRef<HTMLDivElement>(null);
   const lastValue = useRef<string | undefined>(undefined);
@@ -230,7 +230,7 @@ export function DmRichEditor({ editorRef, value, onChange, onStyle, disabled, la
   });
 
   return <div ref={root} id={id} data-dm-editor role="textbox" aria-label={label} aria-multiline={!onSend} aria-disabled={disabled || undefined} aria-invalid={invalid || undefined}
-    aria-describedby={invalid && onSend ? 'dm-length-error' : undefined} aria-placeholder={placeholder} data-placeholder={placeholder}
+    aria-describedby={describedBy} aria-placeholder={placeholder} data-placeholder={placeholder}
     contentEditable={!disabled} tabIndex={disabled ? -1 : 0} className={`dm-rich-editor whitespace-pre-wrap wrap-anywhere ${className}`}
     onInput={() => { if (!composing.current) publish(); }}
     onPaste={event => { event.preventDefault(); const text = event.clipboardData.getData('text/plain').replace(/\r\n?/g, '\n').replace(/\0/g, ''); if (text) replace(selection(), [{ kind: 'text', text: onSend ? text.replace(/\n/g, ' ') : text }]); }}

@@ -1,9 +1,5 @@
-html[data-chat-condensed] .space-workspace .workspace-message {
-  margin-block-start: .25rem;
-  padding-block: .375rem;
-}
 html[data-chat-condensed] .space-workspace :is(.workspace-message-bubble, p.workspace-message-text) {
-  padding-block: .625rem;
+  padding-block: .375rem;
 }
 html[data-chat-large] .space-workspace .workspace-message-text {
   font-size: 1.0625rem;
