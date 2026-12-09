@@ -1,4 +1,5 @@
-import type { LocalVideoTrack, RemoteVideoTrack } from "livekit-client";
+import type { LocalVideoTrack, RemoteAudioTrack, RemoteVideoTrack } from "livekit-client";
+import type { ScreenShareQuality } from "@/lib/desktop-screen-capture";
 
 export type WorkspaceTab = "overview" | "chat" | "dm" | "voice";
 
@@ -8,6 +9,7 @@ export interface ScreenShareSession {
   stream: MediaStream;
   isLocal: boolean;
   videoTrack?: LocalVideoTrack | RemoteVideoTrack;
+  audioTrack?: RemoteAudioTrack;
 }
 
 export interface ChatChannelItem {
@@ -45,7 +47,7 @@ export interface ViewProps {
   chatChannels?: ChatChannelItem[];
   onOpenInviteModal?: () => void;
   screenShares?: ScreenShareSession[];
-  onShareStarted?: (stream: MediaStream, signal: AbortSignal) => void | Promise<void>;
+  onShareStarted?: (stream: MediaStream, signal: AbortSignal, quality: ScreenShareQuality) => void | Promise<void>;
   onStopSharing?: () => void;
   onLeaveVoice?: () => void;
 }

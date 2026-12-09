@@ -44,6 +44,14 @@ Supabase phù hợp khi cần một PostgreSQL dùng chung cho staging. Giữ Ru
 2. Kiểm tra PostgreSQL có collation `und-x-icu` và vai trò chạy migration có quyền tạo bảng, chỉ mục, và hàm. Giữ TLS khi kết nối từ máy chủ đến Supabase.
 3. Đặt chuỗi kết nối làm `DATABASE_URL` trên máy chủ Rust. Nếu dùng Supabase MCP để kiểm tra schema, giới hạn MCP vào project staging và bật chế độ chỉ đọc.
 
+Sau khi áp dụng migration và cấp quyền bằng `worker-role.sql` và `history-cache-role.sql`, chạy lệnh sau từ gốc repo. Nạp thông tin kết nối staging vào môi trường `psql` và thay hai tên vai trò bằng tên dùng trong Hyperdrive.
+
+```powershell
+psql -X -v ON_ERROR_STOP=1 -v worker_role=WORKER_ROLE -v history_cache_role=HISTORY_CACHE_ROLE -f server/cloudflare-api/supabase-security.sql
+```
+
+Chạy lại script sau khi thêm bảng hoặc thay vai trò Hyperdrive. Trong Security Advisor, kiểm tra ba mục **RLS Disabled in Public**, **Security Definer View** và **Sensitive Columns Exposed**. Script cấu hình PostgREST dùng một schema trống để xử lý log `pg_pgrst_no_exposed_schemas`. Xem hướng dẫn đặt lại cấu hình nếu sau này cần bật Data API. [Hướng dẫn xử lý lỗi schema của Supabase](https://supabase.com/kb/troubleshooting/schema-pg_pgrst_no_exposed_schemas-does-not-exist)
+
 Máy chủ Rust giữ một PostgreSQL advisory lock trong suốt vòng đời của kết nối. Dùng kết nối trực tiếp hoặc **Session pooler** để giữ khóa đó qua các giao dịch.
 
 [Kết nối PostgreSQL trên Supabase](https://supabase.com/docs/guides/database/connecting-to-postgres) · [Tắt Data API](https://supabase.com/docs/guides/api/securing-your-api) · [Supabase MCP](https://supabase.com/docs/guides/ai-tools/mcp)

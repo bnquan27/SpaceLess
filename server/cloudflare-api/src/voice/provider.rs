@@ -98,6 +98,18 @@ impl Provider {
         )
     }
 
+    pub(super) fn issue_screen(&self, room: i64, id: i64, issued_at: i64) -> Result<String> {
+        self.token(
+            &screen_identity(id),
+            json!({"roomJoin": true, "room": room_name(room), "canPublish": true,
+                "canSubscribe": false, "canPublishData": false, "canUpdateOwnMetadata": false,
+                "canPublishSources": ["screen_share", "screen_share_audio"]}),
+            String::new(),
+            issued_at,
+            90,
+        )
+    }
+
     fn token(
         &self,
         subject: &str,
@@ -150,6 +162,9 @@ impl Provider {
                 .send_with_signal(&signal)
                 .await
                 .map_err(|_| ApiError::unavailable())?;
+            if method == "RemoveParticipant" && response.status_code() == 404 {
+                return Ok(Value::Null);
+            }
             if !(200..300).contains(&response.status_code()) {
                 return Err(ApiError::unavailable());
             }
@@ -313,6 +328,10 @@ pub(super) struct Track {
     pub(super) sid: String,
     #[serde(default)]
     pub(super) source: Value,
+}
+
+pub(super) fn screen_identity(id: i64) -> String {
+    format!("voice-{id}-screen")
 }
 
 pub(super) fn room_name(room: i64) -> String {

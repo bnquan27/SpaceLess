@@ -1,4 +1,31 @@
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
+
+#[derive(Clone, Copy, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum CaptureQuality {
+    Sd,
+    Hd,
+}
+
+pub mod native_screen;
+#[cfg(all(windows, feature = "native-screen-share"))]
+mod send_stats;
+#[cfg(all(windows, feature = "native-screen-share"))]
+mod audio;
+#[cfg(windows)]
+mod nv12;
+#[cfg(windows)]
+mod shared_buffer;
+
+#[cfg(windows)]
+impl CaptureQuality {
+    fn mode(self) -> ((u32, u32), u32) {
+        match self {
+            Self::Sd => ((1280, 720), 30),
+            Self::Hd => ((1920, 1080), 60),
+        }
+    }
+}
 
 #[derive(Serialize)]
 pub struct CaptureSource {
@@ -9,7 +36,7 @@ pub struct CaptureSource {
 
 #[cfg(windows)]
 mod desktop {
-    use super::CaptureSource;
+    use super::{nv12::Nv12Capture, shared_buffer::FrameBuffer, CaptureQuality, CaptureSource};
     use std::{
         collections::HashMap,
         sync::{
@@ -21,7 +48,10 @@ mod desktop {
     use windows::{
         core::{factory, Interface, BOOL},
         Graphics::{
-            Capture::{Direct3D11CaptureFramePool, GraphicsCaptureItem, GraphicsCaptureSession},
+            Capture::{
+                Direct3D11CaptureFrame, Direct3D11CaptureFramePool, GraphicsCaptureItem,
+                GraphicsCaptureSession,
+            },
             DirectX::{Direct3D11::IDirect3DDevice, DirectXPixelFormat},
         },
         Win32::{
@@ -38,6 +68,13 @@ mod desktop {
         },
     };
 
+    struct ActiveCapture {
+        capture: Capture,
+        quality: CaptureQuality,
+        first: Option<Vec<u8>>,
+        buffer: Option<FrameBuffer>,
+    }
+
     #[derive(Clone, Copy)]
     enum Source {
         Window(isize),
@@ -45,7 +82,7 @@ mod desktop {
     }
     #[derive(Default)]
     struct Registry {
-        active: Option<(u64, Capture)>,
+        active: Option<(u64, ActiveCapture)>,
         serial: u64,
     }
     fn available_sources() -> &'static Mutex<HashMap<String, Source>> {
@@ -117,9 +154,10 @@ mod desktop {
         _item: GraphicsCaptureItem,
         closed: Arc<AtomicBool>,
         delivered: bool,
-        initial_frame: Option<Vec<u8>>,
+        frame_arrived: mpsc::Receiver<()>,
+        pool_size: i32,
         size: windows::Graphics::SizeInt32,
-        staging: Option<ID3D11Texture2D>,
+        nv12: Option<Nv12Capture>,
     }
     impl Drop for Capture {
         fn drop(&mut self) {
@@ -128,7 +166,7 @@ mod desktop {
         }
     }
     impl Capture {
-        fn open(source: Source) -> Result<Self, String> {
+        fn open(source: Source, live_fps: Option<u32>) -> Result<Self, String> {
             if !GraphicsCaptureSession::IsSupported().map_err(err)? {
                 return Err("Windows hiện tại không hỗ trợ chia sẻ trong ứng dụng.".into());
             }
@@ -142,6 +180,11 @@ mod desktop {
             }
             .map_err(err)?;
             let size = item.Size().map_err(err)?;
+            let device_flags = if live_fps.is_some() {
+                D3D11_CREATE_DEVICE_BGRA_SUPPORT | D3D11_CREATE_DEVICE_VIDEO_SUPPORT
+            } else {
+                D3D11_CREATE_DEVICE_BGRA_SUPPORT
+            };
             let mut device = None;
             let mut context = None;
             unsafe {
@@ -149,7 +192,7 @@ mod desktop {
                     None,
                     D3D_DRIVER_TYPE_HARDWARE,
                     Default::default(),
-                    D3D11_CREATE_DEVICE_BGRA_SUPPORT,
+                    device_flags,
                     None,
                     D3D11_SDK_VERSION,
                     Some(&mut device),
@@ -165,10 +208,11 @@ mod desktop {
                 unsafe { CreateDirect3D11DeviceFromDXGIDevice(&dxgi).map_err(err)? }
                     .cast()
                     .map_err(err)?;
+            let pool_size = if live_fps.is_some() { 3 } else { 2 };
             let pool = Direct3D11CaptureFramePool::CreateFreeThreaded(
                 &direct_device,
                 DirectXPixelFormat::B8G8R8A8UIntNormalized,
-                2,
+                pool_size,
                 size,
             )
             .map_err(err)?;
@@ -180,6 +224,19 @@ mod desktop {
                 Ok(())
             }))
             .map_err(err)?;
+            let (frame_ready, frame_arrived) = mpsc::sync_channel(1);
+            pool.FrameArrived(&windows::Foundation::TypedEventHandler::new(move |_, _| {
+                let _ = frame_ready.try_send(());
+                Ok(())
+            }))
+            .map_err(err)?;
+            if let Some(fps) = live_fps {
+                // A strict 16.7 ms interval skips an extra compositor frame on 144/165 Hz displays.
+                // The RTP encodings enforce 60 and 30 fps independently of the capture cadence.
+                let _ = session.SetMinUpdateInterval(windows::Foundation::TimeSpan {
+                    Duration: if fps == 60 { 110_000 } else { 290_000 },
+                });
+            }
             session.StartCapture().map_err(err)?;
             Ok(Self {
                 source,
@@ -191,13 +248,17 @@ mod desktop {
                 _item: item,
                 closed,
                 delivered: false,
-                initial_frame: None,
+                frame_arrived,
+                pool_size,
                 size,
-                staging: None,
+                nv12: None,
             })
         }
 
-        fn frame(&mut self, max_width: u32, timeout: Duration) -> Result<Vec<u8>, String> {
+        fn next_frame(
+            &mut self,
+            timeout: Duration,
+        ) -> Result<Option<Direct3D11CaptureFrame>, String> {
             if let Source::Window(value) = self.source {
                 let hwnd = HWND(value as *mut _);
                 if unsafe { !IsWindow(Some(hwnd)).as_bool() || IsIconic(hwnd).as_bool() } {
@@ -207,21 +268,18 @@ mod desktop {
                 }
             }
             let deadline = Instant::now() + timeout;
-            let (frame, size) = loop {
+            loop {
                 if self.closed.load(Ordering::Acquire) {
                     return Err("Nguồn chia sẻ đã đóng.".into());
                 }
-                if Instant::now() >= deadline {
-                    return if self.delivered {
-                        Ok(Vec::new())
-                    } else {
-                        Err("Nguồn chưa gửi hình ảnh. Hãy mở cửa sổ rồi thử lại.".into())
-                    };
-                }
-                if let Ok(frame) = self.pool.TryGetNextFrame() {
+                if let Ok(mut frame) = self.pool.TryGetNextFrame() {
+                    if let Ok(newer) = self.pool.TryGetNextFrame() {
+                        frame.Close().map_err(err)?;
+                        frame = newer;
+                    }
                     let size = frame.ContentSize().map_err(err)?;
                     if size.Width > 0 && size.Height > 0 && size == self.size {
-                        break (frame, size);
+                        return Ok(Some(frame));
                     }
                     frame.Close().map_err(err)?;
                     if size.Width > 0 && size.Height > 0 {
@@ -229,79 +287,209 @@ mod desktop {
                             .Recreate(
                                 &self.direct_device,
                                 DirectXPixelFormat::B8G8R8A8UIntNormalized,
-                                2,
+                                self.pool_size,
                                 size,
                             )
                             .map_err(err)?;
                         self.size = size;
-                        self.staging = None;
+                        self.nv12 = None;
                     }
                 }
-                std::thread::sleep(Duration::from_millis(8));
-            };
+                let remaining = deadline.saturating_duration_since(Instant::now());
+                if remaining.is_zero() {
+                    return if self.delivered {
+                        Ok(None)
+                    } else {
+                        Err("Nguồn chưa gửi hình ảnh. Hãy mở cửa sổ rồi thử lại.".into())
+                    };
+                }
+                let _ = self
+                    .frame_arrived
+                    .recv_timeout(remaining.min(Duration::from_millis(25)));
+            }
+        }
+
+        fn texture(
+            frame: &Direct3D11CaptureFrame,
+        ) -> Result<(ID3D11Texture2D, D3D11_TEXTURE2D_DESC), String> {
             let access: IDirect3DDxgiInterfaceAccess =
                 frame.Surface().map_err(err)?.cast().map_err(err)?;
             let texture: ID3D11Texture2D = unsafe { access.GetInterface().map_err(err)? };
             let mut desc = D3D11_TEXTURE2D_DESC::default();
-            unsafe {
-                texture.GetDesc(&mut desc);
-            }
-            if self.staging.is_none() {
+            unsafe { texture.GetDesc(&mut desc) };
+            Ok((texture, desc))
+        }
+
+        fn raw_frame(
+            &mut self,
+            quality: CaptureQuality,
+            timeout: Duration,
+            buffer: Option<&mut FrameBuffer>,
+        ) -> Result<Vec<u8>, String> {
+            let Some(frame) = self.next_frame(timeout)? else {
+                return Ok(Vec::new());
+            };
+            let result = (|| {
+                let (texture, desc) = Self::texture(&frame)?;
+                let width = (self.size.Width as u32).min(desc.Width);
+                let height = (self.size.Height as u32).min(desc.Height);
+                let input = (width, height);
+                let (limit, fps) = quality.mode();
+                if !self
+                    .nv12
+                    .as_ref()
+                    .is_some_and(|scaler| scaler.input_size() == input)
+                {
+                    self.nv12 = Some(
+                        Nv12Capture::new(&self.device, &self.context, input, limit, fps)
+                            .map_err(err)?,
+                    );
+                }
+                let timestamp_us = frame.SystemRelativeTime().map_err(err)?.Duration / 10;
+                self.nv12
+                    .as_ref()
+                    .ok_or("Không đọc được hình ảnh.")?
+                    .packet(&self.context, &texture, timestamp_us, buffer)
+                    .map_err(err)
+            })();
+            let _ = frame.Close();
+            self.delivered |= result.as_ref().is_ok_and(|packet| !packet.is_empty());
+            result
+        }
+
+        fn preview(&mut self) -> Result<Vec<u8>, String> {
+            let frame = self
+                .next_frame(Duration::from_secs(2))?
+                .ok_or("Nguồn chưa gửi ảnh xem trước.")?;
+            let result = (|| {
+                let (texture, mut desc) = Self::texture(&frame)?;
+                let width = (self.size.Width as u32).min(desc.Width);
+                let height = (self.size.Height as u32).min(desc.Height);
+                let out_width = width.min(320);
+                let out_height = ((height as u64 * out_width as u64 / width as u64) as u32).max(1);
+
                 desc.Usage = D3D11_USAGE_STAGING;
                 desc.BindFlags = 0;
                 desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ.0 as u32;
                 desc.MiscFlags = 0;
+                let mut staging = None;
+                let mut mapped = D3D11_MAPPED_SUBRESOURCE::default();
                 unsafe {
                     self.device
-                        .CreateTexture2D(&desc, None, Some(&mut self.staging))
+                        .CreateTexture2D(&desc, None, Some(&mut staging))
                         .map_err(err)?;
                 }
-            }
-            let staging = self.staging.as_ref().ok_or("Không đọc được hình ảnh.")?;
-            let mut mapped = D3D11_MAPPED_SUBRESOURCE::default();
-            unsafe {
-                self.context.CopyResource(staging, &texture);
-                self.context
-                    .Map(staging, 0, D3D11_MAP_READ, 0, Some(&mut mapped))
-                    .map_err(err)?;
-            }
-            let width = (size.Width as u32).min(desc.Width);
-            let height = (size.Height as u32).min(desc.Height);
-            let output_width = width.min(max_width);
-            let output_height =
-                ((height as u64 * output_width as u64 / width as u64) as u32).max(1);
-            let mut rgb = Vec::with_capacity((output_width * output_height * 3) as usize);
-            for y in 0..output_height {
-                let source_y = y as u64 * height as u64 / output_height as u64;
-                let row = unsafe {
-                    std::slice::from_raw_parts(
-                        mapped
-                            .pData
-                            .cast::<u8>()
-                            .add(source_y as usize * mapped.RowPitch as usize),
-                        width as usize * 4,
-                    )
-                };
-                for x in 0..output_width {
-                    let offset = (x as u64 * width as u64 / output_width as u64) as usize * 4;
-                    rgb.extend_from_slice(&[row[offset + 2], row[offset + 1], row[offset]]);
+                let staging = staging.ok_or("Không đọc được ảnh xem trước.")?;
+                unsafe {
+                    self.context.CopyResource(&staging, &texture);
+                    self.context
+                        .Map(&staging, 0, D3D11_MAP_READ, 0, Some(&mut mapped))
+                        .map_err(err)?;
                 }
+                let mut rgb = Vec::with_capacity((out_width * out_height * 3) as usize);
+                for y in 0..out_height {
+                    let source_y = (y as u64 * height as u64 / out_height as u64) as usize;
+                    let row = unsafe {
+                        std::slice::from_raw_parts(
+                            mapped
+                                .pData
+                                .cast::<[u8; 4]>()
+                                .add(source_y * mapped.RowPitch as usize / 4),
+                            width as usize,
+                        )
+                    };
+                    for x in 0..out_width {
+                        let source_x = (x as u64 * width as u64 / out_width as u64) as usize;
+                        let pixel = row[source_x];
+                        rgb.extend_from_slice(&[pixel[2], pixel[1], pixel[0]]);
+                    }
+                }
+                unsafe { self.context.Unmap(&staging, 0) };
+                let mut jpeg = Vec::new();
+                image::codecs::jpeg::JpegEncoder::new_with_quality(&mut jpeg, 85)
+                    .encode(&rgb, out_width, out_height, image::ExtendedColorType::Rgb8)
+                    .map_err(err)?;
+                Ok(jpeg)
+            })();
+            let _ = frame.Close();
+            result
+        }
+    }
+
+    #[cfg(feature = "native-screen-share")]
+    pub(super) struct GpuCapture {
+        capture: Capture,
+        converter: Nv12Capture,
+        _apartment: Apartment,
+    }
+
+    #[cfg(feature = "native-screen-share")]
+    impl GpuCapture {
+        pub(super) fn open(id: &str, quality: CaptureQuality) -> Result<Self, String> {
+            let apartment = Apartment::initialize()?;
+            let capture = Capture::open(source(id)?, Some(60))?;
+            let size = (
+                capture.size.Width.max(2) as u32,
+                capture.size.Height.max(2) as u32,
+            );
+            let converter = Nv12Capture::new(
+                &capture.device,
+                &capture.context,
+                size,
+                quality.mode().0,
+                30,
+            )
+            .map_err(err)?;
+            Ok(Self {
+                capture,
+                converter,
+                _apartment: apartment,
+            })
+        }
+
+        pub(super) fn device(&self) -> &ID3D11Device {
+            &self.capture.device
+        }
+
+        pub(super) fn output(&self) -> (&ID3D11Texture2D, (u32, u32)) {
+            self.converter.output()
+        }
+
+        pub(super) fn audio_target(&self, webview_pid: Option<u32>) -> Result<super::audio::Target, String> {
+            match self.capture.source {
+                Source::Window(value) => {
+                    let mut pid = 0;
+                    let hwnd = HWND(value as *mut _);
+                    unsafe { GetWindowThreadProcessId(hwnd, Some(&mut pid)) };
+                    if pid == 0 || pid == std::process::id() {
+                        return Err("Không xác định được ứng dụng của cửa sổ đã chọn.".into());
+                    }
+                    Ok(super::audio::Target::Window(pid))
+                }
+                Source::Monitor(_) => webview_pid.filter(|pid| *pid != 0)
+                    .map(super::audio::Target::SystemExceptWebView)
+                    .ok_or_else(|| "Không tìm thấy tiến trình phát âm thanh của SpaceLess.".into()),
             }
-            unsafe {
-                self.context.Unmap(staging, 0);
-            }
-            frame.Close().map_err(err)?;
-            let mut jpeg = Vec::new();
-            image::codecs::jpeg::JpegEncoder::new_with_quality(&mut jpeg, 85)
-                .encode(
-                    &rgb,
-                    output_width,
-                    output_height,
-                    image::ExtendedColorType::Rgb8,
-                )
-                .map_err(err)?;
-            self.delivered = true;
-            Ok(jpeg)
+        }
+
+        pub(super) fn update(&mut self) -> Result<bool, String> {
+            let Some(frame) = self.capture.next_frame(Duration::from_millis(250))? else {
+                return Ok(false);
+            };
+            let size = (
+                self.capture.size.Width as u32,
+                self.capture.size.Height as u32,
+            );
+            let result = if size == self.converter.input_size() {
+                Capture::texture(&frame)
+                    .and_then(|(texture, _)| self.converter.convert(&texture).map_err(err))
+            } else {
+                Err("Kích thước nguồn đã đổi. Hãy chọn lại nguồn để tiếp tục chia sẻ GPU.".into())
+            };
+            let _ = frame.Close();
+            result?;
+            self.capture.delivered = true;
+            Ok(true)
         }
     }
 
@@ -391,16 +579,28 @@ mod desktop {
     }
     pub fn thumbnail(id: String) -> Result<Vec<u8>, String> {
         let _apartment = Apartment::initialize()?;
-        Capture::open(source(&id)?)?.frame(320, Duration::from_secs(2))
+        Capture::open(source(&id)?, None)?.preview()
     }
-    pub fn start(id: String) -> Result<u64, String> {
+    pub fn start(
+        id: String,
+        quality: CaptureQuality,
+        mut buffer: Option<FrameBuffer>,
+    ) -> Result<u64, String> {
         let source = source(&id)?;
         with_capture(move |registry| {
-            let mut capture = Capture::open(source)?;
-            capture.initial_frame = Some(capture.frame(1280, Duration::from_secs(3))?);
+            let mut capture = Capture::open(source, Some(quality.mode().1))?;
+            let first = capture.raw_frame(quality, Duration::from_secs(3), buffer.as_mut())?;
             registry.serial += 1;
             let serial = registry.serial;
-            registry.active = Some((serial, capture));
+            registry.active = Some((
+                serial,
+                ActiveCapture {
+                    capture,
+                    quality,
+                    first: Some(first),
+                    buffer,
+                },
+            ));
             Ok(serial)
         })
     }
@@ -410,10 +610,14 @@ mod desktop {
             if *serial != id {
                 return Err("Nguồn chia sẻ đã thay đổi.".into());
             }
-            if let Some(first) = capture.initial_frame.take() {
+            if let Some(first) = capture.first.take() {
                 return Ok(first);
             }
-            capture.frame(1280, Duration::from_millis(100))
+            capture.capture.raw_frame(
+                capture.quality,
+                Duration::from_millis(80),
+                capture.buffer.as_mut(),
+            )
         })
     }
     pub fn stop(id: u64) -> Result<(), String> {
@@ -434,7 +638,7 @@ mod desktop {
         use super::*;
         #[test]
         fn cannot_capture_an_unlisted_source() {
-            assert!(start("window-invalid".into()).is_err());
+            assert!(start("window-invalid".into(), CaptureQuality::Sd, None).is_err());
         }
         #[test]
         fn stopping_an_old_session_is_harmless() {
@@ -442,7 +646,7 @@ mod desktop {
         }
         #[test]
         #[ignore = "requires an interactive Windows desktop and GPU"]
-        fn native_monitor_produces_jpeg_and_stops() {
+        fn native_monitor_produces_nv12_and_stops() {
             let monitor = sources()
                 .unwrap()
                 .into_iter()
@@ -450,8 +654,12 @@ mod desktop {
                 .unwrap();
             let preview = thumbnail(monitor.id.clone()).unwrap();
             assert!(preview.starts_with(&[0xff, 0xd8]));
-            let session = start(monitor.id).unwrap();
-            assert!(frame(session).unwrap().starts_with(&[0xff, 0xd8]));
+            let session = start(monitor.id, CaptureQuality::Sd, None).unwrap();
+            let packet = frame(session).unwrap();
+            let width = u32::from_le_bytes(packet[..4].try_into().unwrap()) as usize;
+            let height = u32::from_le_bytes(packet[4..8].try_into().unwrap()) as usize;
+            assert!(width <= 1280 && height <= 720);
+            assert_eq!(packet.len(), 16 + width * height * 3 / 2);
             stop(session).unwrap();
             assert!(frame(session).is_err());
         }
@@ -489,16 +697,33 @@ pub async fn screen_capture_thumbnail(source_id: String) -> Result<tauri::ipc::R
 }
 
 #[tauri::command]
-pub async fn screen_capture_start(source_id: String) -> Result<u64, String> {
+pub async fn screen_capture_start(
+    source_id: String,
+    quality: CaptureQuality,
+    buffer_key: Option<String>,
+    webview: tauri::Webview,
+) -> Result<u64, String> {
     #[cfg(windows)]
     {
-        tauri::async_runtime::spawn_blocking(move || desktop::start(source_id))
+        let buffer = match buffer_key {
+            Some(key) if key.len() == 36 => {
+                let ((width, height), _) = quality.mode();
+                shared_buffer::FrameBuffer::open(
+                    webview,
+                    key,
+                    16 + (width * height * 3 / 2) as usize,
+                )
+                .await
+            }
+            _ => None,
+        };
+        tauri::async_runtime::spawn_blocking(move || desktop::start(source_id, quality, buffer))
             .await
             .map_err(|error| error.to_string())?
     }
     #[cfg(not(windows))]
     {
-        let _ = source_id;
+        let _ = (source_id, quality, buffer_key, webview);
         Err("Chọn nguồn trong ứng dụng hiện chỉ hỗ trợ Windows.".into())
     }
 }
