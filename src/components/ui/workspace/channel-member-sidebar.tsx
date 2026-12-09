@@ -22,10 +22,11 @@ export const previewChannelMembers: ChannelMember[] = [
 interface ChannelMemberSidebarProps {
   members: ChannelMember[];
   currentUserId?: string;
+  presence?: Record<string, boolean>;
   onOpenDm: (id: string) => void;
 }
 
-export function ChannelMemberSidebar({ members, currentUserId, onOpenDm }: ChannelMemberSidebarProps) {
+export function ChannelMemberSidebar({ members, currentUserId, presence, onOpenDm }: ChannelMemberSidebarProps) {
   return (
     <aside aria-label="Thành viên kênh" className="workspace-member-sidebar flex w-full min-h-0 flex-col border-l border-white/10 bg-ui-chrome sm:w-36 lg:w-44 xl:w-56">
       <h2 className="flex shrink-0 items-center gap-2 px-4 py-4 text-xs font-semibold text-ui-secondary">
@@ -52,6 +53,11 @@ export function ChannelMemberSidebar({ members, currentUserId, onOpenDm }: Chann
                 >
                   <span className="relative grid size-7 shrink-0 place-items-center rounded-full bg-ui-raised text-[10px] font-semibold text-ui-accent sm:size-8 sm:text-xs">
                     <PreviewAvatar userId={member.id} name={member.name} initials={initials(member.name)} />
+                    {(self || presence?.[member.id] !== undefined) && (() => {
+                      const online = self || presence?.[member.id];
+                      const label = online ? 'Đang trực tuyến' : 'Ngoại tuyến';
+                      return <span className="dm-presence-dot" data-presence={online ? 'online' : 'offline'} role="img" aria-label={label} title={label} />;
+                    })()}
                   </span>
                   <span className="min-w-0 flex-1 wrap-anywhere text-xs font-medium">{member.name}</span>
                   {member.role === 'CREATOR' && <Crown aria-label="Chủ kênh" className="size-3.5 shrink-0 text-ui-accent" />}

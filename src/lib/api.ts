@@ -57,6 +57,7 @@ export interface Bootstrap {
   rooms: ApiRoom[];
   dms: ApiRoom[];
   friends: Person[];
+  /** Presence of friends and channel co-members, keyed by user id. */
   friend_presence?: Record<string, FriendPresence>;
   friend_requests: { request_id: string; requester_id: string; user: Person }[];
   invitations: { invitation_id: string; channel_id: string; invitee_id: string; channel_name: string }[];

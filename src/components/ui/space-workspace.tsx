@@ -17,6 +17,7 @@ import {
   Check,
   Crown,
   ArrowLeft,
+  Wifi,
   Settings,
   Hash,
   CircleHelp,
@@ -83,7 +84,14 @@ function WorkspaceFooter({ connected, pingMs }: { connected?: boolean; pingMs: n
   }, []);
   if (connected === undefined && !version) return null;
   return <footer className="h-7 bg-ui-chrome border-t border-white/10 px-6 flex items-center justify-end gap-4 text-xs text-ui-muted shrink-0 z-30">
-    {connected !== undefined && <span className="tabular-nums" title={!connected ? 'Đang kết nối lại…' : pingMs === null ? 'Chưa có số đo độ trễ' : 'Độ trễ'} aria-label={!connected ? 'Đang kết nối lại' : pingMs === null ? 'Chưa có số đo độ trễ' : `Độ trễ ${pingMs} mili giây`}>{connected && pingMs !== null ? `${pingMs} ms` : '—'}</span>}
+    {connected !== undefined && <div className="flex items-center gap-1.5">
+      <Wifi
+        className={connected ? "w-3 h-3 shrink-0 text-ui-signal" : "w-3 h-3 shrink-0"}
+        role="img"
+        aria-label={connected ? "Đã kết nối máy chủ" : "Đang kết nối lại…"}
+      />
+      {pingMs !== null && connected && <span className="tabular-nums">{pingMs} ms</span>}
+    </div>}
     {version && <span>v{version}</span>}
   </footer>;
 }
@@ -741,6 +749,7 @@ function Workspace({
   const memberNavigation = <ChannelMemberSidebar
     members={channelMembers}
     currentUserId={backend?.data.profile.user_id}
+    presence={backend ? Object.fromEntries(Object.entries(backend.friendPresence).map(([id, entry]) => [id, entry.online])) : undefined}
     onOpenDm={id => { closeChannelPanel(); setDmFriendId(id); navigate(false, 'dm'); }}
   />;
 

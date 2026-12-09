@@ -6,7 +6,19 @@ src-tauri/gen/
 *.local
 *.tsbuildinfo
 docs/qa/
+# Keep new test and QA scripts local. Do not force-add them.
 /scripts/
+/.tools/
+test/
+tests/
+__tests__/
+/server/cloudflare-api/verify-*.mjs
+*.test.[jt]s
+*.test.[jt]sx
+*.test.[cm][jt]s
+*.spec.[jt]s
+*.spec.[jt]sx
+*.spec.[cm][jt]s
 BAO_CAO_HIEN_TRANG_MVP.md
 
 # Local environment and Wrangler state

@@ -20,7 +20,7 @@ npm run tauri -- dev
 
 Với máy chủ từ xa, dùng URL HTTPS kết thúc bằng `/api/v1`. Đặt cùng hai biến khi chạy `npm run tauri -- build --no-bundle` để thử bản build Windows. Bản xem trước thiết kế ở `/design` dành cho kiểm tra giao diện.
 
-Để đóng gói bộ cài Windows, chạy `npm run desktop:build`. Lệnh cần OAuth Client ID công khai hợp lệ. Với API staging mặc định, lệnh có thể đọc `GOOGLE_OAUTH_CLIENT_ID` từ `.env.staging.local`. Khi dùng API khác, đặt `VITE_GOOGLE_CLIENT_ID` cho API đó trước khi build.
+Để tạo EXE Windows, đặt `VITE_GOOGLE_CLIENT_ID` trước khi chạy `npm run desktop:build -- --no-bundle`. Với staging, lấy Client ID công khai từ `GOOGLE_OAUTH_CLIENT_ID` trong `.env.staging.local` nếu đã có tệp này. Để tạo bộ cài Windows, chạy `npm run desktop:build`.
 
 Chọn **Đăng nhập bằng Google** trên màn hình Orbit và hoàn tất xác thực trong trình duyệt. Sau khi API xác nhận hồ sơ, SpaceLessApp yêu cầu hệ điều hành đưa cửa sổ đang mở ra trước. Nếu vẫn ở trình duyệt, chọn **Mở SpaceLessApp** trên trang kết quả. Đăng xuất và thử lại với cùng tài khoản Google để kiểm tra API cấp phiên mới cho cùng một tài khoản.
 

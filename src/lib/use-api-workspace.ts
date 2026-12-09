@@ -159,10 +159,8 @@ export function useApiWorkspace(api: ApiClient, onExpired: () => void, onEvent: 
           loaded = true;
           if (subscribed && socketOpen) {
             const next: Record<string, FriendPresence> = {};
-            for (const friend of value.friends) {
-              const id = friend.user_id;
-              const entry = value.friend_presence?.[id];
-              if (!entry || typeof entry.online !== 'boolean' || typeof entry.version !== 'string' || !/^\d+$/.test(entry.version)) continue;
+            for (const [id, entry] of Object.entries(value.friend_presence ?? {})) {
+              if (!/^\d+$/.test(id) || !entry || typeof entry.online !== 'boolean' || typeof entry.version !== 'string' || !/^\d+$/.test(entry.version)) continue;
               next[id] = entry;
               for (const candidate of [presence[id], presenceQueue.get(id)]) {
                 if (candidate && newer(candidate, next[id])) next[id] = candidate;
