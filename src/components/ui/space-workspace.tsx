@@ -741,6 +741,7 @@ function Workspace({
   const memberNavigation = <ChannelMemberSidebar
     members={channelMembers}
     currentUserId={backend?.data.profile.user_id}
+    presence={backend ? Object.fromEntries(Object.entries(backend.friendPresence).map(([id, entry]) => [id, entry.online])) : undefined}
     onOpenDm={id => { closeChannelPanel(); setDmFriendId(id); navigate(false, 'dm'); }}
   />;
 

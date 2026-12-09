@@ -225,7 +225,7 @@ impl AuthApi {
                 }
             }
             ApiRoute::Bootstrap => {
-                match bootstrap::handle(req, &mut client, secret.as_bytes()).await {
+                match bootstrap::handle(req, &mut client, secret.as_bytes(), &self.env).await {
                     Ok(response) => Ok(response),
                     Err(error) => error.response(),
                 }

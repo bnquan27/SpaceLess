@@ -7,6 +7,10 @@ use worker::*;
 
 type ApiResult<T> = std::result::Result<T, auth::ApiError>;
 
+const USER_KEY: &str = "user_id";
+const PRESENCE_KEY: &str = "presence";
+const SOCKET_OPEN: u16 = 1;
+
 #[derive(Clone, Copy)]
 pub(crate) enum RevokedSocket {
     Token(Uuid),
@@ -63,8 +67,14 @@ pub(crate) async fn upgrade(req: Request, env: &Env) -> ApiResult<Response> {
         .map_err(|_| auth::ApiError::unavailable())
 }
 
-pub(crate) async fn disconnect(env: &Env, user_id: i64, revoked: RevokedSocket) -> Result<()> {
-    let unavailable = || Error::RustError("Socket revocation unavailable".into());
+async fn internal_fetch(
+    env: &Env,
+    user_id: i64,
+    action: &str,
+    method: Method,
+    body: Option<String>,
+) -> Result<Response> {
+    let unavailable = || Error::RustError("User socket object unavailable".into());
     if user_id <= 0 {
         return Err(unavailable());
     }
@@ -75,75 +85,89 @@ pub(crate) async fn disconnect(env: &Env, user_id: i64, revoked: RevokedSocket) 
     if gate.len() < 32 {
         return Err(unavailable());
     }
-    let (kind, id) = match revoked {
-        RevokedSocket::Token(id) => ("token", id),
-        RevokedSocket::Session(id) => ("session", id),
-    };
     let headers = Headers::new();
     headers
         .set("X-SpaceLess-Staging-Token", &gate)
         .map_err(|_| unavailable())?;
+    if body.is_some() {
+        headers
+            .set("Content-Type", "application/json")
+            .map_err(|_| unavailable())?;
+    }
+    let mut init = RequestInit::new();
+    init.with_method(method).with_headers(headers);
+    if let Some(body) = body {
+        init.with_body(Some(worker::wasm_bindgen::JsValue::from_str(&body)));
+    }
     let req = Request::new_with_init(
-        &format!("https://spaceless-sockets.internal/_internal/users/{user_id}/{kind}/{id}"),
-        RequestInit::new()
-            .with_method(Method::Post)
-            .with_headers(headers),
+        &format!("https://spaceless-sockets.internal/_internal/users/{user_id}/{action}"),
+        &init,
     )
     .map_err(|_| unavailable())?;
-    let response = env
-        .durable_object("USER_SOCKETS")
+    env.durable_object("USER_SOCKETS")
         .map_err(|_| unavailable())?
         .get_by_name(&user_name(user_id))
         .map_err(|_| unavailable())?
         .fetch_with_request(req)
         .await
-        .map_err(|_| unavailable())?;
-    if response.status_code() != 204 {
-        return Err(unavailable());
+        .map_err(|_| unavailable())
+}
+
+async fn expect_no_content(response: Result<Response>) -> Result<()> {
+    if response?.status_code() != 204 {
+        return Err(Error::RustError("User socket object unavailable".into()));
     }
     Ok(())
 }
 
+pub(crate) async fn disconnect(env: &Env, user_id: i64, revoked: RevokedSocket) -> Result<()> {
+    let (kind, id) = match revoked {
+        RevokedSocket::Token(id) => ("token", id),
+        RevokedSocket::Session(id) => ("session", id),
+    };
+    expect_no_content(internal_fetch(env, user_id, &format!("{kind}/{id}"), Method::Post, None).await).await
+}
+
 pub(crate) async fn deliver(env: &Env, user_id: i64, notice: &events::Event) -> Result<()> {
-    let unavailable = || Error::RustError("Socket delivery unavailable".into());
-    if user_id <= 0 {
-        return Err(unavailable());
+    let body = serde_json::to_string(notice)
+        .map_err(|_| Error::RustError("Socket delivery unavailable".into()))?;
+    expect_no_content(internal_fetch(env, user_id, "message", Method::Post, Some(body)).await).await
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+pub(crate) struct PresenceState {
+    pub(crate) online: bool,
+    pub(crate) version: String,
+}
+
+#[derive(Serialize, Deserialize)]
+struct PresenceUpdate {
+    user_id: String,
+    online: bool,
+    version: String,
+}
+
+/// Asks the user's socket object whether they are online; `None` when it cannot answer.
+pub(crate) async fn presence_of(env: &Env, user_id: i64) -> Option<PresenceState> {
+    let mut response = internal_fetch(env, user_id, "presence", Method::Get, None).await.ok()?;
+    if response.status_code() != 200 {
+        return None;
     }
-    let gate = env
-        .secret("STAGING_GATE_TOKEN")
-        .map_err(|_| unavailable())?
-        .to_string();
-    if gate.len() < 32 {
-        return Err(unavailable());
-    }
-    let body = serde_json::to_string(notice).map_err(|_| unavailable())?;
-    let headers = Headers::new();
-    headers
-        .set("X-SpaceLess-Staging-Token", &gate)
-        .map_err(|_| unavailable())?;
-    headers
-        .set("Content-Type", "application/json")
-        .map_err(|_| unavailable())?;
-    let req = Request::new_with_init(
-        &format!("https://spaceless-sockets.internal/_internal/users/{user_id}/message"),
-        RequestInit::new()
-            .with_method(Method::Post)
-            .with_headers(headers)
-            .with_body(Some(worker::wasm_bindgen::JsValue::from_str(&body))),
-    )
-    .map_err(|_| unavailable())?;
-    let response = env
-        .durable_object("USER_SOCKETS")
-        .map_err(|_| unavailable())?
-        .get_by_name(&user_name(user_id))
-        .map_err(|_| unavailable())?
-        .fetch_with_request(req)
-        .await
-        .map_err(|_| unavailable())?;
-    if response.status_code() != 204 {
-        return Err(unavailable());
-    }
-    Ok(())
+    response.json().await.ok()
+}
+
+const PRESENCE_PEERS: &str = include_str!("../../src/sql/presence_peers.sql");
+
+pub(crate) async fn presence_peers(
+    client: &(impl tokio_postgres::GenericClient + Sync),
+    user_id: i64,
+) -> std::result::Result<Vec<i64>, tokio_postgres::Error> {
+    Ok(client
+        .query_typed(PRESENCE_PEERS, &[(&user_id, tokio_postgres::types::Type::INT8)])
+        .await?
+        .iter()
+        .map(|row| row.get(0))
+        .collect())
 }
 
 #[durable_object]
@@ -205,7 +229,104 @@ impl UserSockets {
             close_socket(&pair.server, 1011);
             return Err(error.into());
         }
+        // Snowflake IDs exceed the safe integer range of JavaScript numbers.
+        if self
+            .state
+            .storage()
+            .put_raw(USER_KEY, actor.user_id)
+            .await
+            .is_err()
+            || self.sync_presence(actor.user_id, None).await.is_err()
+        {
+            worker::console_warn!("Presence publish after socket accept failed.");
+        }
         Ok(response)
+    }
+
+    fn online(&self, closed: Option<&WebSocket>) -> bool {
+        let now = Utc::now().timestamp();
+        self.state.get_websockets().iter().any(|ws| {
+            Some(ws) != closed
+                && ws.as_ref().ready_state() <= SOCKET_OPEN
+                && matches!(ws.deserialize_attachment::<SocketAuth>(), Ok(Some(auth)) if !auth.closing && auth.exp > now)
+        })
+    }
+
+    /// Stores the user's live online state and, when it changed, pushes it to every peer that may see it.
+    async fn sync_presence(&self, user_id: i64, closed: Option<&WebSocket>) -> Result<PresenceState> {
+        let online = self.online(closed);
+        let storage = self.state.storage();
+        let stored = storage
+            .get::<PresenceState>(PRESENCE_KEY)
+            .await?
+            .unwrap_or(PresenceState {
+                online: false,
+                version: "0".into(),
+            });
+        if stored.online == online {
+            return Ok(stored);
+        }
+        let version = stored.version.parse::<u64>().unwrap_or(0) + 1;
+        let state = PresenceState { online, version: version.to_string() };
+        storage.put(PRESENCE_KEY, &state).await?;
+        let client = db::connect(&self.env, &self.state)
+            .await
+            .map_err(|_| Error::RustError("Presence database unavailable".into()))?;
+        let peers = presence_peers(&*client, user_id)
+            .await
+            .map_err(|_| Error::RustError("Presence peers unavailable".into()))?;
+        let body = serde_json::to_string(&PresenceUpdate {
+            user_id: user_id.to_string(),
+            online,
+            version: state.version.clone(),
+        })?;
+        let deliveries = peers.into_iter().map(|peer| {
+            let body = body.clone();
+            async move {
+                expect_no_content(internal_fetch(&self.env, peer, "presence", Method::Post, Some(body)).await).await
+            }
+        });
+        if futures_util::future::join_all(deliveries).await.iter().any(Result::is_err) {
+            worker::console_warn!("Some presence deliveries failed.");
+        }
+        Ok(state)
+    }
+
+    async fn sync_stored_user(&self, closed: Option<&WebSocket>) {
+        let Ok(Some(user_id)) = self.state.storage().get::<i64>(USER_KEY).await else {
+            return;
+        };
+        if self.sync_presence(user_id, closed).await.is_err() {
+            worker::console_warn!("Presence publish failed.");
+        }
+    }
+
+    async fn forward_presence(&self, mut req: Request) -> ApiResult<Response> {
+        let update: PresenceUpdate = req
+            .json()
+            .await
+            .map_err(|_| auth::ApiError::new(400, "INVALID_BODY", "Yêu cầu không hợp lệ."))?;
+        if update.user_id.parse::<i64>().map_or(true, |id| id <= 0 || id.to_string() != update.user_id)
+            || update.version.parse::<u64>().map_or(true, |version| version.to_string() != update.version)
+        {
+            return Err(auth::ApiError::new(400, "INVALID_BODY", "Yêu cầu không hợp lệ."));
+        }
+        let payload = serde_json::json!({"type":"PRESENCE_UPDATE","data":update}).to_string();
+        let now = Utc::now().timestamp();
+        for ws in self.state.get_websockets() {
+            match ws.deserialize_attachment::<SocketAuth>() {
+                Ok(Some(auth)) if auth.closing => {}
+                Ok(Some(auth)) if auth.exp > now => {
+                    if ws.send_with_str(&payload).is_err() {
+                        close_socket(&ws, 1011);
+                    }
+                }
+                _ => close_socket(&ws, 1008),
+            }
+        }
+        Response::empty()
+            .map(|response| response.with_status(204))
+            .map_err(|_| auth::ApiError::internal())
     }
 
     fn internal_revocation(&self, req: &Request) -> Option<RevokedSocket> {
@@ -232,15 +353,18 @@ impl UserSockets {
         }
     }
 
-    fn internal_message_user(&self, req: &Request) -> Option<i64> {
-        if req.method() != Method::Post {
+    fn internal_user(&self, req: &Request, method: Method, action: &str) -> Option<i64> {
+        if req.method() != method {
             return None;
         }
         let path = req.path();
         let parts: Vec<_> = path.split('/').collect();
-        let ["", "_internal", "users", user, "message"] = parts.as_slice() else {
+        let ["", "_internal", "users", user, found] = parts.as_slice() else {
             return None;
         };
+        if *found != action {
+            return None;
+        }
         let user_id = user.parse::<i64>().ok()?;
         (user_id > 0 && user_id.to_string() == *user && self.belongs_to(user_id)).then_some(user_id)
     }
@@ -390,10 +514,23 @@ impl DurableObject for UserSockets {
                 Err(error) => crate::no_store(error.response()?),
             };
         }
-        if let Some(user_id) = self.internal_message_user(&req) {
+        if let Some(user_id) = self.internal_user(&req, Method::Post, "message") {
             return match self.send_message(req, user_id).await {
                 Ok(response) => crate::no_store(response),
                 Err(error) => crate::no_store(error.response()?),
+            };
+        }
+        if self.internal_user(&req, Method::Post, "presence").is_some() {
+            return match self.forward_presence(req).await {
+                Ok(response) => crate::no_store(response),
+                Err(error) => crate::no_store(error.response()?),
+            };
+        }
+        if let Some(user_id) = self.internal_user(&req, Method::Get, "presence") {
+            // A live recount repairs a stored state left stale by an eviction that skipped close handlers.
+            return match self.sync_presence(user_id, None).await {
+                Ok(state) => crate::no_store(Response::from_json(&state)?),
+                Err(_) => crate::no_store(auth::ApiError::unavailable().response()?),
             };
         }
         if let Some(revoked) = self.internal_revocation(&req) {
@@ -409,6 +546,7 @@ impl DurableObject for UserSockets {
                     close_socket(&ws, 1008);
                 }
             }
+            self.sync_stored_user(None).await;
             return crate::no_store(Response::empty()?.with_status(204));
         }
         crate::no_store(Response::error("Không tìm thấy đường dẫn.", 404)?)
@@ -416,6 +554,7 @@ impl DurableObject for UserSockets {
 
     async fn alarm(&self) -> Result<Response> {
         self.schedule_expiry().await?;
+        self.sync_stored_user(None).await;
         Response::empty()
     }
 
@@ -438,11 +577,13 @@ impl DurableObject for UserSockets {
         if code != 1006 {
             let _ = ws.close::<&str>(None, None);
         }
+        self.sync_stored_user(Some(&ws)).await;
         Ok(())
     }
 
     async fn websocket_error(&self, ws: WebSocket, _error: Error) -> Result<()> {
         close_socket(&ws, 1011);
+        self.sync_stored_user(Some(&ws)).await;
         Ok(())
     }
 }

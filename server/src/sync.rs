@@ -273,11 +273,9 @@ async fn socket_loop(
                     }
                 }
                 Ok(Signal::Presence { user, online, version }) if user != actor.user_id => {
-                    let friends: bool = sqlx::query_scalar(
-                        "SELECT EXISTS (SELECT 1 FROM relations r JOIN users u ON u.id = $2 \
-                         WHERE r.lo = least($1,$2) AND r.hi = greatest($1,$2) AND r.status = 'FRIEND' AND u.is_available)",
-                    ).bind(actor.user_id.0).bind(user.0).fetch_one(&state.pool).await?;
-                    if friends {
+                    let visible: bool = sqlx::query_scalar(PRESENCE_VISIBLE)
+                        .bind(actor.user_id.0).bind(user.0).fetch_one(&state.pool).await?;
+                    if visible {
                         auth::session_valid(state, &actor).await?;
                         let value = json!({"type":"PRESENCE_UPDATE","data":{"user_id":user,"online":online,"version":version.to_string()}});
                         if !send(&mut socket, Message::Text(value.to_string().into())).await { break; }
@@ -365,25 +363,31 @@ async fn bootstrap(State(state): State<AppState>, actor: Actor) -> Result<Json<V
         .fetch_one(&mut *tx)
         .await?;
     value["profile"] = profile;
+    let peers: Vec<i64> = sqlx::query_scalar(PRESENCE_PEERS)
+        .bind(user)
+        .fetch_all(&mut *tx)
+        .await?;
     tx.commit().await?;
-    let mut friends = serde_json::Map::new();
+    let mut entries = serde_json::Map::new();
     {
         let presence = state.realtime.1.lock().unwrap();
         let version = presence.version.to_string();
-        for friend in value["friends"].as_array().into_iter().flatten() {
-            if let Some(id) = friend["user_id"]
-                .as_str()
-                .and_then(|id| id.parse::<i64>().ok())
-            {
-                friends.insert(
-                    id.to_string(),
-                    json!({"online":presence.sockets.contains_key(&id),"version":version}),
-                );
-            }
+        for id in peers {
+            entries.insert(
+                id.to_string(),
+                json!({"online":presence.sockets.contains_key(&id),"version":version}),
+            );
         }
     }
-    value["friend_presence"] = Value::Object(friends);
+    // Kept under its original name for released clients; it covers friends and channel co-members.
+    value["friend_presence"] = Value::Object(entries);
     Ok(Json(value))
 }
 
 const BOOTSTRAP: &str = include_str!("sql/bootstrap.sql");
+const PRESENCE_PEERS: &str = include_str!("sql/presence_peers.sql");
+const PRESENCE_VISIBLE: &str = concat!(
+    "SELECT EXISTS (SELECT 1 FROM (",
+    include_str!("sql/presence_peers.sql"),
+    ") visible WHERE visible.peer = $2)"
+);
