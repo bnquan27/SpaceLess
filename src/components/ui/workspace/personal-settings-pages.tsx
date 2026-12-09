@@ -1,8 +1,44 @@
 import { useEffect, useId, useLayoutEffect, useState } from 'react';
 import { Check, Laptop, LockKeyhole } from 'lucide-react';
+import { invoke } from '@tauri-apps/api/core';
+import { setDevicePermission, useDevicePermissions, type MediaDevice } from '@/lib/device-permissions';
 import { isWorkspaceTheme, usePersonalPreferences, workspaceThemes, type PersonalPreferences, type WorkspaceTheme } from '@/lib/personal-preferences';
 import { useSpellcheck } from '@/lib/spellcheck';
 import './personal-settings.css';
+
+export function AppPermissionsPage() {
+  const state = useDevicePermissions();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  async function run(action: () => Promise<unknown>, fallback: string) {
+    setBusy(true); setError('');
+    try { await action(); }
+    catch (cause) { setError(typeof cause === 'string' ? cause : fallback); }
+    finally { setBusy(false); }
+  }
+  return <section className="space-y-4">
+    <h2 className="text-lg font-semibold">Micro và camera</h2>
+    <p className="text-sm text-ui-secondary">Tùy chọn này chỉ cho phép SpaceLess yêu cầu sử dụng thiết bị. Windows quản lý quyền truy cập riêng. Cho phép không tự bật micro hoặc camera.</p>
+    {state.status === 'loading' && <p role="status">Đang đọc quyền thiết bị…</p>}
+    {state.status === 'unsupported' && <p className="text-sm text-ui-muted">Chỉ có thể đổi tùy chọn trên bản SpaceLess đóng gói cho Windows.</p>}
+    {state.status === 'error' && <p role="alert">Không đọc được quyền thiết bị. Hãy mở lại ứng dụng.</p>}
+    {state.status === 'ready' && (['microphone', 'camera'] as const).map(device => {
+      const label = device === 'microphone' ? 'Micro' : 'Camera';
+      return <div key={device} className="flex flex-wrap items-end justify-between gap-3 border-b border-white/10 py-3">
+        <label className="grid gap-2 text-sm">{label}
+          <select className="rounded border border-white/15 bg-ui-canvas p-2" disabled={busy} value={state.policy[device] ? 'allow' : 'block'} onChange={event => change(device, event.target.value === 'allow')}>
+            <option value="allow">Cho phép SpaceLess yêu cầu</option><option value="block">Chặn</option>
+          </select>
+        </label>
+        <button className="workspace-action rounded border border-white/15 px-3 py-2 text-sm" type="button" disabled={busy} aria-label={`Mở Cài đặt Windows cho ${label}`} onClick={() => void run(() => invoke('open_media_settings', { device }), 'Không mở được Cài đặt Windows.')}>Mở Cài đặt Windows</button>
+      </div>;
+    })}
+    {error && <p role="alert" className="text-sm text-[#ffa8b5]">{error}</p>}
+  </section>;
+  function change(device: MediaDevice, allowed: boolean) {
+    void run(() => setDevicePermission(device, allowed), 'Không lưu được quyền thiết bị.');
+  }
+}
 
 type PreferenceField = { key: Exclude<keyof PersonalPreferences, 'theme'>; label: string; description: string };
 const devicePages: Record<string, { title: string; description: string; fields: PreferenceField[] }> = {
@@ -134,6 +170,7 @@ export function PersonalSettingsPage({ section }: { section: string }) {
     setSaveNotice(persisted ? detail : 'Đã áp dụng cho phiên này. Thiết bị không cho phép lưu lựa chọn.');
   }
 
+  if (section === 'Quyền ứng dụng') return <div className="mt-8"><AppPermissionsPage /></div>;
   if (page) return <div className="mt-8 space-y-6">
     {section === 'Hiển thị' ? <ThemePicker value={preferences.theme} onChange={theme => {
       announcePreference(setPreference('theme', theme), `Đã lưu chủ đề ${workspaceThemes[theme]} trên thiết bị này.`);

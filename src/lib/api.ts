@@ -154,9 +154,9 @@ export class ApiClient {
     return workspaceInvoke(command, { input: { ...scope, fileName: file.name, mimeType: file.type || 'application/octet-stream', encoded } });
   }
 
-  async saveAttachment(attachmentId: string, suggestedName: string) {
+  async saveAttachment(attachmentId: string, suggestedName: string, destinationMode: 'downloads' | 'choose' = 'choose') {
     await this.refreshing;
-    return workspaceInvoke<'saved' | 'cancelled'>('workspace_save_attachment', { attachmentId, suggestedName });
+    return workspaceInvoke<'saved' | 'cancelled'>('workspace_save_attachment', { attachmentId, suggestedName, destinationMode });
   }
 
   async download(path: string): Promise<Blob> {

@@ -69,7 +69,7 @@ export const HomeHubView: React.FC<HomeHubViewProps> = ({
   ];
   return (
     <main id="workspace-main" tabIndex={-1} aria-labelledby="lobby-title" className="min-h-0 w-full flex-1 overflow-y-auto px-4 py-6 sm:px-7 lg:px-10 xl:px-12">
-      <div className="mx-auto max-w-[1180px]">
+      <div className="mx-auto w-full max-w-[1800px]">
         <header className="lobby-intro" data-enter>
           <div className="lobby-intro-title">
             <h1 id="lobby-title">Tổng quan</h1>
@@ -95,7 +95,7 @@ export const HomeHubView: React.FC<HomeHubViewProps> = ({
           <button disabled={!backend || creating || !channelName.trim()} className="rounded-lg bg-ui-accent px-4 py-2.5 text-sm font-semibold text-ui-accent-ink disabled:opacity-50">{creating ? 'Đang tạo…' : 'Lưu kênh'}</button>
           {!backend && <p role="status" className="w-full text-xs text-ui-muted">Đăng nhập để tạo kênh của bạn.</p>}
         </form>}
-        <div className="grid grid-cols-1 gap-7 min-[740px]:grid-cols-[minmax(0,1.55fr)_minmax(16rem,1fr)] lg:gap-9">
+        <div className="grid grid-cols-1 gap-7 min-[740px]:grid-cols-[minmax(0,1.55fr)_minmax(16rem,1fr)] lg:gap-9 min-[1500px]:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)_minmax(0,1fr)]">
           <section aria-labelledby="lobby-dms-title" className="min-w-0">
             <div className="lobby-section-heading flex items-center justify-between gap-3">
               <h2 id="lobby-dms-title"><MessageSquare aria-hidden="true" /> Tin nhắn trực tiếp</h2>
@@ -114,7 +114,7 @@ export const HomeHubView: React.FC<HomeHubViewProps> = ({
               </button>)}
             </div>
           </section>
-          <aside className="min-w-0 space-y-6">
+          <aside className="min-w-0 space-y-6 min-[1500px]:contents">
             <section aria-labelledby="recent-channel-title">
               <div className="lobby-section-heading"><h2 id="recent-channel-title"><FolderGit2 aria-hidden="true" />{servers.length ? 'Kênh gần đây' : 'Kênh của bạn'}</h2></div>
               {channelShortcuts.length === 0 && <p className="text-sm leading-relaxed text-ui-muted">Chưa có kênh. Chọn Thêm kênh ở thanh điều hướng để tạo kênh hoặc tham gia bằng liên kết mời.</p>}
@@ -125,7 +125,7 @@ export const HomeHubView: React.FC<HomeHubViewProps> = ({
                 </button></article>)}
               </div>
             </section>
-            <section aria-label="Bạn bè trong phòng thoại">
+            <section aria-label="Bạn bè trong phòng thoại" className="min-w-0 min-[1500px]:!mt-0">
               <div className="lobby-section-heading"><h2><Headphones aria-hidden="true" />Hoạt động bạn bè</h2></div>
               <div className="lobby-list">
                 {!activeVoiceRooms.length && <p className="flex items-center gap-2 p-4 text-sm text-ui-muted"><Headphones className="size-4 shrink-0 text-ui-signal" />Chưa có bạn bè trong phòng thoại.</p>}

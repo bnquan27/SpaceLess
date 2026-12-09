@@ -100,6 +100,13 @@ if (!rootElement) throw new Error('Không tìm thấy phần tử gốc của �
 const root = ReactDOM.createRoot(rootElement)
 const windowsDesktop = isTauri() && /Windows/i.test(navigator.userAgent)
 if (windowsDesktop) document.documentElement.classList.add('windows-desktop')
+if (windowsDesktop) {
+  const preventFileNavigation = (event: DragEvent) => {
+    if (event.dataTransfer?.types.includes('Files')) event.preventDefault()
+  }
+  window.addEventListener('dragover', preventFileNavigation)
+  window.addEventListener('drop', preventFileNavigation)
+}
 
 function AppTheme() {
   const [{ theme }] = usePersonalPreferences()

@@ -17,7 +17,6 @@ import {
   Check,
   Crown,
   ArrowLeft,
-  Wifi,
   Settings,
   Hash,
   CircleHelp,
@@ -84,13 +83,7 @@ function WorkspaceFooter({ connected, pingMs }: { connected?: boolean; pingMs: n
   }, []);
   if (connected === undefined && !version) return null;
   return <footer className="h-7 bg-ui-chrome border-t border-white/10 px-6 flex items-center justify-end gap-4 text-xs text-ui-muted shrink-0 z-30">
-    {connected !== undefined && <div className="flex items-center gap-2">
-      <span className="text-ui-signal flex items-center gap-1 font-medium">
-        <Wifi className="w-3 h-3 shrink-0" aria-hidden="true" />
-        {connected ? 'Đã kết nối máy chủ' : 'Đang kết nối lại…'}
-      </span>
-      {pingMs !== null && connected && <span>Độ trễ {pingMs} ms</span>}
-    </div>}
+    {connected !== undefined && <span className="tabular-nums" title={!connected ? 'Đang kết nối lại…' : pingMs === null ? 'Chưa có số đo độ trễ' : 'Độ trễ'} aria-label={!connected ? 'Đang kết nối lại' : pingMs === null ? 'Chưa có số đo độ trễ' : `Độ trễ ${pingMs} mili giây`}>{connected && pingMs !== null ? `${pingMs} ms` : '—'}</span>}
     {version && <span>v{version}</span>}
   </footer>;
 }
@@ -387,7 +380,7 @@ function Workspace({
     ? currentServer.name : voiceVisible ? selectedVoiceRoomItem?.name ?? 'Phòng thoại' : selectedChatRoom ? `#${selectedChatRoom.name}` : 'Phòng chat';
   useEffect(() => {
     const previous = document.title;
-    document.title = `${workspaceLocation} — SpaceLessApp`;
+    document.title = `${workspaceLocation} — SpaceLess`;
     return () => { document.title = previous; };
   }, [workspaceLocation]);
   useEffect(() => {
@@ -816,7 +809,7 @@ function Workspace({
       {/* 1. TOP NAVIGATION BAR */}
       <header className="workspace-topbar min-h-15 px-3 sm:px-5 border-b border-white/10 bg-ui-chrome flex items-center justify-between gap-2 sm:gap-4 shrink-0 z-50">
         <div className="flex min-w-0 items-center gap-1.5 sm:gap-2.5">
-          <div className={`workspace-brand ${isInLobby ? '' : 'workspace-brand-in-context'}`}><SpaceLessMark /><span>SpaceLess<span>App</span></span></div>
+          <div className={`workspace-brand ${isInLobby ? '' : 'workspace-brand-in-context'}`}><SpaceLessMark /><span>SpaceLess</span></div>
           {!isInLobby && <button
             onClick={handleGoBack}
             title="Quay lại một cấp"

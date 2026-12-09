@@ -243,9 +243,11 @@ export const VoiceStageView: React.FC<ViewProps & { visible?: boolean; boardFocu
         {connectingHere && <div className="flex shrink-0 justify-center border-t border-white/10 bg-ui-canvas px-2 py-2">
           <button type="button" onClick={() => { onLeaveVoice?.(); onNavigate("overview"); }} className="rounded-xl bg-[#9b2c42] px-4 py-2 text-xs font-semibold text-white hover:bg-[#ac304a]">Hủy kết nối</button>
         </div>}
-        {(!backend || joinedHere) && <div className="flex shrink-0 justify-center border-t border-white/10 bg-ui-canvas px-2 py-1.5">
+        {(!backend || joinedHere) && <div className="flex shrink-0 flex-col items-center gap-2 border-t border-white/10 bg-ui-canvas px-2 py-1.5">
           <div role="group" aria-label="Điều khiển cuộc gọi" className="flex items-center justify-center gap-1 rounded-2xl border border-white/15 bg-ui-panel px-1 py-1.5 sm:gap-2 sm:px-2">
             <button
+              disabled={backend?.voice.deviceBusy.microphone}
+              aria-busy={backend?.voice.deviceBusy.microphone}
               onClick={onToggleMic}
               aria-label="Tắt mic"
               aria-pressed={micMuted}
@@ -276,6 +278,8 @@ export const VoiceStageView: React.FC<ViewProps & { visible?: boolean; boardFocu
               {deafened ? <VolumeX className="w-4 h-4" /> : <Headphones className="w-4 h-4" />}
             </button>
             <button
+              disabled={backend?.voice.deviceBusy.camera}
+              aria-busy={backend?.voice.deviceBusy.camera}
               onClick={() => backend ? void backend.voice.camera() : setCameraOn(!cameraOn)}
               aria-label="Camera"
               aria-pressed={cameraOn}
@@ -306,6 +310,10 @@ export const VoiceStageView: React.FC<ViewProps & { visible?: boolean; boardFocu
               <PhoneOff className="w-4 h-4 shrink-0" />
             </button>
           </div>
+          {backend?.voice.deviceNotice && <div className="max-w-md rounded-xl border border-white/15 bg-ui-panel p-3 text-sm text-ui-ink shadow-xl">
+            <p role="status">{backend.voice.deviceNotice.message}</p>
+            {backend.voice.deviceNotice.settings && <button type="button" className="mt-2 rounded-md px-2 py-1 text-[#c8b2f1] underline" onClick={() => { const notice = backend.voice.deviceNotice; if (notice) void backend.voice.openDeviceSettings(notice.device); }}>Mở Cài đặt Windows</button>}
+          </div>}
         </div>}
     </main>
   );

@@ -21,10 +21,10 @@ export function DesktopEditContextMenu() {
   const menuRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    const open = (event: MouseEvent) => {
+    const open = (event: MouseEvent | KeyboardEvent) => {
       if (event.defaultPrevented || !(event.target instanceof HTMLElement) || event.target.closest('[role="menu"]')) return
       const editor = event.target.closest<HTMLElement>('[data-dm-editor][contenteditable="true"]')
-      if (!editor && event.target.closest('[data-message-frame]')) return
+      if (!editor && !textField(event.target) && event.target.closest('[data-message-frame]')) return
       event.preventDefault()
       const origin = event.target
       const field = textField(origin)
@@ -39,10 +39,14 @@ export function DesktopEditContextMenu() {
       const box = (editor ?? origin).getBoundingClientRect()
       setNotice('')
       const editorRange = editor && range && editor.contains(range.commonAncestorContainer) ? range.cloneRange() : null
-      setPopup({ origin, field, editor, selection: editorRange, text: editor ? editorRange?.toString() ?? '' : text, x: event.clientX || box.left, y: event.clientY || box.bottom })
+      setPopup({ origin, field, editor, selection: editorRange, text: editor ? editorRange?.toString() ?? '' : text, x: event instanceof MouseEvent ? event.clientX || box.left : box.left, y: event instanceof MouseEvent ? event.clientY || box.bottom : box.bottom })
+    }
+    const keyboard = (event: KeyboardEvent) => {
+      if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) open(event)
     }
     document.addEventListener('contextmenu', open)
-    return () => document.removeEventListener('contextmenu', open)
+    document.addEventListener('keydown', keyboard)
+    return () => { document.removeEventListener('contextmenu', open); document.removeEventListener('keydown', keyboard) }
   }, [])
 
   useLayoutEffect(() => {

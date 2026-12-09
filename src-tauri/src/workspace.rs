@@ -556,6 +556,7 @@ pub async fn workspace_save_attachment(
     state: State<'_, AuthState>,
     attachment_id: String,
     suggested_name: String,
+    destination_mode: Option<String>,
 ) -> Result<&'static str> {
     use std::io::Write;
     if window.label() != "main"
@@ -574,6 +575,11 @@ pub async fn workspace_save_attachment(
         || WorkspaceError::new(422, "SAVE_DIALOG", "Không thể mở hộp thoại lưu tệp.");
     let owner = window.clone();
     let suggested = suggested_filename(&suggested_name);
+    let destination = match destination_mode.as_deref() {
+    Some("downloads") => crate::save_dialog::downloads()
+        .map_err(|_| WorkspaceError::new(422, "SAVE_IO", "Không tìm thấy thư mục Downloads."))?
+        .join(&suggested),
+    None | Some("choose") => {
     window
         .run_on_main_thread(move || {
             let result = owner.hwnd().map_err(|_| ()).and_then(|hwnd| {
@@ -589,6 +595,10 @@ pub async fn workspace_save_attachment(
         .map_err(|_| dialog_error())?
     else {
         return Ok("cancelled");
+    };
+    destination
+    }
+    _ => return Err(WorkspaceError::invalid()),
     };
     if session.cancel.is_cancelled() {
         return Err(WorkspaceError::expired());
@@ -652,6 +662,7 @@ pub async fn workspace_save_attachment(
 pub async fn workspace_save_attachment(
     _attachment_id: String,
     _suggested_name: String,
+    _destination_mode: Option<String>,
 ) -> Result<&'static str> {
     Err(WorkspaceError::new(
         422,

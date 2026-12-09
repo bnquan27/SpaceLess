@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { invoke, isTauri } from '@tauri-apps/api/core'
 import { ArrowDownToLine, ArrowLeft, ArrowRight, Check, ChevronRight, Maximize2, Monitor, Smartphone, X } from 'lucide-react'
 import { SpaceLessMark, SpaceLogin, type DesignDirection } from '@/components/ui/space-login'
 
@@ -20,6 +21,7 @@ export function SignInExplorer() {
   const [viewport, setViewport] = useState<'desktop' | 'mobile'>('desktop')
   const [expanded, setExpanded] = useState(false)
   const [status, setStatus] = useState('')
+  const [exporting, setExporting] = useState(false)
   const current = directions.find(d => d.id === active)!
   const index = directions.findIndex(d => d.id === active)
 
@@ -28,14 +30,24 @@ export function SignInExplorer() {
     try { localStorage.setItem(STORAGE_KEY, active); setSaved(active); setStatus(`Đã lưu hướng ${current.name} trên thiết bị này.`) }
     catch { setStatus('Trình duyệt không cho phép lưu. Bạn có thể tải ghi chú lựa chọn.') }
   }
-  function download() {
-    const file = new Blob([`# SpaceLessApp — Hướng thiết kế ${current.name}\n\n${current.label}\n\n${current.description}\n\n- Bố cục: ${current.layout}\n- Sắc thái: ${current.tone}\n- Bảng màu: ${current.colors.join(', ')}\n- Chi tiết: ${current.detail}\n- Lý do chọn: ${current.fit}\n\nStack: React + TypeScript, Rust + Tauri, LiveKit.\nĐăng nhập bằng username + password theo docs/Dac_ta_he_thong_MVP_v1.docx.\n\nĐây là ghi chú lựa chọn thiết kế, chưa phải chức năng xác thực.\n`], { type: 'text/markdown;charset=utf-8' })
+  async function download() {
+    if (exporting) return
+    const file = new Blob([`# SpaceLess — Hướng thiết kế ${current.name}\n\n${current.label}\n\n${current.description}\n\n- Bố cục: ${current.layout}\n- Sắc thái: ${current.tone}\n- Bảng màu: ${current.colors.join(', ')}\n- Chi tiết: ${current.detail}\n- Lý do chọn: ${current.fit}\n\nStack: React + TypeScript, Rust + Tauri, LiveKit.\nĐăng nhập bằng username + password theo docs/Dac_ta_he_thong_MVP_v1.docx.\n\nĐây là ghi chú lựa chọn thiết kế, chưa phải chức năng xác thực.\n`], { type: 'text/markdown;charset=utf-8' })
+    if (isTauri()) {
+      setExporting(true)
+      try {
+        await invoke('export_design_notes', { direction: active, content: await file.text() })
+        setStatus('Đã lưu ghi chú thiết kế vào Downloads.')
+      } catch (error) { setStatus(typeof error === 'string' ? error : 'Không thể lưu ghi chú thiết kế.') }
+      finally { setExporting(false) }
+      return
+    }
     const url = URL.createObjectURL(file); const link = document.createElement('a'); link.href = url; link.download = `spaceless-${active}.md`; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000)
     setStatus('Đã tải ghi chú hướng thiết kế.')
   }
 
   return <div className="studio">
-    <header className="studio-header"><a className="studio-brand" href="/" aria-label="SpaceLessApp — Trang chọn thiết kế"><div><SpaceLessMark /></div><strong>SpaceLess<span>App</span></strong></a><span className="header-divider" /><span className="studio-title">Phòng thiết kế</span><span className="prototype-badge"><i /> Bản thử nghiệm</span><button className="download-button" onClick={download}><ArrowDownToLine size={16} /><span>Tải ghi chú</span></button></header>
+    <header className="studio-header"><a className="studio-brand" href="/" aria-label="SpaceLess — Trang chọn thiết kế"><div><SpaceLessMark /></div><strong>SpaceLess</strong></a><span className="header-divider" /><span className="studio-title">Phòng thiết kế</span><span className="prototype-badge"><i /> Bản thử nghiệm</span><button className="download-button" onClick={download}><ArrowDownToLine size={16} /><span>Tải ghi chú</span></button></header>
     <div className="studio-body">
       <aside className="directions-sidebar"><div className="sidebar-heading"><h1>Chọn một<br />cách kết nối.</h1><p>Bốn góc nhìn cho trang đăng nhập.<br />Một tinh thần SpaceLess.</p></div>
         <div className="direction-list" role="group" aria-label="Hướng thiết kế">{directions.map((direction, i) => <button key={direction.id} className={`direction-option ${active === direction.id ? 'is-active' : ''}`} onClick={() => select(direction.id)} aria-pressed={active === direction.id}>
