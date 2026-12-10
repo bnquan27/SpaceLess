@@ -20,20 +20,32 @@ pub enum Status {
     Sharing {
         width: u32,
         height: u32,
-        fps: u32,
-        bitrate: u32,
-        feedback: u32,
         frames: u64,
-        max_frame_bytes: usize,
-        max_sent_frame_bytes: usize,
-        dropped_oversize: u64,
         audio_failed: bool,
+        #[cfg(all(windows, feature = "native-screen-share"))]
+        capture: CaptureReport,
         #[cfg(all(windows, feature = "native-screen-share"))]
         transport: super::send_stats::Report,
     },
     Stopped {
         error: Option<String>,
     },
+}
+
+/// Capture-loop rates since the previous status, to tell slow capture apart from encoder drops.
+#[cfg(all(windows, feature = "native-screen-share"))]
+#[derive(Clone, Default, Serialize)]
+pub struct CaptureReport {
+    /// New desktop pictures read from Windows Graphics Capture per second.
+    new_fps: f64,
+    /// Frames handed to WebRTC per second, including repeats of a static picture.
+    sent_fps: f64,
+    /// Average time to read a picture back from the GPU.
+    read_ms: f64,
+    /// Longest wait for Windows Graphics Capture to deliver a picture.
+    max_wait_ms: f64,
+    /// Longest gap between two frames handed to WebRTC.
+    max_gap_ms: f64,
 }
 
 #[tauri::command]
@@ -62,7 +74,7 @@ pub async fn native_screen_start(
             request.url,
             request.token,
         );
-        Err("Máy này chưa hỗ trợ chia sẻ bằng bộ mã hóa GPU.".into())
+        Err("Máy này chưa hỗ trợ chia sẻ màn hình trong ứng dụng.".into())
     }
 }
 
@@ -87,6 +99,7 @@ pub async fn native_screen_stop(id: String) {
 
 #[cfg(all(windows, feature = "native-screen-share"))]
 mod native {
+    use super::CaptureReport;
     use super::{StartRequest, Status};
     use crate::screen_capture::{
         audio::ScreenAudio, desktop::GpuCapture, send_stats, CaptureQuality,
@@ -94,24 +107,24 @@ mod native {
     use livekit::{
         options::{
             AudioEncoding, TrackPublishOptions, VideoCodec, VideoEncoderBackend, VideoEncoding,
+            VideoPreset,
         },
         prelude::*,
         webrtc::{
             audio_source::RtcAudioSource,
-            video_frame::{EncodedFrameType, EncodedVideoCodec, EncodedVideoFrame},
+            video_frame::{NV12Buffer, VideoFrame, VideoRotation},
             video_source::{native::NativeVideoSource, RtcVideoSource, VideoResolution},
         },
     };
     use std::{
-        ffi::c_void,
-        ptr::{null, null_mut, NonNull},
+        fs::{File, OpenOptions},
+        io::Write,
         sync::{Arc, Mutex, MutexGuard},
         thread::sleep,
-        time::{Duration, Instant},
+        time::{Duration, Instant, SystemTime, UNIX_EPOCH},
     };
     use tokio::sync::{oneshot, watch};
     use tokio_util::sync::CancellationToken;
-    use windows::core::Interface;
 
     struct Session {
         id: String,
@@ -177,7 +190,7 @@ mod native {
             || request.token.is_empty()
             || request.token.len() > 8192
         {
-            return Err("Yêu cầu chia sẻ GPU không hợp lệ.".into());
+            return Err("Yêu cầu chia sẻ màn hình không hợp lệ.".into());
         }
         let webview_pid = if request.share_audio && request.source_id.starts_with("monitor-") {
             let (send, receive) = oneshot::channel();
@@ -211,7 +224,7 @@ mod native {
                 .as_ref()
                 .is_some_and(|session| !matches!(*session.status.borrow(), Status::Stopped { .. }))
             {
-                return Err("Đang chạy một phiên chia sẻ GPU.".into());
+                return Err("Đang chạy một phiên chia sẻ màn hình.".into());
             }
             *current = Some(Session {
                 id: request.id.clone(),
@@ -227,104 +240,42 @@ mod native {
                 error: error.clone(),
             });
             if let Some(ready) = ready {
-                let _ = ready.send(Err(error.unwrap_or_else(|| "Đã dừng chia sẻ GPU.".into())));
+                let _ = ready.send(Err(
+                    error.unwrap_or_else(|| "Đã dừng chia sẻ màn hình.".into())
+                ));
             }
         });
         started
             .await
-            .map_err(|_| "Không khởi động được bộ mã hóa GPU.".to_owned())?
+            .map_err(|_| "Không khởi động được chia sẻ màn hình.".to_owned())?
     }
-
-    struct Encoder(NonNull<c_void>);
 
     pub(super) fn available() -> bool {
-        unsafe { spaceless_nvenc_available() }
+        true
     }
 
-    unsafe extern "C" {
-        fn spaceless_nvenc_available() -> bool;
-        fn spaceless_nvenc_open(
-            device: *mut c_void,
-            texture: *mut c_void,
-            width: u32,
-            height: u32,
-            fps: u32,
-            bitrate: u32,
-            result: *mut *mut c_void,
-        ) -> i32;
-        fn spaceless_nvenc_rate(handle: *mut c_void, fps: u32, bitrate: u32) -> i32;
-        fn spaceless_nvenc_encode(
-            handle: *mut c_void,
-            timestamp: u64,
-            keyframe: bool,
-            data: *mut *const u8,
-            length: *mut u32,
-            is_keyframe: *mut bool,
-        ) -> i32;
-        fn spaceless_nvenc_release(handle: *mut c_void);
-        fn spaceless_nvenc_close(handle: *mut c_void);
+    const FRAME_INTERVAL: Duration = Duration::from_nanos(1_000_000_000 / 30);
+    // Repeating a static picture lets late subscribers and keyframe requests get an image.
+    const REFRESH_INTERVAL: Duration = Duration::from_millis(500);
+    const STATUS_INTERVAL: Duration = Duration::from_millis(500);
+    /// Appends every status as a JSON line to this file, for diagnosing a live share.
+    const STATS_LOG_VARIABLE: &str = "SPACELESS_SCREEN_STATS";
+
+    fn stats_log() -> Option<File> {
+        let path = std::env::var_os(STATS_LOG_VARIABLE)?;
+        OpenOptions::new().create(true).append(true).open(path).ok()
     }
 
-    fn nvenc_result(code: i32) -> Result<(), String> {
-        match code {
-            0 => Ok(()),
-            1 | 2 | 3 | 4 => Err("Không mở được NVENC trên GPU đang ghi màn hình. Hãy kiểm tra GPU NVIDIA và driver.".into()),
-            _ => Err(format!("NVENC không thể mã hóa màn hình (mã {code}).")),
-        }
-    }
-
-    impl Encoder {
-        fn new(capture: &GpuCapture, bitrate: u32) -> Result<Self, String> {
-            let (texture, (width, height)) = capture.output();
-            let mut result = null_mut();
-            nvenc_result(unsafe {
-                spaceless_nvenc_open(
-                    capture.device().as_raw(),
-                    texture.as_raw(),
-                    width,
-                    height,
-                    30,
-                    bitrate,
-                    &mut result,
-                )
-            })?;
-            NonNull::new(result)
-                .map(Self)
-                .ok_or_else(|| "NVENC không tạo được phiên mã hóa.".into())
-        }
-
-        fn set_rate(&mut self, bitrate: u32, fps: u32) -> Result<(), String> {
-            nvenc_result(unsafe { spaceless_nvenc_rate(self.0.as_ptr(), fps, bitrate) })
-        }
-
-        fn encode(&mut self, timestamp: i64, keyframe: bool) -> Result<(Vec<u8>, bool), String> {
-            let (mut data, mut length, mut key) = (null(), 0, false);
-            nvenc_result(unsafe {
-                spaceless_nvenc_encode(
-                    self.0.as_ptr(),
-                    timestamp as u64,
-                    keyframe,
-                    &mut data,
-                    &mut length,
-                    &mut key,
-                )
-            })?;
-            let bytes = if length > 0 && !data.is_null() {
-                unsafe { std::slice::from_raw_parts(data, length as usize) }.to_vec()
-            } else {
-                Vec::new()
-            };
-            unsafe { spaceless_nvenc_release(self.0.as_ptr()) };
-            if bytes.is_empty() {
-                return Err("NVENC không trả về khung H.264.".into());
-            }
-            Ok((bytes, key))
-        }
-    }
-
-    impl Drop for Encoder {
-        fn drop(&mut self) {
-            unsafe { spaceless_nvenc_close(self.0.as_ptr()) };
+    fn log_status(log: &mut Option<File>, status: &Status) {
+        let Some(file) = log.as_mut() else {
+            return;
+        };
+        let time = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_or(0, |time| time.as_millis());
+        let line = serde_json::json!({ "time_ms": time, "status": status });
+        if writeln!(file, "{line}").is_err() {
+            *log = None;
         }
     }
 
@@ -335,16 +286,17 @@ mod native {
         status: &watch::Sender<Status>,
         ready: &mut Option<oneshot::Sender<Result<(), String>>>,
     ) -> Result<(), String> {
-        let (initial, max_bitrate, keyframe_limit): (u32, u32, usize) = match request.quality {
-            CaptureQuality::Sd => (1_400_000, 3_500_000, 96_000),
-            // The SFU can forward more than a weak receiver can sustain even when uplink is healthy.
-            CaptureQuality::Hd => (1_800_000, 2_950_000, 144_000),
+        // libvpx in screencast mode keeps text sharp at these rates; the low layer lets the SFU
+        // serve weak receivers without forcing the sender to shrink the full-quality stream.
+        // Adaptive stream also picks the low layer for any tile smaller than it, so it keeps
+        // the full frame rate.
+        let (max_bitrate, low_layer) = match request.quality {
+            CaptureQuality::Sd => (2_500_000, VideoPreset::new(960, 540, 1_000_000, 30.0)),
+            CaptureQuality::Hd => (5_000_000, VideoPreset::new(1280, 720, 2_000_000, 30.0)),
         };
         let mut capture = GpuCapture::open(&request.source_id, request.quality)?;
-        let mut encoder = Encoder::new(&capture, initial)?;
-        let (_, (width, height)) = capture.output();
-        let resolution = VideoResolution { width, height };
-        let source = NativeVideoSource::new_encoded(resolution.clone());
+        let (width, height) = capture.size();
+        let source = NativeVideoSource::new(VideoResolution { width, height }, true);
         if cancel.is_cancelled() {
             return Ok(());
         }
@@ -358,10 +310,10 @@ mod native {
             .await
         })
         .map_err(|_| "Quá thời gian kết nối phòng LiveKit.".to_owned())?
-        .map_err(|_| "Không kết nối được phòng LiveKit cho phiên GPU.".to_owned())?;
+        .map_err(|_| "Không kết nối được phòng LiveKit để chia sẻ màn hình.".to_owned())?;
         let room = Arc::new(room);
         let stats_cancel = cancel.child_token();
-        let mut transport = send_stats::observe(room.clone(), stats_cancel.clone());
+        let transport = send_stats::observe(room.clone(), stats_cancel.clone());
 
         let mut audio = None;
         let result = (|| {
@@ -380,11 +332,13 @@ mod native {
                         TrackPublishOptions {
                             source: TrackSource::Screenshare,
                             stream: request.id.clone(),
-                            video_codec: VideoCodec::H264,
-                            video_encoder: VideoEncoderBackend::PreEncoded,
-                            simulcast: false,
+                            // A software encoder behaves the same on every GPU vendor.
+                            video_codec: VideoCodec::VP8,
+                            video_encoder: VideoEncoderBackend::Software,
+                            simulcast: true,
+                            simulcast_layers: Some(vec![low_layer]),
                             video_encoding: Some(VideoEncoding {
-                                max_bitrate: max_bitrate as u64,
+                                max_bitrate,
                                 max_framerate: 30.0,
                             }),
                             ..Default::default()
@@ -393,8 +347,8 @@ mod native {
                 )
                 .await
             })
-            .map_err(|_| "Quá thời gian bắt đầu phát GPU.".to_owned())?
-            .map_err(|_| "LiveKit từ chối luồng H.264 GPU.".to_owned())?;
+            .map_err(|_| "Quá thời gian bắt đầu chia sẻ màn hình.".to_owned())?
+            .map_err(|_| "LiveKit từ chối luồng chia sẻ màn hình.".to_owned())?;
 
             if request.share_audio && !cancel.is_cancelled() {
                 let loopback = tauri::async_runtime::block_on(ScreenAudio::start(
@@ -429,174 +383,94 @@ mod native {
             }
 
             let epoch = Instant::now();
-            let mut last_frame = epoch;
-            let mut last_keyframe = None;
             let mut next_frame = epoch;
-            let mut last_rate = epoch;
-            let mut last_status = epoch;
-            let mut last_applied_bitrate = initial;
-            let mut encoder_target = initial;
-            let mut bitrate_limit = max_bitrate;
-            let mut recover_bitrate_after = epoch;
-            let mut uplink_limit = max_bitrate;
-            let mut target_fps = 30;
-            let mut fps = 30;
-            let mut feedback = 0u32;
+            let mut last_sent = epoch;
+            let mut last_status: Option<Instant> = None;
             let mut frames = 0u64;
-            let mut max_frame_bytes = 0;
-            let mut max_sent_frame_bytes = 0;
-            let mut dropped_oversize = 0u64;
-            let mut keyframe_pending = true;
-            let mut has_image = false;
+            let mut picture: Option<VideoFrame<NV12Buffer>> = None;
+            let mut log = stats_log();
+            let mut window = epoch;
+            let (mut pictures, mut sent) = (0u32, 0u32);
+            let (mut read_time, mut max_wait, mut max_gap) =
+                (Duration::ZERO, Duration::ZERO, Duration::ZERO);
 
             while !cancel.is_cancelled() {
                 if frames == 0 && epoch.elapsed() > Duration::from_secs(5) {
-                    return Err(format!(
-                        "Chưa gửi được khung H.264 GPU đầu tiên ({max_frame_bytes} byte, bỏ {dropped_oversize} khung)."
-                    ));
+                    return Err("Chưa gửi được khung hình chia sẻ đầu tiên.".into());
                 }
                 while let Ok(event) = events.try_recv() {
                     if matches!(event, RoomEvent::Disconnected { .. }) {
                         return Err("Đã mất kết nối với phòng LiveKit.".into());
                     }
                 }
-
-                if let Some(rate) = source.take_rate_control_request() {
-                    feedback = feedback.saturating_add(1);
-                    encoder_target = (rate.target_bitrate_bps.saturating_mul(82) / 100)
-                        .clamp(120_000, u64::from(max_bitrate))
-                        as u32;
-                    target_fps = if rate.framerate_fps >= 26.0 && encoder_target >= 400_000 {
-                        30
-                    } else if rate.framerate_fps >= 18.0 && encoder_target >= 250_000 {
-                        24
-                    } else {
-                        15
-                    };
-                }
-                keyframe_pending |= source.take_keyframe_request();
                 let now = Instant::now();
-                if transport.has_changed().unwrap_or(false) {
-                    let path = transport.borrow_and_update();
-                    if path.available_bps > 0 {
-                        uplink_limit = (path.available_bps as u64 * 76 / 100)
-                            .saturating_sub(160_000)
-                            .clamp(120_000, u64::from(max_bitrate))
-                            as u32;
-                    }
-                    if path.packet_wait_ms >= 90.0 || path.fraction_lost >= 0.05 {
-                        bitrate_limit =
-                            bitrate_limit.min((last_applied_bitrate * 4 / 5).max(120_000));
-                        recover_bitrate_after = now + Duration::from_secs(3);
-                    }
-                }
-                if now >= recover_bitrate_after && bitrate_limit < max_bitrate {
-                    bitrate_limit =
-                        (bitrate_limit + (bitrate_limit / 8).max(40_000)).min(max_bitrate);
-                    recover_bitrate_after = now + Duration::from_secs(1);
-                }
-                let target_bitrate = encoder_target.min(bitrate_limit).min(uplink_limit);
-                if (target_bitrate.abs_diff(last_applied_bitrate)
-                    >= (last_applied_bitrate / 10).max(20_000)
-                    || fps != target_fps)
-                    && (target_bitrate < last_applied_bitrate
-                        || now.duration_since(last_rate) >= Duration::from_millis(350))
-                {
-                    encoder.set_rate(target_bitrate, target_fps)?;
-                    last_applied_bitrate = target_bitrate;
-                    fps = target_fps;
-                    last_rate = now;
-                }
                 if now < next_frame {
-                    sleep(next_frame.duration_since(now));
+                    sleep(next_frame - now);
                 }
+                let waiting = Instant::now();
                 let changed = capture.update()?;
                 let now = Instant::now();
-                has_image |= changed;
-                let force_keyframe = keyframe_pending
-                    && last_keyframe.is_none_or(|time: Instant| {
-                        now.duration_since(time) >= Duration::from_millis(550)
+                max_wait = max_wait.max(now - waiting);
+                if changed {
+                    // The encoder may still hold the previous buffer, so every picture gets its own.
+                    let mut buffer = NV12Buffer::new(width, height);
+                    let (luma_stride, chroma_stride) = buffer.strides();
+                    let (luma, chroma) = buffer.data_mut();
+                    capture.read(
+                        (luma, luma_stride as usize),
+                        (chroma, chroma_stride as usize),
+                    )?;
+                    pictures += 1;
+                    read_time += now.elapsed();
+                    picture = Some(VideoFrame {
+                        rotation: VideoRotation::VideoRotation0,
+                        timestamp_us: 0,
+                        frame_metadata: None,
+                        buffer,
                     });
-                if !has_image
-                    || (!changed
-                        && !force_keyframe
-                        && now.duration_since(last_frame) < Duration::from_millis(600))
-                {
+                    // Keep an even cadence without catching up on old desktop frames.
+                    next_frame = (next_frame + FRAME_INTERVAL).max(now);
+                } else if now.duration_since(last_sent) < REFRESH_INTERVAL {
                     continue;
                 }
-                let timestamp = now.duration_since(epoch).as_micros() as i64 + 1;
-                // Preserve even cadence without trying to catch up on old desktop frames.
-                let interval = Duration::from_secs_f64(1.0 / f64::from(fps));
-                next_frame = (next_frame + interval).max(now);
-                let (payload, keyframe) = encoder.encode(timestamp, force_keyframe)?;
-                max_frame_bytes = max_frame_bytes.max(payload.len());
-                // If VBV still overruns, skip this access unit and restart the reference chain at an IDR.
-                let burst_budget = if keyframe {
-                    // A recovery picture must refresh the whole screen. Dropping all of
-                    // them would prevent playback even when the connection can send deltas.
-                    keyframe_limit
-                } else {
-                    (last_applied_bitrate as usize / 8 / fps as usize * 5).clamp(6000, 56_000)
+                let Some(picture) = picture.as_ref() else {
+                    continue;
                 };
-                if payload.len() > burst_budget {
-                    dropped_oversize += 1;
-                    keyframe_pending = true;
-                    // A discarded picture can be a reference for the next P frame.
-                    last_keyframe = None;
-                    bitrate_limit = bitrate_limit.min(last_applied_bitrate * 3 / 4).max(120_000);
-                    recover_bitrate_after = now + Duration::from_secs(3);
-                    continue;
+                source.capture_frame(picture);
+                frames += 1;
+                sent += 1;
+                if frames > 1 {
+                    max_gap = max_gap.max(now.duration_since(last_sent));
                 }
-                // While recovering from a discarded reference, publish only after generating an IDR.
-                if last_keyframe.is_none() && !keyframe {
-                    continue;
-                }
-                if keyframe {
-                    last_keyframe = Some(now);
-                    keyframe_pending = false;
-                }
-                let accepted = source.capture_encoded_frame(&EncodedVideoFrame {
-                    codec: EncodedVideoCodec::H264,
-                    payload: &payload,
-                    timestamp_us: timestamp,
-                    frame_type: if keyframe {
-                        EncodedFrameType::Key
-                    } else {
-                        EncodedFrameType::Delta
-                    },
-                    resolution: resolution.clone(),
-                    frame_metadata: None,
-                });
-                if accepted {
-                    frames += 1;
-                    max_sent_frame_bytes = max_sent_frame_bytes.max(payload.len());
-                    last_frame = now;
-                    if ready.is_some()
-                        || now.duration_since(last_status) >= Duration::from_millis(500)
-                    {
-                        status.send_replace(Status::Sharing {
-                            width,
-                            height,
-                            fps,
-                            bitrate: last_applied_bitrate,
-                            feedback,
-                            frames,
-                            max_frame_bytes,
-                            max_sent_frame_bytes,
-                            dropped_oversize,
-                            audio_failed: audio.as_ref().is_some_and(ScreenAudio::failed),
-                            transport: transport.borrow().clone(),
-                        });
-                        last_status = now;
-                        if let Some(ready) = ready.take() {
-                            if ready.send(Ok(())).is_err() {
-                                return Ok(());
-                            }
+                last_sent = now;
+                if last_status.is_none_or(|time| now.duration_since(time) >= STATUS_INTERVAL) {
+                    let seconds = now.duration_since(window).as_secs_f64().max(0.001);
+                    let sharing = Status::Sharing {
+                        width,
+                        height,
+                        frames,
+                        audio_failed: audio.as_ref().is_some_and(ScreenAudio::failed),
+                        capture: CaptureReport {
+                            new_fps: f64::from(pictures) / seconds,
+                            sent_fps: f64::from(sent) / seconds,
+                            read_ms: read_time.as_secs_f64() * 1000.0 / f64::from(pictures.max(1)),
+                            max_wait_ms: max_wait.as_secs_f64() * 1000.0,
+                            max_gap_ms: max_gap.as_secs_f64() * 1000.0,
+                        },
+                        transport: transport.borrow().clone(),
+                    };
+                    log_status(&mut log, &sharing);
+                    status.send_replace(sharing);
+                    window = now;
+                    (pictures, sent) = (0, 0);
+                    (read_time, max_wait, max_gap) =
+                        (Duration::ZERO, Duration::ZERO, Duration::ZERO);
+                    last_status = Some(now);
+                    if let Some(ready) = ready.take() {
+                        if ready.send(Ok(())).is_err() {
+                            return Ok(());
                         }
                     }
-                } else {
-                    keyframe_pending = true;
-                    last_keyframe = None;
                 }
             }
             Ok(())
