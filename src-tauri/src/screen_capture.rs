@@ -447,12 +447,18 @@ mod desktop {
             })
         }
 
-        pub(super) fn device(&self) -> &ID3D11Device {
-            &self.capture.device
+        pub(super) fn size(&self) -> (u32, u32) {
+            self.converter.output_size()
         }
 
-        pub(super) fn output(&self) -> (&ID3D11Texture2D, (u32, u32)) {
-            self.converter.output()
+        pub(super) fn read(
+            &self,
+            luma: (&mut [u8], usize),
+            chroma: (&mut [u8], usize),
+        ) -> Result<(), String> {
+            self.converter
+                .read_planes(&self.capture.context, luma, chroma)
+                .map_err(err)
         }
 
         pub(super) fn audio_target(&self, webview_pid: Option<u32>) -> Result<super::audio::Target, String> {
@@ -484,7 +490,7 @@ mod desktop {
                 Capture::texture(&frame)
                     .and_then(|(texture, _)| self.converter.convert(&texture).map_err(err))
             } else {
-                Err("Kích thước nguồn đã đổi. Hãy chọn lại nguồn để tiếp tục chia sẻ GPU.".into())
+                Err("Kích thước nguồn đã đổi. Hãy chọn lại nguồn để tiếp tục chia sẻ.".into())
             };
             let _ = frame.Close();
             result?;

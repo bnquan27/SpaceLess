@@ -30,7 +30,7 @@ type SharePickerProps = { onClose: () => void } & (
 export function SharePicker({ onClose, onShareStarted, onNativeShare }: SharePickerProps) {
   const backend = useBackend();
   const desktop = isTauri() && /Windows/i.test(navigator.userAgent);
-  const [quality, setQuality] = useState<ScreenShareQuality>(onNativeShare ? "sd" : "hd");
+  const [quality, setQuality] = useState<ScreenShareQuality>("hd");
   const [shareAudio, setShareAudio] = useState(false);
   const [tab, setTab] = useState<CaptureSource["kind"]>("window");
   const [sources, setSources] = useState<CaptureSource[]>([]);
