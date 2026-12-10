@@ -50,6 +50,7 @@ import { PreviewAvatar } from "./workspace/preview-images";
 import { WorkspaceDock } from "./workspace/workspace-dock";
 import { WorkspacePreferences } from "./workspace/personal-settings-pages";
 import { duplicateChannelCodes } from "@/lib/channel-appearance";
+import { CameraVideo } from "./workspace/camera-video";
 import { ShareVideo } from "./workspace/share-video";
 import { useScreenShare } from "@/lib/use-screen-share";
 import { useBackend, initials } from "@/lib/workspace-backend";
@@ -413,6 +414,8 @@ function Workspace({
   const sharing = useScreenShare(previewCall?.channelId ?? "", previewCall?.roomId ?? "");
   const screenShares = backend ? backend.voice.shares : sharing.stream ? [{ owner: currentUser, stream: sharing.stream, isLocal: true }] : [];
   const localShare = screenShares.find(share => share.isLocal);
+  const localCameraTrack = backend?.voice.participants.find(person => person.isLocal)?.cameraTrack;
+  const outsideActiveVoiceRoom = !voiceVisible || activeVoiceRoomId !== selectedVoiceRoomItem?.id;
 
   useEffect(() => {
     if (roomCreationRequest.current) roomCreationRequest.current.dismissed = true;
@@ -491,6 +494,8 @@ function Workspace({
     }
     joinVoiceDestination(destination);
   };
+
+  const returnToActiveCall = callRoomId && callChannelId ? () => openVoiceRoom(callRoomId, callChannelId) : undefined;
 
   const suggestedChatRoom = lastChatRoom ?? chatChannels.find(room => room.badge) ?? chatChannels[0];
   const suggestedVoiceRoom = !suggestedChatRoom ? voiceRooms.find(room => room.id === activeVoiceRoomId)
@@ -1097,12 +1102,19 @@ function Workspace({
         )}
       </div>
 
-      {localShare && (!voiceVisible || activeVoiceRoomId !== selectedVoiceRoomItem?.id) && <aside aria-label="Màn hình chia sẻ thu nhỏ" className={`fixed right-4 z-40 w-64 max-w-[calc(100vw-32px)] shadow-xl ${showCallBar ? 'bottom-40' : 'bottom-28'}`}>
-        <ShareVideo compact share={localShare} onStop={backend ? () => void backend.voice.stopScreen() : sharing.stop} onOpen={() => {
-          const room = backend?.data.rooms.find(room => room.room_id === backend.voice.roomId);
-          if (room?.channel_id) openVoiceRoom(room.room_id, room.channel_id);
-          else if (previewCall) openVoiceRoom(previewCall.roomId, previewCall.channelId);
-        }} />
+      {outsideActiveVoiceRoom && (localShare || localCameraTrack) && <aside
+        aria-label={localShare ? "Màn hình chia sẻ thu nhỏ" : "Camera thu nhỏ"}
+        className={`fixed right-4 z-40 w-64 max-w-[calc(100vw-32px)] shadow-xl ${showCallBar ? 'bottom-40' : 'bottom-28'}`}>
+        {localShare ? <ShareVideo compact share={localShare} onStop={backend ? () => void backend.voice.stopScreen() : sharing.stop} onOpen={returnToActiveCall} />
+          : localCameraTrack && <div className="overflow-hidden rounded-xl border border-white/15 bg-ui-panel">
+            <div className="[&>div]:mb-0 [&>div]:rounded-none">
+              <CameraVideo track={localCameraTrack} name="bạn" isLocal />
+            </div>
+            <div className="flex items-center justify-between gap-2 px-3 py-2 text-xs text-ui-ink">
+              <span>Camera của bạn</span>
+              {returnToActiveCall && <button type="button" onClick={returnToActiveCall} className="rounded-md px-2 py-1 hover:bg-white/10">Về phòng thoại</button>}
+            </div>
+          </div>}
       </aside>}
 
       {/* POPUP 1: MỜI BẠN BÈ */}
@@ -1466,7 +1478,7 @@ function Workspace({
         phase={callPhase}
         micMuted={micMuted}
         onToggleMic={toggleVoiceMic}
-        onReturn={callRoomId && callChannelId && callRoomName && channelsById.has(callChannelId) ? () => openVoiceRoom(callRoomId, callChannelId) : undefined}
+        onReturn={callChannelId && callRoomName && channelsById.has(callChannelId) ? returnToActiveCall : undefined}
         onLeave={leaveVoiceRoom}
       />}
       <WorkspaceDock
