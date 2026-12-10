@@ -32,8 +32,10 @@ export function mergeVoiceScene(previous: VoiceSceneElement[], incoming: readonl
     const current = scene.get(element.id);
     if (current && (element.version < current.version ||
         (element.version === current.version && element.versionNonce >= current.versionNonce))) continue;
-    scene.set(element.id, element);
-    changes.set(element.id, element);
+    // Excalidraw can mutate a live element in place while the user draws it.
+    const snapshot = structuredClone(element);
+    scene.set(snapshot.id, snapshot);
+    changes.set(snapshot.id, snapshot);
   }
   if (!changes.size) return;
   const elements = [...scene.values()];
