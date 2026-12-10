@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore } fro
 import { ArrowUp, MessageSquare, Presentation, X } from "lucide-react";
 import { type VoiceRoomCollaboration } from "@/lib/voice-collaboration";
 import { useMessageDraft } from "./workspace-drafts";
+import { UserIdentity } from './user-interactions';
 
 export type VoicePanelMode = "chat" | "board";
 const VoiceWhiteboard = lazy(() => {
@@ -58,7 +59,7 @@ export function VoiceCollaborationPanel({ draftKey, collaboration, mode, onModeC
           <p className="max-w-60 text-xs leading-5 text-ui-muted">Tin nhắn dành riêng cho những người trong phòng thoại này.</p>
         </div>}
         {snapshot.messages.map(message => <article key={message.id} className="mb-4 last:mb-0">
-          <p className={`mb-1 break-words text-xs font-semibold ${message.isLocal ? "text-ui-signal" : "text-ui-accent"}`}>{message.name}{message.isLocal ? " (Bạn)" : ""}</p>
+          <p className={`mb-1 break-words text-xs font-semibold ${message.isLocal ? "text-ui-signal" : "text-ui-accent"}`}><UserIdentity name={message.name}/>{message.isLocal ? " (Bạn)" : ""}</p>
           <p className="whitespace-pre-wrap break-words text-sm leading-6 text-ui-ink [overflow-wrap:anywhere]">{message.text}</p>
         </article>)}
         <div ref={messageEnd} />

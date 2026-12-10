@@ -4,6 +4,7 @@ import { PreviewAvatar } from "./preview-images";
 import { useBackend } from "@/lib/workspace-backend";
 import { useSpellcheck } from "@/lib/spellcheck";
 import { PersonalSettingsPage } from "./personal-settings-pages";
+import { ChangePasswordPanel } from '../password-recovery';
 
 const groups = [
   { name: "Tài khoản", items: [
@@ -31,6 +32,7 @@ export function UserSettingsView({ currentUser, onClose, onLogout }: {
   const [spellcheck, setSpellcheck] = useSpellcheck();
   const [saving,setSaving] = useState(false);
   const [saved,setSaved] = useState(false);
+  const [changingPassword,setChangingPassword]=useState(false);
   const [section, setSection] = useState("Thông tin tài khoản");
   const [search, setSearch] = useState("");
   const [locale, setLocale] = useState("vi-VN");
@@ -38,21 +40,23 @@ export function UserSettingsView({ currentUser, onClose, onLogout }: {
   const [hourCycle, setHourCycle] = useState("24");
   const dialogRef = useRef<HTMLElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
+  const onCloseRef=useRef(onClose);onCloseRef.current=onClose;
 
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
     closeRef.current?.focus();
     const keyboard = (event: KeyboardEvent) => {
-      if (event.key === "Escape") { event.preventDefault(); onClose(); }
+      if(event.defaultPrevented)return;
+      if (event.key === "Escape") { event.preventDefault(); onCloseRef.current(); }
       if (event.key !== "Tab") return;
-      const controls = Array.from(dialogRef.current?.querySelectorAll<HTMLElement>("button:not(:disabled), input, select") || []).filter(element => element.getClientRects().length);
+      const controls = Array.from(dialogRef.current?.querySelectorAll<HTMLElement>('button, input, select, textarea, a[href], [tabindex]') || []).filter(element => element.tabIndex>=0&&!element.matches(':disabled')&&element.getClientRects().length&&getComputedStyle(element).visibility!=='hidden');
       const first = controls[0], last = controls[controls.length - 1];
       if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
       if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
     };
     document.addEventListener("keydown", keyboard);
     return () => { document.removeEventListener("keydown", keyboard); previous?.focus(); };
-  }, [onClose]);
+  }, []);
 
   const fieldClass = "mt-2 block w-full rounded-lg border border-white/15 bg-ui-canvas px-3 py-2.5 text-sm text-ui-ink";
 
@@ -104,7 +108,7 @@ export function UserSettingsView({ currentUser, onClose, onLogout }: {
                 <button disabled={saving} className="rounded-xl bg-ui-accent px-4 py-2 text-sm font-semibold text-ui-accent-ink">{saving ? 'Đang lưu…' : 'Lưu hồ sơ'}</button>
                 {saved && <p role="status" className="text-sm text-ui-signal">Đã lưu hồ sơ trên máy chủ.</p>}
               </form>}
-              <section className="mt-8 border-t border-white/10 pt-8"><h2 className="flex items-center gap-2 text-xl font-semibold"><LockKeyhole size={20}/>Mật khẩu và bảo mật</h2><div className="mt-5 flex items-center justify-between gap-4"><span className="text-sm">Mật khẩu</span><button disabled title="Chưa kết nối cập nhật mật khẩu" className="rounded-lg bg-white/10 px-4 py-2 text-sm disabled:cursor-default disabled:opacity-50">Thay đổi mật khẩu</button></div></section>
+              <section className="mt-8 border-t border-white/10 pt-8"><h2 className="flex items-center gap-2 text-xl font-semibold"><LockKeyhole size={20}/>Mật khẩu và bảo mật</h2><div className="mt-5 flex items-center justify-between gap-4"><span className="text-sm">Mật khẩu</span><button disabled={!backend || import.meta.env.VITE_PASSWORD_RECOVERY_ENABLED==='false'} title={import.meta.env.VITE_PASSWORD_RECOVERY_ENABLED==='false'?'Luồng mật khẩu đang tắt trong cấu hình bản dựng':undefined} aria-expanded={changingPassword} onClick={()=>setChangingPassword(!changingPassword)} className="rounded-lg bg-ui-raised px-4 py-2.5 text-sm hover:bg-ui-accent/20 disabled:opacity-50">{changingPassword?'Hủy':'Thay đổi mật khẩu'}</button></div>{changingPassword && <ChangePasswordPanel onComplete={()=>onLogout?.()}/>}</section>
             </> : section === "Ngôn ngữ và thời gian" ? <div className="mt-8 space-y-6">
               <label className="flex cursor-pointer items-start justify-between gap-5 border-b border-white/10 pb-6">
                 <span><strong className="block text-sm font-medium">Kiểm tra chính tả</strong><span id="spellcheck-description" className="mt-2 block text-sm leading-6 text-ui-secondary">Gạch chân từ có thể sai khi soạn tin nhắn. Lựa chọn được lưu trên thiết bị này.</span></span>

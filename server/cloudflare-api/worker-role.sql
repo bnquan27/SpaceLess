@@ -4,7 +4,7 @@ GRANT USAGE ON SCHEMA public TO :"worker_role";
 GRANT EXECUTE ON FUNCTION public.identity_key(text) TO :"worker_role";
 
 GRANT SELECT (id, username, full_name, password_hash, auth_version, is_available),
-      INSERT (id, username, full_name, password_hash), UPDATE (full_name)
+      INSERT (id, username, full_name, password_hash), UPDATE (full_name, password_hash, auth_version)
     ON public.users TO :"worker_role";
 GRANT SELECT (user_id, email, date_of_birth, phone, address, avatar_upload_id),
       INSERT (user_id, email, date_of_birth, phone), UPDATE (email, date_of_birth, phone, address, avatar_upload_id)
@@ -14,8 +14,13 @@ GRANT SELECT (session_id, user_id, expires_at, auth_version, revoked_at),
     ON public.auth_sessions TO :"worker_role";
 GRANT SELECT (token_jti), INSERT (token_jti, user_id, expires_at)
     ON public.revoked_tokens TO :"worker_role";
-GRANT SELECT (user_id, is_used), UPDATE (is_used)
+GRANT SELECT, INSERT, UPDATE (is_used)
     ON public.password_reset_tokens TO :"worker_role";
+GRANT USAGE ON SEQUENCE public.password_reset_tokens_token_id_seq TO :"worker_role";
+GRANT SELECT, INSERT, UPDATE ON public.recovery_rate_buckets TO :"worker_role";
+ALTER TABLE public.recovery_rate_buckets ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS spaceless_worker_access ON public.recovery_rate_buckets;
+CREATE POLICY spaceless_worker_access ON public.recovery_rate_buckets TO :"worker_role" USING (true) WITH CHECK (true);
 GRANT SELECT (subject, user_id), INSERT (subject, user_id)
     ON public.google_identities TO :"worker_role";
 

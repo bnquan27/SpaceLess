@@ -14,6 +14,7 @@ import { MessageActions } from "./message-actions";
 import { useMessageDraft } from './workspace-drafts';
 import { messageRateWarning, type MessageSendLimit } from "@/lib/use-message-send-limit";
 import { PreviewAvatar } from "./preview-images";
+import { UserIdentity, userTarget } from './user-interactions';
 import { useBackend, useDmOutboxRoom, useRoomMessages, messageView, messageHistoryKey, initials } from "@/lib/workspace-backend";
 import { MessageHistoryStatus } from '@/components/ui/app-status-screen';
 import { BackendAttachments } from "./backend-files";
@@ -217,8 +218,8 @@ export const DirectMessageView: React.FC<Pick<ViewProps, 'currentUser'> & {
   const friends: FriendContact[] = backend ? [...backend.data.friends.map(person => ({id:person.user_id,init:initials(person.full_name),name:person.full_name,username:`@${person.username}`,status:"Bạn bè",online:backend.friendPresence[person.user_id]?.online === true,dot:""})), ...backend.data.dms.flatMap(room => (room.member_ids || []).filter(id => id !== backend.data.profile.user_id && !friendIds.has(id)).map(id => ({id,init:initials(backend.nameOf(id)),name:backend.nameOf(id),username:"",status:"DM chỉ đọc",online:false,dot:""})))].filter((person,index,all) => all.findIndex(item => item.id === person.id) === index) : previewFriends;
   const pendingRequests = backend ? backend.data.friend_requests.map(request => {
     const outgoing = request.requester_id === backend.data.profile.user_id;
-    return { id:request.request_id, init:initials(request.user.full_name), name:request.user.full_name, username:`@${request.user.username}`, outgoing, time:outgoing ? 'Đã gửi · đang chờ phản hồi' : 'Lời mời kết bạn' };
-  }) : previewPendingRequests.map(request => ({ ...request, outgoing: true }));
+    return { id:request.request_id, userId:request.user.user_id, init:initials(request.user.full_name), name:request.user.full_name, username:`@${request.user.username}`, outgoing, time:outgoing ? 'Đã gửi · đang chờ phản hồi' : 'Lời mời kết bạn' };
+  }) : previewPendingRequests.map(request => ({ ...request, userId:undefined, outgoing: true }));
   const updateFriendRequest = async (id: string, decision: 'ACCEPT' | 'DECLINE' | 'CANCEL') => {
     if (!backend) { setPendingRequests(previous => previous.filter(request => request.id !== id)); return; }
     if (requestInFlight.current.has(id)) return;
@@ -254,6 +255,10 @@ export const DirectMessageView: React.FC<Pick<ViewProps, 'currentUser'> & {
   const live = useRoomMessages(roomId, isFriend ? `dm:${activeFriend.id}` : undefined);
   const locked = !!backend && (!isFriend || dmRoom?.is_read_only || !backend.connected || (!!roomId && (live.loading || !!live.error)));
   const composerDisabled = locked;
+  useEffect(()=>{
+    const mention=(event:Event)=>{if(locked||!activeFriend.id)return;const person=(event as CustomEvent<{username:string;full_name:string}>).detail;event.preventDefault();updateDraft({text:`${dmInput}${dmInput?' ':''}@${person.username||person.full_name} `});composer.current?.focus()};
+    window.addEventListener('spaceless-mention',mention);return()=>window.removeEventListener('spaceless-mention',mention);
+  },[locked,activeFriend.id,dmInput,updateDraft]);
   useEffect(() => {
     setForward(null); setEdit(null); setReactionMessage(null); setMessageSearch('');
     editRequest.current = null;
@@ -477,12 +482,14 @@ export const DirectMessageView: React.FC<Pick<ViewProps, 'currentUser'> & {
                 <button
                   key={f.id}
                   type="button"
+                  data-user-message
                   onClick={() => {
                     onSelectFriend(f.id);
                     setMessageSearch("");
                     if (window.matchMedia('(max-width: 639px)').matches) requestAnimationFrame(() => conversation.current?.focus());
                   }}
                   aria-pressed={selectedFriendId === f.id}
+                  {...userTarget(f.id,f.name)}
                   className={`w-full text-left p-3 workspace-corner-card border transition flex items-center justify-between ${
                     selectedFriendId === f.id
                       ? "bg-ui-panel border-ui-accent/50 shadow-md"
@@ -491,7 +498,7 @@ export const DirectMessageView: React.FC<Pick<ViewProps, 'currentUser'> & {
                 >
                   <span className="flex items-center gap-3 min-w-0">
                     <span className="w-9 h-9 rounded-full bg-ui-raised text-ui-accent text-xs font-bold grid place-items-center relative shrink-0">
-                      <PreviewAvatar name={f.name} initials={f.init} />
+                      <PreviewAvatar userId={f.id} name={f.name} initials={f.init} />
                       {backend ? friendIds.has(f.id) && <PresenceDot online={backend.friendPresence[f.id]?.online} /> : <span
                         className="w-2.5 h-2.5 rounded-full border-2 border-ui-chrome absolute -bottom-0.5 -right-0.5"
                         style={{ backgroundColor: f.dot }}
@@ -535,9 +542,9 @@ export const DirectMessageView: React.FC<Pick<ViewProps, 'currentUser'> & {
                     aria-busy={busyRequests.has(req.id)}
                     className="p-3 workspace-corner-card bg-ui-panel/80 border border-white/10 flex flex-wrap items-center justify-between gap-2"
                   >
-                    <div className="flex items-center gap-2.5 min-w-0">
+                    <div {...userTarget(req.userId,req.name)} tabIndex={0} role="button" aria-label={`Xem hồ sơ ${req.name}`} className="flex cursor-pointer items-center gap-2.5 min-w-0">
                       <div className="relative w-9 h-9 rounded-full bg-ui-raised text-ui-accent text-xs font-bold grid place-items-center shrink-0">
-                        <PreviewAvatar name={req.name} initials={req.init} />
+                        <PreviewAvatar userId={req.userId} name={req.name} initials={req.init} />
                       </div>
                       <div className="min-w-0">
                         <div className="text-xs font-bold text-ui-ink truncate">
@@ -613,11 +620,11 @@ export const DirectMessageView: React.FC<Pick<ViewProps, 'currentUser'> & {
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
                         <div className="relative w-8 h-8 rounded-full bg-ui-raised text-ui-accent text-xs font-bold grid place-items-center shrink-0">
-                          <PreviewAvatar name={sug.name} initials={sug.init} />
+                          <PreviewAvatar userId={sug.id} name={sug.name} initials={sug.init} />
                         </div>
                         <div className="min-w-0">
                           <div className="text-xs font-bold text-ui-ink truncate">
-                            {sug.name}
+                            <UserIdentity userId={sug.id} name={sug.name}/>
                           </div>
                           <div className="text-xs text-ui-muted truncate">
                             {sug.mutual}
@@ -659,12 +666,12 @@ export const DirectMessageView: React.FC<Pick<ViewProps, 'currentUser'> & {
               requestAnimationFrame(() => contactTitle.current?.focus());
             }}><ArrowLeft size={19} aria-hidden="true" /></button>
             <div className="relative w-9 h-9 shrink-0 rounded-full bg-ui-raised border border-ui-accent/40 text-ui-accent text-xs font-bold grid place-items-center">
-              <PreviewAvatar name={activeFriend.name} initials={activeFriend.init} />
+              <PreviewAvatar userId={activeFriend.id} name={activeFriend.name} initials={activeFriend.init} />
               {backend ? friendIds.has(activeFriend.id) && <PresenceDot online={backend.friendPresence[activeFriend.id]?.online} /> : <PresenceDot online={undefined} />}
             </div>
             <div className="min-w-0">
               <div className="text-sm font-semibold">
-                <h1 className="truncate" title={activeFriend.name}>{activeFriend.name}</h1>
+                <h1 className="truncate" title={activeFriend.name}><UserIdentity name={activeFriend.name} userId={activeFriend.id}/></h1>
                 <span className="block truncate text-xs font-normal text-ui-muted">
                   {activeFriend.username}
                 </span>
@@ -696,6 +703,7 @@ export const DirectMessageView: React.FC<Pick<ViewProps, 'currentUser'> & {
                 messageId={String(dm.id)}
                 historyId={historyKey(dm.id)}
                 sender={dm.sender}
+                senderId={raw?.sender_id}
                 timestamp={dm.time}
                 edited={!!raw?.time_edited}
                 isMe={dm.isMe}

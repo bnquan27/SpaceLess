@@ -1,6 +1,6 @@
-import { useId, useRef, useState, type FormEventHandler, type ReactNode, type Ref, type RefObject } from 'react';
+import { useEffect, useId, useRef, useState, type FormEventHandler, type ReactNode, type Ref, type RefObject } from 'react';
 import { Send } from 'lucide-react';
-import type { ApiMessage } from '@/lib/api';
+import type { ApiMessage, Person } from '@/lib/api';
 import type { OutboxRow } from '@/lib/message-outbox';
 import { messageHistoryKey } from '@/lib/workspace-backend';
 import { BackendFilePicker } from './backend-files';
@@ -74,6 +74,10 @@ export function ChatComposer({ onSubmit, editorRef, label, placeholder, onChange
   const id = useId();
   const [style, setStyle] = useState<'bold' | 'italic' | 'code' | null>(null);
   const invalid = dmContentLength(text) > DM_CONTENT_LIMIT;
+  useEffect(()=>{
+    const mention=(event:Event)=>{if(disabled)return;const person=(event as CustomEvent<Person>).detail;event.preventDefault();onChange(`${text}${text?' ':''}@${person.username||person.full_name} `);editorRef.current?.focus()};
+    window.addEventListener('spaceless-mention',mention);return()=>window.removeEventListener('spaceless-mention',mention);
+  },[disabled,text,onChange,editorRef]);
   const blocked = disabled || invalid || !!rateWarning || (!text.trim() && !files.length);
   const describedBy = [invalid && `${id}-length`, rateWarning && `${id}-rate`].filter(Boolean).join(' ') || undefined;
 

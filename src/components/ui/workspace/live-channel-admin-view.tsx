@@ -1,7 +1,9 @@
-import { useState } from "react";
-import { Hash, Volume2 } from "lucide-react";
+import { useEffect, useId, useState } from "react";
+import { Hash, ImagePlus, Volume2 } from "lucide-react";
 import { errorText, type ApiRoom, type Channel } from "@/lib/api";
-import { useBackend } from "@/lib/workspace-backend";
+import { initials, useBackend } from "@/lib/workspace-backend";
+import { UserIdentity } from './user-interactions';
+import { PreviewServerPhoto } from './preview-images';
 
 interface LiveChannelAdminViewProps {
   channel: Channel;
@@ -23,6 +25,11 @@ export function LiveChannelAdminView({ channel, rooms, section, onCreateRoom }: 
   const backend = useBackend();
   const [pending, setPending] = useState(false);
   const [feedback, setFeedback] = useState<{ section: number; text: string; failed: boolean }>();
+  const fileId=useId();
+  const [icon,setIcon]=useState<{file:File;uploadId?:string}>();
+  const [iconPreview,setIconPreview]=useState('');
+  useEffect(()=>{if(!icon){setIconPreview('');return}const url=URL.createObjectURL(icon.file);setIconPreview(url);return()=>URL.revokeObjectURL(url)},[icon?.file]);
+  useEffect(()=>{setIcon(undefined)},[channel.channel_id]);
 
   if (!backend || (channel.role !== "CREATOR" && channel.role !== "MODERATOR")) return null;
 
@@ -42,6 +49,17 @@ export function LiveChannelAdminView({ channel, rooms, section, onCreateRoom }: 
   };
 
   const channelPath = '/channels/' + channel.channel_id;
+  const saveIcon=async()=>{
+    if(!icon||pending)return;
+    setPending(true);setFeedback(undefined);
+    try {
+      const uploadId=icon.uploadId??await backend.api.uploadChannelIcon(channel.channel_id,icon.file);
+      setIcon({file:icon.file,uploadId});
+      await backend.api.request(channelPath,'PATCH',{icon_upload_id:uploadId});
+      await backend.refresh();setIcon(undefined);
+      setFeedback({section:0,text:'Đã đổi ảnh đại diện kênh.',failed:false});
+    }catch(error){setFeedback({section:0,text:errorText(error),failed:true})}finally{setPending(false)}
+  };
 
   return (
     <section className="min-h-0 min-w-0 flex-1 overflow-y-auto px-4 py-5 sm:px-7" aria-labelledby="channel-admin-title">
@@ -59,6 +77,14 @@ export function LiveChannelAdminView({ channel, rooms, section, onCreateRoom }: 
               ...(joinMode !== channel.join_mode && { join_mode: joinMode }),
             });
           }}>
+            <section aria-labelledby={fileId+'-title'} className="rounded-xl border border-ui-edge p-4">
+              <h3 id={fileId+'-title'} className="text-sm font-semibold">Ảnh đại diện kênh</h3>
+              <div className="mt-4 flex flex-wrap items-center gap-4">
+                <div className="relative grid size-20 shrink-0 place-items-center overflow-hidden rounded-2xl bg-ui-raised text-xl font-semibold">{initials(channel.channel_name)}{iconPreview?<img src={iconPreview} alt="Ảnh đại diện kênh đã chọn" className="absolute inset-0 h-full w-full object-cover"/>:<PreviewServerPhoto id={channel.channel_id}/>}</div>
+                <div className="min-w-0 space-y-2"><label htmlFor={fileId} className={'inline-flex min-h-10 cursor-pointer items-center gap-2 '+actionClass}><ImagePlus size={16}/>Chọn ảnh đại diện</label><input id={fileId} type="file" accept="image/png,image/jpeg,image/webp" disabled={pending} className="sr-only" aria-label="Chọn ảnh đại diện kênh" onChange={event=>{const file=event.target.files?.[0];event.target.value='';if(!file)return;if(!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>2_000_000||!file.size){setFeedback({section:0,text:'Chọn ảnh PNG, JPG hoặc WebP, tối đa 2 MB.',failed:true});return}setIcon({file});setFeedback(undefined)}}/><p className="text-xs leading-5 text-ui-secondary">PNG, JPG hoặc WebP · tối đa 2 MB.</p>{icon&&<p className="max-w-64 truncate text-xs text-ui-secondary">{icon.file.name}</p>}</div>
+              </div>
+              {icon&&<div className="mt-4 flex flex-wrap gap-2"><button type="button" disabled={pending} onClick={()=>void saveIcon()} className="min-h-10 rounded-lg bg-ui-accent px-4 text-sm font-semibold text-ui-accent-ink disabled:opacity-50">{pending?'Đang lưu ảnh…':'Lưu ảnh đại diện'}</button><button type="button" disabled={pending} onClick={()=>setIcon(undefined)} className={actionClass}>Hủy ảnh đã chọn</button></div>}
+            </section>
             <label className="grid gap-1.5 text-sm">
               Tên kênh
               <input name="name" required maxLength={100} defaultValue={channel.channel_name} className={fieldClass} />
@@ -118,7 +144,7 @@ export function LiveChannelAdminView({ channel, rooms, section, onCreateRoom }: 
           <ul className="divide-y divide-white/10">
             {channel.members.map(member => (
               <li key={member.user_id} className="flex flex-wrap items-center justify-between gap-2 py-3">
-                <span className="min-w-0 text-sm font-medium [overflow-wrap:anywhere]">{member.full_name}</span>
+                <UserIdentity userId={member.user_id} name={member.full_name} className="min-w-0 text-sm font-medium [overflow-wrap:anywhere]"/>
                 {channel.role === "CREATOR" && (member.role === "MEMBER" || member.role === "MODERATOR") ? (
                   <form className="flex flex-wrap items-center gap-2" onSubmit={event => {
                     event.preventDefault();

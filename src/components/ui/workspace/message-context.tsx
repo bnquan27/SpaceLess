@@ -5,6 +5,7 @@ import { useBackend, initials } from '@/lib/workspace-backend';
 import { errorText, type MessageContext } from '@/lib/api';
 import { FormattedMessageText } from './formatted-message-text';
 import { WorkspaceTooltip } from './workspace-tooltip';
+import { userTarget } from './user-interactions';
 
 export type ComposeMessage = { id: string | number; sender: string; text: string; reply?: MessageContext | null; forwarded?: MessageContext | null; file?: {name: string} };
 export type ForwardTarget = { id: string; name: string; detail: string; friend?: boolean };
@@ -95,7 +96,7 @@ export function ForwardDialog({ message, sourceRoom, previewTargets, onPreviewSe
         {!shown.length && <p className="p-3 text-sm text-ui-secondary">Không có nơi nhận phù hợp.</p>}
         {shown.map(target => <label key={target.id} className="flex cursor-pointer items-center gap-3 rounded-lg px-2 py-3 hover:bg-white/5">
           <span aria-hidden="true" className="relative grid h-9 w-9 shrink-0 place-items-center rounded-full bg-ui-accent/20 text-xs font-bold text-ui-secondary">{initials(target.name)}{!target.friend && <Hash size={13} className="absolute -bottom-1 -right-1 rounded-full bg-ui-canvas p-0.5"/>}</span>
-          <span className="min-w-0 flex-1"><strong className="block truncate text-sm">{target.name}</strong><span className="block truncate text-xs text-ui-secondary">{target.detail}{sent.includes(target.id) ? ' · Đã gửi' : ''}</span></span>
+          <span className="min-w-0 flex-1"><strong {...(target.friend?userTarget(target.id.replace(/^friend:/,''),target.name):{})} className="block truncate text-sm">{target.name}</strong><span className="block truncate text-xs text-ui-secondary">{target.detail}{sent.includes(target.id) ? ' · Đã gửi' : ''}</span></span>
           <input type="checkbox" aria-label={`Chuyển tiếp tới ${target.name}`} checked={selected.includes(target.id)} disabled={sending || sent.includes(target.id)} onChange={event => setSelected(previous => event.target.checked ? [...previous,target.id] : previous.filter(id => id !== target.id))} className="h-5 w-5 shrink-0 accent-ui-accent"/>
         </label>)}
       </div>

@@ -1,4 +1,5 @@
 mod auth;
+mod password_policy;
 mod channels;
 mod chat;
 mod db;

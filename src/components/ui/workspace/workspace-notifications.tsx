@@ -2,11 +2,12 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useBackend } from '@/lib/workspace-backend';
 import { visibleMessageText } from '@/lib/message-format';
 import { ApiError, errorText } from '@/lib/api';
+import { UserIdentity, userTarget } from './user-interactions';
 
 export type Notice = { id: string; type: 'DM' | 'TEXT'; room_id?: string; channel_id?: string; sender_id?: string; sender: string; target: string; text: string; time: string; unread: boolean };
 type Inbox = { items: Notice[]; unread_count: number; through: string | null };
 type Change = { action: 'read' | 'dismiss'; ids: string[] } | { action: 'read_all'; through: string };
-type PendingInvitation = { kind: 'friend'; id: string; name: string } | { kind: 'channel'; id: string; name: string };
+type PendingInvitation = { kind: 'friend'; id: string; name: string; userId?:string } | { kind: 'channel'; id: string; name: string };
 
 const samples: Notice[] = [
   { id: 'n1', type: 'DM', sender_id: 'f1', sender: 'Hoàng Đạt', target: 'Tin nhắn trực tiếp', text: 'Chào Minh! Mình vừa gửi tài liệu giao diện mới.', time: '1 phút trước', unread: true },
@@ -27,7 +28,7 @@ export function useNotifications(open: boolean) {
   const [resolving, setResolving] = useState<string[]>([]);
   const pending = useRef(new Set<string>());
   const invitations: PendingInvitation[] = backend ? [
-    ...backend.data.friend_requests.filter(request => request.requester_id !== backend.data.profile.user_id).map(request => ({ kind: 'friend' as const, id: request.request_id, name: request.user.full_name })),
+    ...backend.data.friend_requests.filter(request => request.requester_id !== backend.data.profile.user_id).map(request => ({ kind: 'friend' as const, id: request.request_id, userId:request.user.user_id, name: request.user.full_name })),
     ...backend.data.invitations.filter(invite => invite.invitee_id === backend.data.profile.user_id).map(invite => ({ kind: 'channel' as const, id: invite.invitation_id, name: invite.channel_name })),
   ] : demoInvitations;
   const version = useRef(0);
@@ -94,7 +95,7 @@ export function WorkspaceNotifications({ state, onOpen }: { state: ReturnType<ty
       <ul className="max-h-[min(16rem,35vh)] space-y-2 overflow-auto">{state.invitations.map(invite => {
         const resolving = state.resolving.includes(`${invite.kind}:${invite.id}`);
         return <li key={`${invite.kind}:${invite.id}`} className="rounded-lg bg-ui-panel p-3 text-sm">
-          <p className="wrap-anywhere">{invite.kind === 'friend' ? <><strong>{invite.name}</strong> đã gửi lời mời kết bạn.</> : <>Lời mời tham gia kênh <strong>{invite.name}</strong>.</>}</p>
+          <p className="wrap-anywhere">{invite.kind === 'friend' ? <><UserIdentity userId={invite.userId} name={invite.name}/> đã gửi lời mời kết bạn.</> : <>Lời mời tham gia kênh <strong>{invite.name}</strong>.</>}</p>
           <div className="mt-2 flex flex-wrap gap-2">
             <button type="button" disabled={resolving} onClick={() => void state.resolve(invite, 'ACCEPT')} className={`${buttonStyle} bg-ui-accent text-ui-accent-ink hover:bg-ui-accent-hover`}>{resolving ? 'Đang xử lý…' : 'Chấp nhận'}</button>
             <button type="button" disabled={resolving} onClick={() => void state.resolve(invite, 'DECLINE')} className={`${buttonStyle} text-ui-secondary`}>Từ chối</button>
@@ -112,7 +113,7 @@ export function WorkspaceNotifications({ state, onOpen }: { state: ReturnType<ty
         {state.items.map(item => <li key={item.id} className={`flex items-start gap-2 rounded-lg border px-2 ${item.unread ? 'border-ui-accent/40 bg-ui-panel' : 'border-white/5 bg-ui-canvas'}`}>
           <input type="checkbox" className="mt-3 shrink-0" aria-label={`Chọn thông báo của ${item.sender}: ${item.text.slice(0, 40)}`} checked={selected.includes(item.id)} onChange={event => { const checked = event.target.checked; setSelection(previous => checked ? [...previous, item.id] : previous.filter(id => id !== item.id)); }}/>
           <button type="button" className="min-w-0 flex-1 py-2 text-left" onClick={() => { if (item.unread) void state.change({ action: 'read', ids: [item.id] }); onOpen(item); }}>
-            <span className="flex flex-wrap items-baseline justify-between gap-x-2 text-xs"><strong className="text-ui-accent">{item.sender}</strong><span className="text-ui-muted">{item.room_id ? new Date(item.time).toLocaleString('vi-VN') : item.time}</span></span>
+            <span className="flex flex-wrap items-baseline justify-between gap-x-2 text-xs"><strong {...userTarget(item.sender_id,item.sender)} className="text-ui-accent">{item.sender}</strong><span className="text-ui-muted">{item.room_id ? new Date(item.time).toLocaleString('vi-VN') : item.time}</span></span>
             <span className="block truncate text-xs text-ui-signal">{item.type === 'DM' ? 'Tin nhắn trực tiếp' : `#${item.target}`}</span>
             <span className="line-clamp-2 wrap-anywhere text-sm">{(item.type === 'DM' ? visibleMessageText(item.text) : item.text) || 'Tệp đính kèm'}</span>
           </button>

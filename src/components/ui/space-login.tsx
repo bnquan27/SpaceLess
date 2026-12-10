@@ -10,6 +10,7 @@ export interface SpaceLoginProps {
   direction?: DesignDirection
   onSubmit?: (data: { username: string; password: string; rememberMe: boolean }) => Promise<void> | void
   onRegister?: (input: Registration) => Promise<AuthProfile>
+  onRecover?: (email: string) => Promise<void>
   googleAuth?: { enabled: boolean; message: string; onLogin: () => Promise<void>; onCancel: () => Promise<void> }
   className?: string
   appLayout?: boolean
@@ -95,7 +96,7 @@ function SpaceArtwork({ direction, paused }: { direction: DesignDirection; pause
   </div>
 }
 
-export function SpaceLogin({ direction = 'orbit', onSubmit, onRegister, googleAuth, className, appLayout, sessionNotice, onDismissSessionNotice }: SpaceLoginProps) {
+export function SpaceLogin({ direction = 'orbit', onSubmit, onRegister, onRecover, googleAuth, className, appLayout, sessionNotice, onDismissSessionNotice }: SpaceLoginProps) {
   const id = useId()
   const [mode, setMode] = useState<'login' | 'reset' | 'register'>('login')
   const [showPassword, setShowPassword] = useState(false)
@@ -134,7 +135,14 @@ export function SpaceLogin({ direction = 'orbit', onSubmit, onRegister, googleAu
     if (mode === 'login' && !passwordRef.current?.value) errors.password = 'Vui lòng nhập mật khẩu.'
     setFieldErrors(errors)
     if (errors.username || errors.password) { (errors.username ? usernameRef : passwordRef).current?.focus(); return }
-    if (mode === 'reset') { setNotice('Bản xem thử: yêu cầu khôi phục chưa được gửi. Khi kết nối máy chủ, bạn sẽ nhận được email nếu đã đăng ký.'); return }
+    if (mode === 'reset') {
+      if(!onRecover) {setNotice('Bản thử này chưa bật gửi email khôi phục mật khẩu. Yêu cầu chưa được gửi.');return}
+      setLoading('password')
+      try {await onRecover(username.value.trim());setNotice('Đã tiếp nhận yêu cầu. Bạn sẽ nhận được email nếu địa chỉ đã đăng ký. Hãy kiểm tra cả thư rác. Liên kết có hiệu lực 15 phút.')}
+      catch(cause) {setError(cause instanceof Error?cause.message:'Chưa gửi được yêu cầu. Hãy thử lại.')}
+      finally {setLoading(null)}
+      return
+    }
     if (!onSubmit) { setNotice('Thông tin đã hợp lệ. Đây là bản xem thử giao diện, chưa kết nối đăng nhập.'); return }
     setLoading('password')
     try {

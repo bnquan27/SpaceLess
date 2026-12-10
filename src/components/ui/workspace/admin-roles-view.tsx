@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { PreviewAvatar } from "./preview-images";
+import { userTarget } from './user-interactions';
 import {
   FolderGit2,
   Shield,
@@ -298,7 +299,7 @@ export const AdminRolesView: React.FC<AdminExtendedProps> = ({
                       key={i}
                       className="px-5 py-4 flex items-center justify-between hover:bg-white/[0.02] transition"
                     >
-                      <div className="flex items-center gap-3.5">
+                      <div {...userTarget(undefined,m.name)} role="button" tabIndex={0} aria-label={`Xem hồ sơ ${m.name}`} className="flex cursor-pointer items-center gap-3.5">
                         <div className="relative shrink-0 w-10 h-10 rounded-full bg-ui-raised border border-ui-accent/40 text-xs font-bold grid place-items-center text-ui-accent">
                           <PreviewAvatar name={m.name} initials={m.init} />
                         </div>

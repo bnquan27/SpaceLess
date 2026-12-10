@@ -7,6 +7,7 @@ import {
   MessageSquare,
 } from "lucide-react";
 import { PreviewAvatar } from "./preview-images";
+import { userTarget } from './user-interactions';
 import { ChannelMark } from "./channel-mark";
 import { VOICE_ROOMS_DATA } from "./voice-stage-view";
 import { useBackend, initials } from "@/lib/workspace-backend";
@@ -47,10 +48,10 @@ export const HomeHubView: React.FC<HomeHubViewProps> = ({
   const [channelName, setChannelName] = useState("");
   const [creating, setCreating] = useState(false);
   const channelShortcuts = servers.length ? servers : availableServers;
-  const activeVoiceRooms = backend ? backend.data.rooms.filter(room => room.type === "VOICE" && backend.data.voice_states.some(state => state.room_id === room.room_id && state.state === "CONNECTED" && backend.data.friends.some(person => person.user_id === state.user_id))).map(room => ({ name: room.room_name, serverId: room.channel_id!, friends: backend.data.voice_states.filter(state => state.room_id === room.room_id && state.state === "CONNECTED").filter(state => backend.data.friends.some(person => person.user_id === state.user_id)).map(state => ({ name: backend.nameOf(state.user_id), init: initials(backend.nameOf(state.user_id)) })) })) : Object.entries(VOICE_ROOMS_DATA).map(([name, room]) => ({
+  const activeVoiceRooms = backend ? backend.data.rooms.filter(room => room.type === "VOICE" && backend.data.voice_states.some(state => state.room_id === room.room_id && state.state === "CONNECTED" && backend.data.friends.some(person => person.user_id === state.user_id))).map(room => ({ name: room.room_name, serverId: room.channel_id!, friends: backend.data.voice_states.filter(state => state.room_id === room.room_id && state.state === "CONNECTED").filter(state => backend.data.friends.some(person => person.user_id === state.user_id)).map(state => ({ id:state.user_id, name: backend.nameOf(state.user_id), init: initials(backend.nameOf(state.user_id)) })) })) : Object.entries(VOICE_ROOMS_DATA).map(([name, room]) => ({
     name,
     serverId: "uiux",
-    friends: room.participants.filter(person => ["Thu Hà", "Quốc Bảo", "Minh Anh", "Hoàng Long"].includes(person.name)),
+    friends: room.participants.filter(person => ["Thu Hà", "Quốc Bảo", "Minh Anh", "Hoàng Long"].includes(person.name)).map(person=>({...person,id:undefined})),
   })).filter(room => room.friends.length > 0).slice(0, 3);
   const recentDms = backend ? backend.data.dms.flatMap(dm => {
     const id = dm.member_ids?.find(id => id !== backend.data.profile.user_id);
@@ -103,8 +104,8 @@ export const HomeHubView: React.FC<HomeHubViewProps> = ({
             </div>
             <div className="lobby-list">
               {!recentDms.length && <p className="p-5 text-sm text-ui-muted">Chưa có tin nhắn gần đây. Mở danh sách bạn bè để bắt đầu trò chuyện.</p>}
-              {recentDms.map(friend => <button key={friend.id} type="button" onClick={() => onOpenDm(friend.id)} className={`lobby-card-action flex w-full min-w-0 items-center gap-3 border-b border-white/10 px-4 py-3.5 text-left last:border-0 hover:bg-ui-raised focus-visible:-outline-offset-2 ${friend.unread ? 'bg-ui-accent/[0.06]' : ''}`}>
-                <span className="relative grid size-10 shrink-0 place-items-center rounded-full bg-ui-raised text-xs"><PreviewAvatar name={friend.name} initials={initials(friend.name)} /></span>
+              {recentDms.map(friend => <button key={friend.id} type="button" {...userTarget(friend.id,friend.name)} onClick={() => onOpenDm(friend.id)} className={`lobby-card-action flex w-full min-w-0 items-center gap-3 border-b border-white/10 px-4 py-3.5 text-left last:border-0 hover:bg-ui-raised focus-visible:-outline-offset-2 ${friend.unread ? 'bg-ui-accent/[0.06]' : ''}`}>
+                <span className="relative grid size-10 shrink-0 place-items-center rounded-full bg-ui-raised text-xs"><PreviewAvatar userId={friend.id} name={friend.name} initials={initials(friend.name)} /></span>
                 <span className="min-w-0 flex-1">
                   <span className="flex items-baseline justify-between gap-2"><span className="truncate text-sm font-semibold text-ui-ink">{friend.name}</span>{friend.time && <time aria-hidden="true" dateTime={friend.time} className="shrink-0 text-xs tabular-nums text-ui-muted">{new Date(friend.time).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}</time>}</span>
                   {friend.preview && <span data-dm-preview className="mt-1 block truncate text-xs text-ui-secondary">{friend.preview}</span>}
@@ -131,7 +132,7 @@ export const HomeHubView: React.FC<HomeHubViewProps> = ({
                 {!activeVoiceRooms.length && <p className="flex items-center gap-2 p-4 text-sm text-ui-muted"><Headphones className="size-4 shrink-0 text-ui-signal" />Chưa có bạn bè trong phòng thoại.</p>}
                 {activeVoiceRooms.map(room => <div key={`${room.serverId}-${room.name}`} className="flex flex-wrap items-center gap-3 border-b border-white/10 p-3.5 last:border-0">
                   <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-ui-signal/10 text-ui-signal"><Headphones className="size-4" /></span>
-                  <div className="min-w-0 flex-1 basis-24"><p className="truncate text-sm font-semibold">{room.name}</p><p className="mt-1 truncate text-xs text-ui-secondary">{room.friends.map(friend => friend.name).join(', ')}</p><p className="mt-0.5 truncate text-xs text-ui-muted">{backend ? backend.data.channels.find(channel => channel.channel_id === room.serverId)?.channel_name : 'Nhóm Đồ Án - UI/UX'}</p></div>
+                  <div className="min-w-0 flex-1 basis-24"><p className="truncate text-sm font-semibold">{room.name}</p><div className="my-2 flex flex-wrap gap-1.5">{room.friends.map(friend=><button key={friend.id??friend.name} type="button" {...userTarget(friend.id,friend.name)} aria-label={`Xem hồ sơ ${friend.name}`} title={friend.name} className="relative grid size-7 shrink-0 place-items-center rounded-full bg-ui-raised text-[10px] font-semibold ring-1 ring-ui-edge hover:ring-ui-accent focus-visible:outline-2 focus-visible:outline-ui-accent"><PreviewAvatar userId={friend.id} name={friend.name} initials={initials(friend.name)}/></button>)}</div><p className="mt-0.5 truncate text-xs text-ui-muted">{backend ? backend.data.channels.find(channel => channel.channel_id === room.serverId)?.channel_name : 'Nhóm Đồ Án - UI/UX'}</p></div>
                   <button onClick={() => onQuickJoinVoice(room.serverId, room.name)} aria-label={`Tham gia ${room.name}`} className="workspace-action rounded-lg border border-ui-signal/30 px-2.5 py-1.5 text-xs font-semibold text-ui-signal hover:bg-ui-signal/10">Tham gia</button>
                 </div>)}
               </div>
