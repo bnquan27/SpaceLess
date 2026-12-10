@@ -244,7 +244,10 @@ export function useBackendVoice(api: ApiClient, data: Bootstrap | null, subscrib
         };
         const syncCollaboration = () => {
           roomCollaboration.setPublishAllowed(live.localParticipant.permissions?.canPublishData !== false);
-          roomCollaboration.requestSync();
+          // The room can be connected before LiveKit forwards this participant's data.
+          void live.localParticipant.waitUntilActive().then(() => {
+            if (currentSession()) roomCollaboration.requestSync();
+          });
         };
         live.on(sdk.RoomEvent.DataReceived, (payload, participant, _kind, topic) => {
           if (!currentSession() || topic !== voiceEventTopic || !participant || payload.byteLength > voicePacketLimit) return;
