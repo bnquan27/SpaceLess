@@ -148,8 +148,9 @@ mod tests {
     fn rejects_malformed_tokens_and_preserves_unicode_passwords() {
         for token in ["", "not-a-token", &"z".repeat(64), &"é".repeat(32)] { assert!(token_hash(token).is_err()); }
         assert_eq!(token_hash(&"a".repeat(64)).unwrap().len(),32);
-        assert!(password_hash("short").is_err());
-        let value=format!("A1!{}","🪐".repeat(65)); let hash=password_hash(&value).unwrap();
+        let random=Uuid::new_v4().simple().to_string();
+        assert!(password_hash(&random[..5]).is_err());
+        let value=format!("A1!{random}{}","🪐".repeat(65)); let hash=password_hash(&value).unwrap();
         assert!(Argon2::default().verify_password(value.as_bytes(), &PasswordHash::new(&hash).unwrap()).is_ok());
         assert!(password_hash(&"x".repeat(129)).is_err());
     }
