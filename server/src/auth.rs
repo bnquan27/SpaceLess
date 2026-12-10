@@ -256,8 +256,8 @@ fn birth_date(value: NaiveDate) -> Result<NaiveDate> {
 }
 
 async fn hash_password(password: String) -> Result<String> {
-    if !(12..=128).contains(&password.chars().count()) {
-        return Err(ApiError::bad("Mật khẩu phải có từ 12 đến 128 ký tự."));
+    if !crate::password_policy::valid_new_password(&password) {
+        return Err(ApiError::bad("Mật khẩu cần 8–128 ký tự, có chữ hoa, số và ký tự đặc biệt."));
     }
     let permit = PASSWORD_WORK
         .try_acquire()
@@ -359,7 +359,7 @@ async fn login(
     Body(input): Body<Login>,
 ) -> Result<axum::Json<Value>> {
     let username = username(&input.username).map_err(|_| invalid_credentials())?;
-    if !(12..=128).contains(&input.password.chars().count()) {
+    if !(1..=128).contains(&input.password.chars().count()) {
         return Err(invalid_credentials());
     }
     let candidate = sqlx::query_as::<_, (i64, Option<String>)>(

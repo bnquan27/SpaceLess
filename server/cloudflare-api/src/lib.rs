@@ -1,4 +1,8 @@
 mod auth;
+#[path = "../../src/password_policy.rs"]
+mod password_policy;
+mod gmail;
+mod recovery;
 mod bootstrap;
 mod channels;
 mod db;
@@ -98,6 +102,7 @@ impl DurableObject for AuthApi {
 }
 
 enum ApiRoute {
+    Recovery(recovery::Route),
     Status,
     Notifications,
     Auth(auth::AuthRoute),
@@ -112,6 +117,7 @@ enum ApiRoute {
 }
 
 fn route(req: &Request) -> std::result::Result<Option<ApiRoute>, auth::ApiError> {
+    if let Some(route) = recovery::route(&req.method(), &req.path()) { return Ok(Some(ApiRoute::Recovery(route))); }
     if matches!(req.method(), Method::Get | Method::Patch) && req.path() == "/api/v1/notifications"
     {
         return Ok(Some(ApiRoute::Notifications));
@@ -174,6 +180,10 @@ impl AuthApi {
         };
         let mutated = req.method() != Method::Get;
         match route {
+            ApiRoute::Recovery(route) => {
+                let result = recovery::handle(route,req,&mut client,secret.as_bytes(),&self.env,&self.state).await;
+                self.wake_if_mutated(result,true)
+            }
             ApiRoute::Notifications => {
                 let result = notifications::handle(req, &mut client, secret.as_bytes()).await;
                 self.wake_if_mutated(result, mutated)

@@ -4,10 +4,13 @@ import { useApiWorkspace } from './use-api-workspace';
 import { useBackendVoice } from './use-backend-voice';
 import { AppStatusScreen } from '@/components/ui/app-status-screen';
 import { MessageOutbox, type OutboxRow } from './message-outbox';
+import { applyNicknames, useUserNicknames, type Nicknames } from './user-nicknames';
 
 export interface WorkspaceBackend {
   api: ApiClient;
   data: Bootstrap;
+  nicknames: Nicknames;
+  setNickname: (id:string,nickname:string)=>Promise<void>;
   epoch: number;
   pingMs: number | null;
   connected: boolean;
@@ -31,11 +34,13 @@ export function BackendProvider({ api, onExpired, onLogout, children }: { api: A
   const ownId = useRef<string | undefined>(undefined);
   const outbox = useMemo(() => new MessageOutbox(api, error => sendIssue.current(error)), [api]);
   useEffect(() => { outbox.open(); return () => outbox.close(); }, [outbox]);
-  const { data, error, pingMs, friendPresence, historyEpoch, refresh, retry, reportConnection, connection, recoveryEpoch } = useApiWorkspace(api, onExpired, event => {
+  const { data:rawData, error, pingMs, friendPresence, historyEpoch, refresh, retry, reportConnection, connection, recoveryEpoch } = useApiWorkspace(api, onExpired, event => {
     listeners.current.forEach(listener => listener(event));
     const { room_id, sender_id, client_id } = event.data;
     if (event.type === 'MESSAGE_CREATE' && room_id && client_id && sender_id === ownId.current) outbox.observe(room_id, new Set([client_id]));
   });
+  const {nicknames,setNickname}=useUserNicknames(rawData?.profile.user_id);
+  const data=useMemo(()=>applyNicknames(rawData,nicknames),[rawData,nicknames]);
   ownId.current = data?.profile.user_id;
   sendIssue.current = error => { if (error.status === 401) onExpired(); else reportConnection(error); };
   const [notice, setNotice] = useState<{ message: string; retry: () => Promise<void> }>();
@@ -52,7 +57,7 @@ export function BackendProvider({ api, onExpired, onLogout, children }: { api: A
       setNotice({ message: errorText(error), retry: retryAction });
     }
   }, [onExpired, refresh, reportConnection]);
-  const voice = useBackendVoice(api, data, subscribe, report);
+  const voice = useBackendVoice(api, rawData, subscribe, report, nicknames);
   const nameOf = (id: string) => id === data?.profile.user_id ? data.profile.full_name : data?.friends.find(person => person.user_id === id)?.full_name || data?.channels.flatMap(channel => channel.members).find(person => person.user_id === id)?.full_name || `Thành viên ${id}`;
   const waitingForHistory = recoveryEpoch !== null && recoveryEpoch !== settledRecovery && [...history.values()].some(epoch => epoch === null || epoch < recoveryEpoch);
   useLayoutEffect(() => {
@@ -65,7 +70,7 @@ export function BackendProvider({ api, onExpired, onLogout, children }: { api: A
     if (blocked) content.current?.querySelectorAll<HTMLDialogElement>('dialog[open]').forEach(dialog => dialog.close());
   }, [blocked]);
   if (!data) return <AppStatusScreen issue={issue} loading="Đang mở không gian của bạn…" error={error && !issue ? error : undefined} onRetry={retry} onLogout={onLogout} />;
-  return <Context.Provider value={{ api, data, epoch: historyEpoch, refresh, report, subscribe, pingMs, connected: !blocked, friendPresence, nameOf, voice, trackHistory, outbox }}>
+  return <Context.Provider value={{ api, data, nicknames, setNickname, epoch: historyEpoch, refresh, report, subscribe, pingMs, connected: !blocked, friendPresence, nameOf, voice, trackHistory, outbox }}>
     <div className="workspace-connection-shell">
     <div ref={content} inert={blocked} data-workspace-content>
     {notice && <div role="alert" className="fixed bottom-[calc(env(safe-area-inset-bottom)+6.25rem)] left-1/2 z-[150] flex max-w-[90vw] -translate-x-1/2 items-center gap-3 rounded-xl border border-[#c8b2f1]/40 bg-[#261e3a] p-4 text-sm text-[#f4effa]"><span>{notice.message}</span><button onClick={() => { setNotice(undefined); void notice.retry(); }}>Thử lại</button><button aria-label="Ẩn thông báo" onClick={() => setNotice(undefined)}>×</button></div>}

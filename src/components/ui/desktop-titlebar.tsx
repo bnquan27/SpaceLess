@@ -23,7 +23,7 @@ export function DesktopTitlebar() {
 
   const maximize = maximized ? 'Khôi phục kích thước' : 'Phóng to'
   return <div className="desktop-titlebar" role="group" aria-label="Điều khiển cửa sổ">
-    <div className="desktop-drag" data-tauri-drag-region><span>SpaceLess</span></div>
+    <div className="desktop-drag" data-tauri-drag-region><span>SpaceLess 0.1.1</span></div>
     <button type="button" title="Thu nhỏ" aria-label="Thu nhỏ" onClick={() => void run(() => app.minimize())}><Minus size={16} /></button>
     <button type="button" title={maximize} aria-label={maximize} onClick={() => void run(async () => { await app.toggleMaximize(); setMaximized(await app.isMaximized()) })}>{maximized ? <Copy size={13} /> : <Square size={13} />}</button>
     <button type="button" className="desktop-close" title="Đóng cửa sổ" aria-label="Đóng cửa sổ" onClick={() => void run(() => app.close())}><X size={17} /></button>

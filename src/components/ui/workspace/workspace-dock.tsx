@@ -1,8 +1,9 @@
-import { useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { Home, MessageSquare, MonitorUp, Volume2 } from "lucide-react";
 import { initials, useBackend } from "@/lib/workspace-backend";
 import { ChannelMark } from "./channel-mark";
 import { PreviewAvatar } from "./preview-images";
+import { userTarget } from './user-interactions';
 import { AddChannelDialog } from "./add-channel-dialog";
 import { VOICE_ROOMS_DATA } from "./voice-stage-view";
 import type { HomeServerItem } from "./home-hub-view";
@@ -63,10 +64,14 @@ export function WorkspaceDock({ servers, channelCodes, currentChannelId, inLobby
     return activity;
   }, [data, sdkRoomId, sdkSharing, localSharing, previewSharingChannelId, currentUser]);
   const [hint, setHint] = useState<DockHint | null>(null);
+  const hintTimeout=useRef<number>(undefined);
+  const hideHint=()=>{window.clearTimeout(hintTimeout.current);hintTimeout.current=window.setTimeout(()=>setHint(null),250)};
+  useEffect(()=>()=>window.clearTimeout(hintTimeout.current),[]);
   const skipSettingsFocusHint = useRef(false);
   const hintId = useId();
   const hintVoice = hint?.channelId ? channelVoice.get(hint.channelId) : undefined;
   const showHint = (element: HTMLElement, label: string, channelId?: string) => {
+    window.clearTimeout(hintTimeout.current);
     const rect = element.getBoundingClientRect();
     setHint({ label, channelId, left: Math.max(112, Math.min(window.innerWidth - 112, rect.left + rect.width / 2)), bottom: window.innerHeight - (element.closest('nav')?.getBoundingClientRect().top ?? rect.top) + 8 });
   };
@@ -81,7 +86,7 @@ export function WorkspaceDock({ servers, channelCodes, currentChannelId, inLobby
       onPointerMove={opensSettings ? event => {
         if (!settingsOpen && event.pointerType !== 'touch' && hint?.label !== tooltip) showHint(event.currentTarget, tooltip);
       } : undefined}
-      onPointerLeave={() => setHint(null)}
+      onPointerLeave={hideHint}
       onFocus={event => {
         if (opensSettings) {
           if (settingsOpen) return;
@@ -122,13 +127,13 @@ export function WorkspaceDock({ servers, channelCodes, currentChannelId, inLobby
       <span aria-hidden="true" className="mx-0.5 h-6 w-px shrink-0 bg-white/10" />
       {dockButton({ label: `Cài đặt người dùng ${currentUser}`, caption: 'Cài đặt', tooltip: 'Cài đặt cá nhân', opensSettings: true, onClick: onSettings, children: <span className="relative block size-8 rounded-full bg-ui-raised"><PreviewAvatar name={currentUser} initials={currentUser.slice(0, 2)} /></span> })}
     </div>
-    {hint && <div id={hintId} role="tooltip" className={`pointer-events-none fixed z-50 w-max max-w-[220px] -translate-x-1/2 rounded-lg border border-ui-edge bg-ui-raised px-2.5 py-1.5 text-xs font-medium text-ui-ink shadow-lg [overflow-wrap:anywhere] ${hintVoice ? '' : 'text-center'}`} style={{ left: hint.left, bottom: hint.bottom }}>
+    {hint && <div id={hintId} role={hintVoice?'group':'tooltip'} aria-label={hintVoice?'Thành viên đang thoại':undefined} onPointerEnter={()=>window.clearTimeout(hintTimeout.current)} onPointerLeave={hideHint} className={`fixed z-50 w-max max-w-[220px] -translate-x-1/2 rounded-lg border border-ui-edge bg-ui-raised px-2.5 py-1.5 text-xs font-medium text-ui-ink shadow-lg [overflow-wrap:anywhere] ${hintVoice ? 'pointer-events-auto' : 'pointer-events-none text-center'}`} style={{ left: hint.left, bottom: hint.bottom }}>
       <div className="font-semibold">{hint.label}</div>
       {hintVoice && <div className="mt-1.5 flex items-start gap-2 border-t border-white/15 pt-1.5">
         <Volume2 aria-hidden="true" size={14} className="mt-1.5 shrink-0 text-ui-signal" />
         {hintVoice.sharing && <span className="sr-only">Đang chia sẻ màn hình.</span>}
         <ul aria-label="Đang trong phòng thoại" className="flex flex-wrap gap-1">
-          {[...hintVoice.members].map(([id, name]) => <li key={id} aria-label={name} className="relative size-6 shrink-0 rounded-full bg-ui-raised text-[9px] font-semibold ring-1 ring-white/20"><PreviewAvatar name={name} initials={initials(name)} userId={id} /></li>)}
+          {[...hintVoice.members].map(([id, name]) => <li key={id}><button type="button" {...userTarget(id,name)} aria-label={`Xem hồ sơ ${name}`} className="relative grid size-7 shrink-0 place-items-center rounded-full bg-ui-raised text-[9px] font-semibold ring-1 ring-white/20 hover:ring-ui-accent focus-visible:outline-2 focus-visible:outline-ui-accent"><PreviewAvatar name={name} initials={initials(name)} userId={id} /></button></li>)}
         </ul>
       </div>}
     </div>}

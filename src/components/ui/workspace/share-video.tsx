@@ -45,13 +45,13 @@ export function ShareVideo({ share, compact = false, thumbnail = false, onOpen, 
   };
 
   const expanded = fullscreen || windowExpanded;
-  return <div ref={frameRef} className={`flex w-full flex-col overflow-hidden border border-white/15 bg-black ${windowExpanded ? "fixed inset-0 z-[110]" : "relative rounded-xl"}`}>
+  return <div ref={frameRef} data-user-popup-host className={`flex w-full flex-col overflow-hidden border border-white/15 bg-black ${windowExpanded ? "fixed inset-0 z-[110]" : "relative rounded-xl"}`}>
     <video ref={videoRef} autoPlay playsInline muted={thumbnail || share.isLocal} aria-label={`Màn hình chia sẻ của ${share.owner}`}
       onClick={() => { void videoRef.current?.play(); onOpen?.(); }}
       onPlaying={() => setNotice("")}
       className={`w-full bg-black object-contain ${expanded ? "min-h-0 flex-1" : thumbnail ? "aspect-video" : compact ? "aspect-video max-h-40 cursor-pointer" : "aspect-video max-h-[65dvh]"}`} />
     {!thumbnail && <div className="flex items-center justify-between gap-2 bg-ui-panel px-3 py-2 text-xs text-ui-ink">
-      <span className="min-w-0 truncate">{share.isLocal ? "Màn hình của bạn · Xem trên máy" : `${share.owner} · Trực tiếp`}</span>
+      <button type="button" data-user-target data-person-id={share.participantId} data-person-name={share.owner} aria-label={`Xem hồ sơ ${share.owner}`} className="min-w-0 truncate rounded text-left hover:underline focus-visible:outline-2 focus-visible:outline-ui-accent">{share.isLocal ? "Màn hình của bạn · Xem trên máy" : `${share.owner} · Trực tiếp`}</button>
       <div className="flex shrink-0 gap-1">
         <button aria-label={expanded ? "Thu nhỏ màn hình" : "Toàn màn hình"} onClick={toggleFullscreen} className="workspace-icon-button rounded-md hover:bg-white/10">{expanded ? <Minimize size={16}/> : <Maximize size={16}/>}</button>
         {onStop && <button aria-label="Dừng chia sẻ màn hình" onClick={onStop} className="workspace-icon-button rounded-md text-[#ffa8b5] hover:bg-white/10"><MonitorOff size={16}/></button>}

@@ -3,6 +3,7 @@ import { ChevronDown, Hash, LayoutGrid, Plus, Volume2 } from 'lucide-react';
 import { initials } from '@/lib/workspace-backend';
 import { ChannelMark } from './channel-mark';
 import { PreviewAvatar } from './preview-images';
+import { userTarget } from './user-interactions';
 import type { ChatChannelItem, VoiceRoomItem, VoiceRoomMember, WorkspaceTab } from './types';
 
 interface ChannelSidebarProps {
@@ -132,11 +133,13 @@ export function ChannelSidebar({
                 {members.length > 0 && (
                   <ul aria-label={'Người trong phòng ' + room.name} className="space-y-1 pb-1 pt-1 sm:ml-3 sm:border-l sm:border-white/10 sm:pl-2">
                     {members.map(member => (
-                      <li key={member.id} title={member.name} className="flex min-w-0 flex-col items-center gap-0.5 px-1 py-0.5 sm:flex-row sm:gap-2">
+                      <li key={member.id} title={member.name}>
+                        <button type="button" {...userTarget(member.id,member.name)} aria-label={`Hồ sơ người trong thoại ${member.name}`} className="flex min-h-8 w-full min-w-0 flex-col items-center gap-0.5 rounded-md px-1 py-0.5 text-left hover:bg-ui-raised focus-visible:outline-2 focus-visible:outline-ui-accent sm:flex-row sm:gap-2">
                         <span className="relative grid size-5 shrink-0 place-items-center rounded-full bg-ui-raised text-[9px] font-semibold text-ui-accent sm:size-6">
                           <PreviewAvatar name={member.name} userId={member.id} initials={initials(member.name)} />
                         </span>
                         <span className="max-w-full min-w-0 truncate text-[10px] text-ui-secondary sm:text-xs">{member.name}{member.isSelf && ' (Bạn)'}</span>
+                        </button>
                       </li>
                     ))}
                   </ul>

@@ -55,6 +55,7 @@ import { useScreenShare } from "@/lib/use-screen-share";
 import { useBackend, initials } from "@/lib/workspace-backend";
 import { useSpellcheck } from "@/lib/spellcheck";
 import { channelInviteUrl } from "@/lib/channel-invite";
+import { UserInteractions, userTarget } from './workspace/user-interactions';
 import { VoiceSwitchDialog } from "./workspace/voice-switch-dialog";
 import { ChannelModal } from "./workspace/channel-modal";
 import { WorkspaceToolsDialog, type WorkspacePlace } from "./workspace/workspace-tools-dialog";
@@ -239,6 +240,7 @@ function Workspace({
     useState<string>("chung");
   const [selectedChatRoomIds, setSelectedChatRoomIds] = useState<Record<string, string>>({});
   const [selectedVoiceRoomIds, setSelectedVoiceRoomIds] = useState<Record<string, string>>({});
+  const [watchedParticipantId,setWatchedParticipantId]=useState<string>();
   const [previewCall, setPreviewCall] = useState<{ channelId: string; roomId: string; micMuted: boolean }>();
   const [pendingVoiceDestination, setPendingVoiceDestination] = useState<VoiceDestination>();
   const voiceSwitchPreferenceKey = `spaceless:voice-switch-confirmation:${backend?.data.profile.user_id ?? 'preview'}`;
@@ -754,6 +756,7 @@ function Workspace({
   />;
 
   return (
+    <UserInteractions channelId={channelContextId} onMessage={id=>{setDmFriendId(id);navigate(false,'dm')}} onVoice={openVoiceRoom} onWatchStream={setWatchedParticipantId}>
     <div spellCheck={spellcheck} className="space-workspace flex flex-col h-dvh w-full bg-ui-canvas text-ui-ink font-sans antialiased overflow-hidden relative">
       <a href="#workspace-main" onClick={event => { event.preventDefault(); focusWorkspaceContent(); }}
         className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-3 focus:z-[80] focus:rounded-lg focus:bg-ui-accent focus:px-3 focus:py-2 focus:text-sm focus:font-semibold focus:text-ui-accent-ink">Đến nội dung chính</a>
@@ -1082,6 +1085,7 @@ function Workspace({
                   currentUser={currentUser}
                   onOpenInviteModal={canInviteFriends ? () => setInviteModalOpen(true) : undefined}
                   screenShares={screenShares}
+                  watchedParticipantId={watchedParticipantId}
                   onShareStarted={backend ? backend.voice.publishScreen : sharing.start}
                   onStopSharing={backend ? () => void backend.voice.stopScreen() : sharing.stop}
                   onLeaveVoice={leaveVoiceRoom}
@@ -1152,9 +1156,9 @@ function Workspace({
                       key={fr.id}
                       className="p-2.5 rounded-xl bg-ui-canvas/80 border border-white/5 flex items-center justify-between"
                     >
-                      <div className="flex items-center gap-3">
+                      <div {...userTarget(fr.id,fr.name)} role="button" tabIndex={0} aria-label={`Xem hồ sơ ${fr.name}`} className="flex cursor-pointer items-center gap-3 rounded-md focus-visible:outline-2 focus-visible:outline-ui-accent">
                         <div className="relative shrink-0 w-9 h-9 rounded-full bg-ui-raised text-ui-accent text-xs font-bold grid place-items-center">
-                          <PreviewAvatar name={fr.name} initials={fr.init} />
+                          <PreviewAvatar userId={fr.id} name={fr.name} initials={fr.init} />
                         </div>
                         <div>
                           <div className="text-xs font-bold text-ui-ink">
@@ -1486,5 +1490,6 @@ function Workspace({
       />
       <WorkspaceFooter connected={backend?.connected} pingMs={backend?.pingMs ?? null} />
     </div>
+    </UserInteractions>
   );
 }

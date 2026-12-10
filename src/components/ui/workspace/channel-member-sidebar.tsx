@@ -1,6 +1,7 @@
 import { Crown, Shield, Users } from 'lucide-react';
 import { initials } from '@/lib/workspace-backend';
 import { PreviewAvatar } from './preview-images';
+import { userTarget } from './user-interactions';
 
 export interface ChannelMember {
   id: string;
@@ -43,8 +44,8 @@ export function ChannelMemberSidebar({ members, currentUserId, presence, onOpenD
               <li key={member.id}>
                 <button
                   type="button"
-                  disabled={self}
-                  aria-label={self ? member.name + ' (Bạn)' : 'Nhắn tin với ' + member.name}
+                  {...userTarget(member.id,member.name)}
+                  aria-label={'Xem hồ sơ ' + member.name + (self ? ' (Bạn)' : '')}
                   title={member.name}
                   onClick={() => onOpenDm(member.id)}
                   className={'flex min-h-11 w-full min-w-0 items-center gap-2 rounded-lg border px-2 py-1 text-left focus-visible:-outline-offset-2 ' + (

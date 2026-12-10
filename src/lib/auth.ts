@@ -39,3 +39,15 @@ export const googleLogin = () => login('auth_google_login')
 export const passwordLogin = (args: { username: string; password: string }) => login('auth_password_login', args)
 export const cancelLogin = () => invoke<void>('auth_cancel')
 export const logout = () => invoke<void>('auth_logout')
+
+async function passwordAction(command: string, args: Record<string,string>) {
+  if (!isTauri()) throw new Error('Hãy mở ứng dụng SpaceLess đã cài để thực hiện thao tác này.')
+  try { await invoke<void>(command,args) }
+  catch (error) { throw new Error(typeof error==='string' ? error : 'Chưa hoàn tất yêu cầu. Vui lòng thử lại.') }
+}
+export const forgotPassword = (email: string) => passwordAction('auth_forgot_password',{email})
+export const resetPassword = (token: string,newPassword: string) => passwordAction('auth_reset_password',{token,newPassword})
+export const changePassword = async (currentPassword: string,newPassword: string) => {
+  await passwordAction('auth_change_password',{currentPassword,newPassword})
+  window.dispatchEvent(new Event('spaceless-password-changed'))
+}

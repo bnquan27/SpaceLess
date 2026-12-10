@@ -1,6 +1,7 @@
 import { Channel as IpcChannel, invoke } from '@tauri-apps/api/core';
 
 export interface Person {
+  original_name?: string;
   user_id: string;
   username: string;
   full_name: string;
@@ -50,6 +51,13 @@ export interface VoiceState {
   voice_session_id: string;
   state: string;
   screen_video_sid: string | null;
+}
+/** LiveKit identities belong to voice sessions; social actions must use account IDs. */
+export function accountIdForParticipant(id:string|undefined,data:Bootstrap,localIdentity?:string) {
+  if(!id)return undefined;
+  if(id===localIdentity)return data.profile.user_id;
+  if(/^[1-9][0-9]*$/.test(id))return id;
+  return data.voice_states.find(state=>id===`voice-${state.voice_session_id}`)?.user_id;
 }
 export interface Bootstrap {
   profile: Profile;

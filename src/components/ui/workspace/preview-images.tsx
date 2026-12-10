@@ -44,12 +44,15 @@ export function PreviewAvatar({ name, initials, userId }: { name: string; initia
   const backend = useBackend();
   if (backend) {
     const clean = name.replace(/ \(Bạn\)$/,'');
-    const person = [backend.data.profile,...backend.data.friends,...backend.data.channels.flatMap(channel => channel.members)].find(person => userId ? person.user_id === userId : person.full_name === clean);
-    return <span aria-hidden="true" className="absolute inset-0 grid place-items-center rounded-[inherit]">{initials}<BackendPhoto path={person?.avatar_url}/></span>;
+    const people = [...new Map([backend.data.profile,...backend.data.friends,...backend.data.friend_requests.map(request=>request.user),...backend.data.channels.flatMap(channel => channel.members)].map(person=>[person.user_id,person])).values()];
+    const accountId=accountIdForParticipant(userId,backend.data,backend.voice.participants.find(person=>person.isLocal)?.id);
+    const matches=people.filter(person=>accountId?person.user_id===accountId:person.full_name===clean);
+    const person=matches.length===1?matches[0]:undefined;
+    return <span aria-hidden="true" data-person-id={accountId??person?.user_id} data-person-name={clean} className="absolute inset-0 grid place-items-center rounded-[inherit]">{initials}<BackendPhoto path={person?.avatar_url}/></span>;
   }
   const tile = portraitTiles.get(name.replace(/ \(Bạn\)$/, ""));
   return (
-    <span aria-hidden="true" className="absolute inset-0 grid place-items-center rounded-[inherit]">
+    <span aria-hidden="true" data-person-name={name.replace(/ \(Bạn\)$/,'')} className="absolute inset-0 grid place-items-center rounded-[inherit]">
       {initials}
       {tile !== undefined && <PreviewPhoto sheet="avatars" index={tile} />}
     </span>
@@ -57,6 +60,7 @@ export function PreviewAvatar({ name, initials, userId }: { name: string; initia
 }
 import { useEffect, useState } from 'react';
 import { useBackend } from '@/lib/workspace-backend';
+import { accountIdForParticipant } from '@/lib/api';
 
 
 function BackendPhoto({path}: {path?:string|null}) {

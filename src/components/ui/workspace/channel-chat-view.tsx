@@ -160,6 +160,7 @@ export const ChannelChatView: React.FC<Pick<ViewProps, "currentUser" | "channelI
                 messageId={String(m.id)}
                 historyId={historyKey(m.id)}
                 sender={m.sender}
+                senderId={rawMessages.get(String(m.id))?.sender_id}
                 timestamp={m.time}
                 isMe={m.isMe}
                 delivery={showDelivery ? 'Đã gửi' : undefined}
