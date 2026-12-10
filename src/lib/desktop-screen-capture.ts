@@ -2,6 +2,36 @@ import { invoke } from "@tauri-apps/api/core";
 
 export type CaptureSource = { id: string; name: string; kind: "window" | "monitor" };
 
+export const screenShareProfiles = {
+  sd: { label: "SD", width: 1280, height: 720, frameRate: 30, bitrate: 2_000_000 },
+  hd: { label: "HD", width: 1920, height: 1080, frameRate: 60, bitrate: 8_000_000 },
+} as const;
+
+export type ScreenShareQuality = keyof typeof screenShareProfiles;
+
+export async function captureDisplay(quality: ScreenShareQuality, signal: AbortSignal): Promise<MediaStream> {
+  signal.throwIfAborted();
+  const profile = screenShareProfiles[quality];
+  const stream = await navigator.mediaDevices.getDisplayMedia({
+    video: {
+      width: { max: profile.width },
+      height: { max: profile.height },
+      frameRate: { ideal: profile.frameRate, max: profile.frameRate },
+    },
+    audio: false,
+  });
+  try {
+    signal.throwIfAborted();
+    const video = stream.getVideoTracks()[0];
+    if (!video || video.readyState !== "live") throw new Error("Không lấy được hình ảnh từ nguồn đã chọn.");
+    video.contentHint = "detail";
+    return stream;
+  } catch (error) {
+    stream.getTracks().forEach(track => track.stop());
+    throw error;
+  }
+}
+
 export async function screenSources(): Promise<CaptureSource[]> {
   const result: unknown = await invoke("screen_capture_sources");
   if (!Array.isArray(result)) throw new Error("Danh sách nguồn chia sẻ không hợp lệ.");
@@ -36,72 +66,159 @@ export async function screenThumbnail(source: CaptureSource, signal: AbortSignal
   }
 }
 
-export async function captureScreen(source: CaptureSource, signal: AbortSignal, onError: (error: unknown) => void): Promise<MediaStream> {
+type GeneratedVideoTrack = MediaStreamTrack & { writable: WritableStream<VideoFrame> };
+type SharedBufferEvent = Event & { additionalData?: { screenCapture?: string }; getBuffer(): ArrayBuffer };
+type ScreenCaptureWebView = EventTarget & { releaseBuffer(buffer: ArrayBuffer): void };
+
+declare global {
+  interface Window {
+    MediaStreamTrackGenerator?: new (options: { kind: "video" }) => GeneratedVideoTrack;
+  }
+}
+
+const nv12HeaderSize = 16;
+const nv12ColorSpace = { matrix: "bt709", primaries: "bt709", transfer: "bt709", fullRange: false } as const;
+
+function readFrame(bytes: ArrayBuffer, length: number, quality: ScreenShareQuality) {
+  const profile = screenShareProfiles[quality];
+  if (length < nv12HeaderSize || length > bytes.byteLength) throw new Error("Khung hình chia sẻ không hợp lệ.");
+  const header = new DataView(bytes, 0, nv12HeaderSize);
+  const width = header.getUint32(0, true);
+  const height = header.getUint32(4, true);
+  if (width < 2 || height < 2 || width % 2 || height % 2 || width > profile.width || height > profile.height
+      || length !== nv12HeaderSize + width * height * 3 / 2) {
+    throw new Error("Kích thước khung hình chia sẻ không hợp lệ.");
+  }
+  return { width, height, timestamp: Number(header.getBigInt64(8, true)), pixels: new Uint8Array(bytes, nv12HeaderSize, length - nv12HeaderSize) };
+}
+
+export async function captureScreen(
+  source: CaptureSource,
+  quality: ScreenShareQuality,
+  signal: AbortSignal,
+  onError: (error: unknown) => void,
+): Promise<MediaStream> {
   signal.throwIfAborted();
-  const sessionId: unknown = await invoke("screen_capture_start", { sourceId: source.id });
-  if (typeof sessionId !== "number" || !Number.isSafeInteger(sessionId)) throw new Error("Không khởi tạo được chia sẻ màn hình.");
-  const canvas = document.createElement("canvas");
-  const context = canvas.getContext("2d");
-  let stream: MediaStream | null = null;
-  let latestFrame: ImageBitmap | null = null;
-  let lastDraw = 0;
+  const Generator = window.MediaStreamTrackGenerator;
+  if (!Generator || typeof VideoFrame === "undefined") {
+    throw new Error("WebView2 cần được cập nhật để chia sẻ màn hình trong SpaceLess.");
+  }
+  const track = new Generator({ kind: "video" });
+  track.contentHint = "detail";
+  const writer = track.writable.getWriter();
+  let sessionId: number | undefined;
   let stopped = false;
-  let timer: number | undefined;
+  let latest: ReturnType<typeof readFrame> | undefined;
+  let lastWritten = 0;
+  let lastTimestamp = 0;
+  const webview = (window as Window & { chrome?: { webview?: ScreenCaptureWebView } }).chrome?.webview;
+  const bufferKey = webview?.releaseBuffer ? crypto.randomUUID() : undefined;
+  let resolveBuffer: (buffer: ArrayBuffer | undefined) => void = () => {};
+  const bufferReady = new Promise<ArrayBuffer | undefined>(resolve => { resolveBuffer = resolve; });
+  let sharedBuffer: ArrayBuffer | undefined;
+  const onSharedBuffer = (event: Event) => {
+    const message = event as SharedBufferEvent;
+    if (message.additionalData?.screenCapture !== bufferKey) return;
+    webview?.removeEventListener("sharedbufferreceived", onSharedBuffer);
+    sharedBuffer = message.getBuffer();
+    resolveBuffer(sharedBuffer);
+  };
+  if (bufferKey) webview?.addEventListener("sharedbufferreceived", onSharedBuffer);
+
   const stop = () => {
     if (stopped) return;
     stopped = true;
     signal.removeEventListener("abort", stop);
-    window.clearTimeout(timer);
-    latestFrame?.close(); latestFrame = null;
-    stream?.getTracks().forEach(track => { track.stop(); track.dispatchEvent(new Event("ended")); });
-    void invoke("screen_capture_stop", { sessionId }).catch(error => { if (!signal.aborted) onError(error); });
-  };
-  signal.addEventListener("abort", stop, { once: true });
-  const readFrame = async () => {
-    const blob = await imageBlob("screen_capture_frame", { sessionId });
-    return stopped || !blob.size ? null : createImageBitmap(blob);
-  };
-  try {
-    signal.throwIfAborted();
-    if (!context || !canvas.captureStream) throw new Error("Ứng dụng chưa hỗ trợ phát nguồn màn hình này.");
-    const paint = (frame: ImageBitmap) => {
-      if (canvas.width !== frame.width || canvas.height !== frame.height) { canvas.width = frame.width; canvas.height = frame.height; }
-      context.drawImage(frame, 0, 0);
-      lastDraw = performance.now();
-    };
-    const firstFrameDeadline = performance.now() + 4000;
-    let first = await readFrame();
-    while (!first) {
-      signal.throwIfAborted();
-      if (performance.now() >= firstFrameDeadline) throw new Error("Chưa nhận được hình ảnh. Hãy mở cửa sổ rồi thử chia sẻ lại.");
-      await new Promise(resolve => window.setTimeout(resolve, 60));
-      first = await readFrame();
+    latest = undefined;
+    webview?.removeEventListener("sharedbufferreceived", onSharedBuffer);
+    resolveBuffer(undefined);
+    if (sharedBuffer) webview?.releaseBuffer(sharedBuffer);
+    if (track.readyState !== "ended") {
+      track.stop();
+      track.dispatchEvent(new Event("ended"));
     }
-    latestFrame = first;
+    void writer.abort().catch(() => {});
+    if (sessionId !== undefined) {
+      void invoke("screen_capture_stop", { sessionId }).catch(error => {
+        if (!signal.aborted) onError(error);
+      });
+    }
+  };
+
+  const write = async (frame: ReturnType<typeof readFrame>, repeating: boolean) => {
+    const now = performance.now();
+    const timestamp = Math.max(lastTimestamp + 1,
+      repeating ? lastTimestamp + Math.round((now - lastWritten) * 1000) : frame.timestamp);
+    const video = new VideoFrame(frame.pixels, {
+      format: "NV12", codedWidth: frame.width, codedHeight: frame.height,
+      timestamp, colorSpace: nv12ColorSpace,
+    });
+    try {
+      await writer.write(video);
+      lastWritten = now;
+      lastTimestamp = timestamp;
+    } finally {
+      video.close();
+    }
+  };
+
+  const next = async () => {
+    const bytes: unknown = await invoke("screen_capture_frame", { sessionId });
+    if (!(bytes instanceof ArrayBuffer)) throw new Error("Không đọc được khung hình chia sẻ.");
+    if (stopped || !bytes.byteLength) return undefined;
+    if (bytes.byteLength !== 4) return readFrame(bytes, bytes.byteLength, quality);
+
+    const timeout = window.setTimeout(() => resolveBuffer(undefined), 2000);
+    const buffer = sharedBuffer ?? await bufferReady;
+    window.clearTimeout(timeout);
+    if (stopped) return undefined;
+    if (!buffer) throw new Error("WebView2 không nhận được bộ đệm chia sẻ màn hình.");
+    return readFrame(buffer, new DataView(bytes).getUint32(0, true), quality);
+  };
+
+  try {
+    const started: unknown = await invoke("screen_capture_start", { sourceId: source.id, quality, bufferKey });
+    if (typeof started !== "number" || !Number.isSafeInteger(started)) {
+      throw new Error("Không khởi tạo được chia sẻ màn hình.");
+    }
+    sessionId = started;
     signal.throwIfAborted();
-    canvas.width = first.width;
-    canvas.height = first.height;
-    stream = canvas.captureStream(15);
-    paint(first);
-    const track = stream.getVideoTracks()[0];
-    if (!track) throw new Error("Không tạo được luồng chia sẻ màn hình.");
-    track.contentHint = "detail";
+    signal.addEventListener("abort", stop, { once: true });
     track.addEventListener("ended", stop, { once: true });
+    const deadline = performance.now() + 3000;
+    let first = await next();
+    while (!first && performance.now() < deadline) {
+      signal.throwIfAborted();
+      first = await next();
+    }
+    signal.throwIfAborted();
+    if (!first) throw new Error("Chưa nhận được hình ảnh. Hãy mở cửa sổ rồi thử chia sẻ lại.");
+    latest = first;
+    await write(first, false);
+    signal.throwIfAborted();
+
     const pump = async () => {
-      if (stopped) return;
-      if (track.readyState === "ended") { stop(); return; }
-      const began = performance.now();
       try {
-        const frame = await readFrame();
-        if (stopped) { frame?.close(); return; }
-        if (frame) { latestFrame?.close(); latestFrame = frame; paint(frame); }
-        // A subscriber can arrive after Windows has gone idle on an unchanged frame.
-        else if (latestFrame && performance.now() - lastDraw >= 500) paint(latestFrame);
+        while (!stopped && track.readyState === "live") {
+          const frame = await next();
+          if (stopped || track.readyState !== "live") break;
+          if (frame) {
+            latest = frame;
+            await write(frame, false);
+          } else if (latest && performance.now() - lastWritten >= 500) {
+            await write(latest, true);
+          }
+        }
+      } catch (error) {
+        if (!stopped && track.readyState === "live") onError(error);
+      } finally {
+        stop();
       }
-      catch (error) { if (!stopped) { stop(); onError(error); } return; }
-      if (!stopped) timer = window.setTimeout(() => { void pump(); }, Math.max(0, 1000 / 15 - (performance.now() - began)));
     };
-    timer = window.setTimeout(() => { void pump(); }, 1000 / 15);
-    return stream;
-  } catch (error) { stop(); throw error; }
+    void pump();
+    return new MediaStream([track]);
+  } catch (error) {
+    stop();
+    throw error;
+  }
 }

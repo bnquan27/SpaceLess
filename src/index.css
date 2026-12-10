@@ -265,9 +265,9 @@ button svg { flex-shrink: 0; }
 .workspace-corner-dialog { border-radius: var(--workspace-radius-dialog, 12px); }
 .dm-presence-dot {
   position: absolute; right: -2px; bottom: -2px; width: 12px; height: 12px;
-  border-radius: 50%; border: 2px solid #15121d; background: #a2d9d3;
+  border-radius: 50%; border: 2px solid #15121d; background: #22c55e;
 }
-.dm-presence-dot[data-presence="offline"] { background: #ada3b7; }
+.dm-presence-dot[data-presence="offline"] { background: #9ca3af; }
 .dm-presence-dot[data-presence="unknown"] {
   background: #15121d; box-shadow: inset 0 0 0 1px #c5b9d0;
 }

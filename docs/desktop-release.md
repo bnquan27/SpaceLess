@@ -25,10 +25,10 @@ Sau khi người dùng xác nhận bản Thử nghiệm chạy ổn với server
 .\scripts\desktop-release.ps1 -Channel Stable -ApprovedTestSha256 $approvedHash
 ```
 
-Script kiểm tra hash của EXE Thử nghiệm với hồ sơ build, xác minh commit, rồi build lại cùng mã nguồn với mã định danh riêng của bản Ổn định. Không đổi tên EXE Thử nghiệm để phát hành Ổn định. Bản Ổn định trước đó được lưu trong một `previous.zip` cạnh EXE. Để quay lui, đóng bản Ổn định, giải nén vào thư mục tạm, kiểm tra bản sao rồi thay EXE ở đúng đường dẫn cố định. Không giữ các EXE quay lui cạnh hai bản đang sử dụng.
+Script kiểm tra hash của EXE Thử nghiệm với hồ sơ build, xác minh commit, rồi build lại cùng mã nguồn với mã định danh riêng của bản Ổn định. Sau khi cập nhật EXE, script đăng ký `spacelessapp://` để Windows mở bản Ổn định khi nhận liên kết mời. Không đổi tên EXE Thử nghiệm để phát hành Ổn định. Bản Ổn định trước đó được lưu trong một `previous.zip` cạnh EXE. Để quay lui, đóng bản Ổn định, giải nén vào thư mục tạm, kiểm tra bản sao rồi thay EXE ở đúng đường dẫn cố định. Không giữ các EXE quay lui cạnh hai bản đang sử dụng.
 
 ## QA và thành phần nội bộ
 
 - Khi QA tạo tài khoản hay gửi tin, dùng EXE tạm với API và DB QA riêng; không chạy ca `desktop live` trên cổng `55440`. Giữ báo cáo và ảnh QA, không tạo thêm bản bàn giao theo tên tính năng.
-- `src-tauri/target/windows-release-qa/` là cache build nội bộ. Giữ `src-tauri/target/release/spaceless-app.exe` cho staging và liên kết Windows `spacelessapp://`; đây không phải bản bàn giao thứ ba. Không sửa đăng ký Google Sign-In trong quy trình này.
+- `src-tauri/target/windows-release-qa/` là cache build nội bộ. `src-tauri/target/release/spaceless-app.exe` là bản build staging nội bộ. Quy trình phát hành giữ nguyên cấu hình Google Sign-In trên máy chủ.
 - Quy trình desktop không cập nhật server, DB, hay `start_backend.ps1`. Đồng bộ DM và chuông Thông báo trên local là hạng mục backend riêng.

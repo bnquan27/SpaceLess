@@ -2,6 +2,12 @@
 
 Worker `spaceless-staging-api` chạy backend Rust trong `server/cloudflare-api`.
 
+## Giữ luồng khôi phục mật khẩu khi deploy
+
+Worker staging chính hiện tự cấp quyền tại `POST /api/v1/rooms/{id}/voice/screen`. [Entry point staging](../server/cloudflare-api/staging-screen/main-entry.mjs) ghép quyền chia sẻ và Durable Object `ScreenSession` vào gói Rust/Wasm đang chạy. Các route xác thực tiếp tục dùng gói đó để giữ bản khôi phục mật khẩu của teammate.
+
+Trước khi thay gói staging bằng bản build từ repo, kiểm tra revision dùng để build đã có cả luồng khôi phục mật khẩu lẫn quyền chia sẻ trong Worker chính.
+
 ## Cấu hình Workers Builds
 
 Trong **Settings > Builds**, đặt:

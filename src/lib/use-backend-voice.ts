@@ -7,6 +7,9 @@ import { VoiceRoomCollaboration, voiceEventTopic, voicePacketLimit, voiceSnapsho
 import { VoiceJoinSound } from './voice-join-sound';
 import { invoke, isTauri } from '@tauri-apps/api/core';
 import { loadDevicePermissions, mayRequestDevice, useDevicePermissions, type MediaDevice as Device } from './device-permissions';
+import { screenShareProfiles, type CaptureSource, type ScreenShareQuality } from './desktop-screen-capture';
+import { screenShareH264Preference } from './screen-share-h264';
+import { keepScreenShareResponsive } from './screen-share-pacing';
 
 const voiceCertificateAlgorithm: EcKeyGenParams = { name: 'ECDSA', namedCurve: 'P-256' };
 const certificatePreparationRetryMs = 5_000;
@@ -52,12 +55,36 @@ function takeCertificate(preparation: CertificatePreparation | undefined) {
 
 export type VoiceConnection = { kind: 'idle' } | { kind: 'joining' | 'connected' | 'reconnecting'; roomId: string };
 type JoinIntent = { roomId: string };
-type ActiveVoice = { roomId: string; sessionId: string; live: Room; intent: JoinIntent; audio: Set<HTMLMediaElement>; dispose: () => void; disconnect: () => Promise<void>; revoke: () => Promise<void> };
+type VoiceGrant = { voice_session_id: string; livekit_url: string; livekit_token: string };
+type NativeShare = {
+  id: string;
+  roomId: string;
+  cancelled: boolean;
+  timer?: number;
+  dispose?: Promise<void>;
+};
+const screenOwner = (identity: string) => /^voice-(\d+)-screen$/.test(identity) ? identity.slice(0, -7) : undefined;
+type NativeStatus =
+  | { state: 'starting' }
+  | { state: 'sharing'; audio_failed: boolean }
+  | { state: 'stopped'; error: string | null };
+type ActiveVoice = { roomId: string; sessionId: string; live: Room; screenH264: ReturnType<typeof screenShareH264Preference>; intent: JoinIntent; audio: Set<HTMLMediaElement>; dispose: () => void; disconnect: () => Promise<void>; revoke: () => Promise<void> };
 type DeviceNotice = { device: Device; message: string; settings?: boolean };
 export type VoiceParticipant = { id: string; init: string; name: string; badge: string; speaking: boolean; sub: string; isLocal: boolean; cameraTrack: LocalVideoTrack | RemoteVideoTrack | null };
 export function useBackendVoice(api: ApiClient, data: Bootstrap | null, subscribe: (listener: (event: ApiEvent) => void) => () => void, report: (error: unknown) => void, nicknames:Record<string,string>={}) {
   const devicePermissions = useDevicePermissions();
   const active = useRef<ActiveVoice | null>(null);
+  const native = useRef<NativeShare | null>(null);
+  const [nativeScreenRoom, setNativeScreenRoom] = useState("");
+  const [nativeScreenAvailable, setNativeScreenAvailable] = useState(false);
+  useEffect(() => {
+    if (!isTauri() || !/Windows/i.test(navigator.userAgent)) return;
+    let mounted = true;
+    void invoke("native_screen_available").then(value => {
+      if (mounted) setNativeScreenAvailable(value === true);
+    }).catch(() => {});
+    return () => { mounted = false; };
+  }, []);
   const intent = useRef<JoinIntent | null>(null);
   const transitions = useRef(Promise.resolve());
   const certificatePreparation = useRef<CertificatePreparation | undefined>(undefined);
@@ -107,8 +134,25 @@ export function useBackendVoice(api: ApiClient, data: Bootstrap | null, subscrib
     const voice = active.current;
     if (voice) { voice.dispose(); void voice.disconnect().catch(() => {}); }
   };
+  function stopNativeScreen() {
+    const share = native.current;
+    if (!share) return Promise.resolve();
+    share.cancelled = true;
+    window.clearTimeout(share.timer);
+    void invoke('native_screen_stop', { id: share.id }).catch(() => {});
+    return share.dispose ??= queue(async () => {
+      try { await invoke("native_screen_stop", { id: share.id }); }
+      finally {
+        if (native.current === share) {
+          native.current = null;
+          setNativeScreenRoom("");
+        }
+      }
+    });
+  }
   function leave() {
     rememberMicrophone();
+    void stopNativeScreen().catch(error => latest.current.report(error));
     intent.current = null;
     changeConnection({ kind: 'idle' });
     detach(); clearMedia();
@@ -123,19 +167,24 @@ export function useBackendVoice(api: ApiClient, data: Bootstrap | null, subscrib
   useEffect(() => {
     const unsubscribe = subscribe(event => {
       const voice = active.current;
-      if (voice && voice.intent === intent.current && event.type === 'VOICE_STATE_UPDATE' && event.data.voice_session_id === voice.sessionId && ['ENDED','REVOKING'].includes(event.data.state || '')) {
+      if (event.type === 'VOICE_STATE_UPDATE' && ['ENDED','REVOKING'].includes(event.data.state || '') &&
+          voice?.intent === intent.current && voice?.sessionId === event.data.voice_session_id) {
         void leave();
       }
     });
     return () => {
       unsubscribe(); intent.current = null; detach(); sound.current.dispose();
-      void queue(async () => { const voice = active.current; active.current = null; if (voice) await voice.revoke().catch(() => {}); });
+      void stopNativeScreen().catch(() => {});
+      void queue(async () => {
+        const voice = active.current; active.current = null; if (voice) await voice.revoke().catch(() => {});
+      });
     };
   }, [api, subscribe]);
   function join(target: string) {
     sound.current.unlock();
     if (intent.current?.roomId === target) return transitions.current;
     rememberMicrophone();
+    void stopNativeScreen().catch(error => latest.current.report(error));
     const request = { roomId: target };
     intent.current = request;
     changeConnection({ kind: 'joining', roomId: target });
@@ -150,7 +199,7 @@ export function useBackendVoice(api: ApiClient, data: Bootstrap | null, subscrib
       try {
         const sdk = await import('livekit-client');
         if (intent.current !== request) return;
-        const grant = await api.request<{voice_session_id:string;livekit_url:string;livekit_token:string}>(`/rooms/${target}/voice/join`, 'POST');
+        const grant = await api.request<VoiceGrant>(`/rooms/${target}/voice/join`, 'POST');
         // The join endpoint revokes the previous identity before issuing this grant.
         previous = null;
         let deleting: Promise<void> | undefined;
@@ -162,6 +211,7 @@ export function useBackendVoice(api: ApiClient, data: Bootstrap | null, subscrib
           dynacast: true,
           dataStream: { maxPayloadByteLength: voiceSnapshotLimit, maxOpenStreamsPerParticipant: 4 },
         });
+        const screenH264 = screenShareH264Preference(live);
         const collaborationLifetime = new AbortController();
         const encoder = new TextEncoder();
         const decoder = new TextDecoder();
@@ -185,13 +235,14 @@ export function useBackendVoice(api: ApiClient, data: Bootstrap | null, subscrib
           if (disposed) return;
           disposed = true;
           stopSpeaking();
+          screenH264.dispose();
           audio.forEach(element => element.remove()); audio.clear();
           collaborationLifetime.abort();
           roomCollaboration.dispose();
         };
         const disconnect = () => disconnecting ??= live.disconnect();
         const revoke = () => revoking ??= (async () => { dispose(); try { await disconnect(); } finally { await deleteGrant(); } })();
-        issued = { roomId: target, sessionId: grant.voice_session_id, live, intent: request, audio, dispose, disconnect, revoke };
+        issued = { roomId: target, sessionId: grant.voice_session_id, live, screenH264, intent: request, audio, dispose, disconnect, revoke };
         active.current = issued;
         const nameOf = (person: Participant) => {
           const snapshot = latest.current.data;
@@ -251,28 +302,59 @@ export function useBackendVoice(api: ApiClient, data: Bootstrap | null, subscrib
         const observed = new Set<Participant>();
         const update = () => {
           if (!currentSession()) return;
-          const people = [live.localParticipant, ...live.remoteParticipants.values()];
+          const mediaParticipants = [live.localParticipant, ...live.remoteParticipants.values()];
+          const people = mediaParticipants.filter(person => !screenOwner(person.identity));
           for (const person of observed) if (!people.some(current => current === person)) { person.off(sdk.ParticipantEvent.IsSpeakingChanged, updateSpeaking); observed.delete(person); }
           for (const person of people) if (!observed.has(person)) { person.on(sdk.ParticipantEvent.IsSpeakingChanged, updateSpeaking); observed.add(person); }
           syncMeter();
           setParticipants(people.map(person => { const camera = person.getTrackPublication(sdk.Track.Source.Camera); return {id:person.identity,init:nameOf(person).split(/\s+/).slice(-2).map(part => Array.from(part)[0]).join(''),name:nameOf(person),speaking:speakingOf(person),badge:speakingOf(person) ? 'Đang nói' : person.isMicrophoneEnabled ? 'Mic đang bật' : 'Đã tắt mic',sub:person === live.localParticipant ? 'Bạn' : '',isLocal:person === live.localParticipant,cameraTrack:camera && !camera.isMuted ? camera.videoTrack ?? null : null}; }));
           setMicMuted(!live.localParticipant.isMicrophoneEnabled); setCameraOn(live.localParticipant.isCameraEnabled);
-          setShares(people.flatMap(person => { const publication = person.getTrackPublication(sdk.Track.Source.ScreenShare); const videoTrack = publication?.videoTrack; const video = videoTrack?.mediaStreamTrack; if (!video || publication?.isMuted) return []; return [{owner:nameOf(person),participantId:person.identity,isLocal:person === live.localParticipant,stream:streamFor(video),videoTrack}]; }));
+          setShares(mediaParticipants.flatMap(person => {
+            const ownerId = screenOwner(person.identity) ?? person.identity;
+            const owner = people.find(candidate => candidate.identity === ownerId);
+            const publication = person.getTrackPublication(sdk.Track.Source.ScreenShare);
+            const videoTrack = publication?.videoTrack;
+            const video = videoTrack?.mediaStreamTrack;
+            if (!owner || video?.readyState !== 'live' || publication?.isMuted) return [];
+            const isLocal = owner === live.localParticipant;
+            const screenAudio = person.getTrackPublication(sdk.Track.Source.ScreenShareAudio)?.audioTrack;
+            const audioTrack = !isLocal && screenAudio instanceof sdk.RemoteAudioTrack ? screenAudio : undefined;
+            return [{owner:nameOf(owner),participantId:ownerId,isLocal,stream:streamFor(video),videoTrack,audioTrack}];
+          }));
         };
         stopSpeaking = () => { stopMeter(); observed.forEach(person => person.off(sdk.ParticipantEvent.IsSpeakingChanged, updateSpeaking)); observed.clear(); };
-        live.on(sdk.RoomEvent.TrackSubscribed, (track, _publication, participant) => { if (!currentSession()) return; if (track.kind === sdk.Track.Kind.Audio) { const element = track.attach(); element.style.display='none'; element.muted = audioMuted.current; document.body.appendChild(element); audio.add(element); participant.setVolume(userVolume(participant.identity)/100); } update(); });
-        live.on(sdk.RoomEvent.TrackUnsubscribed, track => { if (!currentSession()) return; if (track.kind === sdk.Track.Kind.Audio) track.detach().forEach(element => { audio.delete(element); element.remove(); }); update(); });
+        live.on(sdk.RoomEvent.TrackSubscribed, (track, publication, participant) => {
+          if (!currentSession()) return;
+          const ownScreenAudio = publication.source === sdk.Track.Source.ScreenShareAudio
+            && screenOwner(participant.identity) === live.localParticipant.identity;
+          if (track.kind === sdk.Track.Kind.Audio && !ownScreenAudio) {
+            const element = track.attach();
+            element.style.display = 'none';
+            element.muted = audioMuted.current;
+            document.body.appendChild(element);
+            audio.add(element);
+            participant.setVolume(userVolume(participant.identity)/100);
+          }
+          update();
+        });
+        live.on(sdk.RoomEvent.TrackUnsubscribed, track => {
+          if (!currentSession()) return;
+          if (track.kind === sdk.Track.Kind.Audio) track.detach().forEach(element => { audio.delete(element); element.remove(); });
+          // LiveKit emits TrackUnsubscribed before clearing the publication's track.
+          queueMicrotask(update);
+        });
         const knownParticipants = new Set<string>();
         let established = false;
         const rememberParticipants = () => live.remoteParticipants.forEach(person => knownParticipants.add(person.identity));
         live.on(sdk.RoomEvent.ParticipantConnected, participant => {
           if (!currentSession()) return;
+          if (screenOwner(participant.identity)) { update(); return; }
           const known = knownParticipants.has(participant.identity);
           knownParticipants.add(participant.identity);
           if (!known && connectionRef.current.kind === 'connected') sound.current.play();
           update();
         });
-        [sdk.RoomEvent.LocalTrackPublished,sdk.RoomEvent.LocalTrackUnpublished,sdk.RoomEvent.ParticipantDisconnected,sdk.RoomEvent.TrackMuted,sdk.RoomEvent.TrackUnmuted].forEach(event => live.on(event,update));
+        [sdk.RoomEvent.LocalTrackPublished,sdk.RoomEvent.LocalTrackUnpublished,sdk.RoomEvent.TrackUnpublished,sdk.RoomEvent.ParticipantDisconnected,sdk.RoomEvent.TrackMuted,sdk.RoomEvent.TrackUnmuted].forEach(event => live.on(event,update));
         live.on(sdk.RoomEvent.ActiveSpeakersChanged, updateSpeaking);
         live.on(sdk.RoomEvent.Disconnected, () => { if (currentSession() && established) { void leave(); latest.current.report(new Error(voiceDisconnectedMessage)); } });
         live.on(sdk.RoomEvent.Reconnecting, () => { if (currentSession()) changeConnection({ kind: 'reconnecting', roomId: target }); });
@@ -403,6 +485,77 @@ export function useBackendVoice(api: ApiClient, data: Bootstrap | null, subscrib
     try { await invoke('open_media_settings', { device }); }
     catch { if (voice && active.current === voice && intent.current === voice.intent) setDeviceNotice({ device, message: 'Không mở được Cài đặt Windows. Hãy mở Quyền riêng tư và bảo mật trong Cài đặt.' }); }
   }
+  function publishNativeScreen(room: string, source: CaptureSource, signal: AbortSignal, quality: ScreenShareQuality, shareAudio: boolean) {
+    signal.throwIfAborted();
+    const voice = active.current;
+    if (voice?.roomId !== room || voice.live.state !== 'connected' || intent.current !== voice.intent) {
+      throw new Error("Hãy tham gia phòng thoại trước khi chia sẻ GPU.");
+    }
+    if (native.current) throw new Error("Đang có một phiên chia sẻ GPU.");
+    const share: NativeShare = { id: crypto.randomUUID(), roomId: room, cancelled: false };
+    native.current = share;
+    setNativeScreenRoom(room);
+    const abort = () => {
+      share.cancelled = true;
+      void invoke("native_screen_stop", { id: share.id }).catch(() => {});
+    };
+    const check = () => {
+      signal.throwIfAborted();
+      if (share.cancelled || active.current !== voice || intent.current !== voice.intent) {
+        throw new Error("Phòng thoại đã thay đổi.");
+      }
+    };
+    signal.addEventListener('abort', abort, { once: true });
+    return queue(async () => {
+      try {
+        const { Track } = await import('livekit-client');
+        check();
+        if (voice.live.localParticipant.getTrackPublication(Track.Source.ScreenShare)) {
+          throw new Error("Hãy dừng luồng chia sẻ hiện tại trước khi bật chia sẻ GPU.");
+        }
+        const grant = await api.request<Pick<VoiceGrant, 'livekit_url' | 'livekit_token'>>(`/rooms/${room}/voice/screen?voice_session_id=${voice.sessionId}`, 'POST');
+        check();
+        await invoke("native_screen_start", { request: {
+          id: share.id, sourceId: source.id, quality, shareAudio, url: grant.livekit_url, token: grant.livekit_token,
+        } });
+        check();
+        let audioFailureReported = false;
+        const observe = async () => {
+          if (native.current !== share || share.cancelled) return;
+          try {
+            const status = await invoke<NativeStatus>("native_screen_status", { id: share.id });
+            if (native.current !== share || share.cancelled) return;
+            if (status.state === 'stopped') {
+              if (status.error) latest.current.report(new Error(status.error));
+              void stopNativeScreen().catch(error => latest.current.report(error));
+              return;
+            }
+            if (status.state === 'sharing' && status.audio_failed && !audioFailureReported) {
+              audioFailureReported = true;
+              latest.current.report(new Error('Âm thanh nguồn đã dừng. Màn hình vẫn đang được chia sẻ.'));
+            }
+          } catch (error) {
+            if (native.current === share && !share.cancelled) {
+              latest.current.report(error);
+              void stopNativeScreen().catch(error => latest.current.report(error));
+            }
+            return;
+          }
+          share.timer = window.setTimeout(() => { void observe(); }, 750);
+        };
+        void observe();
+      } catch (error) {
+        await invoke('native_screen_stop', { id: share.id }).catch(cleanupError => latest.current.report(cleanupError));
+        if (native.current === share) {
+          native.current = null;
+          setNativeScreenRoom("");
+        }
+        throw error;
+      } finally {
+        signal.removeEventListener('abort', abort);
+      }
+    });
+  }
   async function listen(muted: boolean) {
     audioMuted.current = muted;
     setDeafened(muted);
@@ -410,9 +563,10 @@ export function useBackendVoice(api: ApiClient, data: Bootstrap | null, subscrib
     active.current?.audio.forEach(element => { element.muted = muted; });
     if (!muted) { sound.current.unlock(); await active.current?.live.startAudio().catch(error => latest.current.report(error)); }
   }
-  async function publishScreen(stream: MediaStream, signal: AbortSignal) {
+  async function publishScreen(stream: MediaStream, signal: AbortSignal, quality: ScreenShareQuality) {
     const voice = active.current;
     if (!voice || connectionRef.current.kind !== 'connected') throw new Error('Phòng thoại đã mất kết nối. Hãy tham gia lại rồi chia sẻ màn hình.');
+    if (native.current) throw new Error('Đang có một phiên chia sẻ GPU.');
     const participant = voice.live.localParticipant;
     const video = stream.getVideoTracks()[0];
     const published: MediaStreamTrack[] = [];
@@ -422,10 +576,34 @@ export function useBackendVoice(api: ApiClient, data: Bootstrap | null, subscrib
       if (video?.readyState !== 'live') throw new Error('Nguồn chia sẻ đã dừng. Hãy chọn lại cửa sổ hoặc màn hình.');
     };
     try {
-      const { Track } = await import('livekit-client');
+      const { ScreenSharePresets, Track, VideoPreset } = await import('livekit-client');
       for (const track of stream.getTracks()) {
         check();
-        await participant.publishTrack(track, {source: track.kind === 'video' ? Track.Source.ScreenShare : Track.Source.ScreenShareAudio});
+        if (track.kind === 'video') {
+          const profile = screenShareProfiles[quality];
+          const { width = profile.width, height = profile.height } = track.getSettings();
+          const windowsDesktop = isTauri() && /Windows/i.test(navigator.userAgent);
+          const low = new VideoPreset(960, 540, 1_000_000, 30, 'medium');
+          const layers = (quality === 'hd' ? [low, ScreenSharePresets.h720fps30] : [low])
+            .filter(layer => layer.height < Math.min(width, height));
+          const preferH264 = windowsDesktop && typeof RTCRtpSender !== 'undefined'
+            && RTCRtpSender.getCapabilities?.('video')?.codecs.some(codec => codec.mimeType.toLowerCase() === 'video/h264');
+          if (preferH264) {
+            await voice.screenH264.prepare(track, profile);
+            check();
+          }
+          const publication = await participant.publishTrack(track, {
+            source: Track.Source.ScreenShare,
+            screenShareSimulcastLayers: layers,
+            screenShareEncoding: { maxBitrate: profile.bitrate, maxFramerate: profile.frameRate, priority: 'medium' },
+            videoCodec: preferH264 ? 'h264' : undefined,
+          });
+          if (preferH264 && quality === 'hd' && publication.videoTrack) {
+            keepScreenShareResponsive(publication.videoTrack, profile.frameRate);
+          }
+        } else {
+          await participant.publishTrack(track, { source: Track.Source.ScreenShareAudio });
+        }
         published.push(track);
       }
       check();
@@ -434,7 +612,7 @@ export function useBackendVoice(api: ApiClient, data: Bootstrap | null, subscrib
       throw error;
     }
   }
-  async function stopScreen() { try { await active.current?.live.localParticipant.setScreenShareEnabled(false); } catch (error) { latest.current.report(error); } }
+  async function stopScreen() { try { if (native.current) await stopNativeScreen(); else await active.current?.live.localParticipant.setScreenShareEnabled(false); } catch (error) { latest.current.report(error); } }
   const displayName=(identity:string,isLocal:boolean,fallback:string)=>{
     if(isLocal)return data?.profile.full_name??fallback;
     const id=data?.voice_states.find(state=>identity==='voice-'+state.voice_session_id)?.user_id??identity;
@@ -442,5 +620,5 @@ export function useBackendVoice(api: ApiClient, data: Bootstrap | null, subscrib
   };
   const namedParticipants=participants.map(person=>{const name=displayName(person.id,person.isLocal,person.name);return {...person,name,init:name.split(/\s+/).slice(-2).map(part=>Array.from(part)[0]).join('')}});
   const namedShares=shares.map(share=>({...share,owner:displayName(share.participantId??'',share.isLocal,share.owner)}));
-  return {connection,roomId,connected,busy,micMuted,cameraOn,deviceBusy,deviceNotice,openDeviceSettings,deafened,shares:namedShares,participants:namedParticipants,collaboration,join,leave,mic: () => toggleDevice('microphone'),camera: () => toggleDevice('camera'),listen,publishScreen,stopScreen,userVolume,setUserVolume};
+  return {connection,roomId,connected,busy,nativeScreenAvailable,nativeScreenRoom,publishNativeScreen,micMuted,cameraOn,deviceBusy,deviceNotice,openDeviceSettings,deafened,shares:namedShares,participants:namedParticipants,collaboration,join,leave,mic: () => toggleDevice('microphone'),camera: () => toggleDevice('camera'),listen,publishScreen,stopScreen,userVolume,setUserVolume};
 }
