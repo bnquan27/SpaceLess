@@ -152,46 +152,83 @@ impl Nv12Capture {
     ) -> Result<Vec<u8>> {
         self.convert(texture)?;
         let (width, height) = self.output_size;
-        let staging = &self.staging;
-        let mut mapped = D3D11_MAPPED_SUBRESOURCE::default();
-        unsafe {
-            context.CopyResource(staging, &self.output);
-            context.Map(staging, 0, D3D11_MAP_READ, 0, Some(&mut mapped))?;
-        }
-        if mapped.pData.is_null() || mapped.RowPitch < width {
-            unsafe { context.Unmap(staging, 0) };
-            return Err(windows::core::Error::empty());
-        }
         let length = 16 + (height + height / 2) as usize * width as usize;
-        let fill = |packet: &mut [u8]| {
+        let mut copied = Ok(());
+        let mut fill = |packet: &mut [u8]| {
             packet[..4].copy_from_slice(&width.to_le_bytes());
             packet[4..8].copy_from_slice(&height.to_le_bytes());
             packet[8..16].copy_from_slice(&timestamp_us.to_le_bytes());
-            for (y, destination) in packet[16..].chunks_exact_mut(width as usize).enumerate() {
-                let row = unsafe {
-                    std::slice::from_raw_parts(
-                        mapped.pData.cast::<u8>().add(y * mapped.RowPitch as usize),
-                        width as usize,
-                    )
-                };
-                destination.copy_from_slice(row);
-            }
+            let pixels = &mut packet[16..];
+            copied = self.read_rows(context, |row, line| {
+                pixels[row * width as usize..][..line.len()].copy_from_slice(line);
+            });
         };
         let packet = match buffer {
-            Some(buffer) => buffer.write_packet(length, fill),
+            Some(buffer) => buffer.write_packet(length, fill)?,
             None => {
                 let mut packet = vec![0; length];
                 fill(&mut packet);
-                Ok(packet)
+                packet
             }
         };
-        unsafe { context.Unmap(staging, 0) };
-        packet
+        copied?;
+        Ok(packet)
     }
 
     #[cfg(feature = "native-screen-share")]
-    pub(super) fn output(&self) -> (&ID3D11Texture2D, (u32, u32)) {
-        (&self.output, self.output_size)
+    pub(super) fn output_size(&self) -> (u32, u32) {
+        self.output_size
+    }
+
+    /// Copies the last converted picture into separate luma and interleaved chroma planes.
+    #[cfg(feature = "native-screen-share")]
+    pub(super) fn read_planes(
+        &self,
+        context: &ID3D11DeviceContext,
+        (luma, luma_stride): (&mut [u8], usize),
+        (chroma, chroma_stride): (&mut [u8], usize),
+    ) -> Result<()> {
+        let height = self.output_size.1 as usize;
+        self.read_rows(context, |row, line| {
+            let (plane, stride, row) = if row < height {
+                (&mut *luma, luma_stride, row)
+            } else {
+                (&mut *chroma, chroma_stride, row - height)
+            };
+            plane[row * stride..][..line.len()].copy_from_slice(line);
+        })
+    }
+
+    /// Reads the output back to the CPU and visits every NV12 row: luma first, then chroma.
+    fn read_rows(
+        &self,
+        context: &ID3D11DeviceContext,
+        mut visit: impl FnMut(usize, &[u8]),
+    ) -> Result<()> {
+        let (width, height) = self.output_size;
+        let mut mapped = D3D11_MAPPED_SUBRESOURCE::default();
+        unsafe {
+            context.CopyResource(&self.staging, &self.output);
+            context.Map(&self.staging, 0, D3D11_MAP_READ, 0, Some(&mut mapped))?;
+        }
+        if mapped.pData.is_null() || mapped.RowPitch < width {
+            unsafe { context.Unmap(&self.staging, 0) };
+            return Err(windows::core::Error::empty());
+        }
+        for row in 0..(height + height / 2) as usize {
+            let line = unsafe {
+                std::slice::from_raw_parts(
+                    mapped
+                        .pData
+                        .cast::<u8>()
+                        .add(row * mapped.RowPitch as usize),
+                    width as usize,
+                )
+            };
+            visit(row, line);
+        }
+        unsafe { context.Unmap(&self.staging, 0) };
+        Ok(())
     }
 
     pub(super) fn convert(&self, texture: &ID3D11Texture2D) -> Result<()> {

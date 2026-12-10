@@ -370,10 +370,10 @@ export class VoiceRoomCollaboration {
     void send().catch(() => {});
   }
 
-  private announceBoard(name: string) {
+  private receiveBoardStart(name: string, invite: boolean) {
     if (this.state.boardOpen) return;
     this.boardStarter = name;
-    this.update({ boardOpen: true, invitation: name });
+    this.update({ boardOpen: true, invitation: invite ? name : undefined });
   }
 
   receive(data: string, sender: VoicePeer) {
@@ -393,7 +393,7 @@ export class VoiceRoomCollaboration {
         break;
       }
       case 'board':
-        this.announceBoard(name);
+        this.receiveBoardStart(name, true);
         break;
       case 'cursor': {
         if (!this.state.boardOpen || !validClock(event.seq) || event.seq <= (this.cursorSequences.get(sender.id) ?? -1)) return;
@@ -447,7 +447,7 @@ export class VoiceRoomCollaboration {
       return stroke ? [stroke] : [];
     });
     this.merge(messages, strokes);
-    if (validString(snapshot.boardStarter, 120)) this.announceBoard(snapshot.boardStarter);
+    if (validString(snapshot.boardStarter, 120)) this.receiveBoardStart(snapshot.boardStarter, false);
   }
 
   dispose() {

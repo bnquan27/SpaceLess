@@ -150,10 +150,10 @@ export function MessageActions({ text, messageId, historyId = messageId, sender,
     }}>
     {!grouped && <div className={`mb-1 flex max-w-full flex-wrap items-baseline gap-x-1.5 px-1 text-xs text-ui-muted ${isMe ? 'justify-end' : ''}`}>
         <UserIdentity name={sender} userId={senderId} className="min-w-0 wrap-anywhere text-ui-ink"/>
-        <span className="relative whitespace-nowrap" tabIndex={exactTime ? 0 : undefined}><span aria-hidden="true">• </span>{timestamp}{edited && ' · Đã chỉnh sửa'}{exactTime && <span className="pointer-events-none absolute top-full z-10 hidden rounded bg-ui-raised px-1.5 py-1 text-ui-ink shadow group-hover:block group-focus-within:block" style={isMe ? { right: 0 } : { left: 0 }}>{exactTime}</span>}</span>
+        <span className="whitespace-nowrap"><span aria-hidden="true">• </span>{timestamp}{edited && ' · Đã chỉnh sửa'}</span>
       </div>}
     <div className={`flex w-full items-center gap-1 ${isMe ? 'flex-row-reverse' : ''}`}>
-      <div className="min-w-0" title={grouped ? `${sender} · ${exactTime ?? timestamp}${edited ? ' · Đã chỉnh sửa' : ''}` : undefined}>
+      <div className="min-w-0">
         {children}
       </div>
       <div role="toolbar" aria-label="Tương tác tin nhắn" className="message-toolbar pointer-events-none flex shrink-0 items-center gap-0.5 rounded-lg border border-white/15 bg-ui-raised p-0.5 opacity-0 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100 max-sm:pointer-events-auto max-sm:opacity-100">

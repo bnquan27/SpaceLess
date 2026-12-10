@@ -127,7 +127,7 @@ export default {
       return grant ? Response.json(grant, { headers: responseHeaders }) : hidden();
     } catch (error) {
       console.warn('GPU screen grant failed', error.name, /^[A-Z0-9_]{1,24}$/.test(error.code ?? '') ? error.code : undefined);
-      return failure(503, 'UNAVAILABLE', 'Chưa cấp được quyền chia sẻ GPU. Vui lòng thử lại.');
+      return failure(503, 'UNAVAILABLE', 'Chưa cấp được quyền chia sẻ màn hình. Vui lòng thử lại.');
     }
   },
 };

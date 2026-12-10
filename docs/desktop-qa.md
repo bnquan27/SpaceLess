@@ -22,6 +22,12 @@ Sau khi build desktop, chạy `node scripts/qa/verify-native-screen-share.mjs` t
 
 Đặt `SPACELESS_QA_SCREEN_LIVEKIT=1` trước khi chạy `verify-media.mjs` để kiểm tra hai máy khách trong phòng LiveKit thử nghiệm. Test dùng cấu hình LiveKit staging có sẵn và phát video tổng hợp, gồm cả khi ảnh xem trước lỗi và cửa sổ chỉ có một khung hình. Kết quả nằm trong `docs/qa/media/result.json` và `docs/qa/native-screen-share/result.json`.
 
+Chia sẻ trong app mã hóa VP8 bằng phần mềm, simulcast hai lớp đều 30 fps (HD: 1080p tối đa 5 Mbps và 720p 2 Mbps; SD: 720p tối đa 2,5 Mbps và 540p 1 Mbps), nên không phụ thuộc hãng GPU. Để chẩn đoán một phiên đang chạy, mở app với `SPACELESS_SCREEN_STATS` trỏ tới một tệp. App ghi mỗi trạng thái thành một dòng JSON khoảng 0,5 giây một lần: nhịp chụp (`capture`), băng thông khả dụng và từng lớp simulcast với fps mã hóa, bitrate và lý do bị giới hạn (`cpu`, `bandwidth`).
+
+```powershell
+$env:SPACELESS_SCREEN_STATS = "$env:TEMP\spaceless-screen-stats.jsonl"; & .\src-tauri\target\release\spaceless-app.exe
+```
+
 Trang `/invite/<mã>` cần được triển khai cùng frontend để liên kết công khai hoạt động. App nhận mã qua `spacelessapp://invite/<mã>`, giữ mã qua bước đăng nhập và yêu cầu xác nhận trước khi tham gia. Dùng `VITE_SPACELESS_WEB_URL` lúc build để đổi địa chỉ web mời.
 
 API Cloudflare cần được triển khai cùng route `/api/v1/link-previews`. Metadata chưa qua dịch vụ đánh giá rủi ro trả `unverified`. Kiểm tra camera với thiết bị thật và cuộc gọi hai máy vẫn cần một môi trường LiveKit QA.

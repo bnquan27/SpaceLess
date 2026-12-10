@@ -252,7 +252,10 @@ export function useBackendVoice(api: ApiClient, data: Bootstrap | null, subscrib
         };
         const syncCollaboration = () => {
           roomCollaboration.setPublishAllowed(live.localParticipant.permissions?.canPublishData !== false);
-          roomCollaboration.requestSync();
+          // The room can be connected before LiveKit forwards this participant's data.
+          void live.localParticipant.waitUntilActive().then(() => {
+            if (currentSession()) roomCollaboration.requestSync();
+          });
         };
         live.on(sdk.RoomEvent.DataReceived, (payload, participant, _kind, topic) => {
           if (!currentSession() || topic !== voiceEventTopic || !participant || payload.byteLength > voicePacketLimit) return;
@@ -489,9 +492,9 @@ export function useBackendVoice(api: ApiClient, data: Bootstrap | null, subscrib
     signal.throwIfAborted();
     const voice = active.current;
     if (voice?.roomId !== room || voice.live.state !== 'connected' || intent.current !== voice.intent) {
-      throw new Error("Hãy tham gia phòng thoại trước khi chia sẻ GPU.");
+      throw new Error("Hãy tham gia phòng thoại trước khi chia sẻ màn hình.");
     }
-    if (native.current) throw new Error("Đang có một phiên chia sẻ GPU.");
+    if (native.current) throw new Error("Đang có một phiên chia sẻ màn hình.");
     const share: NativeShare = { id: crypto.randomUUID(), roomId: room, cancelled: false };
     native.current = share;
     setNativeScreenRoom(room);
@@ -511,7 +514,7 @@ export function useBackendVoice(api: ApiClient, data: Bootstrap | null, subscrib
         const { Track } = await import('livekit-client');
         check();
         if (voice.live.localParticipant.getTrackPublication(Track.Source.ScreenShare)) {
-          throw new Error("Hãy dừng luồng chia sẻ hiện tại trước khi bật chia sẻ GPU.");
+          throw new Error("Hãy dừng luồng chia sẻ hiện tại trước khi bắt đầu chia sẻ mới.");
         }
         const grant = await api.request<Pick<VoiceGrant, 'livekit_url' | 'livekit_token'>>(`/rooms/${room}/voice/screen?voice_session_id=${voice.sessionId}`, 'POST');
         check();
@@ -566,7 +569,7 @@ export function useBackendVoice(api: ApiClient, data: Bootstrap | null, subscrib
   async function publishScreen(stream: MediaStream, signal: AbortSignal, quality: ScreenShareQuality) {
     const voice = active.current;
     if (!voice || connectionRef.current.kind !== 'connected') throw new Error('Phòng thoại đã mất kết nối. Hãy tham gia lại rồi chia sẻ màn hình.');
-    if (native.current) throw new Error('Đang có một phiên chia sẻ GPU.');
+    if (native.current) throw new Error('Đang có một phiên chia sẻ màn hình.');
     const participant = voice.live.localParticipant;
     const video = stream.getVideoTracks()[0];
     const published: MediaStreamTrack[] = [];
