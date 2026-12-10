@@ -482,6 +482,7 @@ export const DirectMessageView: React.FC<Pick<ViewProps, 'currentUser'> & {
                 <button
                   key={f.id}
                   type="button"
+                  data-user-message
                   onClick={() => {
                     onSelectFriend(f.id);
                     setMessageSearch("");
