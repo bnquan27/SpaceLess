@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "SpaceLessApp",
-  "version": "0.1.0",
+  "productName": "SpaceLess 0.1.1",
+  "version": "0.1.1",
   "identifier": "app.spaceless.desktop",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -11,12 +11,12 @@
     "frontendDist": "../dist"
   },
   "app": {
-    "windows": [{ "title": "SpaceLess", "width": 1280, "height": 820, "minWidth": 760, "minHeight": 700 }],
+    "windows": [{ "title": "SpaceLess 0.1.1", "width": 1280, "height": 820, "minWidth": 760, "minHeight": 700 }],
     "security": {
       "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' asset: http://asset.localhost data: blob:; font-src 'self'; worker-src 'self' blob:; connect-src ipc: http://ipc.localhost https://*.livekit.cloud wss://*.livekit.cloud",
       "devCsp": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; worker-src 'self' blob:; connect-src ipc: http://ipc.localhost http://127.0.0.1:1420 ws://127.0.0.1:1420 https://*.livekit.cloud wss://*.livekit.cloud"
     }
   },
   "bundle": { "active": true, "targets": "all", "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"] },
-  "plugins": { "deep-link": { "desktop": { "schemes": ["spacelessapp"] } } }
+  "plugins": { "deep-link": { "desktop": { "schemes": ["spacelessapp", "spacelessmembers"] } } }
 }

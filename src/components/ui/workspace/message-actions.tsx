@@ -2,6 +2,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } f
 import { createPortal } from "react-dom";
 import { visibleMessageText } from '@/lib/message-format';
 import { WorkspaceTooltip } from './workspace-tooltip';
+import { UserIdentity } from './user-interactions';
 import { SmilePlus, MoreHorizontal, Copy, Reply, Forward, Pin, Bookmark, Bell, Headphones, Link2, Info, Trash2, Flag, Fingerprint, Pencil } from "lucide-react";
 
 const reactions = ["❤️", "👍", "😂", "🔥"];
@@ -42,11 +43,12 @@ function DeleteMessageDialog({ text, hasAttachments, disabled, onCancel, onConfi
   </dialog>;
 }
 
-export function MessageActions({ text, messageId, historyId = messageId, sender, timestamp, grouped, exactTime, edited, isMe, onReply, onForward, onPin, onDelete, children, delivery, onReaction, reactionCounts, myReaction, readOnly = false, liveDm = false, onEdit, onViewReactions, hasAttachments }: {
+export function MessageActions({ text, messageId, historyId = messageId, sender, senderId, timestamp, grouped, exactTime, edited, isMe, onReply, onForward, onPin, onDelete, children, delivery, onReaction, reactionCounts, myReaction, readOnly = false, liveDm = false, onEdit, onViewReactions, hasAttachments }: {
   text: string;
   messageId: string;
   historyId?: string;
   sender: string;
+  senderId?: string;
   timestamp: string;
   grouped?: boolean;
   exactTime?: string;
@@ -147,7 +149,7 @@ export function MessageActions({ text, messageId, historyId = messageId, sender,
       event.preventDefault(); open(trigger);
     }}>
     {!grouped && <div className={`mb-1 flex max-w-full flex-wrap items-baseline gap-x-1.5 px-1 text-xs text-ui-muted ${isMe ? 'justify-end' : ''}`}>
-        <strong className="min-w-0 wrap-anywhere text-ui-ink">{sender}</strong>
+        <UserIdentity name={sender} userId={senderId} className="min-w-0 wrap-anywhere text-ui-ink"/>
         <span className="whitespace-nowrap"><span aria-hidden="true">• </span>{timestamp}{edited && ' · Đã chỉnh sửa'}</span>
       </div>}
     <div className={`flex w-full items-center gap-1 ${isMe ? 'flex-row-reverse' : ''}`}>

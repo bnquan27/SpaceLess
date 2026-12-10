@@ -42,6 +42,7 @@ save(join(worker, 'worker.config.json'), {
       'STAGING_GATE_TOKEN', 'APP_JWT_SECRET', 'FILE_GATEWAY_SECRET',
       'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY', 'GOOGLE_OAUTH_CLIENT_ID',
       'GOOGLE_OAUTH_CLIENT_SECRET', 'LIVEKIT_API_KEY', 'LIVEKIT_API_SECRET',
+      'GMAIL_USERNAME', 'GMAIL_APP_PASSWORD',
     ].map(name => [name, { type: 'secret' }])),
   },
   exports: Object.fromEntries(['AuthApi', 'UserSockets', 'MessageOutbox'].map(name => [name, { type: 'durable-object', storage: 'sqlite' }])),

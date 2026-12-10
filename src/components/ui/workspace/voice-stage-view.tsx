@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { SharePicker } from "./share-picker";
 import { initials, useBackend } from "@/lib/workspace-backend";
 import { PreviewAvatar } from "./preview-images";
+import { userTarget } from './user-interactions';
 import { CameraVideo } from "./camera-video";
 import { ShareVideo } from "./share-video";
 import { WorkspaceTooltip } from "./workspace-tooltip";
@@ -25,14 +26,17 @@ import {
 } from "lucide-react";
 import type { ScreenShareSession, ViewProps } from "./types";
 
-export function VoiceStageMedia({ participants, screenShares, onStopSharing }: {
+export function VoiceStageMedia({ participants, screenShares, onStopSharing, watchedParticipantId }: {
   participants: VoiceParticipant[];
   screenShares: ScreenShareSession[];
   onStopSharing?: () => void;
+  watchedParticipantId?: string;
 }) {
   const [selectedStream, setSelectedStream] = useState<MediaStream | null>(null);
   const selectedShare = screenShares.find(share => share.stream === selectedStream) ?? screenShares[0];
   useEffect(() => { setSelectedStream(selectedShare?.stream ?? null); }, [selectedShare?.stream]);
+  const requestedShare=watchedParticipantId?screenShares.find(share=>share.participantId===watchedParticipantId):undefined;
+  useEffect(()=>{if(requestedShare)setSelectedStream(requestedShare.stream)},[watchedParticipantId,requestedShare?.stream]);
 
   return <div className="flex h-full min-h-0 min-w-0 flex-col gap-3" data-voice-layout={selectedShare ? "sharing" : "gallery"}>
     {participants.length > 0 && <div aria-label="Thành viên phòng thoại" className={selectedShare
@@ -43,10 +47,10 @@ export function VoiceStageMedia({ participants, screenShares, onStopSharing }: {
           ? candidate.participantId === person.id
           : candidate.isLocal === person.isLocal && candidate.owner === person.name.replace(/ \(Bạn\)$/, ""));
         const selected = !!share && share === selectedShare;
-        return <article key={person.id} data-voice-participant={person.id} data-speaking={person.speaking}
-          className={`relative flex min-h-0 min-w-0 flex-col overflow-hidden rounded-xl border bg-[var(--ui-voice-tile,#202025)] ${selectedShare ? "" : "aspect-[3/2] max-h-full self-start"} ${person.speaking ? "border-ui-signal ring-1 ring-ui-signal/60" : "border-white/10"}`}>
+        return <article key={person.id} data-voice-participant={person.id} data-speaking={person.speaking} {...userTarget(person.id,person.name)} tabIndex={0} aria-label={`Thành viên thoại ${person.name}`} role="group"
+          className={`relative flex min-h-0 min-w-0 cursor-pointer flex-col overflow-hidden rounded-xl border focus-visible:outline-2 focus-visible:outline-ui-accent bg-[var(--ui-voice-tile,#202025)] ${selectedShare ? "" : "aspect-[3/2] max-h-full self-start"} ${person.speaking ? "border-ui-signal ring-1 ring-ui-signal/60" : "border-white/10"}`}>
           <div className={`relative overflow-hidden ${selectedShare ? "aspect-video max-h-[13dvh]" : "min-h-0 flex-1"}`}>
-            {share ? <button type="button" onClick={() => setSelectedStream(share.stream)} aria-label={`Xem màn hình của ${person.name}`} aria-pressed={selected}
+            {share ? <button type="button" data-user-action onClick={() => setSelectedStream(share.stream)} aria-label={`Xem màn hình của ${person.name}`} aria-pressed={selected}
               className="block h-full w-full [&>div]:h-full [&>div]:rounded-none [&>div]:border-0">
               <ShareVideo share={share} thumbnail />
               <span className={`absolute left-2 top-2 flex items-center gap-1 rounded-md px-2 py-1 text-[10px] font-semibold ${selected ? "bg-ui-signal text-ui-canvas" : "bg-black/70 text-white"}`}><MonitorUp size={12} />{selected ? "Đang xem" : "Xem chia sẻ"}</span>
@@ -54,12 +58,12 @@ export function VoiceStageMedia({ participants, screenShares, onStopSharing }: {
               <CameraVideo track={person.cameraTrack} name={person.name} isLocal={person.isLocal} />
             </div> : <div className="flex h-full items-center justify-center bg-[radial-gradient(ellipse_at_top,var(--ui-raised),var(--ui-voice-tile,#202025))]">
               <div className={`relative grid max-h-full max-w-full place-items-center rounded-full font-bold ${selectedShare ? "size-10 text-sm" : "size-14 text-lg sm:size-20"} ${person.speaking ? "bg-ui-signal text-ui-canvas ring-4 ring-ui-signal/20" : "bg-ui-raised text-ui-accent-hover"}`}>
-                <PreviewAvatar name={person.name} initials={person.init} />
+                <PreviewAvatar userId={person.id} name={person.name} initials={person.init} />
               </div>
             </div>}
           </div>
           <div className={`flex min-w-0 shrink-0 items-center justify-between gap-2 ${selectedShare ? "px-2 py-1.5" : "px-3 py-2.5"}`}>
-            <span className="truncate text-xs font-semibold text-ui-ink">{person.name}{person.isLocal && !person.name.endsWith(" (Bạn)") ? " (Bạn)" : ""}</span>
+            <button type="button" data-person-id={person.id} data-person-name={person.name.replace(/ \(Bạn\)$/,'')} aria-label={`Xem hồ sơ ${person.name}`} className="truncate rounded text-xs font-semibold text-ui-ink hover:underline">{person.name}{person.isLocal && !person.name.endsWith(" (Bạn)") ? " (Bạn)" : ""}</button>
             <span title={person.badge} className={`shrink-0 text-[10px] ${person.speaking ? "text-ui-signal" : "text-ui-muted"}`}>
               {person.badge === 'Đang kết nối…' ? person.badge : person.speaking ? <span aria-label="Đang nói" className="flex h-4 items-center gap-0.5"><span className="h-2 w-0.5 rounded bg-current" /><span className="h-4 w-0.5 rounded bg-current" /><span className="h-3 w-0.5 rounded bg-current" /></span> : person.badge.includes("tắt") ? <MicOff aria-label={person.badge} size={13} /> : <Mic aria-label={person.badge} size={13} />}
             </span>
@@ -142,7 +146,7 @@ export function getPreviewVoiceRoom(name: string) {
   return Object.hasOwn(VOICE_ROOMS_DATA, name) ? VOICE_ROOMS_DATA[name] : undefined;
 }
 
-export const VoiceStageView: React.FC<ViewProps & { visible?: boolean; boardFocusRequest?: VoiceRoomCollaboration; onBoardFocused?: () => void; micMuted: boolean; onToggleMic: () => void }> = ({
+export const VoiceStageView: React.FC<ViewProps & { visible?: boolean; boardFocusRequest?: VoiceRoomCollaboration; onBoardFocused?: () => void; watchedParticipantId?: string; micMuted: boolean; onToggleMic: () => void }> = ({
   visible = true,
   currentUser,
   onNavigate,
@@ -158,6 +162,7 @@ export const VoiceStageView: React.FC<ViewProps & { visible?: boolean; boardFocu
   onOpenInviteModal,
   boardFocusRequest,
   onBoardFocused,
+  watchedParticipantId,
 }) => {
   const backend = useBackend();
   const connection = backend?.voice.connection;
@@ -238,7 +243,7 @@ export const VoiceStageView: React.FC<ViewProps & { visible?: boolean; boardFocu
         </header>
         <div className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden">
           <div className="min-h-0 min-w-0 flex-1 overflow-hidden p-3 sm:p-4 lg:p-5" aria-label="Nội dung phòng thoại" role="region" tabIndex={0}>
-            {visible && <VoiceStageMedia key={roomId ?? selectedVoiceRoom} participants={allParticipants} screenShares={backend && !joinedHere ? [] : screenShares} />}
+            {visible && <VoiceStageMedia key={roomId ?? selectedVoiceRoom} participants={allParticipants} screenShares={backend && !joinedHere ? [] : screenShares} watchedParticipantId={watchedParticipantId} />}
           </div>
           {collaboration && panelMode && roomId && <VoiceCollaborationPanel
             draftKey={backend ? `voice:${roomId}` : `voice:${channelId}:${roomId}`}

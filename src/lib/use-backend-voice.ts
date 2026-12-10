@@ -71,7 +71,7 @@ type NativeStatus =
 type ActiveVoice = { roomId: string; sessionId: string; live: Room; screenH264: ReturnType<typeof screenShareH264Preference>; intent: JoinIntent; audio: Set<HTMLMediaElement>; dispose: () => void; disconnect: () => Promise<void>; revoke: () => Promise<void> };
 type DeviceNotice = { device: Device; message: string; settings?: boolean };
 export type VoiceParticipant = { id: string; init: string; name: string; badge: string; speaking: boolean; sub: string; isLocal: boolean; cameraTrack: LocalVideoTrack | RemoteVideoTrack | null };
-export function useBackendVoice(api: ApiClient, data: Bootstrap | null, subscribe: (listener: (event: ApiEvent) => void) => () => void, report: (error: unknown) => void) {
+export function useBackendVoice(api: ApiClient, data: Bootstrap | null, subscribe: (listener: (event: ApiEvent) => void) => () => void, report: (error: unknown) => void, nicknames:Record<string,string>={}) {
   const devicePermissions = useDevicePermissions();
   const active = useRef<ActiveVoice | null>(null);
   const native = useRef<NativeShare | null>(null);
@@ -97,6 +97,7 @@ export function useBackendVoice(api: ApiClient, data: Bootstrap | null, subscrib
   const connected = connection.kind === 'connected';
   const busy = connection.kind === 'joining';
   const [micMuted, setMicMuted] = useState(true);
+  const preferredMicEnabled=useRef(false);
   const [cameraOn, setCameraOn] = useState(false);
   const pendingDevice = useRef(new Map<Device, ActiveVoice>());
   const [deviceBusy, setDeviceBusy] = useState<Partial<Record<Device, boolean>>>({});
@@ -105,6 +106,10 @@ export function useBackendVoice(api: ApiClient, data: Bootstrap | null, subscrib
   const audioMuted = useRef(false);
   const [shares, setShares] = useState<ScreenShareSession[]>([]);
   const [participants, setParticipants] = useState<VoiceParticipant[]>([]);
+  const userVolumes=useRef(new Map<string,number>());
+  const mediaIdentity=(id:string)=>{if(active.current?.live.remoteParticipants.has(id))return id;const state=latest.current.data?.voice_states.find(state=>state.user_id===id);return state?`voice-${state.voice_session_id}`:id};
+  const userVolume=(id:string)=>userVolumes.current.get(mediaIdentity(id))??100;
+  const setUserVolume=(id:string,volume:number)=>{const identity=mediaIdentity(id),value=Math.max(0,Math.min(200,volume));userVolumes.current.set(identity,value);active.current?.live.remoteParticipants.get(identity)?.setVolume(value/100)};
   const [collaboration, setCollaboration] = useState<VoiceRoomCollaboration>();
   useEffect(() => {
     if (!data || !isTauri() || !/Windows/i.test(navigator.userAgent)) return;
@@ -118,7 +123,8 @@ export function useBackendVoice(api: ApiClient, data: Bootstrap | null, subscrib
       certificatePreparation.current = undefined;
     };
   }, [data?.profile.user_id]);
-  const clearMedia = () => { setShares([]); setParticipants([]); setCollaboration(undefined); setMicMuted(true); setCameraOn(false); pendingDevice.current.clear(); setDeviceBusy({}); setDeviceNotice(undefined); };
+  const clearMedia = () => { setShares([]); setParticipants([]); setCollaboration(undefined); setMicMuted(!preferredMicEnabled.current); setCameraOn(false); pendingDevice.current.clear(); setDeviceBusy({}); setDeviceNotice(undefined); };
+  const rememberMicrophone=()=>{if(active.current&&['connected','reconnecting'].includes(connectionRef.current.kind))preferredMicEnabled.current=active.current.live.localParticipant.isMicrophoneEnabled};
   const queue = (transition: () => Promise<void>) => {
     const pending = transitions.current.then(transition);
     transitions.current = pending.catch(() => {});
@@ -145,6 +151,7 @@ export function useBackendVoice(api: ApiClient, data: Bootstrap | null, subscrib
     });
   }
   function leave() {
+    rememberMicrophone();
     void stopNativeScreen().catch(error => latest.current.report(error));
     intent.current = null;
     changeConnection({ kind: 'idle' });
@@ -176,6 +183,7 @@ export function useBackendVoice(api: ApiClient, data: Bootstrap | null, subscrib
   function join(target: string) {
     sound.current.unlock();
     if (intent.current?.roomId === target) return transitions.current;
+    rememberMicrophone();
     void stopNativeScreen().catch(error => latest.current.report(error));
     const request = { roomId: target };
     intent.current = request;
@@ -328,6 +336,7 @@ export function useBackendVoice(api: ApiClient, data: Bootstrap | null, subscrib
             element.muted = audioMuted.current;
             document.body.appendChild(element);
             audio.add(element);
+            participant.setVolume(userVolume(participant.identity)/100);
           }
           update();
         });
@@ -381,6 +390,21 @@ export function useBackendVoice(api: ApiClient, data: Bootstrap | null, subscrib
         }
         if (!currentSession()) { await issued.revoke(); if (active.current === issued) active.current = null; return; }
         if (live.state === sdk.ConnectionState.Disconnected) throw new Error(voiceDisconnectedMessage);
+        if(preferredMicEnabled.current){
+          try {
+            await loadDevicePermissions();
+            if(!mayRequestDevice('microphone'))throw new Error('Quyền microphone đang tắt.');
+            if(isTauri())await invoke('prepare_media_permissions');
+            if(currentSession()&&mayRequestDevice('microphone'))await live.localParticipant.setMicrophoneEnabled(true);
+          }catch{
+            if(currentSession()){
+              preferredMicEnabled.current=false;
+              await live.localParticipant.setMicrophoneEnabled(false).catch(()=>{});
+              setDeviceNotice({device:'microphone',message:'Chưa bật lại được micro. Micro đang tắt; hãy kiểm tra thiết bị và quyền ứng dụng rồi bật lại.',settings:isTauri()});
+            }
+          }
+        }
+        if(!currentSession()){await issued.revoke();if(active.current===issued)active.current=null;return}
         established = true;
         rememberParticipants();
         changeConnection({ kind: 'connected', roomId: target });
@@ -411,7 +435,7 @@ export function useBackendVoice(api: ApiClient, data: Bootstrap | null, subscrib
     for (const device of ['microphone', 'camera'] as const) {
       if (devicePermissions.policy[device]) continue;
       void releaseDevice(voice, device).catch(latest.current.report);
-      if (device === 'microphone') setMicMuted(true);
+      if (device === 'microphone') {preferredMicEnabled.current=false;setMicMuted(true);}
       else setCameraOn(false);
     }
   }, [devicePermissions]);
@@ -440,6 +464,7 @@ export function useBackendVoice(api: ApiClient, data: Bootstrap | null, subscrib
         return;
       }
       setMicMuted(!local.isMicrophoneEnabled);
+      if(device==='microphone')preferredMicEnabled.current=local.isMicrophoneEnabled;
       setCameraOn(local.isCameraEnabled);
     } catch (error) {
       if (active.current !== voice || intent.current !== voice.intent) return;
@@ -591,5 +616,12 @@ export function useBackendVoice(api: ApiClient, data: Bootstrap | null, subscrib
     }
   }
   async function stopScreen() { try { if (native.current) await stopNativeScreen(); else await active.current?.live.localParticipant.setScreenShareEnabled(false); } catch (error) { latest.current.report(error); } }
-  return {connection,roomId,connected,busy,nativeScreenAvailable,nativeScreenRoom,publishNativeScreen,micMuted,cameraOn,deviceBusy,deviceNotice,openDeviceSettings,deafened,shares,participants,collaboration,join,leave,mic: () => toggleDevice('microphone'),camera: () => toggleDevice('camera'),listen,publishScreen,stopScreen};
+  const displayName=(identity:string,isLocal:boolean,fallback:string)=>{
+    if(isLocal)return data?.profile.full_name??fallback;
+    const id=data?.voice_states.find(state=>identity==='voice-'+state.voice_session_id)?.user_id??identity;
+    return nicknames[id]??data?.friends.find(person=>person.user_id===id)?.full_name??data?.channels.flatMap(channel=>channel.members).find(person=>person.user_id===id)?.full_name??fallback;
+  };
+  const namedParticipants=participants.map(person=>{const name=displayName(person.id,person.isLocal,person.name);return {...person,name,init:name.split(/\s+/).slice(-2).map(part=>Array.from(part)[0]).join('')}});
+  const namedShares=shares.map(share=>({...share,owner:displayName(share.participantId??'',share.isLocal,share.owner)}));
+  return {connection,roomId,connected,busy,nativeScreenAvailable,nativeScreenRoom,publishNativeScreen,micMuted,cameraOn,deviceBusy,deviceNotice,openDeviceSettings,deafened,shares:namedShares,participants:namedParticipants,collaboration,join,leave,mic: () => toggleDevice('microphone'),camera: () => toggleDevice('camera'),listen,publishScreen,stopScreen,userVolume,setUserVolume};
 }

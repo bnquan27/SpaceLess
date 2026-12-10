@@ -282,7 +282,7 @@ pub(crate) async fn json_body<T: serde::de::DeserializeOwned>(mut req: Request) 
 async fn login(req: Request, client: &mut Client, secret: &[u8]) -> Result<Response> {
     let input: Login = json_body(req).await?;
     let username = username(&input.username)?;
-    if !(12..=128).contains(&input.password.chars().count()) {
+    if !(1..=128).contains(&input.password.chars().count()) {
         return Err(ApiError::invalid_credentials());
     }
     let candidate = client
@@ -355,7 +355,7 @@ async fn register(req: Request, client: &mut Client) -> Result<Response> {
         || !email_address::EmailAddress::is_valid(&email)
         || digits.is_empty()
         || !digits.bytes().all(|digit| digit.is_ascii_digit())
-        || !(12..=128).contains(&input.password.chars().count())
+        || !crate::password_policy::valid_new_password(&input.password)
     {
         return Err(ApiError::bad_body());
     }

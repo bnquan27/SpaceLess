@@ -1,5 +1,6 @@
 mod auth;
 mod invite_link;
+mod password_recovery;
 mod oauth_return;
 mod screen_capture;
 #[cfg(windows)]
@@ -94,7 +95,7 @@ pub fn run() {
         if args.len() == 2 && oauth_return::is_return_url(&args[1]) {
             oauth_return::focus_main_window(app);
         } else if args.len() == 2 {
-            invite_link::receive(app, &args[1]);
+            if !password_recovery::receive(app, &args[1]) { invite_link::receive(app, &args[1]); }
         }
     }));
     builder
@@ -105,13 +106,13 @@ pub fn run() {
             windows_webview::configure(app)?;
             oauth_return::register_if_missing(app.handle());
             for argument in std::env::args().skip(1) {
-                invite_link::receive(app.handle(), &argument);
+                if !password_recovery::receive(app.handle(), &argument) { invite_link::receive(app.handle(), &argument); }
             }
             let handle = app.handle().clone();
             app.deep_link().on_open_url(move |event| {
                 let urls = event.urls();
                 for url in &urls {
-                    invite_link::receive(&handle, url.as_str());
+                    if !password_recovery::receive(&handle, url.as_str()) { invite_link::receive(&handle, url.as_str()); }
                 }
                 if urls
                     .iter()
@@ -124,6 +125,7 @@ pub fn run() {
         })
         .manage(auth::AuthState::default())
         .manage(invite_link::PendingInvite::default())
+        .manage(password_recovery::PendingReset::default())
         .invoke_handler(tauri::generate_handler![
             open_message_link,
             screen_capture::screen_capture_sources,
@@ -137,6 +139,11 @@ pub fn run() {
             screen_capture::native_screen::native_screen_stop,
             invite_link::pending_channel_invite,
             invite_link::clear_channel_invite,
+            password_recovery::pending_password_reset,
+            password_recovery::clear_password_reset,
+            auth::auth_forgot_password,
+            auth::auth_reset_password,
+            auth::auth_change_password,
             prepare_media_permissions,
             get_device_permissions,
             set_device_permission,

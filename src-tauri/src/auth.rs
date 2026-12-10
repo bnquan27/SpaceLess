@@ -25,6 +25,25 @@ const CANCELLED: &str = "Đã hủy đăng nhập. Bạn có thể thử lại."
 const NETWORK_ERROR: &str = "Không thể kết nối máy chủ. Kiểm tra kết nối rồi thử lại.";
 const INVALID_RESPONSE: &str = "Máy chủ trả về dữ liệu không hợp lệ. Vui lòng thử lại.";
 const CALLBACK_HTML: &str = include_str!("oauth-return.html");
+
+#[tauri::command]
+pub async fn auth_forgot_password(email: String) -> Result<(), String> {
+    let response=config()?.request(Method::POST,"auth/forgot-password").json(&crate::password_recovery::forgot_body(email)).send().await.map_err(|_|NETWORK_ERROR.to_string())?;
+    crate::password_recovery::response(response).await
+}
+
+#[tauri::command]
+pub async fn auth_reset_password(token: String, new_password: String) -> Result<(), String> {
+    let response=config()?.request(Method::POST,"auth/reset-password").json(&serde_json::json!({"token":token,"new_password":new_password})).send().await.map_err(|_|NETWORK_ERROR.to_string())?;
+    crate::password_recovery::response(response).await
+}
+
+#[tauri::command]
+pub async fn auth_change_password(state: tauri::State<'_,AuthState>, current_password: String, new_password: String) -> Result<(), String> {
+    let session=state.0.lock().unwrap().session.clone().ok_or_else(||"Phiên đã kết thúc. Hãy đăng nhập lại.".to_string())?;
+    let response=session.api.request(Method::POST,"auth/change-password").bearer_auth(&session.token).json(&serde_json::json!({"current_password":current_password,"new_password":new_password})).send().await.map_err(|_|NETWORK_ERROR.to_string())?;
+    crate::password_recovery::response(response).await
+}
 const STAGING_API_URL: &str = "https://spaceless-staging-api.whgaming200.workers.dev/api/v1/";
 const STAGING_HEADER: &str = "x-spaceless-staging-token";
 const STAGING_ACCESS_ERROR: &str =
@@ -179,6 +198,11 @@ fn staging_mode() -> bool {
 }
 
 fn config() -> Result<Api, String> {
+    if let Ok(local)=std::env::var("SPACELESS_DESKTOP_LOCAL_API") {
+        let url=api_url(&local)?;
+        if url.scheme()!="http" || url.host_str()!=Some("127.0.0.1") || url.path()!="/api/v1/" {return Err("API thử nghiệm phải chạy trên 127.0.0.1 với đường dẫn /api/v1/.".into());}
+        return Api::new(url,None);
+    }
     let url = if staging_mode() {
         STAGING_API_URL
     } else {
