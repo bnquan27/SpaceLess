@@ -85,6 +85,9 @@ fn open_message_link(app: tauri::AppHandle, url: String) -> Result<(), String> {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    #[cfg(all(windows, feature = "native-screen-share"))]
+    let _ = rustls::crypto::ring::default_provider().install_default();
+
     let builder = tauri::Builder::default();
     #[cfg(desktop)]
     let builder = builder.plugin(tauri_plugin_single_instance::init(|app, args, _| {
@@ -128,6 +131,10 @@ pub fn run() {
             screen_capture::screen_capture_start,
             screen_capture::screen_capture_frame,
             screen_capture::screen_capture_stop,
+            screen_capture::native_screen::native_screen_available,
+            screen_capture::native_screen::native_screen_start,
+            screen_capture::native_screen::native_screen_status,
+            screen_capture::native_screen::native_screen_stop,
             invite_link::pending_channel_invite,
             invite_link::clear_channel_invite,
             prepare_media_permissions,

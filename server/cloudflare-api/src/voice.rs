@@ -13,7 +13,9 @@ use crate::{
     db,
     events::{self, Scope},
 };
-use provider::{JOIN_SECONDS, LiveKitEvent, Participant, Provider, Track, room_name};
+use provider::{
+    JOIN_SECONDS, LiveKitEvent, Participant, Provider, Track, room_name, screen_identity,
+};
 
 type Result<T> = std::result::Result<T, ApiError>;
 
@@ -24,6 +26,7 @@ const RECONCILE_BATCH: usize = 8;
 #[derive(Clone, Copy)]
 pub(crate) enum VoiceRoute {
     Join(i64),
+    Screen(i64),
     Leave(i64),
     Webhook,
 }
@@ -41,6 +44,7 @@ pub(crate) fn route(request: &Request) -> Result<Option<VoiceRoute>> {
     };
     let route = match (request.method(), endpoint) {
         (Method::Post, "voice/join") => VoiceRoute::Join,
+        (Method::Post, "voice/screen") => VoiceRoute::Screen,
         (Method::Delete, "voice/leave") => VoiceRoute::Leave,
         _ => return Ok(None),
     };
@@ -60,8 +64,13 @@ pub(crate) async fn handle(
             let provider = Provider::configured(env)?.ok_or_else(ApiError::unavailable)?;
             join(client, &provider, &actor, room).await
         }
+        VoiceRoute::Screen(room) => {
+            let id = parse_voice_id(&request)?;
+            let provider = Provider::configured(env)?.ok_or_else(ApiError::unavailable)?;
+            issue_screen(client, &provider, &actor, room, id).await
+        }
         VoiceRoute::Leave(room) => {
-            let id = parse_leave_id(&request)?;
+            let id = parse_voice_id(&request)?;
             leave(client, env, &actor, room, id).await?;
             no_content()
         }
@@ -88,7 +97,7 @@ fn invalid_path() -> ApiError {
     ApiError::new(400, "INVALID_PATH", "Đường dẫn không hợp lệ.")
 }
 
-fn parse_leave_id(request: &Request) -> Result<i64> {
+fn parse_voice_id(request: &Request) -> Result<i64> {
     let invalid = || ApiError::new(400, "INVALID_QUERY", "Truy vấn không hợp lệ.");
     let url = request.url().map_err(|_| invalid())?;
     let mut params = url.query_pairs();
@@ -308,6 +317,51 @@ async fn join(
     .map_err(|_| ApiError::internal())
 }
 
+async fn issue_screen(
+    client: &mut Client,
+    provider: &Provider,
+    actor: &Actor,
+    room: i64,
+    id: i64,
+) -> Result<Response> {
+    let tx = client.transaction().await?;
+    auth::lock_session(&tx, actor, false).await?;
+    let matched = tx
+        .query_typed_opt(
+            "SELECT id FROM voice_sessions WHERE id=$1 AND user_id=$2 AND room_id=$3
+         AND session_id=$4 AND state IN ('ISSUED','CONNECTED') FOR UPDATE",
+            &[
+                (&id, Type::INT8),
+                (&actor.user_id, Type::INT8),
+                (&room, Type::INT8),
+                (&actor.sid, Type::UUID),
+            ],
+        )
+        .await?;
+    if matched.is_none() || !authorized(&tx, id).await? {
+        return Err(not_found());
+    }
+    let token = provider.issue_screen(room, id, Utc::now().timestamp())?;
+    tx.commit().await?;
+    Response::from_json(&json!({"livekit_url": provider.url, "livekit_token": token}))
+        .map_err(|_| ApiError::internal())
+}
+
+fn screen_owner(identity: &str) -> Option<i64> {
+    positive_id(identity.strip_prefix("voice-")?.strip_suffix("-screen")?)
+}
+
+async fn permitted_screen<C: GenericClient + Sync>(tx: &C, room: i64, id: i64) -> Result<bool> {
+    let parent = tx
+        .query_typed_opt(
+            "SELECT id FROM voice_sessions WHERE id=$1 AND room_id=$2
+         AND state IN ('ISSUED','CONNECTED') FOR SHARE",
+            &[(&id, Type::INT8), (&room, Type::INT8)],
+        )
+        .await?;
+    Ok(parent.is_some() && authorized(tx, id).await?)
+}
+
 async fn leave(client: &mut Client, env: &Env, actor: &Actor, room: i64, id: i64) -> Result<()> {
     let tx = client.transaction().await?;
     auth::lock_session(&tx, actor, false).await?;
@@ -358,7 +412,11 @@ async fn queue_orphan<C: GenericClient + Sync>(
     room: i64,
     identity: &str,
 ) -> Result<Option<i64>> {
-    let Some(id) = identity.strip_prefix("voice-").and_then(positive_id) else {
+    // Separate media job keys keep a screen-only removal from revoking its voice session.
+    let Some(id) = screen_owner(identity)
+        .map(|id| -id)
+        .or_else(|| identity.strip_prefix("voice-").and_then(positive_id))
+    else {
         return Ok(None);
     };
     tx.query_typed(
@@ -386,7 +444,15 @@ async fn process_revocation(client: &mut Client, provider: &Provider, id: i64) -
         ).await?;
         return Err(ApiError::unavailable());
     }
+    let companion = (id > 0).then(|| screen_identity(id));
+    let failed_companion = match companion {
+        Some(identity) if provider.remove(room, &identity).await.is_err() => Some(identity),
+        _ => None,
+    };
     let tx = client.transaction().await?;
+    if let Some(identity) = failed_companion {
+        queue_orphan(&tx, room, &identity).await?;
+    }
     let previous = tx.query_typed_opt(
         &format!("DELETE FROM voice_sessions WHERE id=$1 AND state='REVOKE_PENDING' RETURNING {SESSION_FIELDS}"),
         &[(&id, Type::INT8)],
@@ -468,7 +534,13 @@ async fn webhook(client: &mut Client, provider: &Provider, event: LiveKitEvent) 
             }
         } else if event.event == "participant_joined" {
             if let Some(room) = room.name.strip_prefix("room-").and_then(positive_id) {
-                revoke = queue_orphan(&tx, room, &participant.identity).await?;
+                let allowed = match screen_owner(&participant.identity) {
+                    Some(id) => permitted_screen(&tx, room, id).await?,
+                    None => false,
+                };
+                if !allowed {
+                    revoke = queue_orphan(&tx, room, &participant.identity).await?;
+                }
             }
         }
     }
@@ -710,6 +782,11 @@ async fn reconcile_room(
         }
     }
     for participant in participants.into_values() {
+        if let Some(id) = screen_owner(&participant.identity) {
+            if permitted_screen(&tx, room, id).await? {
+                continue;
+            }
+        }
         queue_orphan(&tx, room, &participant.identity).await?;
     }
     tx.commit().await?;
