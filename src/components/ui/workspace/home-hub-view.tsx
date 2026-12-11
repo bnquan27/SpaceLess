@@ -11,7 +11,7 @@ import { userTarget } from './user-interactions';
 import { ChannelMark } from "./channel-mark";
 import { VOICE_ROOMS_DATA } from "./voice-stage-view";
 import { useBackend, initials } from "@/lib/workspace-backend";
-import { visibleMessageText } from "@/lib/message-format";
+import { formatDmPreview } from "@/lib/message-format";
 
 export interface HomeServerItem {
   id: string;
@@ -59,8 +59,7 @@ export const HomeHubView: React.FC<HomeHubViewProps> = ({
     const name = backend.nameOf(id);
     const last = dm.last_message;
     const sender = last?.sender_id === backend.data.profile.user_id ? 'Bạn' : name;
-    const text = last && visibleMessageText(last.content).replace(/\s+/g, ' ').trim();
-    const preview = last ? text ? `${sender}: ${text}` : last.has_attachments ? `${sender} đã gửi tệp đính kèm` : last.is_forwarded ? `${sender} đã chuyển tiếp một tin nhắn` : `${sender} đã gửi một tin nhắn` : last === null || dm.last_message_sequence === '0' ? 'Chưa có tin nhắn' : '';
+    const preview = formatDmPreview(last, sender, dm.last_message_sequence);
     return [{ id, name, unread: dm.unread_count > 0, readOnly: dm.is_read_only, preview, time: last?.time_created }];
   }).sort((a, b) => (b.time ? Date.parse(b.time) : 0) - (a.time ? Date.parse(a.time) : 0) || a.id.localeCompare(b.id)) : [
     { id: 'f1', name: 'Hoàng Đạt', unread: true, readOnly: false, preview: 'Hoàng Đạt: Mình xem được rồi.', time: '2026-12-04T09:42:00' },
