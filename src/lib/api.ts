@@ -28,7 +28,7 @@ export interface DmLastMessage {
   room_sequence: string;
   sender_id: string;
   time_created: string;
-  content: string;
+  content: string | null;
   is_forwarded: boolean;
   has_attachments: boolean;
 }

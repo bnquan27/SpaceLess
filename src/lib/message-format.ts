@@ -1,3 +1,5 @@
+import type { DmLastMessage } from './api';
+
 export const DM_CONTENT_LIMIT = 4000;
 export const dmContentLength = (text: string) => Array.from(text).length;
 export const escapeMessageText = (text: string) => text.replace(/[\\*`[\]()`]/g, '\\$&');
@@ -80,3 +82,12 @@ export function parseMessage(text: string): MessageToken[] {
 }
 
 export const visibleMessageText = (text: string) => parseMessage(text).map(token => token.text).join('');
+
+export function formatDmPreview(last: DmLastMessage | null | undefined, sender: string, lastMessageSequence: string): string {
+  if (!last) return last === null || lastMessageSequence === '0' ? 'Chưa có tin nhắn' : '';
+  const text = typeof last.content === 'string' ? visibleMessageText(last.content).replace(/\s+/g, ' ').trim() : '';
+  if (text) return `${sender}: ${text}`;
+  if (last.has_attachments) return `${sender} đã gửi tệp đính kèm`;
+  if (last.is_forwarded) return `${sender} đã chuyển tiếp một tin nhắn`;
+  return `${sender} đã gửi một tin nhắn`;
+}
