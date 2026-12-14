@@ -368,10 +368,11 @@ async function verifyBoard({api, account, request, query, providerLines}) {
     console.log('PASS picker: windows, monitors, audio, empty + replacement lists and selection reset')
     return
   }
-  if (process.argv.includes('--volume')) {
+  const sharing = process.argv.includes('--share-volume')
+  if (sharing || process.argv.includes('--volume')) {
     const peers = []
     const path = '/rooms/'+room.room_id+'/voice'
-    const label = (max ? 'max':'std')+'106'
+    const label = (max ? 'max':'std')+(sharing?'118':'106')
     const start = Date.now()
     try {
       for (const full_name of ['Bình','Chi']) {
@@ -383,8 +384,25 @@ async function verifyBoard({api, account, request, query, providerLines}) {
       const shot = name => ' sleep:850 shot:'+label+'-'+name+' '
       const click = (x,y) => 'click:'+(x+(max?303:0))+','+(y+(max?10:0))+' '
       const mute = click(548,300)
-      const keys = 'sleep:2800 ctrl-a type:'+reader.username+' tab type:'+reader.password+
-        ' enter sleep:3500 ctrl-k sleep:500 type:nhom sleep:500 enter sleep:3100'+shot('call')+
+      const join = 'sleep:2800 ctrl-a type:'+reader.username+' tab type:'+reader.password+
+        ' enter sleep:3500 ctrl-k sleep:500 type:nhom sleep:500 enter sleep:3100'+shot('call')
+      if (sharing) {
+        const slider = x => ' click:'+(x+(max?391:0))+','+(max?755:656)+' '
+        const keys = join+slider(846)+shot('lower')+slider(807)+shot('zero')+
+          slider(752)+shot('restore')+click(865,137)+shot('next')+slider(752)+shot('muted')+
+          'ctrl-shift-l sleep:1000'
+        const child = stagedCall('share-volume',label,keys)
+        let log = ''
+        child.stderr.setEncoding('utf8').on('data',chunk=>{ log+=chunk })
+        assert.equal((await once(child,'close'))[0],0)
+        const peaks = type => log.split(/\r?\n/).filter(row=>row.startsWith(type+' '))
+          .map(row=>row.slice(type.length+1)).filter((row,i,rows)=>row!==rows[i-1])
+        console.log('Share peaks',peaks('QA-SHARE'))
+        assert.deepEqual(peaks('QA-VOLUME'),['4000 4000'])
+        assert.deepEqual(peaks('QA-SHARE'),['4000 4000','1400 4000','0 4000','1400 4000','1400 0'])
+        return
+      }
+      const keys = join+
         'click:'+(max?960:865)+',165 '+shot('profile')+mute+shot('silent')+mute+shot('normal')+
         click(704,261)+shot('double')+click(520,261)+shot('reset')+
         ' sleep:2500 '+shot('left')+' sleep:3000 '+shot('rejoined')+mute+shot('remuted')+

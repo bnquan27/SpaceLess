@@ -424,7 +424,8 @@ impl Engine {
                 _ = tokio::time::sleep(Duration::from_secs(4)) => {}
             }
         }
-        let volume = (mode == "volume").then(Mixer::default);
+        let sharing = mode == "share-volume";
+        let volume = (mode == "volume" || sharing).then(Mixer::default);
         let quiet = mode == "quiet";
         tell(News::Phase(Phase::Connected));
         tell(News::Talking(!quiet));
@@ -486,7 +487,7 @@ impl Engine {
                     Some((ticket, Order::Volume(source, percent))) if ticket == target.ticket => {
                         if let Some(mixer) = &volume {
                             mixer.set_volume(source, percent);
-                            super::staged::measure_volume(mixer, &others);
+                            super::staged::measure_volume(mixer, &others, sharing);
                         }
                     }
                     Some((ticket, Order::Say(say))) if ticket == target.ticket => {
@@ -505,7 +506,7 @@ impl Engine {
                     share.screen.draw(&camera::pattern(turn + at as u32 * 50))
                 }
             }
-            if mode == "shares"
+            if (mode == "shares" || sharing)
                 && shares.iter().filter(|share| !share.local).count() < others.len().min(2)
             {
                 shares = others
@@ -539,7 +540,7 @@ impl Engine {
                     .map(|id| format!("voice-{id}"))
                     .collect();
                 if let Some(mixer) = &volume {
-                    super::staged::measure_volume(mixer, &others);
+                    super::staged::measure_volume(mixer, &others, sharing);
                 }
                 let before = shares.len();
                 shares.retain(|share| share.local || others.contains(&share.owner));

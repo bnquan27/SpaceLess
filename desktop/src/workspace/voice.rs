@@ -104,7 +104,7 @@ pub struct Voice {
     pub(super) watching: Option<String>,
     pub(super) big: bool,
     pub(super) loudness: HashMap<String, Entity<SliderState>>,
-    pub(super) hushed: HashMap<String, u32>,
+    pub(super) last_audible: HashMap<String, u32>,
     pub(super) source: Option<(String, bool)>,
     pub(super) share_ended: Option<&'static str>,
     deaf: bool,
@@ -227,7 +227,7 @@ impl Voice {
             watching: None,
             big: false,
             loudness: HashMap::new(),
-            hushed: HashMap::new(),
+            last_audible: HashMap::new(),
             source: None,
             share_ended: None,
             deaf: false,
@@ -268,7 +268,7 @@ impl Voice {
         self.shares.clear();
         self.watching = None;
         self.loudness.clear();
-        self.hushed.clear();
+        self.last_audible.clear();
         self.source = None;
         self.share_ended = None;
         if std::mem::take(&mut self.big) && w.is_fullscreen() {

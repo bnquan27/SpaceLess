@@ -594,12 +594,10 @@ impl Workspace {
             return;
         };
         let now = slider.read(cx).value().start() as u32;
-        let level = match now {
-            0 => self.voice.hushed.remove(&from).unwrap_or(100),
-            _ => {
-                self.voice.hushed.insert(from.clone(), now);
-                0
-            }
+        let level = if now == 0 {
+            self.voice.last_audible.get(&from).copied().unwrap_or(100)
+        } else {
+            0
         };
         slider.update(cx, |slider, cx| slider.set_value(level as f32, w, cx));
         self.voice.hear_share(&from, level);
@@ -847,7 +845,10 @@ impl super::voice::Voice {
         self.shares.iter().find(wanted).or(self.shares.first())
     }
 
-    fn hear_share(&self, from: &str, level: u32) {
+    fn hear_share(&mut self, from: &str, level: u32) {
+        if level > 0 {
+            self.last_audible.insert(from.into(), level);
+        }
         let source = Source {
             identity: from.into(),
             screen: true,
