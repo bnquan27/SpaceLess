@@ -332,6 +332,16 @@ async function verifyBoard({api, account, request, query, providerLines}) {
   await mkdir(data,{recursive:true})
   await mkdir(dir,{recursive:true})
   const bus = resolve(data,'spaceless-bus-'+room.room_id+'.jsonl')
+  function stagedCall(mode,label,keys) {
+    const env = {...process.env,USERNAME:label,SPACELESS_QA_DATA:data,TMP:data,TEMP:data,SPACELESS_QA_SCALE:'100',
+      SPACELESS_QA_CALL:mode,SPACELESS_QA_DEVICES:'440',SPACELESS_DESKTOP_LOCAL_API:new URL('/api/v1',api).href,
+      SPACELESS_SCREENSHOT:resolve(dir,label+'-end.png'),SPACELESS_QA_KEYS:keys}
+    delete env.SPACELESS_QA_CAPTURE_PID
+    delete env.SPACELESS_QA_CAPTURE_WINDOW
+    delete env.SPACELESS_QA_KEEP
+    return spawn(resolve('desktop/target/debug/spaceless.exe'),max?['--maximized']:[],{
+      timeout:60000,stdio:['ignore','ignore','pipe'],env})
+  }
   if (process.argv.includes('--sources')) {
     const label = (max ? 'max':'std')+'113'
     const shot = name => ' sleep:800 shot:'+label+'-'+name+' '
@@ -345,14 +355,7 @@ async function verifyBoard({api, account, request, query, providerLines}) {
       reload+shot('no-screens')+windows+shot('no-windows')+reload+shot('new-windows')+
       pick+shot('new-window')+screens+shot('new-screens')+pick+shot('new-screen')+
       'escape sleep:400 ctrl-shift-l sleep:1000'
-    const env = {...process.env,USERNAME:label,SPACELESS_QA_DATA:data,TMP:data,TEMP:data,SPACELESS_QA_SCALE:'100',
-      SPACELESS_QA_CALL:'sources',SPACELESS_QA_DEVICES:'440',SPACELESS_DESKTOP_LOCAL_API:new URL('/api/v1',api).href,
-      SPACELESS_SCREENSHOT:resolve(dir,label+'-end.png'),SPACELESS_QA_KEYS:keys}
-    delete env.SPACELESS_QA_CAPTURE_PID
-    delete env.SPACELESS_QA_CAPTURE_WINDOW
-    delete env.SPACELESS_QA_KEEP
-    const child = spawn(resolve('desktop/target/debug/spaceless.exe'),max?['--maximized']:[],{
-      timeout:60000,stdio:['ignore','ignore','pipe'],env})
+    const child = stagedCall('sources',label,keys)
     let log = ''
     child.stderr.setEncoding('utf8').on('data',chunk=>{ log+=chunk })
     assert.equal((await once(child,'close'))[0],0)
@@ -369,6 +372,7 @@ async function verifyBoard({api, account, request, query, providerLines}) {
     const peers = []
     const path = '/rooms/'+room.room_id+'/voice'
     const label = (max ? 'max':'std')+'106'
+    const start = Date.now()
     try {
       for (const full_name of ['Bình','Chi']) {
         const {token} = await account({full_name})
@@ -382,19 +386,33 @@ async function verifyBoard({api, account, request, query, providerLines}) {
       const keys = 'sleep:2800 ctrl-a type:'+reader.username+' tab type:'+reader.password+
         ' enter sleep:3500 ctrl-k sleep:500 type:nhom sleep:500 enter sleep:3100'+shot('call')+
         'click:'+(max?960:865)+',165 '+shot('profile')+mute+shot('silent')+mute+shot('normal')+
-        click(704,261)+shot('double')+click(520,261)+shot('reset')+'escape sleep:400 ctrl-shift-l sleep:1000'
-      const child = spawn(resolve('desktop/target/debug/spaceless.exe'),max?['--maximized']:[],{
-        timeout:60000,stdio:['ignore','ignore','pipe'],
-        env:{...process.env,USERNAME:label,SPACELESS_QA_DATA:data,TMP:data,TEMP:data,SPACELESS_QA_SCALE:'100',
-          SPACELESS_QA_CALL:'volume',SPACELESS_QA_DEVICES:'440',SPACELESS_DESKTOP_LOCAL_API:new URL('/api/v1',api).href,
-          SPACELESS_SCREENSHOT:resolve(dir,label+'-end.png'),SPACELESS_QA_KEYS:keys}})
+        click(704,261)+shot('double')+click(520,261)+shot('reset')+
+        ' sleep:2500 '+shot('left')+' sleep:3000 '+shot('rejoined')+mute+shot('remuted')+
+        'escape sleep:400 ctrl-shift-l sleep:1000'
+      const child = stagedCall('volume',label,keys)
       let log = ''
       child.stderr.setEncoding('utf8').on('data',chunk=>{ log+=chunk })
-      assert.equal((await once(child,'close'))[0],0)
+      const done = once(child,'close')
+      const mark = async name => {
+        while (child.exitCode === null && child.signalCode === null) {
+          const shot = await stat(resolve(dir,label+'-'+name+'.png')).catch(()=>null)
+          if (shot?.mtimeMs >= start) return
+          await wait(80)
+        }
+        throw Error('Missing '+label+'-'+name)
+      }
+      await mark('reset')
+      const first = peers.shift()
+      await request('DELETE',path+'/leave?voice_session_id='+first.id,{token:first.token,status:204})
+      await mark('left')
+      const {body} = await request('POST',path+'/join',{token:first.token})
+      peers.push({token:first.token,id:body.voice_session_id})
+      assert.notEqual(first.id,body.voice_session_id)
+      assert.equal((await done)[0],0)
       const levels = log.split(/\r?\n/).filter(row=>row.startsWith('QA-VOLUME ')).map(row=>row.slice(10))
       const changes = levels.filter((row,i)=>row!==levels[i-1])
       console.log('Volume peaks (500 Hz / 750 Hz)',changes)
-      assert.deepEqual(changes,['4000 4000','0 4000','4000 4000','8000 4000','4000 4000'])
+      assert.deepEqual(changes,['4000 4000','0 4000','4000 4000','8000 4000','4000 4000','0 4000'])
     } finally {
       for (const {token,id} of peers) await request('DELETE',path+'/leave?voice_session_id='+id,{token,status:204})
     }

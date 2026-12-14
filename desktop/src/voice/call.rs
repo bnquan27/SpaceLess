@@ -527,7 +527,10 @@ impl Engine {
                     .call::<serde_json::Value>(Method::GET, "bootstrap", None)
                     .await
             {
-                let states = data["voice_states"].as_array().cloned().unwrap_or_default();
+                let mut states = data["voice_states"].as_array().cloned().unwrap_or_default();
+                if volume.is_some() {
+                    states.sort_by(|a, b| a["user_id"].as_str().cmp(&b["user_id"].as_str()));
+                }
                 others = states
                     .iter()
                     .filter(|state| state["room_id"] == target.room.to_string())
@@ -536,7 +539,6 @@ impl Engine {
                     .map(|id| format!("voice-{id}"))
                     .collect();
                 if let Some(mixer) = &volume {
-                    others.sort();
                     super::staged::measure_volume(mixer, &others);
                 }
                 let before = shares.len();

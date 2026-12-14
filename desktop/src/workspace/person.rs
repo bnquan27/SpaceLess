@@ -50,28 +50,11 @@ impl Workspace {
             let mut requests = data.friend_requests.iter();
             requests.any(|r| r.requester_id == me && r.user.user_id == person.user_id)
         });
-        let heard = self.data.as_ref();
-        let heard = heard.and_then(|data| self.voice.heard(data, person.user_id));
-        let view = form(cx, |workspace, cx| {
-            let volume = heard.map(|(identity, level)| {
-                let slider = cx.new(|_| {
-                    let slider = SliderState::new().min(0.).max(200.).step(5.);
-                    slider.default_value(level as f32)
-                });
-                cx.subscribe(&slider, |s: &mut Profile, _, e: &SliderEvent, cx| {
-                    if let SliderEvent::Change(value) = e {
-                        s.set_volume(value.start() as u32, cx)
-                    }
-                })
-                .detach();
-                (identity, slider)
-            });
-            Profile {
-                workspace,
-                person,
-                stay: cx.focus_handle(),
-                volume,
-            }
+        let view = form(cx, |workspace, cx| Profile {
+            workspace,
+            person,
+            stay: cx.focus_handle(),
+            volume: None,
         });
         let stay = view.read(cx).stay.clone();
         self.dialog(title, view.into(), w, cx);
@@ -212,10 +195,43 @@ impl Workspace {
 }
 
 impl Profile {
+    fn heard(&self, cx: &App) -> Option<(String, u32)> {
+        let workspace = self.workspace.read(cx);
+        let data = workspace.data.as_deref()?;
+        workspace.voice.heard(data, self.person.user_id)
+    }
+
+    fn refresh_volume(&mut self, cx: &mut Context<Self>) {
+        let heard = self.heard(cx);
+        if self.volume.as_ref().map(|v| &v.0) == heard.as_ref().map(|v| &v.0) {
+            return;
+        }
+        self.volume = heard.map(|(identity, level)| {
+            let slider = cx.new(|_| {
+                let slider = SliderState::new().min(0.).max(200.).step(5.);
+                slider.default_value(level as f32)
+            });
+            cx.subscribe(&slider, |s, sender, e: &SliderEvent, cx| {
+                if let SliderEvent::Change(value) = e
+                    && s.volume
+                        .as_ref()
+                        .is_some_and(|(_, current)| current == &sender)
+                {
+                    s.set_volume(value.start() as u32, cx)
+                }
+            })
+            .detach();
+            (identity, slider)
+        });
+    }
+
     fn set_volume(&mut self, level: u32, cx: &mut Context<Self>) {
-        let Some((identity, _)) = self.volume.clone() else {
+        let Some((identity, _)) = self.heard(cx) else {
             return;
         };
+        if !self.volume.as_ref().is_some_and(|(id, _)| *id == identity) {
+            return;
+        }
         self.workspace
             .update(cx, |s, _| s.voice.set_volume(identity, level));
         cx.notify()
@@ -308,6 +324,7 @@ impl Profile {
 
 impl Render for Profile {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.refresh_volume(cx);
         let found = self.known(cx);
         let known = found.is_some();
         let person = found.unwrap_or_else(|| self.person.clone());
