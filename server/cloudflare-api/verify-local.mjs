@@ -184,7 +184,7 @@ try {
           return new WorkerResponse(await readFile('desktop/target/colors.mp4'),{headers:{'Content-Type':'video/mp4'}})
         }
         if (target.href === 'https://example.org/poster.png') {
-          return new WorkerResponse(await readFile('src-tauri/icons/Square310x310Logo.png'),{headers:{'Content-Type':'image/png'}})
+          return new WorkerResponse(await readFile('desktop/fixtures/poster.png'),{headers:{'Content-Type':'image/png'}})
         }
       }
       if (google.handles(request)) return google.fetch(request);

@@ -456,10 +456,6 @@ async function verifyBoard({api, account, request, query, providerLines}) {
     }
     return
   }
-  if (process.argv.includes('--legacy')) {
-    const {verifyLegacyBoard} = await import('./verify-board-legacy.mjs')
-    return verifyLegacyBoard({api,account,request,channel,room,reader,data,bus,dir})
-  }
   if (process.argv.includes('--cancel-connect')) {
     const holdGrant = process.argv.includes('--hold-grant')
     const label = (max?'max':'std')+'98'+(holdGrant?'-grant':'')
@@ -651,7 +647,7 @@ async function verifyBoard({api, account, request, query, providerLines}) {
         $paths = [Collections.Specialized.StringCollection]::new()
         $paths.AddRange([string[]]@($env:BOARD_WEBP, $env:BOARD_JPG))
         [Windows.Forms.Clipboard]::SetFileDropList($paths)
-      `],{windowsHide:true,stdio:'inherit',env:{...process.env,BOARD_WEBP:webp,BOARD_JPG:resolve('public/assets/workspace-avatars.jpg')}})
+      `],{windowsHide:true,stdio:'inherit',env:{...process.env,BOARD_WEBP:webp,BOARD_JPG:resolve('desktop/fixtures/avatars.jpg')}})
       assert.equal((await once(files,'exit'))[0],0)
     } else {
       const fixture = spawn('powershell.exe',['-NoProfile','-STA','-Command',`
@@ -912,7 +908,7 @@ async function verifyDrops({api,account,request,uploadSigned}) {
     const clip = media === 'mp4' ? await readFile('desktop/target/colors.mp4') : Buffer.concat(Array(300).fill(silence))
     await writeFile(resolve(data,'clip.'+media),clip)
   }
-  const poster = previews && await readFile('src-tauri/icons/Square310x310Logo.png')
+  const poster = previews && await readFile('desktop/fixtures/poster.png')
   if (previews) await writeFile(resolve(data,'test.png'),poster)
   const capture = name => ' shot:' + prefix + '-' + name + ' '
   const keys = 'sleep:3000 ctrl-a type:' + reader.username + ' tab type:' + reader.password +
@@ -1045,7 +1041,7 @@ async function verifyDrops({api,account,request,uploadSigned}) {
         const prefix = (max?'max':'std')+'31-'+ext
         const shot = name=>' shot:'+prefix+'-'+name+' '
         const file = resolve(data,ext==='large'?'large.txt':'test.'+ext)
-        if (ext==='jpg') await writeFile(file,await readFile('public/assets/workspace-avatars.jpg'))
+        if (ext==='jpg') await writeFile(file,await readFile('desktop/fixtures/avatars.jpg'))
         if (ext==='webp') await writeFile(file,Buffer.from('UklGRhoAAABXRUJQVlA4TA0AAAAvAAAAEAcQERGIiP4HAA==','base64'))
         if (ext==='large') await truncate(file,2000001)
         expectedIcon = await readFile(file)

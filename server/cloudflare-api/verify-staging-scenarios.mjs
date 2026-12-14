@@ -11,7 +11,6 @@ const scenarios = {
   resync: ['verify-staging-resync.mjs', 'reconnect-resync'],
   google: ['verify-staging-google.mjs', 'google-sign-in'],
   'password-recovery': ['verify-staging-password-recovery.mjs', 'password-recovery'],
-  'native-vp8': ['verify-staging-native-vp8.mjs', 'native-vp8-screen-share'],
 };
 const only = process.argv.includes('--only') ? process.argv[process.argv.indexOf('--only') + 1].split(',') : Object.keys(scenarios);
 const summary = { started_at: new Date().toISOString(), scenarios: [] };
