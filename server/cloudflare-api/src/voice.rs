@@ -532,6 +532,19 @@ async fn webhook(client: &mut Client, provider: &Provider, event: LiveKitEvent) 
                 )
                 .await?;
             }
+        } else if let Some(mut session) = native_screen_session(&tx, &participant.identity).await? {
+            // The Windows app publishes from its own `voice-<id>-screen` participant; its tracks
+            // belong to the voice session it was granted for.
+            if room.name == room_name(session.room) {
+                revoke = apply_screen_event(
+                    &tx,
+                    &mut session,
+                    &participant,
+                    &event.event,
+                    event.track.as_ref(),
+                )
+                .await?;
+            }
         } else if event.event == "participant_joined" {
             if let Some(room) = room.name.strip_prefix("room-").and_then(positive_id) {
                 let allowed = match screen_owner(&participant.identity) {
@@ -578,6 +591,47 @@ async fn apply_event<C: GenericClient + Sync>(
             }
         }
         _ => {}
+    }
+    Ok(None)
+}
+
+async fn native_screen_session<C: GenericClient + Sync>(
+    tx: &C,
+    identity: &str,
+) -> Result<Option<VoiceSession>> {
+    let Some(id) = screen_owner(identity) else {
+        return Ok(None);
+    };
+    tx.query_typed_opt(
+        &format!("SELECT {SESSION_FIELDS} FROM voice_sessions WHERE id=$1 FOR UPDATE"),
+        &[(&id, Type::INT8)],
+    )
+    .await?
+    .map(VoiceSession::from_row)
+    .transpose()
+}
+
+/// Applies a webhook from the native screen participant to its parent voice session.
+/// A screen participant without a live, authorized parent is removed on its own, leaving the
+/// voice session alone; screen tracks follow the same one-track-per-session rule as voice.
+async fn apply_screen_event<C: GenericClient + Sync>(
+    tx: &C,
+    session: &mut VoiceSession,
+    participant: &Participant,
+    event: &str,
+    track: Option<&Track>,
+) -> Result<Option<i64>> {
+    if !permitted_screen(tx, session.room, session.id).await? {
+        return if event == "participant_left" {
+            Ok(None)
+        } else {
+            queue_orphan(tx, session.room, &participant.identity).await
+        };
+    }
+    if let ("track_published" | "track_unpublished", Some(track)) = (event, track) {
+        if apply_track(tx, session, track, event == "track_published").await? {
+            return Ok(Some(session.id));
+        }
     }
     Ok(None)
 }
@@ -776,7 +830,8 @@ async fn reconcile_room(
         if !authorized(&tx, session.id).await? {
             queue_revoke(&tx, session.id).await?;
         } else if let Some(participant) = participant {
-            reconcile_participant(&tx, &mut session, participant).await?;
+            let companion = participants.remove(&screen_identity(session.id));
+            reconcile_participant(&tx, &mut session, participant, companion).await?;
         } else if session.state == SessionState::Connected || session.join_expires <= Utc::now() {
             queue_revoke(&tx, session.id).await?;
         }
@@ -797,15 +852,22 @@ async fn reconcile_participant<C: GenericClient + Sync>(
     tx: &C,
     session: &mut VoiceSession,
     participant: Participant,
+    // The session's native `voice-<id>-screen` participant, whose tracks count as the session's.
+    companion: Option<Participant>,
 ) -> Result<()> {
     if !session.accepts_participant(&participant.sid) {
         return queue_revoke(tx, session.id).await;
     }
     session.connect(tx, &participant.sid).await?;
+    let screen_tracks: Vec<&Track> = participant
+        .tracks
+        .iter()
+        .chain(companion.iter().flat_map(|companion| &companion.tracks))
+        .collect();
     for kind in [ScreenTrack::Video, ScreenTrack::Audio] {
-        let mut tracks = participant
-            .tracks
+        let mut tracks = screen_tracks
             .iter()
+            .copied()
             .filter(|track| ScreenTrack::kind(&track.source) == Some(kind));
         let found = tracks.next();
         if tracks.next().is_some() {
@@ -844,6 +906,15 @@ mod tests {
         assert_eq!(positive_id("9007199254740993"), Some(9_007_199_254_740_993));
         for value in ["0", "-1", "001", "+1", "1e6", "9223372036854775808"] {
             assert_eq!(positive_id(value), None);
+        }
+    }
+
+    #[test]
+    fn native_screen_participant_maps_only_to_its_parent_session() {
+        let id = 9_007_199_254_740_993;
+        assert_eq!(screen_owner(&screen_identity(id)), Some(id));
+        for identity in ["voice-9007199254740993", "voice--screen", "voice-0-screen", "screen-1", "voice-1-screen-screen"] {
+            assert_eq!(screen_owner(identity), None, "{identity}");
         }
     }
 

@@ -362,7 +362,7 @@ async fn send(
     }
     if tx
         .query_typed(
-            include_str!("../../src/sql/claim_message_send.sql"),
+            include_str!("sql/claim_message_send.sql"),
             &[(&actor.user_id, Type::INT8)],
         )
         .await?

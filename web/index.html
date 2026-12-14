@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+  <title>SpaceLess</title>
+  <script defer src="/open.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 32px; font-family: "Segoe UI", sans-serif; color: #171717; background: #fff; }
+    main { width: 100%; max-width: 420px; }
+    .brand { display: flex; align-items: center; gap: 12px; font-size: 18px; font-weight: 600; }
+    .brand svg { width: 36px; height: 36px; padding: 2px; border-radius: 12px; background: #171717; color: #fff; }
+    h1 { margin: 40px 0 12px; font-size: 32px; line-height: 1.3; font-weight: 600; text-wrap: balance; }
+    p { margin: 0; font-size: 15px; line-height: 1.7; color: #595959; }
+    a { display: block; margin-top: 24px; padding: 12px 16px; border-radius: 8px; background: #171717; color: #fff; font-size: 14px; font-weight: 600; text-align: center; text-decoration: none; }
+    a:hover { background: #333; }
+    #fallback { background: none; color: #171717; text-decoration: underline; margin-top: 8px; }
+    [hidden] { display: none; }
+    #help { margin-top: 24px; }
+    #invitation { margin-top: 20px; }
+    label { font-size: 14px; font-weight: 600; }
+    .code { display: flex; gap: 8px; margin: 8px 0; }
+    input, button { min-height: 44px; padding: 8px 12px; border: 1px solid #808080; border-radius: 8px; background: white; color: inherit; font: inherit; }
+    input { min-width: 0; flex: 1; font-family: Consolas, monospace; }
+    button { cursor: pointer; font-weight: 600; }
+    button:hover { background: #eee; }
+    #status { min-height: 1.7em; }
+    :focus-visible { outline: 2px solid #171717; outline-offset: 4px; }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="brand"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 19.5C.5 14 7.5 5 13 10.5l6 11C24.5 27 31.5 18 26 12.5L20 9l-8 14-6-3.5Z"/></svg><span>SpaceLess</span></div>
+    <h1>Liên kết không hợp lệ</h1>
+    <p id="message">Kiểm tra địa chỉ hoặc yêu cầu liên kết mới.</p>
+    <a hidden id="open">Mở SpaceLess</a>
+    <p hidden id="install" style="margin-top: 16px">Chưa cài SpaceLess? Hãy xin bản cài Windows từ người mời.</p>
+    <a hidden id="renew">Yêu cầu email mới</a>
+    <p hidden id="help"></p>
+    <div hidden id="invitation">
+      <label for="code">Mã mời kênh</label>
+      <div class="code">
+        <input id="code" readonly spellcheck="false">
+        <button type="button" id="copy">Sao chép mã</button>
+      </div>
+      <p id="status" role="status"></p>
+    </div>
+    <a hidden id="fallback">Đã đóng cửa sổ? Mở SpaceLess</a>
+    <noscript>Hãy bật JavaScript để mở SpaceLess.</noscript>
+  </main>
+</body>
+</html>

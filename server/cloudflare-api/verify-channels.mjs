@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { setTimeout as delay } from 'node:timers/promises';
-import { channels } from '../test/channels.mjs';
+import { channels } from './qa/channels.mjs';
 
 export async function verifyChannels(context) {
   await channels(context);

@@ -18,8 +18,7 @@ use crate::{
     messages,
 };
 
-#[path = "../../src/file_content.rs"]
-mod file_content;
+use crate::file_content;
 
 type Result<T> = std::result::Result<T, ApiError>;
 const STAGED: &str = "uploads/worker/staging/";
@@ -169,6 +168,8 @@ fn validate_metadata(upload: &Upload, purpose: &str) -> Result<()> {
             | "text/plain"
             | "text/csv"
             | "application/zip"
+            | "video/mp4"
+            | "audio/mpeg"
             | "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
             | "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
             | "application/vnd.openxmlformats-officedocument.presentationml.presentation"

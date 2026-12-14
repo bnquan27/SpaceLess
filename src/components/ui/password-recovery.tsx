@@ -46,11 +46,20 @@ export function ResetPasswordPage({token,onClose}:{token:string;onClose:()=>void
     <PasswordForm onSubmit={password=>resetPassword(token,password)} onComplete={onClose}/>
   </section></main>;
 }
+// Emails from the desktop app carry its loopback port and state, like Google sign-in's
+// redirect to 127.0.0.1; spacelessapp:// stays as the fallback some browsers block.
+function resetLinkParams() {
+  const hash=new URLSearchParams(window.location.hash.slice(1));
+  return hash.has('token')?hash:new URLSearchParams(window.location.search);
+}
 export function PasswordResetLanding() {
   const scheme=window.location.pathname==='/reset-password/members'?'spacelessmembers':'spacelessapp';
-  const [token]=useState(()=>new URLSearchParams(window.location.hash.slice(1)).get('token')??'');
+  const [params]=useState(resetLinkParams);
+  const token=params.get('token')??'', state=params.get('state')??'', port=Number(params.get('port'));
   const [attempted,setAttempted]=useState(false);
   const valid=/^[a-fA-F0-9]{64}$/.test(token);
+  const loopback=valid && Number.isInteger(port) && port>=1024 && port<=65535 && /^[A-Za-z0-9_-]{43}$/.test(state);
   function openApp(){setAttempted(true);window.location.assign(`${scheme}://reset-password/${token}`);}
-  return <main className="grid min-h-dvh place-items-center bg-ui-canvas px-5 py-10 text-ui-ink"><section className="w-full max-w-md space-y-6"><div className="workspace-brand"><SpaceLessMark/><span>SpaceLess</span></div><h1 className="text-2xl font-semibold">{valid?'Đặt lại mật khẩu SpaceLess':'Liên kết khôi phục chưa hợp lệ'}</h1><p className="text-sm leading-6 text-ui-secondary">{valid?'Mở ứng dụng đã cài để đặt mật khẩu mới. Liên kết có hiệu lực 15 phút và chỉ dùng một lần.':'Hãy mở đầy đủ liên kết trong email hoặc yêu cầu một email khôi phục mới.'}</p>{valid && <button type="button" className="ui-primary-action w-full justify-center" onClick={openApp}>Mở SpaceLess 0.1.1<ExternalLink size={17}/></button>}{attempted && <p role="status" className="text-sm leading-6 text-ui-secondary">Nếu trình duyệt hỏi, chọn Mở ứng dụng. Nếu chưa thấy cửa sổ, kiểm tra SpaceLess 0.1.1 trên thanh tác vụ hoặc thử mở lại liên kết bằng Chrome.</p>}</section></main>;
+  function returnToApp(){window.location.assign(`http://127.0.0.1:${port}/reset?${new URLSearchParams({state,token})}`);}
+  return <main className="grid min-h-dvh place-items-center bg-ui-canvas px-5 py-10 text-ui-ink"><section className="w-full max-w-md space-y-6"><div className="workspace-brand"><SpaceLessMark/><span>SpaceLess</span></div><h1 className="text-2xl font-semibold">{valid?'Đặt lại mật khẩu SpaceLess':'Liên kết khôi phục chưa hợp lệ'}</h1><p className="text-sm leading-6 text-ui-secondary">{valid?'Mở ứng dụng đã cài để đặt mật khẩu mới. Liên kết có hiệu lực 15 phút và chỉ dùng một lần.':'Hãy mở đầy đủ liên kết trong email hoặc yêu cầu một email khôi phục mới.'}</p>{valid && <button type="button" className="ui-primary-action w-full justify-center" onClick={loopback?returnToApp:openApp}>Mở SpaceLess 0.1.1<ExternalLink size={17}/></button>}{loopback && <><p className="text-sm leading-6 text-ui-secondary">Nút trên dùng được trên máy đã gửi yêu cầu, khi SpaceLess vẫn đang mở. Nếu trình duyệt báo không kết nối được, quay lại trang này và chọn liên kết bên dưới.</p><button type="button" className="text-sm text-ui-secondary underline underline-offset-4" onClick={openApp}>Mở bằng liên kết ứng dụng</button></>}{attempted && <p role="status" className="text-sm leading-6 text-ui-secondary">Nếu trình duyệt hỏi, chọn Mở ứng dụng. Nếu chưa thấy cửa sổ, kiểm tra SpaceLess 0.1.1 trên thanh tác vụ hoặc thử mở lại liên kết bằng Chrome.</p>}</section></main>;
 }

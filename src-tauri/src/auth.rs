@@ -27,8 +27,10 @@ const INVALID_RESPONSE: &str = "Máy chủ trả về dữ liệu không hợp l
 const CALLBACK_HTML: &str = include_str!("oauth-return.html");
 
 #[tauri::command]
-pub async fn auth_forgot_password(email: String) -> Result<(), String> {
-    let response=config()?.request(Method::POST,"auth/forgot-password").json(&crate::password_recovery::forgot_body(email)).send().await.map_err(|_|NETWORK_ERROR.to_string())?;
+pub async fn auth_forgot_password(app: tauri::AppHandle, email: String) -> Result<(), String> {
+    let api=config()?;
+    let desktop_return=crate::password_recovery::listen(&app).await;
+    let response=api.request(Method::POST,"auth/forgot-password").json(&crate::password_recovery::forgot_body(email,desktop_return.as_ref())).send().await.map_err(|_|NETWORK_ERROR.to_string())?;
     crate::password_recovery::response(response).await
 }
 
@@ -420,7 +422,7 @@ struct OAuthRequest {
     nonce: String,
 }
 
-fn random_secret() -> Result<String, String> {
+pub(crate) fn random_secret() -> Result<String, String> {
     let mut bytes = [0u8; 32];
     OsRng
         .try_fill_bytes(&mut bytes)
@@ -531,6 +533,10 @@ fn callback_page(status: StatusCode, outcome: Option<BrowserOutcome>) -> Respons
     } else {
         ""
     };
+    loopback_page(status, title, message, action)
+}
+
+pub(crate) fn loopback_page(status: StatusCode, title: &str, message: &str, action: &str) -> Response {
     let page = CALLBACK_HTML
         .replace("{{TITLE}}", title)
         .replace("{{MESSAGE}}", message)
