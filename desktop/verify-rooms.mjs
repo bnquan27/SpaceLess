@@ -72,6 +72,38 @@ async function verifyLinks({api, account, request}) {
 }
 
 export async function verifyRooms({api, account, request, connect: openSocket, uploadSigned, query, providerLines}) {
+  if (process.argv.includes('--spelling')) {
+    const reader = await account({full_name:'Minh An'})
+    const post = async(path,body)=>(await request('POST',path,{token:reader.token,body,status:201})).body
+    const {channel} = await post('/channels',{channel_name:'QA'})
+    await post('/channels/'+channel.channel_id+'/rooms',{room_name:'Ghi chú',type:'TEXT',is_private:false})
+    const shot = name => ' sleep:850 shot:std134-'+name+' '
+    const settings = 'click:45,710 sleep:550 click:76,571 sleep:1000 '
+    const keys = 'sleep:3000 ctrl-a type:'+reader.username+' tab type:'+reader.password+
+      ' enter sleep:3300 ctrl-k sleep:500 type:ghi sleep:500 enter sleep:2400 type:Thisss%20example%20has%20erorrs.'+
+      shot('before')+settings+shot('profile')+'click:170,326'+shot('messages')+
+      'click:366,108'+shot('off')+'click:170,240'+shot('language')+'escape'+shot('draft')+
+      settings+'click:170,240 sleep:700 click:366,108'+shot('on')+'click:170,326'+shot('shared')+'escape sleep:1000'
+    const child = spawn(resolve('desktop/target/debug/spaceless.exe'),[],{
+      env:{...process.env,USERNAME:'std134',SPACELESS_QA_DATA:resolve('desktop/target/spell-'+Date.now()),SPACELESS_QA_SCALE:'100',
+        SPACELESS_DESKTOP_LOCAL_API:new URL('/api/v1',api).href,SPACELESS_SCREENSHOT:resolve('docs/qa/gpui/std134-end.png'),SPACELESS_QA_KEYS:keys},
+      timeout:60000,stdio:['ignore','ignore','inherit']})
+    assert.equal((await once(child,'exit'))[0],0)
+    // Check the red underline in the draft at 100% scale with the Windows English dictionary.
+    const pixels = spawn('powershell.exe',['-NoProfile','-Command',`
+Add-Type -AssemblyName System.Drawing
+foreach ($name in 'before','draft','end') {
+$b=[Drawing.Bitmap]::new((Resolve-Path "docs/qa/gpui/std134-$name.png").Path)
+$count=0
+foreach($x in 365..565){foreach($y in 680..715){$p=$b.GetPixel($x,$y); if($p.R -gt $p.G+110 -and $p.R -gt $p.B+110){$count++}}}
+$b.Dispose()
+if (($name -eq 'draft') -ne ($count -eq 0)) { throw "Unexpected underline in $name" }
+Write-Output "$name $count"
+}
+    `],{windowsHide:true,stdio:'inherit'})
+    assert.equal((await once(pixels,'exit'))[0],0)
+    return
+  }
   if (process.argv.includes('--browser')) {
     const reader=await account({full_name:'Minh An'})
     const {token}=reader

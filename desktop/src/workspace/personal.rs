@@ -39,6 +39,7 @@ pub enum Page {
     Display,
     Language,
     Devices,
+    Messages,
 }
 
 type Entry = (
@@ -48,7 +49,7 @@ type Entry = (
     &'static [(&'static str, &'static str)],
 );
 
-const PAGES: [Entry; 4] = [
+const PAGES: [Entry; 5] = [
     (
         Page::Profile,
         IconName::User,
@@ -97,6 +98,12 @@ const PAGES: [Entry; 4] = [
             ("Camera", "webcam hình video thử quyền"),
             ("Quyền trong Windows", "cho phép"),
         ],
+    ),
+    (
+        Page::Messages,
+        IconName::MessageSquare,
+        "Tin nhắn",
+        &[("Kiểm tra chính tả", "lỗi gõ chữ")],
     ),
 ];
 
@@ -888,10 +895,24 @@ impl Personal {
         )
     }
 
+    fn spelling_toggle(&self, cx: &mut Context<Self>) -> Div {
+        self.toggle(
+            "spelling",
+            "Kiểm tra chính tả",
+            if spelling::knows_vietnamese() {
+                "Gạch chân từ có thể sai khi soạn tin nhắn. Lưu trên thiết bị này."
+            } else {
+                "Gạch chân từ có thể sai khi soạn tin tiếng Anh. Windows trên máy này chưa có bộ kiểm tra tiếng Việt."
+            },
+            !looks().unchecked,
+            |looks, on| looks.unchecked = !on,
+            cx,
+        )
+    }
+
     fn language(&self, cx: &mut Context<Self>) -> Div {
         let scroll = self.workspace.read(cx).page_scroll.clone();
         let sought_name = self.workspace.read(cx).sought_name();
-        let vietnamese = spelling::knows_vietnamese();
         let (looks, now) = (looks(), Utc::now());
         let choices = [
             self.choose(
@@ -932,17 +953,7 @@ impl Personal {
         ];
         col()
             .gap(px(XL))
-            .child(self.toggle(
-                "spelling",
-                "Kiểm tra chính tả",
-                match vietnamese {
-                    true => "Gạch chân từ có thể sai khi soạn tin nhắn. Lưu trên thiết bị này.",
-                    false => "Gạch chân từ có thể sai khi soạn tin tiếng Anh. Windows trên máy này chưa có bộ kiểm tra tiếng Việt.",
-                },
-                !looks.unchecked,
-                |looks, on| looks.unchecked = !on,
-                cx,
-            ))
+            .child(self.spelling_toggle(cx))
             .child(
                 col()
                     .gap(px(L))
@@ -985,6 +996,13 @@ impl Render for Personal {
         match self.workspace.read(cx).place {
             Place::Settings(Page::Profile) => self.profile(cx),
             Place::Settings(Page::Display) => self.display(cx),
+            Place::Settings(Page::Messages) => {
+                col().gap(px(L)).child(self.spelling_toggle(cx)).child(text(
+                    "Lựa chọn này cũng áp dụng trong mục Chính tả và thời gian.",
+                    LABEL,
+                    DIM,
+                ))
+            }
             Place::Settings(Page::Language) => self.language(cx),
             Place::Settings(Page::Devices) => div().children(self.devices.clone()),
             _ => div(),
@@ -1251,9 +1269,9 @@ impl Workspace {
 #[test]
 fn a_setting_is_found_by_its_name_or_by_what_it_holds() {
     let names = |query| found(query).map(|(entry, _)| entry.0).collect::<Vec<_>>();
-    assert_eq!(names("").len(), 4);
+    assert_eq!(names("").len(), 5);
     assert_eq!(names("Hồ sơ"), [Page::Profile]);
-    assert_eq!(names("chinh ta"), [Page::Language]);
+    assert_eq!(names("chinh ta"), [Page::Language, Page::Messages]);
     assert_eq!(names("camera"), [Page::Devices]);
     assert!(names("thanh toán").is_empty());
     assert_eq!(names("ngôn ngữ"), [Page::Language]);
