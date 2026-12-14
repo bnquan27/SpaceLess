@@ -372,6 +372,16 @@ impl Engine {
                 }
             })
         });
+        #[cfg(feature = "qa")]
+        let _wire = std::env::var("SPACELESS_QA_WIRE")
+            .ok()
+            .filter(|_| super::staged::on())
+            .map(|role| {
+                AbortOnDropHandle::new(tokio::spawn(super::staged::boundaries(
+                    room.clone(),
+                    role == "send",
+                )))
+            });
         let end = live.serve(events, &mut self.orders, &mut self.target).await;
         #[cfg(feature = "qa")]
         if let Some(probe) = probe {

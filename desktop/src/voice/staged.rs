@@ -184,3 +184,63 @@ pub fn devices() -> super::Found {
         cameras: vec![device("Camera trước")],
     }
 }
+
+// Send raw protocol fixtures so the receiver, not the local editor, enforces the limits.
+pub async fn boundaries(room: std::sync::Arc<livekit::Room>, sender: bool) {
+    use livekit::{DataPacket, SendTextOptions, SimulateScenario};
+    use serde_json::json;
+    use tokio::time::sleep;
+    if !sender {
+        sleep(Duration::from_secs(38)).await;
+        if room
+            .simulate_scenario(SimulateScenario::SignalReconnect)
+            .await
+            .is_err()
+        {
+            eprintln!("QA-WIRE failed");
+        }
+        return;
+    }
+    for _ in 0..80 {
+        if !room.remote_participants().is_empty() {
+            break;
+        }
+        sleep(Duration::from_millis(500)).await;
+    }
+    sleep(Duration::from_secs(6)).await;
+    let local = room.local_participant();
+    for (id, size) in [
+        (1, talk::PACKET),
+        (2, talk::PACKET + 1),
+        (3, talk::SNAPSHOT),
+        (4, talk::SNAPSHOT + 1),
+        (5, 512),
+    ] {
+        let mut line = json!({"id":format!("wire-{id}"), "text":format!("wire-{id}"),"clock":id+1,"name":"QA"});
+        let event = id < 3;
+        let mut text = if event {
+            line["kind"] = json!("chat");
+            line.to_string()
+        } else {
+            json!({"messages":[line],"strokes":[]}).to_string()
+        };
+        text.push_str(&" ".repeat(size - text.len()));
+        let sent = if event {
+            local
+                .publish_data(DataPacket {
+                    payload: text.into_bytes(),
+                    topic: Some(talk::EVENTS.into()),
+                    reliable: true,
+                    ..Default::default()
+                })
+                .await
+                .is_ok()
+        } else {
+            let mut options = SendTextOptions::new_with_topic(talk::SNAPSHOTS);
+            options.compress = Some(false);
+            local.send_text(&text, options).await.is_ok()
+        };
+        eprintln!("QA-WIRE send {size} {sent}");
+        sleep(Duration::from_secs(1)).await;
+    }
+}

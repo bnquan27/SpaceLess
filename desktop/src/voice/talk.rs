@@ -174,6 +174,19 @@ impl Talk {
                 }
             }
         }
+        #[cfg(feature = "qa")]
+        if std::env::var("SPACELESS_QA_WIRE").as_deref() == Ok("receive") {
+            let matched = self
+                .lines
+                .iter()
+                .map(|line| line.text.as_str())
+                .eq(["hello", "wire-1", "wire-3", "wire-5"]);
+            let invalid = self
+                .lines
+                .iter()
+                .any(|line| matches!(line.id.as_str(), "wire-2" | "wire-4"));
+            eprintln!("QA-WIRE merge {} {matched} {invalid}", self.lines.len());
+        }
         changed
     }
 
