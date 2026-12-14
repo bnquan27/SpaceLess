@@ -1,3 +1,4 @@
+import {createServer as tlsServer} from 'node:tls'
 import {connect} from 'node:net'
 import {createServer, request as forward} from 'node:http'
 import assert from 'node:assert/strict'
@@ -71,6 +72,53 @@ async function verifyLinks({api, account, request}) {
 }
 
 export async function verifyRooms({api, account, request, connect: openSocket, uploadSigned, query, providerLines}) {
+  if (process.argv.includes('--browser')) {
+    const reader=await account({full_name:'Minh An'})
+    const {token}=reader
+    const post=async(path,body)=>(await request('POST',path,{token,body,status:201})).body
+    const {channel}=await post('/channels',{channel_name:'QA'})
+    const marker='gpui-'+Date.now()
+    // Chromium resolves *.localhost locally. Stop after ClientHello without installing a test CA.
+    const hostname = marker + '.localhost'
+    let received=false, hello=false
+    const tls = tlsServer({
+      SNICallback(name, done) {
+        if (name === hostname) hello = true
+        done(new Error('End of browser navigation probe'))
+      },
+      handshakeTimeout: 3000
+    })
+    const local=createServer((req,res)=>{
+      if (req.url!=='/'+marker) return res.writeHead(404).end()
+      received=req.headers['sec-fetch-mode']==='navigate'
+      res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'})
+      res.end('<title>SpaceLess QA</title>Đã mở liên kết thử. Bạn có thể đóng tab này.')
+    })
+    await new Promise(resolve=>local.listen(0,'127.0.0.1',resolve))
+    try {
+      await new Promise(resolve=>tls.listen(0,'127.0.0.1',resolve))
+      for (const secure of [false,true]) {
+        const scheme=secure?'https':'http'
+        const url=secure?'https://'+hostname+':'+tls.address().port+'/'+marker:'http://127.0.0.1:'+local.address().port+'/'+marker
+        const room_name=secure?'Tài liệu':'Ghi chú'
+        const {room_id}=await post('/channels/'+channel.channel_id+'/rooms',{room_name,type:'TEXT',is_private:false})
+        await post('/rooms/'+room_id+'/messages',{content:url,client_id:'test-'+scheme})
+        const label='std88-'+scheme
+        const keys='sleep:3000 ctrl-a type:'+reader.username+' tab type:'+reader.password+' enter sleep:3300 ctrl-k sleep:500 type:'+
+          (secure?'tai':'ghi')+' sleep:500 enter sleep:2400 shot:'+label+'-before click:477,611 sleep:5000'
+        const app=spawn(resolve('desktop/target/debug/spaceless.exe'),[],{env:{...process.env,
+          USERNAME:label,SPACELESS_QA_DATA:resolve('desktop/target/'+marker+scheme),SPACELESS_QA_SCALE:'100',
+          SPACELESS_DESKTOP_LOCAL_API:new URL('/api/v1',api).href,SPACELESS_QA_BROWSER_URL:url,
+          SPACELESS_SCREENSHOT:resolve('docs/qa/gpui/'+label+'-after.png'),SPACELESS_QA_KEYS:keys},
+          timeout:45000,stdio:['ignore','ignore','inherit']})
+        assert.equal((await once(app,'exit'))[0],0)
+        if(!secure) assert.ok(received,'No HTTP browser navigation')
+        else assert.ok(hello,'No TLS ClientHello for test hostname')
+        console.log(scheme,'verified')
+      }
+    } finally { tls.close(); local.close(); local.closeAllConnections() }
+    return
+  }
   if (process.argv.includes('--motion')) {
     const reader = await account({full_name:'Minh An'})
     const max = process.argv.includes('--maximized')
