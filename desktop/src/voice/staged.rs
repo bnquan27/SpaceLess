@@ -167,6 +167,25 @@ pub fn listen(room: Id, session: Id, read: &mut u64) -> Vec<(String, Heard)> {
 }
 
 pub fn choices() -> Vec<Choice> {
+    if std::env::var("SPACELESS_QA_CALL").as_deref() == Ok("sources") {
+        static REFRESH: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        match REFRESH.fetch_add(1, Relaxed) {
+            0 => {}
+            1 => return Vec::new(),
+            _ => {
+                return vec![
+                    Choice {
+                        origin: Origin::Window(7),
+                        name: "Ghi chú mới".into(),
+                    },
+                    Choice {
+                        origin: Origin::Monitor(8),
+                        name: "Màn hình mới".into(),
+                    },
+                ];
+            }
+        }
+    }
     let windows = [
         "Bài tập Toán.docx - Word",
         "Đề cương ôn tập - Trình duyệt",

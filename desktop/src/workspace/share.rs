@@ -277,6 +277,18 @@ impl Picker {
 impl Render for Picker {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let choices = self.visible();
+        #[cfg(feature = "qa")]
+        if matches!(self.found, Found::Ready(_))
+            && std::env::var("SPACELESS_QA_CALL").as_deref() == Ok("sources")
+        {
+            let tab = if self.monitors { "screens" } else { "windows" };
+            eprintln!(
+                "QA-PICKER {tab} {} {:?} {}",
+                choices.len(),
+                self.chosen,
+                self.sound
+            );
+        }
         let centre = || {
             row()
                 .w_full()

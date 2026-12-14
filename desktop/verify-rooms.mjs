@@ -332,6 +332,39 @@ async function verifyBoard({api, account, request, query, providerLines}) {
   await mkdir(data,{recursive:true})
   await mkdir(dir,{recursive:true})
   const bus = resolve(data,'spaceless-bus-'+room.room_id+'.jsonl')
+  if (process.argv.includes('--sources')) {
+    const label = (max ? 'max':'std')+'113'
+    const shot = name => ' sleep:800 shot:'+label+'-'+name+' '
+    const click = (x,y) => ' click:'+(x+(max?303:0))+','+(y+(max?10:0))+' '
+    const pick = click(310,260), reload = click(825,163)
+    const windows = click(260,163), screens = click(385,163)
+    const keys = 'sleep:2800 ctrl-a type:'+reader.username+' tab type:'+reader.password+
+      ' enter sleep:3500 ctrl-k sleep:500 type:nhom sleep:500 enter sleep:3100 '+
+      (max?'click:850,841':'click:544,745')+shot('windows')+pick+shot('chosen')+
+      click(233,540)+shot('audio')+screens+shot('screens')+pick+shot('screen')+
+      reload+shot('no-screens')+windows+shot('no-windows')+reload+shot('new-windows')+
+      pick+shot('new-window')+screens+shot('new-screens')+pick+shot('new-screen')+
+      'escape sleep:400 ctrl-shift-l sleep:1000'
+    const env = {...process.env,USERNAME:label,SPACELESS_QA_DATA:data,TMP:data,TEMP:data,SPACELESS_QA_SCALE:'100',
+      SPACELESS_QA_CALL:'sources',SPACELESS_QA_DEVICES:'440',SPACELESS_DESKTOP_LOCAL_API:new URL('/api/v1',api).href,
+      SPACELESS_SCREENSHOT:resolve(dir,label+'-end.png'),SPACELESS_QA_KEYS:keys}
+    delete env.SPACELESS_QA_CAPTURE_PID
+    delete env.SPACELESS_QA_CAPTURE_WINDOW
+    delete env.SPACELESS_QA_KEEP
+    const child = spawn(resolve('desktop/target/debug/spaceless.exe'),max?['--maximized']:[],{
+      timeout:60000,stdio:['ignore','ignore','pipe'],env})
+    let log = ''
+    child.stderr.setEncoding('utf8').on('data',chunk=>{ log+=chunk })
+    assert.equal((await once(child,'close'))[0],0)
+    const frames = log.split(/\r?\n/).filter(row=>row.startsWith('QA-PICKER ')).map(row=>row.slice(10))
+    const changes = frames.filter((row,i)=>row!==frames[i-1])
+    assert.deepEqual(changes,[
+      'windows 4 None false','windows 4 Some(Window(0)) false','windows 4 Some(Window(0)) true',
+      'screens 2 None true','screens 2 Some(Monitor(0)) true','screens 0 None true','windows 0 None true',
+      'windows 1 None true','windows 1 Some(Window(7)) true','screens 1 None true','screens 1 Some(Monitor(8)) true'])
+    console.log('PASS picker: windows, monitors, audio, empty + replacement lists and selection reset')
+    return
+  }
   if (process.argv.includes('--volume')) {
     const peers = []
     const path = '/rooms/'+room.room_id+'/voice'
