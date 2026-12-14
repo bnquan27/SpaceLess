@@ -71,6 +71,34 @@ async function verifyLinks({api, account, request}) {
 }
 
 export async function verifyRooms({api, account, request, connect: openSocket, uploadSigned, query, providerLines}) {
+  if (process.argv.includes('--motion')) {
+    const reader = await account({full_name:'Minh An'})
+    const max = process.argv.includes('--maximized')
+    const dir = resolve('docs/qa/gpui')
+    await mkdir(dir,{recursive:true})
+    for (const still of [false,true]) {
+      const prefix=(max?'max':'std')+'132-'+(still?'still':'normal')
+      const data=resolve('desktop/target/'+prefix+'-'+Date.now())
+      await mkdir(data,{recursive:true})
+      await appendFile(resolve(data,'preferences.json'),JSON.stringify({still}))
+      const shot=name=>' shot:'+prefix+'-'+name+' '
+      const file=name=>resolve(dir,prefix+'-'+name+'.png')
+      const keys='sleep:3000 ctrl-a type:'+reader.username+' tab type:'+reader.password+
+        ' enter sleep:3500'+shot('home')+'f1'+shot('opening')+'sleep:700'+shot('open')+'escape'+shot('closing')+'sleep:750'
+      const child=spawn(resolve('desktop/target/debug/spaceless.exe'),max?['--maximized']:[],{
+        env:{...process.env,USERNAME:prefix,SPACELESS_QA_DATA:data,SPACELESS_QA_SCALE:'100',
+          SPACELESS_DESKTOP_LOCAL_API:new URL('/api/v1',api).href,SPACELESS_SCREENSHOT:file('closed'),SPACELESS_QA_KEYS:keys},
+        timeout:45000,stdio:['ignore','ignore','inherit']})
+      assert.equal((await once(child,'exit'))[0],0)
+      const same=async (a,b)=>(await readFile(file(a))).equals(await readFile(file(b)))
+      const opened=await same('opening','open')
+      const closed=await same('closing','closed')
+      console.log(prefix,{opened,closed})
+      assert.equal(await same('open','closed'),false)
+      if(still) assert.ok(opened && closed)
+    }
+    return
+  }
   if (process.argv.includes('--keyboard')) {
     const reader = await account({full_name:'Minh An'})
     const max = process.argv.includes('--maximized')
