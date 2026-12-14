@@ -476,7 +476,30 @@ impl Sheet {
         }
     }
 
+    #[cfg(feature = "qa")]
+    pub fn conflict_fixture(&mut self, key: &str) -> Option<Say> {
+        // Inject deterministic concurrent revisions, including stale edits the normal editor
+        // would never originate after observing a newer version.
+        let (version, nonce, color) = match key {
+            "j" => (2, 50, "#2563eb"),
+            "k" => (1, 1, "#f59e0b"),
+            "u" => (2, 30, "#16a34a"),
+            _ => return None,
+        };
+        let mut snapshot = json!({"scene":[{
+            "id":"qa-conflict", "type":"rectangle", "x":140, "y":120,
+            "width":220, "height":120, "strokeColor":color, "backgroundColor":color,
+            "fillStyle":"solid", "version":version, "versionNonce":nonce,"isDeleted":false
+        }]});
+        let text = snapshot.to_string();
+        self.hear(News::read(&mut snapshot));
+        Some(Say::Snapshot { text, to: None })
+    }
+
     pub fn hear(&mut self, news: News) {
+        #[cfg(feature = "qa")]
+        let fixture = std::env::var_os("SPACELESS_QA_CONFLICT").is_some()
+            && news.scene.iter().any(|e| e.id == "qa-conflict");
         if let Some(picture) = news.picture
             && !self.pictures.contains_key(&picture.id)
             && self.room_for(&picture)
@@ -484,6 +507,11 @@ impl Sheet {
             self.pictures.insert(picture.id.clone(), Arc::new(picture));
         }
         self.merge(news.scene);
+        #[cfg(feature = "qa")]
+        if fixture && let Some(e) = self.get("qa-conflict") {
+            let visible = self.shown().iter().filter(|item| item.id == e.id).count();
+            eprintln!("QA-SCENE {} {} {visible}", e.version, e.tie_breaker);
+        }
         for stroke in news.strokes {
             self.draw(stroke)
         }
@@ -707,6 +735,33 @@ mod tests {
         sheet.hear(scene([element("a", 2, 30)]));
         assert_eq!(sheet.get("a").unwrap().tie_breaker, 30);
         assert_eq!(sheet.get("a").unwrap().word("thêm"), Some("giữ"));
+    }
+
+    #[test]
+    fn conflicting_edits_converge_regardless_of_delivery_order() {
+        let edits = [element("a", 1, 1), element("a", 2, 50), element("a", 2, 30)];
+        for order in [
+            [0, 1, 2],
+            [0, 2, 1],
+            [1, 0, 2],
+            [1, 2, 0],
+            [2, 0, 1],
+            [2, 1, 0],
+        ] {
+            let mut sheet = Sheet::default();
+            for index in order {
+                sheet.hear(scene([edits[index].clone()]));
+            }
+            let shown = sheet.shown();
+            assert_eq!(shown.len(), 1);
+            assert_eq!((shown[0].version, shown[0].tie_breaker), (2, 30));
+            let mut deleted = element("a", 3, 90);
+            deleted["isDeleted"] = json!(true);
+            sheet.hear(scene([deleted]));
+            sheet.hear(scene(order.map(|index| edits[index].clone())));
+            assert!(sheet.shown().is_empty());
+            assert!(sheet.get("a").unwrap().gone);
+        }
     }
 
     #[test]

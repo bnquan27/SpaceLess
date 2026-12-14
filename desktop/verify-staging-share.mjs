@@ -126,7 +126,26 @@ async function checkWire(){
  log('wire',{sent,passed,exits:clients.map(c=>c.proc.exitCode)})
  if(!passed) process.exitCode=1
 }
-const tag=wire?'stg126':history?'stg112':sound?'stg105':reconnect?'stg101':'stg117';
+const conflict=process.argv.includes('--conflict')
+const traces=[[],[]]
+function sceneSteps(n){
+ const a='click:772,34 sleep:6500 ctrl-shift-j sleep:9500 shot:@-version sleep:8000 shot:@-nonce sleep:3500 ctrl-a sleep:500 delete sleep:12500'
+ const b='click:1375,34 sleep:11000 ctrl-shift-k sleep:3000 shot:@-version sleep:3000 ctrl-shift-u sleep:4500 shot:@-nonce sleep:12000 ctrl-shift-j sleep:4500'
+ return (n?b:a)+' shot:@-deleted sleep:2000 ctrl-shift-l sleep:2000'
+}
+async function checkScene(){
+ await Promise.race([Promise.all(clients.map(c=>c.done)),wait(110000,undefined,{ref:false})])
+ const deletion=traces[1][3]
+ const edits=['2 50 1','2 50 1','2 30 1']
+ // A deletes via the editor. B receives the deletion before replaying the stale edit.
+ const passed=/^3 [0-9]+ 0$/.test(deletion) &&
+   traces[0].join()===[...edits,deletion].join() &&
+   traces[1].join()===[...edits,deletion,deletion].join() &&
+   clients.every(c=>c.proc.exitCode===0)
+ log('scene',{traces,passed})
+ if(!passed)process.exitCode=1
+}
+const tag=conflict?'stg123':wire?'stg126':history?'stg112':sound?'stg105':reconnect?'stg101':'stg117';
 const phases=[];
 let joins=0;
 mkdirSync(resolve('docs/qa/gpui'),{recursive:true});
@@ -154,6 +173,8 @@ function launch(a,n){
  const name=tag+'-'+(n?'b':'a');
  const env={...process.env,USERNAME:mark+n,SPACELESS_DESKTOP_STAGING:'1',SPACELESS_QA_DATA:resolve('desktop/target/'+mark+n),SPACELESS_QA_DEVICES:n?'660':'440',SPACELESS_QA_SCALE:'100',SPACELESS_SCREENSHOT:clientShot(n,'end')};
  for(const key of ['SPACELESS_QA_CALL','SPACELESS_QA_KEEP','SPACELESS_DESKTOP_LOCAL_API','SPACELESS_DESKTOP_STAGING_TOKEN','DATABASE_URL','SPACELESS_STAGING_ENV','LIVEKIT_API_KEY','LIVEKIT_API_SECRET'])delete env[key];
+ delete env.SPACELESS_QA_CONFLICT
+ if(conflict) env.SPACELESS_QA_CONFLICT='1'
  delete env.SPACELESS_QA_WIRE
  if(wire) env.SPACELESS_QA_WIRE=n?'receive':'send'
  delete env.SPACELESS_QA_HISTORY
@@ -168,11 +189,15 @@ function launch(a,n){
  const start='click:544,745 sleep:2200 click:310,260 sleep:700 click:649,380 sleep:400 click:839,450 '
  const aSteps='sleep:2200 '+start+'sleep:10500 shot:@-live sleep:65000 shot:@-long sleep:8500 click:544,745 sleep:6700 shot:@-stopped '+start+'sleep:13000 shot:@-again sleep:8500 ctrl-shift-l sleep:5500 shot:@-left sleep:5500'
  const bSteps='sleep:15500 shot:@-receive sleep:1300 shot:@-frame sleep:61800 shot:@-long sleep:16200 shot:@-stopped sleep:15200 shot:@-again sleep:17000 shot:@-left ctrl-shift-l sleep:1200'
- env.SPACELESS_QA_KEYS=login+(wire?wireSteps(n):history?historySteps(n):sound?soundSteps(n):reconnect?'ctrl-shift-m sleep:9000 shot:@-resume sleep:17000 shot:@-full '+(n?'sleep:1000 ':'click:680,468 sleep:1000 ')+'sleep:12000 shot:@-return sleep:3000 ctrl-shift-l sleep:3000':n?bSteps:aSteps).replaceAll('@',name);
- const proc=spawn(resolve('desktop/target/debug/spaceless.exe'),n?['--maximized']:[],{env,stdio:['ignore','ignore',reconnect||history||wire?'pipe':'ignore']});
+ env.SPACELESS_QA_KEYS=login+(conflict?sceneSteps(n):wire?wireSteps(n):history?historySteps(n):sound?soundSteps(n):reconnect?'ctrl-shift-m sleep:9000 shot:@-resume sleep:17000 shot:@-full '+(n?'sleep:1000 ':'click:680,468 sleep:1000 ')+'sleep:12000 shot:@-return sleep:3000 ctrl-shift-l sleep:3000':n?bSteps:aSteps).replaceAll('@',name);
+ const proc=spawn(resolve('desktop/target/debug/spaceless.exe'),n?['--maximized']:[],{env,stdio:['ignore','ignore',reconnect||history||wire||conflict?'pipe':'ignore']});
  if(proc.stderr) {
    const lines=createInterface({input:proc.stderr})
    lines.on('line',line=>{
+     if(conflict && /^QA-SCENE [0-9 ]+$/.test(line)){
+       traces[n].push(line.slice(9))
+       log(name,line)
+     }
      if(wire && /^QA-WIRE [a-z0-9 ]+$/.test(line)){
        log(name,line)
        if(!n && line.endsWith(' true'))sent.push(Number(line.split(' ')[2]))
@@ -204,7 +229,7 @@ try {
  await json('/channel-links/'+channel.invite_code+'/join',{method:'POST',token:second.token});
  room=(await json(path+'/rooms',{token:first.token,body:{room_name:'Học nhóm',type:'VOICE',is_private:true,member_ids:[second.id]},status:201})).room_id;
  log('private voice created');
- if(!wire && !history && !reconnect && !sound){
+ if(!conflict && !wire && !history && !reconnect && !sound){
  fixture=spawn('powershell.exe',['-NoProfile','-Sta','-NonInteractive','-Command',fx],{windowsHide:true,stdio:'ignore'});
  await wait(1300);
  if(fixture.exitCode!==null) throw Object.assign(Error(),{code:'FIXTURE_EXIT'});
@@ -215,7 +240,9 @@ try {
    await wait(wire?13000:sound?4900:1100);
    launch(second,1);
  }
- if(wire){
+ if(conflict){
+   await checkScene()
+ } else if(wire){
    await checkWire()
  } else if(history){
    await checkHistory(second)

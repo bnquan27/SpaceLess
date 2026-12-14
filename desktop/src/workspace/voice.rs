@@ -1234,6 +1234,15 @@ impl Workspace {
                 self.toggle_microphone(cx)
             }
             "l" => self.hang_up(w, cx),
+            #[cfg(feature = "qa")]
+            key if std::env::var_os("SPACELESS_QA_CONFLICT").is_some() && self.connected() => {
+                if let Some(say) = self.voice.talk.sheet.conflict_fixture(key) {
+                    self.voice.line.order(Order::Say(say));
+                    if let Some(board) = &self.voice.board {
+                        board.update(cx, |_, cx| cx.notify());
+                    }
+                }
+            }
             _ => {}
         }
     }
