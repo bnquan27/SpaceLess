@@ -6,4 +6,5 @@ fi
 source "$HOME/.cargo/env"
 rustup target add wasm32-unknown-unknown
 cargo install worker-build --version 0.9.0 --locked
+npm ci --prefix staging-screen --ignore-scripts
 node build.mjs

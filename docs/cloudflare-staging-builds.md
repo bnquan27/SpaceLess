@@ -21,13 +21,14 @@ Trong **Settings > Builds**, đặt:
 
 `build-ci.sh` cài Rust nếu cần, thêm target WebAssembly và cài `worker-build` 0.9.0. `build.mjs` biên dịch Rust với lockfile rồi tạo Build Output cho `cf` trong `.cloudflare/output/v1`.
 
-Gói staging khai báo `AuthApi`, `UserSockets` và `MessageOutbox` với SQLite. Các binding DB, R2 và LiveKit trỏ tới tài nguyên staging hiện có. Các secret được khai báo bằng tên để kế thừa giá trị trên Cloudflare. Không lưu giá trị secret vào Git hoặc build output.
+Gói staging khai báo `AuthApi`, `UserSockets`, `MessageOutbox` và `ScreenSession` với SQLite. Các binding DB, R2 và LiveKit trỏ tới tài nguyên staging hiện có. Các secret được khai báo bằng tên để kế thừa giá trị trên Cloudflare. Không lưu giá trị secret vào Git hoặc build output.
 
 ## Kiểm tra trước khi deploy thủ công
 
 Tại `server/cloudflare-api`, chạy:
 
 ```sh
+npm ci --prefix staging-screen --ignore-scripts
 node build.mjs
 npx --yes cf@1.0.0-rc.7 deploy --prebuilt --dry-run
 npx --yes cf@1.0.0-rc.7 deploy --prebuilt
@@ -35,7 +36,7 @@ npx --yes cf@1.0.0-rc.7 deploy --prebuilt
 
 Máy local cần có Rust, target `wasm32-unknown-unknown` và `worker-build` 0.9.0. Trên Windows, có thể đặt `WORKER_BUILD` thành đường dẫn tới `worker-build.exe`.
 
-Sau deploy, kiểm tra phiên bản mới nhận 100% lưu lượng, ba namespace Durable Object giữ nguyên ID và đủ secret bindings. Pipeline đặt `SPACELESS_PUBLIC_API=true`: ứng dụng không cần staging token. `GET /api/v1/status` kiểm tra DB và trả `ready`; đăng nhập sai trả `401 INVALID_CREDENTIALS`. Các route dữ liệu và WebSocket vẫn xác minh JWT, phiên và quyền phòng. Secret staging chỉ bảo vệ request nội bộ giữa các Durable Object.
+Sau deploy, kiểm tra phiên bản mới nhận 100% lưu lượng, các namespace Durable Object giữ nguyên ID và đủ secret bindings. Pipeline đặt `SPACELESS_PUBLIC_API=true`: ứng dụng không cần staging token. `GET /api/v1/status` kiểm tra DB và trả `ready`; đăng nhập sai trả `401 INVALID_CREDENTIALS`. Các route dữ liệu và WebSocket vẫn xác minh JWT, phiên và quyền phòng. Secret staging chỉ bảo vệ request nội bộ giữa các Durable Object.
 
 DB staging cần migration 1–12 của `server/migrations`. Áp dụng migration 0012 trước khi triển khai Worker API và giao diện. Migration này cho phép lưu chế độ kênh riêng tư và giữ nguyên chế độ của các kênh hiện có. Sau migration, áp dụng `worker-role.sql` với vai trò Hyperdrive để cấp quyền đăng ký, thao tác chat và bật RLS cho hai bảng chat mới. Không cấp quyền trực tiếp các bảng này cho Data API client.
 
