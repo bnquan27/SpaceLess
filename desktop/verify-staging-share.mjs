@@ -1,0 +1,140 @@
+import {readFileSync,mkdirSync} from 'node:fs'
+import {parseEnv} from 'node:util'
+import {resolve} from 'node:path'
+import {spawn} from 'node:child_process'
+import {once} from 'node:events'
+import {setTimeout as wait} from 'node:timers/promises'
+import {database,registerAccounts,marker,json,removeUsers,api} from '../server/cloudflare-api/staging-qa.mjs'
+const cfg=parseEnv(readFileSync(process.env.SPACELESS_STAGING_ENV,'utf8'))
+process.env.DATABASE_URL=cfg.DATABASE_URL
+const db=database()
+import {createHmac} from 'node:crypto'
+const mark=marker('gmed')
+const clients=[]
+const shot=n=>resolve('docs/qa/gpui/'+n+'.png')
+const log=(...a)=>console.log(...a)
+const ownerNames=[mark+'_0',mark+'_1']
+const owned=async()=> (await db.query('select id::text from users where username=any($1::text[])',[ownerNames])).rows.map(r=>r.id)
+let room,started=false
+async function manage(method){
+ const host=new URL(cfg.LIVEKIT_URL)
+ if(!/^[a-z0-9-]+\.livekit\.cloud$/.test(host.host)||!room)throw Error('host')
+ const enc=o=>Buffer.from(JSON.stringify(o)).toString('base64url')
+ const now=Math.floor(Date.now()/1000)
+ const name='room-'+room
+ const video=method==='ListRooms'?{roomList:true}:method==='DeleteRoom'?{roomCreate:true}:{roomAdmin:true,room:name}
+ const d=enc({alg:'HS256',typ:'JWT'})+'.'+enc({iss:cfg.LIVEKIT_API_KEY,sub:mark,nbf:now-5,exp:now+60,video})
+ const token=d+'.'+createHmac('sha256',cfg.LIVEKIT_API_SECRET).update(d).digest('base64url')
+ const res=await fetch('https://'+host.host+'/twirp/livekit.RoomService/'+method,{method:'POST',redirect:'error',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(method==='ListRooms'?{names:[name]}:{room:name}),signal:AbortSignal.timeout(10000)})
+ if(res.status===404)return []
+ if(!res.ok)throw Object.assign(Error('room'),{code:'LK'+res.status})
+ const body=await res.json();return method==='ListRooms'?(body.rooms||[]).filter(r=>r.name===name):body.participants||[]
+}
+let fixture;
+const tag='stg117';
+mkdirSync(resolve('docs/qa/gpui'),{recursive:true});
+const title='SpaceLess QA '+mark;
+const clientShot=(n,s)=>shot(tag+'-'+(n?'b':'a')+'-'+s);
+const fx = `
+Add-Type -AssemblyName System.Windows.Forms
+Add-Type -AssemblyName System.Drawing
+$decoy = New-Object System.Windows.Forms.Form
+$decoy.Show()
+$decoy.Close()
+$form = New-Object System.Windows.Forms.Form
+$form.Text = '${title}'
+$form.StartPosition = 'Manual'
+$form.Location = New-Object System.Drawing.Point (60, 60)
+$form.Size = New-Object System.Drawing.Size (1440,810)
+$form.BackColor = [System.Drawing.Color]::FromArgb(160,30,170)
+$timer = New-Object System.Windows.Forms.Timer
+$timer.Interval = 450
+$timer.Add_Tick({ $form.BackColor = if ($form.BackColor.B -eq 170) { [System.Drawing.Color]::FromArgb(160,75,230) } else { [System.Drawing.Color]::FromArgb(160,30,170) } })
+$timer.Start()
+[System.Windows.Forms.Application]::Run($form)
+`;
+function launch(a,n){
+ const name=tag+'-'+(n?'b':'a');
+ const env={...process.env,USERNAME:mark+n,SPACELESS_DESKTOP_STAGING:'1',SPACELESS_QA_DATA:resolve('desktop/target/'+mark+n),SPACELESS_QA_DEVICES:n?'660':'440',SPACELESS_QA_CAPTURE_WINDOW:title,SPACELESS_QA_CAPTURE_PID:String(fixture.pid),SPACELESS_QA_SCALE:'100',SPACELESS_SCREENSHOT:clientShot(n,'end')};
+ for(const key of ['SPACELESS_QA_CALL','SPACELESS_QA_KEEP','SPACELESS_DESKTOP_LOCAL_API','SPACELESS_DESKTOP_STAGING_TOKEN','DATABASE_URL','SPACELESS_STAGING_ENV','LIVEKIT_API_KEY','LIVEKIT_API_SECRET'])delete env[key];
+ const login='sleep:4200 ctrl-a type:'+a.username+' tab type:'+encodeURIComponent(a.password)+' enter sleep:5000 ctrl-k sleep:500 type:hoc%20nhom enter sleep:7300 shot:'+name+'-joined ';
+ const start='click:544,745 sleep:2200 click:310,260 sleep:700 click:649,380 sleep:400 click:839,450 '
+ const aSteps='sleep:2200 '+start+'sleep:10500 shot:@-live sleep:65000 shot:@-long sleep:8500 click:544,745 sleep:6700 shot:@-stopped '+start+'sleep:13000 shot:@-again sleep:8500 ctrl-shift-l sleep:5500 shot:@-left sleep:5500'
+ const bSteps='sleep:15500 shot:@-receive sleep:1300 shot:@-frame sleep:61800 shot:@-long sleep:16200 shot:@-stopped sleep:15200 shot:@-again sleep:17000 shot:@-left ctrl-shift-l sleep:1200'
+ env.SPACELESS_QA_KEYS=login+(n?bSteps:aSteps).replaceAll('@',name);
+ const proc=spawn(resolve('desktop/target/debug/spaceless.exe'),n?['--maximized']:[],{env,stdio:'ignore'});
+ const done=once(proc,'exit');
+ clients.push({proc,done});
+}
+log('run',mark);
+let channelId;
+try {
+ await db.connect();
+ if ((await owned()).length) throw Object.assign(Error(),{code:'COLLISION'});
+ started=true;
+ const [first,second]=await registerAccounts(mark,2,n=>({full_name:n?'Minh Bình':'Hoài An'}));
+ const {channel}=await json('/channels',{token:first.token,body:{channel_name:'QA '+mark},status:201});
+ channelId=channel.channel_id;
+ const path='/channels/'+channelId;
+ await json('/channel-links/'+channel.invite_code+'/join',{method:'POST',token:second.token});
+ room=(await json(path+'/rooms',{token:first.token,body:{room_name:'Học nhóm',type:'VOICE',is_private:true,member_ids:[second.id]},status:201})).room_id;
+ log('private voice created');
+ fixture=spawn('powershell.exe',['-NoProfile','-Sta','-NonInteractive','-Command',fx],{windowsHide:true,stdio:'ignore'});
+ await wait(1300);
+ if(fixture.exitCode!==null) throw Object.assign(Error(),{code:'FIXTURE_EXIT'});
+ await json(path,{method:'PATCH',token:first.token,body:{join_mode:'PRIVATE'}});
+ launch(first,0);
+ await wait(1100);
+ launch(second,1);
+ let periods=[], previous=false;
+ let tracks=0, peak=0, ended=false, firstTrackAt, lastTrackAt;
+ for(let i=0;i<110&&clients.some(c=>c.proc.exitCode===null);i++){
+   await wait(1800);
+   const result=await manage('ListParticipants');
+   const active=result.filter(p=>p.state==='ACTIVE');
+   peak=Math.max(peak,active.length);
+   const screen=active.flatMap(p=>(p.tracks||[]).filter(t=>t.source==='SCREEN_SHARE'));
+   if(screen.length){
+     tracks++
+     lastTrackAt=Date.now()
+     firstTrackAt??=lastTrackAt
+     if(screen.length!==1 || screen[0].width!==1280 || screen[0].height!==720 || screen[0].layers?.length!==2) {
+       throw Object.assign(Error(),{code:'UNEXPECTED_SCREEN_FORMAT'})
+     }
+     if(!previous) {
+       periods.push({start:lastTrackAt})
+       log('published',screen.map(t=>[t.width,t.height,t.mimeType,t.layers?.length]))
+     }
+     periods.at(-1).duration=lastTrackAt-periods.at(-1).start
+   } else if(previous) {
+     if(active.length!==3-periods.length)process.exitCode=1
+     ended=true
+     log('stopped',periods.at(-1).duration,'ms, active participants',active.length)
+   }
+   previous=!!screen.length
+ }
+ await Promise.race([Promise.all(clients.map(c=>c.done)),wait(6000,undefined,{ref:false})]);
+ log('result',JSON.stringify({exits:clients.map(c=>c.proc.exitCode),peak,screenSamples:tracks,screenRemoved:ended,observedMs:lastTrackAt-firstTrackAt}));
+ log('staging active sessions',(await db.query("select count(*) from voice_sessions where room_id=$1 and state in ('CONNECTING','ACTIVE','CONNECTED')",[room])).rows[0].count);
+ if(periods.length!==2 || previous || periods[0].duration<60000 || peak<3 || !tracks || !ended || clients.some(c=>c.proc.exitCode!==0))process.exitCode=1;
+} catch(e) { log('failed',e.name,e.code,e.status,e.cause?.code); process.exitCode=1; }
+finally {
+ if(fixture?.exitCode===null)fixture.kill();
+ for(const c of clients)if(c.proc.exitCode===null && c.proc.signalCode===null)c.proc.kill();
+ await Promise.allSettled(clients.map(c=>c.done));
+ if(room) try {
+  await manage('DeleteRoom');
+  const remaining=(await manage('ListRooms')).length;log('LiveKit rooms remaining',remaining);
+  if(remaining)process.exitCode=1;
+ }catch(e){log('room cleanup',e.code);process.exitCode=1;}
+ if(started) try {
+  const ids=await owned();
+  const removed=ids.length?await removeUsers(db,ids):0;
+  const remaining=(await owned()).length;
+  const active=room?(await db.query('select count(*) from voice_sessions where room_id=$1',[room])).rows[0].count:'0';
+  const channelLeft=channelId?(await db.query('select count(*) from channels where id=$1',[channelId])).rows[0].count:'0';
+  log('staging cleanup',{accountsRemoved:removed,accountsRemaining:remaining,sessionsRemaining:active,channelsRemaining:channelLeft});
+  if(remaining || active!=='0' || channelLeft!=='0')process.exitCode=1;
+ }catch(e){log('cleanup failed',e.code);process.exitCode=1;}
+ await db.end();
+}

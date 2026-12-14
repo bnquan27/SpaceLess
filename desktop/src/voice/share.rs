@@ -87,9 +87,41 @@ pub enum Step {
     Over(Option<String>),
 }
 
+#[cfg(feature = "qa")]
+fn fixture_window() -> Option<Result<Choice, String>> {
+    let title = std::env::var_os("SPACELESS_QA_CAPTURE_WINDOW")?;
+    let pid = std::env::var("SPACELESS_QA_CAPTURE_PID")
+        .ok()
+        .and_then(|v| v.parse::<u32>().ok());
+    Some(capture::list().and_then(|choices| {
+        choices
+            .into_iter()
+            .find(|choice| {
+                let Origin::Window(handle) = choice.origin else {
+                    return false;
+                };
+                let mut owner = 0;
+                unsafe {
+                    windows::Win32::UI::WindowsAndMessaging::GetWindowThreadProcessId(
+                        windows::Win32::Foundation::HWND(handle as _),
+                        Some(&mut owner),
+                    );
+                }
+                owner != 0
+                    && Some(owner) == pid
+                    && choice.name.starts_with("SpaceLess QA ")
+                    && title == choice.name.as_str()
+            })
+            .ok_or_else(|| "Không tìm thấy cửa sổ thử.".to_string())
+    }))
+}
+
 pub fn list() -> Result<Vec<Choice>, String> {
     #[cfg(feature = "qa")]
     if super::staged::on() {
+        if let Some(choice) = fixture_window() {
+            return choice.map(|item| vec![item]);
+        }
         return Ok(super::staged::choices());
     }
     capture::list()
@@ -98,7 +130,11 @@ pub fn list() -> Result<Vec<Choice>, String> {
 pub fn peek(origin: Origin) -> Result<Arc<RenderImage>, String> {
     #[cfg(feature = "qa")]
     if super::staged::on() {
-        return super::staged::peek(origin);
+        match fixture_window() {
+            None => return super::staged::peek(origin),
+            Some(Ok(choice)) if choice.origin == origin => {}
+            _ => return Err("Nguồn thử không còn khả dụng.".into()),
+        }
     }
     let picture = capture::peek(origin)?;
     Ok(Arc::new(RenderImage::new([image::Frame::new(picture)])))
@@ -115,6 +151,13 @@ fn share(
     cancel: &CancellationToken,
     tell: &impl Fn(Step),
 ) -> Result<(), String> {
+    #[cfg(feature = "qa")]
+    if super::staged::on()
+        && (offer.sound
+            || !matches!(fixture_window(), Some(Ok(choice)) if choice.origin==offer.origin))
+    {
+        return Err("Chỉ cho phép chia sẻ cửa sổ thử không âm thanh.".into());
+    }
     let mut capture = Capture::open(offer.origin, offer.quality.limit())?;
     let (width, height) = capture.size();
     let source = NativeVideoSource::new(VideoResolution { width, height }, true);
