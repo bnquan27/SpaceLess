@@ -342,6 +342,26 @@ async function verifyBoard({api, account, request, query, providerLines}) {
     return spawn(resolve('desktop/target/debug/spaceless.exe'),max?['--maximized']:[],{
       timeout:60000,stdio:['ignore','ignore','pipe'],env})
   }
+  if (process.argv.includes('--preview')) {
+    const label = (max ? 'max':'std')+'109'
+    const shot = name => ' shot:'+label+'-'+name+' '
+    const bottom = max?' scroll:845,546,-1200 ':' scroll:542,536,-1200 '
+    const preview = max?' click:707,524 ':' click:404,514 '
+    const change = max?' click:646,479 ':' click:343,469 '
+    const keys = 'sleep:2800 ctrl-a type:'+reader.username+' tab type:'+reader.password+
+      ' enter sleep:3500 ctrl-k sleep:500 type:nhom sleep:500 enter sleep:3100 '+
+      (max?'click:1055,831':'click:752,735')+' sleep:1000'+bottom+'sleep:800 '+shot('devices')+
+      preview+'sleep:300'+change+'sleep:300'+preview+'sleep:1500'+shot('opening')+
+      'sleep:900'+bottom+'sleep:300'+shot('on')+'sleep:2100'+shot('lost')+'escape sleep:400 ctrl-shift-l sleep:1000'
+    const child = stagedCall('preview',label,keys)
+    let log = ''
+    child.stderr.setEncoding('utf8').on('data',chunk=>{ log+=chunk })
+    assert.equal((await once(child,'close'))[0],0)
+    const states = log.split(/\r?\n/).filter(row=>row.startsWith('QA-PREVIEW ')).map(row=>row.slice(11))
+    assert.deepEqual(states.filter((row,i)=>row!==states[i-1]),['off','opening','off','opening','on','Missing'])
+    console.log('PASS preview: stopped attempt ignored, retry opened and reported disconnection')
+    return
+  }
   if (process.argv.includes('--sources')) {
     const label = (max ? 'max':'std')+'113'
     const shot = name => ' sleep:800 shot:'+label+'-'+name+' '

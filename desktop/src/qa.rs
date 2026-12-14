@@ -6,6 +6,7 @@ use gpui_component::{WindowExt, input::AnyInputState};
 enum Step {
     Key(Keystroke),
     Hover(f32, f32),
+    Scroll(f32, f32, f32),
     Click(f32, f32, Option<f32>, usize),
     Drop(gpui::ExternalPaths),
     Compose(Option<String>),
@@ -75,6 +76,11 @@ fn steps() -> Vec<Step> {
                 None,
                 if token.starts_with("double:") { 2 } else { 1 },
             ));
+        } else if let Some(coords) = token.strip_prefix("scroll:") {
+            let mut parts = coords.split(',').map(|n| n.parse::<f32>().unwrap());
+            let (x, y) = (parts.next().unwrap(), parts.next().unwrap());
+            steps.push(Step::Hover(x, y));
+            steps.push(Step::Scroll(x, y, parts.next().unwrap()));
         } else if let Some(coords) = token.strip_prefix("drag:") {
             let mut parts = coords.split(',').map(|n| n.parse::<f32>().unwrap());
             let (x, y, end) = (
@@ -194,6 +200,18 @@ fn run(w: &mut Window, mut steps: std::vec::IntoIter<Step>, cx: &mut App) {
                 );
                 run(w, steps, cx)
             })
+        }),
+        Some(Step::Scroll(x, y, delta)) => w.on_next_frame(move |w, cx| {
+            use gpui::{PlatformInput, ScrollDelta, ScrollEvent, point, px};
+            w.dispatch_event(
+                PlatformInput::Scroll(ScrollEvent {
+                    position: point(px(x), px(y)),
+                    delta: ScrollDelta::Pixels(point(px(0.), px(delta))),
+                    ..Default::default()
+                }),
+                cx,
+            );
+            run(w, steps, cx)
         }),
         Some(Step::Hover(x, y)) => w.on_next_frame(move |w, cx| {
             w.dispatch_event(

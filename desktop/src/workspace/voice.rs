@@ -506,6 +506,7 @@ enum Trial<T> {
 pub struct Devices {
     ear: Trial<Microphone>,
     eye: Trial<(Camera, Entity<Film>)>,
+    preview: Option<Task<()>>,
     chime: Option<Task<()>>,
     beat: Option<Task<()>>,
     workspace: Entity<Workspace>,
@@ -541,29 +542,36 @@ impl Devices {
 
     fn try_camera(&mut self, cx: &mut Context<Self>) {
         if !matches!(self.eye, Trial::Off | Trial::Failed(_)) {
-            self.eye = Trial::Off;
+            self.stop("cameras");
             return cx.notify();
         }
         self.eye = Trial::Opening;
         let wanted = self.workspace.read(cx).saved.wish.camera.clone();
         let screen = Arc::new(Screen::default());
-        let task = net::spawn(voice::try_camera(wanted, screen.clone()));
-        cx.spawn(async move |this, cx| {
+        let lost = tokio_util::sync::CancellationToken::new();
+        let signal = lost.clone();
+        let task = net::spawn(voice::try_camera(wanted, screen.clone(), move || {
+            signal.cancel()
+        }));
+        self.preview = Some(cx.spawn(async move |this, cx| {
             let opened = task.await.unwrap_or(Err(Broken::Failed));
-            this.update(cx, |s, cx| {
-                if matches!(s.eye, Trial::Opening) {
-                    s.eye = match opened {
-                        Ok(camera) => {
-                            Trial::On((camera, cx.new(|cx| Film::new(screen, RADIUS, cx))))
-                        }
-                        Err(broken) => Trial::Failed(broken),
-                    };
+            let watching = this.update(cx, |s, cx| {
+                s.eye = match opened {
+                    Ok(camera) => Trial::On((camera, cx.new(|cx| Film::new(screen, RADIUS, cx)))),
+                    Err(broken) => Trial::Failed(broken),
+                };
+                cx.notify();
+                matches!(s.eye, Trial::On(_))
+            });
+            if let Ok(true) = watching {
+                lost.cancelled().await;
+                this.update(cx, |s, cx| {
+                    s.eye = Trial::Failed(Broken::Missing);
                     cx.notify()
-                }
-            })
-            .ok();
-        })
-        .detach();
+                })
+                .ok();
+            }
+        }));
         cx.notify()
     }
 
@@ -584,7 +592,7 @@ impl Devices {
     fn stop(&mut self, id: &str) {
         match id {
             "microphones" => (self.ear, self.beat) = (Trial::Off, None),
-            "cameras" => self.eye = Trial::Off,
+            "cameras" => (self.eye, self.preview) = (Trial::Off, None),
             _ => self.chime = None,
         }
     }
@@ -754,6 +762,15 @@ impl Devices {
 
 impl Render for Devices {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        #[cfg(feature = "qa")]
+        if std::env::var("SPACELESS_QA_CALL").as_deref() == Ok("preview") {
+            match &self.eye {
+                Trial::Off => eprintln!("QA-PREVIEW off"),
+                Trial::Opening => eprintln!("QA-PREVIEW opening"),
+                Trial::On(_) => eprintln!("QA-PREVIEW on"),
+                Trial::Failed(reason) => eprintln!("QA-PREVIEW {reason:?}"),
+            }
+        }
         let saved = self.workspace.read(cx).saved.clone();
         let sought_name = self.workspace.read(cx).sought_name();
         let found = self.found.clone();
@@ -1168,6 +1185,7 @@ impl Workspace {
         let view = form(cx, |workspace, cx| Devices {
             ear: Trial::Off,
             eye: Trial::Off,
+            preview: None,
             chime: None,
             beat: None,
             workspace,

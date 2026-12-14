@@ -248,6 +248,20 @@ impl Camera {
         std::thread::spawn(move || {
             #[cfg(feature = "qa")]
             if super::staged::on() {
+                if std::env::var("SPACELESS_QA_CALL").as_deref() == Ok("preview") {
+                    static OPENS: std::sync::atomic::AtomicUsize =
+                        std::sync::atomic::AtomicUsize::new(0);
+                    let first = OPENS.fetch_add(1, std::sync::atomic::Ordering::Relaxed) == 0;
+                    std::thread::sleep(Duration::from_millis(1800));
+                    if first {
+                        let _ = ready.send(Err(Broken::Busy));
+                        return;
+                    }
+                    std::thread::spawn(move || {
+                        std::thread::sleep(Duration::from_millis(2200));
+                        lost();
+                    });
+                }
                 let _ = ready.send(Ok(()));
                 return super::staged::film(sink, stop);
             }
