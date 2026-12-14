@@ -424,6 +424,7 @@ impl Engine {
                 _ = tokio::time::sleep(Duration::from_secs(4)) => {}
             }
         }
+        let volume = (mode == "volume").then(Mixer::default);
         let quiet = mode == "quiet";
         tell(News::Phase(Phase::Connected));
         tell(News::Talking(!quiet));
@@ -482,6 +483,12 @@ impl Engine {
                         }
                         tell(News::Shares(shares.clone()))
                     }
+                    Some((ticket, Order::Volume(source, percent))) if ticket == target.ticket => {
+                        if let Some(mixer) = &volume {
+                            mixer.set_volume(source, percent);
+                            super::staged::measure_volume(mixer, &others);
+                        }
+                    }
                     Some((ticket, Order::Say(say))) if ticket == target.ticket => {
                         super::staged::say(target.room, session, &say)
                     }
@@ -528,6 +535,10 @@ impl Engine {
                     .filter(|id| *id != session.to_string())
                     .map(|id| format!("voice-{id}"))
                     .collect();
+                if let Some(mixer) = &volume {
+                    others.sort();
+                    super::staged::measure_volume(mixer, &others);
+                }
                 let before = shares.len();
                 shares.retain(|share| share.local || others.contains(&share.owner));
                 if shares.len() != before {

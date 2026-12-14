@@ -332,6 +332,41 @@ async function verifyBoard({api, account, request, query, providerLines}) {
   await mkdir(data,{recursive:true})
   await mkdir(dir,{recursive:true})
   const bus = resolve(data,'spaceless-bus-'+room.room_id+'.jsonl')
+  if (process.argv.includes('--volume')) {
+    const peers = []
+    const path = '/rooms/'+room.room_id+'/voice'
+    const label = (max ? 'max':'std')+'106'
+    try {
+      for (const full_name of ['Bình','Chi']) {
+        const {token} = await account({full_name})
+        await request('POST','/channel-links/'+channel.invite_code+'/join',{token})
+        const {body} = await request('POST',path+'/join',{token})
+        peers.push({token,id:body.voice_session_id})
+      }
+      const shot = name => ' sleep:850 shot:'+label+'-'+name+' '
+      const click = (x,y) => 'click:'+(x+(max?303:0))+','+(y+(max?10:0))+' '
+      const mute = click(548,300)
+      const keys = 'sleep:2800 ctrl-a type:'+reader.username+' tab type:'+reader.password+
+        ' enter sleep:3500 ctrl-k sleep:500 type:nhom sleep:500 enter sleep:3100'+shot('call')+
+        'click:'+(max?960:865)+',165 '+shot('profile')+mute+shot('silent')+mute+shot('normal')+
+        click(704,261)+shot('double')+click(520,261)+shot('reset')+'escape sleep:400 ctrl-shift-l sleep:1000'
+      const child = spawn(resolve('desktop/target/debug/spaceless.exe'),max?['--maximized']:[],{
+        timeout:60000,stdio:['ignore','ignore','pipe'],
+        env:{...process.env,USERNAME:label,SPACELESS_QA_DATA:data,TMP:data,TEMP:data,SPACELESS_QA_SCALE:'100',
+          SPACELESS_QA_CALL:'volume',SPACELESS_QA_DEVICES:'440',SPACELESS_DESKTOP_LOCAL_API:new URL('/api/v1',api).href,
+          SPACELESS_SCREENSHOT:resolve(dir,label+'-end.png'),SPACELESS_QA_KEYS:keys}})
+      let log = ''
+      child.stderr.setEncoding('utf8').on('data',chunk=>{ log+=chunk })
+      assert.equal((await once(child,'close'))[0],0)
+      const levels = log.split(/\r?\n/).filter(row=>row.startsWith('QA-VOLUME ')).map(row=>row.slice(10))
+      const changes = levels.filter((row,i)=>row!==levels[i-1])
+      console.log('Volume peaks (500 Hz / 750 Hz)',changes)
+      assert.deepEqual(changes,['4000 4000','0 4000','4000 4000','8000 4000','4000 4000'])
+    } finally {
+      for (const {token,id} of peers) await request('DELETE',path+'/leave?voice_session_id='+id,{token,status:204})
+    }
+    return
+  }
   if (process.argv.includes('--legacy')) {
     const {verifyLegacyBoard} = await import('./verify-board-legacy.mjs')
     return verifyLegacyBoard({api,account,request,channel,room,reader,data,bus,dir})

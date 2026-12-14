@@ -46,6 +46,29 @@ pub fn speak(send: impl Fn(&[i16]), stop: &AtomicBool) {
     })
 }
 
+pub fn measure_volume(mixer: &Mixer, peers: &[String]) {
+    if peers.len() != 2 {
+        return;
+    }
+    let mut out = [0i16; FRAME * 8];
+    for (side, identity) in peers.iter().enumerate() {
+        let source = super::Source {
+            identity: identity.clone(),
+            screen: false,
+        };
+        let pitch = [500., 750.][side];
+        let mut tone = [0i16; FRAME * 8];
+        for (i, pair) in tone.chunks_exact_mut(2).enumerate() {
+            let t = i as f32 / RATE as f32;
+            pair[side] = ((std::f32::consts::TAU * pitch * t).sin() * 4000.) as i16;
+        }
+        mixer.push(&source, &tone);
+    }
+    mixer.mix(&mut out);
+    let peak = |side: usize| out.iter().skip(side).step_by(2).max().unwrap();
+    eprintln!("QA-VOLUME {} {}", peak(0), peak(1));
+}
+
 pub fn play(mixer: &Mixer, stop: &AtomicBool) {
     let mut file = std::env::var_os("SPACELESS_QA_SOUND").and_then(|path| {
         std::fs::OpenOptions::new()
