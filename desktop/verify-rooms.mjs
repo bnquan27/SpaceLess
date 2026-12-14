@@ -207,6 +207,29 @@ async function verifyBoard({api, account, request}) {
   await mkdir(data,{recursive:true})
   await mkdir(dir,{recursive:true})
   const bus = resolve(data,'spaceless-bus-'+room.room_id+'.jsonl')
+  if (process.argv.includes('--permissions')) {
+    const label = (max?'max':'std')+'110'
+    const shot = name=>' shot:'+label+'-'+name+' '
+    const click = (x,y)=>' click:'+x+','+y+' sleep:950 '
+    const controls = click(max?1055:752,max?831:735)
+    const toggle = ' ctrl-shift-m sleep:1000 '+click(max?744:440,max?831:735)
+    const login = 'sleep:3000 ctrl-a type:'+reader.username+' tab type:'+reader.password+
+      ' enter sleep:3500 ctrl-k sleep:500 type:nhom sleep:500 enter sleep:3200 '
+    async function run(keys,name) {
+      const app = spawn(resolve('desktop/target/debug/spaceless.exe'), max?['--maximized']:[],{
+        env:{...process.env,USERNAME:label,SPACELESS_QA_DATA:data,SPACELESS_QA_SCALE:'100',TMP:data,TEMP:data,
+          SPACELESS_QA_CALL:'board',SPACELESS_QA_DEVICES:'440',SPACELESS_DESKTOP_LOCAL_API:new URL('/api/v1',api).href,
+          SPACELESS_SCREENSHOT:resolve(dir,label+'-'+name+'.png'),SPACELESS_QA_KEYS:login+keys},
+        stdio:['ignore','ignore','inherit'],timeout:65000})
+      assert.equal((await once(app,'exit'))[0],0)
+    }
+    const block = click(max?647:343,max?222:212)+click(max?647:343,max?312:302)
+    await run(toggle+shot('on')+controls+shot('settings')+block+shot('off')+'escape sleep:1300'+shot('stopped')+'ctrl-shift-l sleep:1200','left')
+    const saved = JSON.parse(await readFile(resolve(data,'account-'+reader.id+'.json'),'utf8'))
+    assert.ok(saved.no_camera && saved.no_microphone)
+    await run(controls+shot('reopened')+'escape sleep:900 ctrl-shift-m sleep:900'+shot('mic')+click(max?744:440,max?831:735)+shot('camera')+'ctrl-shift-l sleep:1000','end')
+    return
+  }
   if (process.argv.includes('--board-paste')) {
     const name = (max ? 'max' : 'std')+'125'+(process.argv.includes('--board-files')?'-files':'')
     if (process.argv.includes('--board-files')) {
