@@ -47,7 +47,7 @@ fn session(api: Api, seconds: i64) -> Session {
 fn authorization_uses_desktop_loopback_and_pkce() {
     let request = OAuthRequest {
         state: "state".into(),
-        verifier: "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk".into(),
+        pkce: Pkce::s256("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk".into()),
         nonce: "nonce".into(),
     };
     let url = request.authorization_url("desktop.apps.googleusercontent.com", 54321);
@@ -57,6 +57,7 @@ fn authorization_uses_desktop_loopback_and_pkce() {
         query["code_challenge"],
         "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"
     );
+    assert!(!url.as_str().contains(&request.pkce.proof));
     assert_eq!(query["code_challenge_method"], "S256");
     assert_eq!(query["state"], "state");
     assert_eq!(query["nonce"], "nonce");

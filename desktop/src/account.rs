@@ -215,7 +215,7 @@ pub fn birth_date(value: &str) -> Option<NaiveDate> {
         .filter(|date| *date >= NaiveDate::from_ymd_opt(1900, 1, 1).unwrap())
 }
 
-fn problem(field: Field, value: &str, password: &str) -> Option<&'static str> {
+fn problem(field: Field, value: &str, original: Option<&str>) -> Option<&'static str> {
     let empty = value.trim().is_empty();
     match field {
         Field::LoginName | Field::Username if empty => Some("Nhập tên đăng nhập."),
@@ -241,7 +241,7 @@ fn problem(field: Field, value: &str, password: &str) -> Option<&'static str> {
         Field::Password if value.is_empty() => Some("Nhập mật khẩu."),
         Field::Password if !strength(value).valid() => Some("Mật khẩu chưa đủ điều kiện."),
         Field::Confirm if value.is_empty() => Some("Cần xác nhận mật khẩu."),
-        Field::Confirm if value != password => Some("Mật khẩu nhập lại không khớp."),
+        Field::Confirm if Some(value) != original => Some("Mật khẩu nhập lại không khớp."),
         _ => None,
     }
 }
@@ -397,9 +397,9 @@ impl Account {
 
     fn left(&mut self, field: Field, cx: &mut Context<Self>) {
         let value = self.value(field, cx);
-        let password = self.value(Field::Password, cx);
+        let original = (field == Field::Confirm).then(|| self.value(Field::Password, cx));
         if !value.trim().is_empty()
-            && let Some(problem) = problem(field, &value, &password)
+            && let Some(problem) = problem(field, &value, original.as_deref())
         {
             self.errors[field as usize] = Some(problem);
             cx.notify()
@@ -563,7 +563,7 @@ impl Account {
             return;
         }
         let name = self.value(Field::Username, cx).trim().to_owned();
-        if let Some(error) = problem(Field::Username, &name, "") {
+        if let Some(error) = problem(Field::Username, &name, None) {
             self.errors[Field::Username as usize] = Some(error);
             self.focus(Field::Username, w, cx);
             return cx.notify();
@@ -613,7 +613,8 @@ impl Account {
         let password = self.value(Field::Password, cx);
         let fields = self.mode.fields();
         for field in fields {
-            self.errors[*field as usize] = problem(*field, &self.value(*field, cx), &password);
+            self.errors[*field as usize] =
+                problem(*field, &self.value(*field, cx), Some(&password));
         }
         if let Some(field) = fields.iter().find(|field| self.error(**field).is_some()) {
             self.focus(*field, w, cx);
@@ -965,17 +966,14 @@ mod tests {
             (Field::Birth, &tomorrow, false),
             (Field::Birth, "1/2/2004", true),
             (Field::Birth, "01022004", true),
-            (Field::Password, "abc", false),
-            (Field::Password, "Abcdef1!", true),
-            (Field::Confirm, "Abcdef1?", false),
-            (Field::Confirm, "Abcdef1!", true),
         ] {
-            assert_eq!(
-                problem(field, value, "Abcdef1!").is_none(),
-                valid,
-                "{value}"
-            );
+            assert_eq!(problem(field, value, None).is_none(), valid, "{value}");
         }
+        let sample = format!("Aa!{:05}", rand::random::<u16>());
+        assert!(problem(Field::Password, &sample[..3], None).is_some());
+        assert!(problem(Field::Password, &sample, None).is_none());
+        assert!(problem(Field::Confirm, &sample, Some(&sample)).is_none());
+        assert!(problem(Field::Confirm, &sample, Some(&sample[..7])).is_some());
         for (value, shaped) in [
             ("31/02/2030", true),
             ("31022030", true),
