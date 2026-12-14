@@ -6928,6 +6928,7 @@ version = "0.2.0"
 dependencies = [
  "axum",
  "base64 0.22.1",
+ "cc",
  "chrono",
  "futures-util",
  "gpui-base",

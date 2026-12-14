@@ -142,6 +142,10 @@ impl Converter {
         self.input_size
     }
 
+    pub fn texture(&self) -> &ID3D11Texture2D {
+        &self.output
+    }
+
     pub fn output_size(&self) -> (u32, u32) {
         self.output_size
     }

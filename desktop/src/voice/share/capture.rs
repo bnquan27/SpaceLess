@@ -259,17 +259,25 @@ pub struct Capture {
 }
 
 impl Capture {
-    pub fn open(origin: Origin, limit: (u32, u32)) -> Result<Self> {
+    pub fn open(origin: Origin, limit: (u32, u32), fps: u32) -> Result<Self> {
         let feed = Feed::open(origin, true)?;
         let size = (
             feed.size.Width.max(2) as u32,
             feed.size.Height.max(2) as u32,
         );
-        let converter = Converter::new(&feed.device, &feed.context, size, limit, 30);
+        let converter = Converter::new(&feed.device, &feed.context, size, limit, fps);
         Ok(Self {
             converter: converter.map_err(broken)?,
             feed,
         })
+    }
+
+    pub fn device(&self) -> &ID3D11Device {
+        &self.feed.device
+    }
+
+    pub fn texture(&self) -> &ID3D11Texture2D {
+        self.converter.texture()
     }
 
     pub fn size(&self) -> (u32, u32) {
@@ -393,7 +401,7 @@ fn a_real_screen_gives_a_preview_and_a_picture() {
         .find(|choice| matches!(choice.origin, Origin::Monitor(_)))
         .unwrap();
     assert_eq!(peek(screen.origin).unwrap().width(), PREVIEW);
-    let mut capture = Capture::open(screen.origin, (1280, 720)).unwrap();
+    let mut capture = Capture::open(screen.origin, (1280, 720), 30).unwrap();
     assert!(capture.update().unwrap());
     let (width, height) = capture.size();
     assert!(width <= 1280 && height <= 720);

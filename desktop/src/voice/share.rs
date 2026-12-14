@@ -1,5 +1,6 @@
 mod capture;
 mod nv12;
+mod nvenc;
 mod sound;
 
 use std::{
@@ -16,7 +17,10 @@ use livekit::{
     prelude::*,
     webrtc::{
         audio_source::RtcAudioSource,
-        video_frame::{NV12Buffer, VideoFrame, VideoRotation},
+        video_frame::{
+            EncodedFrameType, EncodedVideoCodec, EncodedVideoFrame, NV12Buffer, VideoFrame,
+            VideoRotation,
+        },
         video_source::{RtcVideoSource, VideoResolution, native::NativeVideoSource},
     },
 };
@@ -28,7 +32,6 @@ use capture::Capture;
 use sound::Sound;
 
 const RATE: f64 = 30.;
-const PACE: Duration = Duration::from_nanos(1_000_000_000 / 30);
 const REPEAT: Duration = Duration::from_millis(500);
 const FIRST: Duration = Duration::from_secs(5);
 
@@ -43,20 +46,30 @@ pub enum Quality {
     Sd,
     #[default]
     Hd,
+    Qhd,
 }
 
 impl Quality {
+    fn fps(self) -> u32 {
+        match self {
+            Self::Qhd => 60,
+            Self::Sd | Self::Hd => 30,
+        }
+    }
+
     fn limit(self) -> (u32, u32) {
         match self {
             Self::Sd => (1280, 720),
             Self::Hd => (1920, 1080),
+            Self::Qhd => (2560, 1440),
         }
     }
 
     fn rates(self) -> (u64, VideoPreset) {
         match self {
-            Self::Sd => (2_500_000, VideoPreset::new(960, 540, 1_000_000, RATE)),
-            Self::Hd => (5_000_000, VideoPreset::new(1280, 720, 2_000_000, RATE)),
+            Self::Qhd => (24_000_000, VideoPreset::new(1280, 720, 3_500_000, RATE)),
+            Self::Sd => (3_500_000, VideoPreset::new(960, 540, 1_000_000, RATE)),
+            Self::Hd => (6_000_000, VideoPreset::new(1280, 720, 2_000_000, RATE)),
         }
     }
 }
@@ -186,9 +199,19 @@ fn share(
     {
         return Err("Chỉ cho phép chia sẻ cửa sổ thử không âm thanh.".into());
     }
-    let mut capture = Capture::open(offer.origin, offer.quality.limit())?;
+    let fps = offer.quality.fps();
+    let pace = Duration::from_nanos(1_000_000_000 / u64::from(fps));
+    let (max_bitrate, low) = offer.quality.rates();
+    let mut capture = Capture::open(offer.origin, offer.quality.limit(), fps)?;
     let (width, height) = capture.size();
-    let source = NativeVideoSource::new(VideoResolution { width, height }, true);
+    let resolution = VideoResolution { width, height };
+    let mut encoder = nvenc::Encoder::new(&capture, fps, max_bitrate as u32).ok();
+    let direct = encoder.is_some();
+    let source = if direct {
+        NativeVideoSource::new_encoded(resolution.clone())
+    } else {
+        NativeVideoSource::new(resolution.clone(), false)
+    };
     let mut options = RoomOptions::default();
     options.auto_subscribe = false;
     let runtime = Handle::current();
@@ -207,18 +230,25 @@ fn share(
         .map_err(|_| "Không kết nối được phòng thoại để chia sẻ màn hình. Hãy thử lại.")?;
     let mut sound = None;
     let result = (|| {
-        let (max_bitrate, low) = offer.quality.rates();
         let video =
             LocalVideoTrack::create_video_track("screen", RtcVideoSource::Native(source.clone()));
         let options = TrackPublishOptions {
             source: TrackSource::Screenshare,
-            video_codec: VideoCodec::VP8,
-            video_encoder: VideoEncoderBackend::Software,
-            simulcast: true,
-            simulcast_layers: Some(vec![low]),
+            video_codec: if direct {
+                VideoCodec::H264
+            } else {
+                VideoCodec::VP8
+            },
+            video_encoder: if direct {
+                VideoEncoderBackend::PreEncoded
+            } else {
+                VideoEncoderBackend::Software
+            },
+            simulcast: !direct,
+            simulcast_layers: (!direct).then_some(vec![low]),
             video_encoding: Some(VideoEncoding {
                 max_bitrate,
-                max_framerate: RATE,
+                max_framerate: f64::from(fps),
             }),
             ..Default::default()
         };
@@ -258,6 +288,11 @@ fn share(
         let start = Instant::now();
         let (mut next, mut sent) = (start, None::<Instant>);
         let mut picture: Option<VideoFrame<NV12Buffer>> = None;
+        let mut applied = max_bitrate as u32;
+        let mut target = applied;
+        let mut last_rate = start;
+        let mut need_key = true;
+        let mut last_key = None::<Instant>;
         while !cancel.is_cancelled() {
             if sent.is_none() && start.elapsed() > FIRST {
                 return Err("Chưa gửi được hình đầu tiên. Hãy thử lại.".into());
@@ -284,23 +319,66 @@ fn share(
             std::thread::sleep(next.saturating_duration_since(Instant::now()));
             let changed = capture.update()?;
             let now = Instant::now();
-            if changed {
-                let mut buffer = NV12Buffer::new(width, height);
-                let (luma, chroma) = buffer.strides();
-                let (y, uv) = buffer.data_mut();
-                capture.read((y, luma as usize), (uv, chroma as usize))?;
-                picture = Some(VideoFrame {
-                    rotation: VideoRotation::VideoRotation0,
-                    timestamp_us: 0,
+            if let Some(enc) = encoder.as_mut() {
+                need_key |= source.take_keyframe_request();
+                let force =
+                    need_key && last_key.is_none_or(|t| now - t >= Duration::from_millis(300));
+                if !changed && sent.is_none_or(|at| !force && now - at < REPEAT) {
+                    continue;
+                }
+                if let Some(rate) = source.take_rate_control_request() {
+                    if rate.target_bitrate_bps > 0 {
+                        target = rate.target_bitrate_bps.clamp(150_000, max_bitrate) as u32;
+                    }
+                }
+                if applied.abs_diff(target) >= applied / 12
+                    && now - last_rate >= Duration::from_millis(250)
+                {
+                    enc.set_rate(target, fps)?;
+                    applied = target;
+                    last_rate = now;
+                }
+                let timestamp = (now - start).as_micros() as i64 + 1;
+                let (payload, key) = enc.encode(timestamp, force)?;
+                if key {
+                    last_key = Some(now);
+                    need_key = false;
+                }
+                next = (next + pace).max(now);
+                if !source.capture_encoded_frame(&EncodedVideoFrame {
+                    codec: EncodedVideoCodec::H264,
+                    payload: &payload,
+                    timestamp_us: timestamp,
+                    frame_type: if key {
+                        EncodedFrameType::Key
+                    } else {
+                        EncodedFrameType::Delta
+                    },
+                    resolution: resolution.clone(),
                     frame_metadata: None,
-                    buffer,
-                });
-                next = (next + PACE).max(now)
-            } else if sent.is_some_and(|at| now - at < REPEAT) {
-                continue;
+                }) {
+                    need_key = true;
+                    continue;
+                }
+            } else {
+                if changed {
+                    let mut buffer = NV12Buffer::new(width, height);
+                    let (luma, chroma) = buffer.strides();
+                    let (y, uv) = buffer.data_mut();
+                    capture.read((y, luma as usize), (uv, chroma as usize))?;
+                    picture = Some(VideoFrame {
+                        rotation: VideoRotation::VideoRotation0,
+                        timestamp_us: 0,
+                        frame_metadata: None,
+                        buffer,
+                    });
+                    next = (next + pace).max(now)
+                } else if sent.is_some_and(|at| now - at < REPEAT) {
+                    continue;
+                }
+                let Some(picture) = &picture else { continue };
+                source.capture_frame(picture);
             }
-            let Some(picture) = &picture else { continue };
-            source.capture_frame(picture);
             if sent.replace(now).is_none() {
                 tell(Step::Live)
             }
@@ -310,4 +388,51 @@ fn share(
     drop(sound);
     let _ = runtime.block_on(async { timeout(Duration::from_secs(4), room.close()).await });
     result
+}
+#[test]
+fn game_share_profiles() {
+    assert_eq!(Quality::Qhd.limit(), (2560, 1440));
+    assert_eq!(Quality::Qhd.fps(), 60);
+    assert_eq!(Quality::Qhd.rates().0, 24_000_000);
+    assert_eq!(Quality::Sd.fps(), 30);
+    assert_eq!(Quality::Hd.fps(), 30);
+}
+
+#[test]
+#[ignore = "Requires an explicit window, a private LiveKit grant and a receiver"]
+fn cloud_window_benchmark() {
+    let origin = Origin::Window(std::env::var("QA_WINDOW_HANDLE").unwrap().parse().unwrap());
+    let title = std::env::var("QA_WINDOW_TITLE").unwrap();
+    assert!(
+        capture::list()
+            .unwrap()
+            .iter()
+            .any(|c| c.origin == origin && c.name == title)
+    );
+    let seconds: u64 = std::env::var("QA_DURATION").unwrap().parse().unwrap();
+    assert!((1..=1800).contains(&seconds));
+    let grant = Grant {
+        livekit_url: std::env::var("QA_LIVEKIT_URL").unwrap(),
+        livekit_token: std::env::var("QA_PUBLISH_TOKEN").unwrap(),
+    };
+    let quality = match std::env::var("QA_QUALITY").as_deref() {
+        Ok("sd") => Quality::Sd,
+        Ok("qhd") => Quality::Qhd,
+        _ => panic!("Expected sd or qhd"),
+    };
+    let runtime = crate::net::block_on(async { Handle::current() });
+    let _guard = runtime.enter();
+    let cancel = CancellationToken::new();
+    let timer = cancel.clone();
+    runtime.spawn(async move {
+        tokio::time::sleep(Duration::from_secs(seconds)).await;
+        timer.cancel();
+    });
+    let offer = Offer {
+        origin,
+        quality,
+        sound: false,
+    };
+    share(offer, &grant, &cancel, &|step| eprintln!("{step:?}")).unwrap();
+    assert!(cancel.is_cancelled());
 }

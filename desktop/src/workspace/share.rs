@@ -335,11 +335,12 @@ impl Render for Picker {
         };
         let quality = RadioGroup::horizontal("quality")
             .gap(px(L))
-            .selected_index(Some((self.quality == Quality::Hd) as usize))
+            .selected_index(Some(self.quality as usize))
             .child(Radio::new(("quality", 0usize)).large().label("720p"))
             .child(Radio::new(("quality", 1usize)).large().label("1080p"))
+            .child(Radio::new(("quality", 2usize)).large().label("1440p 60 FPS"))
             .on_click(cx.listener(|s, at: &usize, _, cx| {
-                s.quality = if *at == 1 { Quality::Hd } else { Quality::Sd };
+                s.quality = [Quality::Sd, Quality::Hd, Quality::Qhd][*at];
                 cx.notify()
             }));
         col()
@@ -402,7 +403,7 @@ impl Render for Picker {
                             .aria_label("Chất lượng hình")
                             .gap(px(XS))
                             .child(quality)
-                            .child(caption("1080p rõ chữ hơn, cần mạng nhanh hơn.", SMALL, DIM)),
+                            .child(caption("1440p 60 FPS cần đường truyền ổn định.", SMALL, DIM)),
                     ),
             )
             .child(
