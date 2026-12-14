@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { resolve } from 'node:path'
-import { mkdir, stat, readFile, appendFile } from 'node:fs/promises'
+import { mkdir, stat, readFile, appendFile, unlink } from 'node:fs/promises'
 import { setTimeout as wait } from 'node:timers/promises'
 
 async function verifyLinks({api, account, request}) {
@@ -306,6 +306,78 @@ async function verifyBoard({api, account, request, query, providerLines}) {
       providerLines.off('line',trace)
       for (const socket of sockets) socket.destroy()
       if (holdGrant) { gateway.close(); gateway.closeAllConnections() }
+      if (app.exitCode===null) app.kill()
+    }
+    return
+  }
+  if (process.argv.includes('--thumb')) {
+    const label=(max?'max':'std')+'114'
+    const title='SpaceLess QA '+Date.now()
+    const file=name=>resolve(dir,label+'-'+name+'.png')
+    const denied=resolve(data,'denied')
+    const source=spawn('powershell.exe',['-NoProfile','-STA','-Command',`
+      Add-Type -AssemblyName System.Windows.Forms
+      # Consume the hidden startup window before showing the capture fixture.
+      $initial=[Windows.Forms.Form]::new()
+      $initial.Show()
+      $initial.Close()
+      $form=[Windows.Forms.Form]::new()
+      $form.Text=$env:QA_TITLE
+      $form.Size=[Drawing.Size]::new(720,440)
+      $form.BackColor=[Drawing.Color]::RoyalBlue
+      $timer=[Windows.Forms.Timer]::new()
+      $timer.Interval=100
+      $timer.Add_Tick({
+        if (Test-Path -LiteralPath $env:QA_CHANGED) { $form.BackColor=[Drawing.Color]::Gold }
+      })
+      $timer.Start()
+      [Windows.Forms.Application]::Run($form)
+    `],{env:{...process.env,QA_TITLE:title,QA_CHANGED:resolve(data,'changed')},windowsHide:true,stdio:'inherit'})
+    const shot=name=>' sleep:1700 shot:'+label+'-'+name+' sleep:1500 '
+    const click=(x,y)=>' click:'+(x+(max?303:0))+','+(y+(max?10:0))+' '
+    const reload=click(825,163)
+    const keys='sleep:3000 ctrl-a type:'+reader.username+' tab type:'+reader.password+
+      ' enter sleep:3500 ctrl-k sleep:500 type:nhom sleep:500 enter sleep:3000 click:'+(max?'850,841':'544,745')+
+      shot('blue')+reload+shot('gold')+reload+' sleep:1400 '+click(310,260)+shot('denied')+reload+shot('again')+'escape sleep:450 ctrl-shift-l sleep:500'
+    const start=Date.now()
+    const app=spawn(resolve('desktop/target/debug/spaceless.exe'),max?['--maximized']:[],{
+      env:{...process.env,USERNAME:label,SPACELESS_QA_DATA:data,TMP:data,TEMP:data,SPACELESS_QA_SCALE:'100',
+        SPACELESS_QA_CALL:'board',SPACELESS_QA_DEVICES:'440',SPACELESS_QA_CAPTURE_WINDOW:title,
+        SPACELESS_QA_CAPTURE_PID:String(source.pid),SPACELESS_QA_CAPTURE_DENIED:denied,
+        SPACELESS_DESKTOP_LOCAL_API:new URL('/api/v1',api).href,SPACELESS_SCREENSHOT:file('end'),SPACELESS_QA_KEYS:keys},
+      stdio:['ignore','ignore','inherit'],timeout:60000})
+    const done=once(app,'exit')
+    const checkpoint=async name=>{
+      while (((await stat(file(name)).catch(()=>null))?.mtimeMs ?? 0)<start) {
+        assert.ok(app.exitCode===null && Date.now()-start<55000,name)
+        await wait(80)
+      }
+    }
+    try {
+      await checkpoint('blue')
+      await appendFile(resolve(data,'changed'),'1')
+      await checkpoint('gold')
+      await appendFile(denied,'1')
+      await checkpoint('denied')
+      await unlink(denied)
+      await checkpoint('again')
+      assert.equal((await done)[0],0)
+      const check=spawn('powershell.exe',['-NoProfile','-Command',`
+        Add-Type -AssemblyName System.Drawing
+        foreach ($name in 'blue','gold','denied','again') {
+          $bmp=[Drawing.Bitmap]::new("$env:QA_PREFIX-$name.png")
+          try {
+            $p=$bmp.GetPixel([int]$env:QA_X,[int]$env:QA_Y)
+            Write-Output "$name $p"
+            $blue=$p.B -gt 170 -and $p.R -lt 120
+            $gold=$p.R -gt 200 -and $p.G -gt 160 -and $p.B -lt 90
+            if ($blue -ne ($name -eq 'blue') -or $gold -ne ($name -in 'gold','again')) { exit 1 }
+          } finally { $bmp.Dispose() }
+        }
+      `],{windowsHide:true,stdio:'inherit',env:{...process.env,QA_PREFIX:resolve(dir,label),QA_X:max?'620':'317',QA_Y:max?'275':'265'}})
+      assert.equal((await once(check,'exit'))[0],0)
+    } finally {
+      if (source.exitCode===null) source.kill()
       if (app.exitCode===null) app.kill()
     }
     return

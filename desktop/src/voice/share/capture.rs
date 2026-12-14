@@ -47,6 +47,9 @@ const PREVIEW: u32 = 320;
 type Result<T> = std::result::Result<T, String>;
 
 fn broken(error: windows::core::Error) -> String {
+    if error.code() == windows::Win32::Foundation::E_ACCESSDENIED {
+        return super::DENIED.into();
+    }
     format!(
         "Không chụp được nội dung đã chọn. Hãy chọn lại. ({})",
         error.code()
@@ -300,6 +303,14 @@ impl Capture {
 }
 
 pub fn peek(origin: Origin) -> Result<RgbaImage> {
+    #[cfg(feature = "qa")]
+    if std::env::var_os("SPACELESS_QA_CAPTURE_DENIED")
+        .is_some_and(|p| std::path::Path::new(&p).exists())
+    {
+        return Err(broken(windows::core::Error::from_hresult(
+            windows::Win32::Foundation::E_ACCESSDENIED,
+        )));
+    }
     let mut feed = Feed::open(origin, false)?;
     let frame = feed
         .next(Duration::from_secs(2))?

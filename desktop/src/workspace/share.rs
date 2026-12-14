@@ -67,6 +67,7 @@ enum Found {
 enum Thumb {
     Loading,
     Missing,
+    Denied,
     Ready(Arc<RenderImage>),
 }
 
@@ -147,10 +148,14 @@ impl Picker {
             cx.spawn(async move |this, cx| {
                 let thumb = match task.await {
                     Ok(Ok(Ok(image))) => Thumb::Ready(image),
+                    Ok(Ok(Err(reason))) if reason == share::DENIED => Thumb::Denied,
                     _ => Thumb::Missing,
                 };
                 this.update(cx, |s, cx| {
                     if s.turn == turn {
+                        if matches!(thumb, Thumb::Denied) && s.chosen == Some(origin) {
+                            s.chosen = None;
+                        }
                         s.thumbs.insert(origin, thumb);
                         cx.notify()
                     }
@@ -195,12 +200,15 @@ impl Picker {
                 .size_full()
                 .object_fit(ObjectFit::Contain)
                 .into_any_element(),
+            Some(Thumb::Denied) => caption("Không có quyền chụp", SMALL, DIM).into_any_element(),
             Some(Thumb::Missing) => {
                 caption("Mở cửa sổ rồi bấm Tải lại", SMALL, DIM).into_any_element()
             }
             _ => caption("Đang lấy ảnh…", SMALL, DIM).into_any_element(),
         };
+        let denied = matches!(self.thumbs.get(&origin), Some(Thumb::Denied));
         let button = Button::new(("choice", at))
+            .disabled(denied)
             .ghost()
             .h_auto()
             .w(px(THUMB))
@@ -208,8 +216,13 @@ impl Picker {
             .border_2()
             .border_color(if picked { rgb(INK) } else { rgb(PAPER) })
             .selected(picked)
-            .tooltip(choice.name.clone())
+            .tooltip(if denied {
+                share::DENIED.to_owned()
+            } else {
+                choice.name.clone()
+            })
             .accessibility_label(match picked {
+                _ if denied => format!("{}, {}", choice.name, share::DENIED),
                 true => format!("{}, đã chọn", choice.name),
                 false => choice.name.clone(),
             })

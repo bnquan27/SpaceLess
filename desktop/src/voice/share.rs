@@ -127,6 +127,8 @@ pub fn list() -> Result<Vec<Choice>, String> {
     capture::list()
 }
 
+pub const DENIED: &str = "Không có quyền chụp. Kiểm tra quyền rồi tải lại.";
+
 pub fn peek(origin: Origin) -> Result<Arc<RenderImage>, String> {
     #[cfg(feature = "qa")]
     if super::staged::on() {
