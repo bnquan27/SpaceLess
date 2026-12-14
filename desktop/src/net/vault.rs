@@ -1,11 +1,14 @@
-use std::{ptr, slice};
+use std::{
+    ptr::{self, NonNull},
+    slice,
+};
 
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use windows::{
     Win32::Security::Credentials::{
-        CRED_PERSIST_LOCAL_MACHINE, CRED_TYPE_GENERIC, CREDENTIALW, CredDeleteW, CredFree,
-        CredReadW, CredWriteW,
+        CRED_MAX_CREDENTIAL_BLOB_SIZE, CRED_PERSIST_LOCAL_MACHINE, CRED_TYPE_GENERIC, CREDENTIALW,
+        CredDeleteW, CredFree, CredReadW, CredWriteW,
     },
     core::{PCWSTR, PWSTR},
 };
@@ -15,6 +18,14 @@ pub struct Kept {
     pub username: String,
     pub token: String,
     pub expires_at: DateTime<Utc>,
+}
+
+struct Credential(NonNull<CREDENTIALW>);
+
+impl Drop for Credential {
+    fn drop(&mut self) {
+        unsafe { CredFree(self.0.as_ptr().cast()) }
+    }
 }
 
 pub struct Vault(Option<Vec<u16>>);
@@ -39,13 +50,15 @@ impl Vault {
         let mut found = ptr::null_mut::<CREDENTIALW>();
         unsafe {
             CredReadW(PCWSTR(target.as_ptr()), CRED_TYPE_GENERIC, None, &mut found).ok()?;
-            let blob = slice::from_raw_parts(
-                (*found).CredentialBlob,
-                (*found).CredentialBlobSize as usize,
-            );
-            let kept = serde_json::from_slice(blob).ok();
-            CredFree(found.cast());
-            kept
+            // CredReadW owns both the record and its blob in one allocation.
+            let record = Credential(NonNull::new(found)?);
+            let entry = record.0.as_ref();
+            if !(1..=CRED_MAX_CREDENTIAL_BLOB_SIZE).contains(&entry.CredentialBlobSize) {
+                return None;
+            }
+            let data = NonNull::new(entry.CredentialBlob)?;
+            let blob = slice::from_raw_parts(data.as_ptr(), entry.CredentialBlobSize as usize);
+            serde_json::from_slice(blob).ok()
         }
     }
 

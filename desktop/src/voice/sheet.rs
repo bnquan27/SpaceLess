@@ -111,7 +111,7 @@ pub struct Element {
     pub height: f64,
     pub points: Vec<[f64; 2]>,
     version: i64,
-    nonce: i64,
+    tie_breaker: i64,
     size: usize,
 }
 
@@ -125,7 +125,7 @@ impl Element {
         let kind = Kind::named(get("type").as_str()?)?;
         let gone = get("isDeleted").as_bool()?;
         let [x, y, width, height] = ["x", "y", "width", "height"].map(|key| near(get(key)));
-        let (version, nonce) = (whole(get("version"))?, whole(get("versionNonce"))?);
+        let (version, tie_breaker) = (whole(get("version"))?, whole(get("versionNonce"))?);
         if kind == Kind::Picture && !get("fileId").as_str().is_some_and(picture_id) {
             return None;
         }
@@ -149,7 +149,7 @@ impl Element {
             height: height?,
             points,
             version,
-            nonce,
+            tie_breaker,
             size,
             raw,
         })
@@ -182,7 +182,8 @@ impl Element {
     }
 
     fn newer(&self, other: &Self) -> bool {
-        (self.version, -self.nonce) > (other.version, -other.nonce)
+        self.version > other.version
+            || (self.version == other.version && self.tie_breaker < other.tie_breaker)
     }
 }
 
@@ -686,9 +687,9 @@ mod tests {
         assert_eq!(before("b"), None);
     }
 
-    fn element(id: &str, version: i64, nonce: i64) -> Value {
+    fn element(id: &str, version: i64, tie_breaker: i64) -> Value {
         json!({
-            "id": id, "type": "rectangle", "version": version, "versionNonce": nonce,
+            "id": id, "type": "rectangle", "version": version, "versionNonce": tie_breaker,
             "isDeleted": false, "x": 1, "y": 2.5, "width": 30, "height": 40, "thêm": "giữ"
         })
     }
@@ -702,9 +703,9 @@ mod tests {
         let mut sheet = Sheet::default();
         sheet.hear(scene([element("a", 2, 50)]));
         sheet.hear(scene([element("a", 1, 1)]));
-        assert_eq!(sheet.get("a").unwrap().nonce, 50);
+        assert_eq!(sheet.get("a").unwrap().tie_breaker, 50);
         sheet.hear(scene([element("a", 2, 30)]));
-        assert_eq!(sheet.get("a").unwrap().nonce, 30);
+        assert_eq!(sheet.get("a").unwrap().tie_breaker, 30);
         assert_eq!(sheet.get("a").unwrap().word("thêm"), Some("giữ"));
     }
 

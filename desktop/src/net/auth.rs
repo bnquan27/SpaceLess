@@ -413,7 +413,7 @@ impl Auth {
                     }
                     finish(json!({
                         "code": code,
-                        "code_verifier": oauth.verifier,
+                        "code_verifier": oauth.pkce.proof,
                         "nonce": oauth.nonce,
                         "loopback_port": port,
                     }))
@@ -580,9 +580,22 @@ pub async fn accepted(response: reqwest::Response) -> Result<(), Refusal> {
     })
 }
 
+// RFC 7636 section 4.2. Only the challenge is sent to the browser.
+struct Pkce {
+    proof: String,
+    challenge: String,
+}
+
+impl Pkce {
+    fn s256(proof: String) -> Self {
+        let challenge = URL_SAFE_NO_PAD.encode(Sha256::digest(proof.as_bytes()));
+        Self { proof, challenge }
+    }
+}
+
 struct OAuthRequest {
     state: String,
-    verifier: String,
+    pkce: Pkce,
     nonce: String,
 }
 
@@ -598,7 +611,7 @@ impl OAuthRequest {
     fn new() -> Result<Self, String> {
         Ok(Self {
             state: random_secret()?,
-            verifier: random_secret()?,
+            pkce: Pkce::s256(random_secret()?),
             nonce: random_secret()?,
         })
     }
@@ -612,10 +625,7 @@ impl OAuthRequest {
             .append_pair("scope", "openid email profile")
             .append_pair("state", &self.state)
             .append_pair("nonce", &self.nonce)
-            .append_pair(
-                "code_challenge",
-                &URL_SAFE_NO_PAD.encode(Sha256::digest(self.verifier.as_bytes())),
-            )
+            .append_pair("code_challenge", &self.pkce.challenge)
             .append_pair("code_challenge_method", "S256");
         url
     }

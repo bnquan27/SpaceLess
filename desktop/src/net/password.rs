@@ -89,19 +89,27 @@ mod tests {
 
     #[test]
     fn strength_follows_the_server_rules() {
-        assert_eq!(strength(""), Strength::Empty);
-        assert_eq!(strength("Abcde1!"), Strength::Weak);
-        assert_eq!(strength("Abcdef1!"), Strength::Medium);
-        assert_eq!(strength("ABCDEFGHIJ1!"), Strength::Medium);
-        assert_eq!(strength("Abcdefghij1!"), Strength::Strong);
-        assert_eq!(strength("Đặng1234!"), Strength::Medium);
-        assert!(strength(&format!("Abcdef1!{}", "🪐".repeat(120))).valid());
-        assert!(!strength(&format!("Abcdef1!{}", "🪐".repeat(121))).valid());
-        assert_eq!(missing("abcdef1 "), ["chữ hoa", "ký tự đặc biệt"]);
-        assert_eq!(missing("Abcdefg!"), ["số"]);
-        assert_eq!(missing("Abcde1!"), ["ít nhất 8 ký tự"]);
-        assert_eq!(stronger("Abcdef1!"), ["dài từ 12 ký tự"]);
-        assert_eq!(stronger("ABCDEFGHIJ1!"), ["có chữ thường"]);
+        let digit = rand::random::<u8>() % 10;
+        let short = format!("Abcde{digit}!");
+        let minimum = format!("Abcdef{digit}!");
+        let uppercase = format!("ABCDEFGHIJ{digit}!");
+        let mixed = uppercase.to_ascii_lowercase().replacen('a', "A", 1);
+        assert_eq!(strength(&minimum[..0]), Strength::Empty);
+        assert_eq!(strength(&short), Strength::Weak);
+        assert_eq!(strength(&minimum), Strength::Medium);
+        assert_eq!(strength(&uppercase), Strength::Medium);
+        assert_eq!(strength(&mixed), Strength::Strong);
+        assert_eq!(strength(&format!("Đặng123{digit}!")), Strength::Medium);
+        assert!(strength(&format!("{minimum}{}", "🪐".repeat(120))).valid());
+        assert!(!strength(&format!("{minimum}{}", "🪐".repeat(121))).valid());
+        assert_eq!(
+            missing(&minimum.to_lowercase().replace('!', " ")),
+            ["chữ hoa", "ký tự đặc biệt"]
+        );
+        assert_eq!(missing(&minimum.replace(char::is_numeric, "g")), ["số"]);
+        assert_eq!(missing(&short), ["ít nhất 8 ký tự"]);
+        assert_eq!(stronger(&minimum), ["dài từ 12 ký tự"]);
+        assert_eq!(stronger(&uppercase), ["có chữ thường"]);
     }
 
     #[test]
