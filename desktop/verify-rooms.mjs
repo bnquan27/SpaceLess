@@ -193,6 +193,23 @@ export async function verifyRooms({api, account, request, connect: openSocket, u
   }
 }
 
+function forwardSockets(proxy,api) {
+  const sockets = new Set()
+  proxy.on('upgrade', (req, client, head) => {
+    const upstream = connect(api.port, api.hostname, () => {
+      const headers = Object.entries({ ...req.headers, host: api.host }).map(([k,v]) => k + ': ' + v)
+      upstream.write(['GET ' + req.url + ' HTTP/1.1', ...headers, '', ''].join('\r\n'))
+      upstream.write(head)
+      client.pipe(upstream).pipe(client)
+    })
+    for (const socket of [client, upstream]) {
+      sockets.add(socket)
+      socket.on('error', () => socket.destroy())
+    }
+  })
+  return sockets
+}
+
 async function verifyBoard({api, account, request, query, providerLines}) {
   const reader = await account({full_name:'Minh An'})
   const {token} = reader
@@ -235,6 +252,7 @@ async function verifyBoard({api, account, request, query, providerLines}) {
       upstream.on('error',()=>res.destroy())
       req.pipe(upstream)
     })
+    const sockets = forwardSockets(gateway,api)
     if (holdGrant) {
       await new Promise(resolve=>gateway.listen(0,'127.0.0.1',resolve))
       env.SPACELESS_DESKTOP_LOCAL_API='http://127.0.0.1:'+gateway.address().port+'/api/v1'
@@ -263,6 +281,7 @@ async function verifyBoard({api, account, request, query, providerLines}) {
       assert.equal((await request('GET','/bootstrap',{token})).body.voice_states.length,0)
     } finally {
       providerLines.off('line',trace)
+      for (const socket of sockets) socket.destroy()
       if (holdGrant) { gateway.close(); gateway.closeAllConnections() }
       if (app.exitCode===null) app.kill()
     }
@@ -655,19 +674,7 @@ async function verifyDrops({api,account,request,uploadSigned}) {
     upstream.on('error',()=>res.destroy())
     req.pipe(upstream)
   })
-  const sockets = new Set()
-  proxy.on('upgrade', (req, client, head) => {
-    const upstream = connect(api.port, api.hostname, () => {
-      const headers = Object.entries({ ...req.headers, host: api.host }).map(([k,v]) => k + ': ' + v)
-      upstream.write(['GET ' + req.url + ' HTTP/1.1', ...headers, '', ''].join('\r\n'))
-      upstream.write(head)
-      client.pipe(upstream).pipe(client)
-    })
-    for (const socket of [client, upstream]) {
-      sockets.add(socket)
-      socket.on('error', () => socket.destroy())
-    }
-  })
+  const sockets = forwardSockets(proxy,api)
   await new Promise(r => proxy.listen(0,'127.0.0.1',r))
   const origin = 'http://127.0.0.1:'+proxy.address().port
   if (saveAs) {
