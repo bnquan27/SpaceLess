@@ -979,8 +979,7 @@ impl Workspace {
                 if let Some((_, sound)) = &mut voice.source {
                     *sound = false
                 }
-                let message = "Âm thanh nguồn đã dừng. Màn hình vẫn đang được chia sẻ.";
-                self.trouble(Kind::Screen, message.into(), false)
+                self.trouble(Kind::Screen, super::share::AUDIO_STOPPED.into(), false)
             }
             News::Shares(shares) => self.share_seats(shares, w, cx),
             News::Refused(kind, broken) => {

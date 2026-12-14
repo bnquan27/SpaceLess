@@ -26,6 +26,7 @@ use crate::{
     },
 };
 
+pub(super) const AUDIO_STOPPED: &str = "Âm thanh nguồn đã dừng.";
 const PICKER: f32 = 700.;
 const THUMB: f32 = 200.;
 const SEAT: f32 = 148.;
@@ -484,6 +485,15 @@ impl Workspace {
     pub fn share_told(&mut self, switch: Switch, message: Option<String>) {
         let previous = self.voice.share;
         self.voice.share = switch;
+        if switch == Switch::Off {
+            if matches!(&self.voice.trouble, Some((Kind::Screen, text, _)) if text == AUDIO_STOPPED)
+            {
+                self.voice.trouble = None;
+            }
+            if self.notice.as_deref() == Some(AUDIO_STOPPED) {
+                self.notice = None;
+            }
+        }
         if switch == Switch::Off && message.is_none() {
             self.voice.share_ended = match previous {
                 Switch::On => Some("Đã dừng chia sẻ màn hình"),

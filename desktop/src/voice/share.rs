@@ -249,6 +249,12 @@ fn share(
                 .map_err(|_| "Quá thời gian bắt đầu phát âm thanh chia sẻ. Hãy thử lại.")?
                 .map_err(|_| "Phòng thoại từ chối âm thanh chia sẻ.")?;
         }
+        let withdraw = |sid| {
+            let sender = local.clone();
+            runtime.spawn(async move {
+                let _ = sender.unpublish_track(&sid).await;
+            });
+        };
         let start = Instant::now();
         let (mut next, mut sent) = (start, None::<Instant>);
         let mut picture: Option<VideoFrame<NV12Buffer>> = None;
@@ -257,15 +263,22 @@ fn share(
                 return Err("Chưa gửi được hình đầu tiên. Hãy thử lại.".into());
             }
             while let Ok(event) = events.try_recv() {
-                if matches!(event, RoomEvent::Disconnected { .. }) {
-                    return Err("Mất kết nối nên đã dừng chia sẻ màn hình.".into());
+                match event {
+                    RoomEvent::Disconnected { .. } => {
+                        return Err("Mất kết nối nên đã dừng chia sẻ màn hình.".into());
+                    }
+                    RoomEvent::LocalTrackRepublished { publication, .. }
+                        if sound.is_none()
+                            && publication.source() == TrackSource::ScreenshareAudio =>
+                    {
+                        publication.mute();
+                        withdraw(publication.sid())
+                    }
+                    _ => {}
                 }
             }
             if let Some(track) = failed_audio(&mut sound) {
-                let sender = local.clone();
-                runtime.spawn(async move {
-                    let _ = sender.unpublish_track(&track.sid()).await;
-                });
+                withdraw(track.sid());
                 tell(Step::Silent)
             }
             std::thread::sleep(next.saturating_duration_since(Instant::now()));
