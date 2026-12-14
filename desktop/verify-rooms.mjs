@@ -238,7 +238,16 @@ async function verifyBoard({api, account, request, query, providerLines}) {
       if (line==='rtc-pending') { attempts++; started ||= Date.now() }
       if (line==='rtc-late') late=Date.now()
     }
+    const leaves = []
     const gateway = createServer((req,res)=>{
+      if (req.method==='DELETE' && req.url.includes('/voice/leave?')) {
+        leaves.push(new URL(req.url,api).searchParams.get('voice_session_id'))
+        if (leaves.length===1) return req.socket.destroy()
+        if (leaves.length===2) {
+          res.writeHead(503,{'content-type':'application/json'})
+          return res.end(JSON.stringify({message:'QA temporary outage'}))
+        }
+      }
       const upstream = forward({hostname:api.hostname,port:api.port,path:req.url,method:req.method,
         headers:{...req.headers,host:api.host}},async response=>{
         if (req.url.endsWith('/voice/join') && response.statusCode===200) {
@@ -279,6 +288,20 @@ async function verifyBoard({api, account, request, query, providerLines}) {
       assert.ok(holdGrant ? cleared>=late : late>cleared)
       assert.deepEqual(await sessions(),[])
       assert.equal((await request('GET','/bootstrap',{token})).body.voice_states.length,0)
+      if (holdGrant) {
+        assert.equal(leaves.length,3)
+        assert.equal(new Set(leaves).size,1)
+        const base = '/rooms/'+room.room_id+'/voice'
+        const {body:next} = await request('POST',base+'/join',{token})
+        const leave = id => request('DELETE',base+'/leave?voice_session_id='+id,{token,status:204})
+        try {
+          assert.notEqual(next.voice_session_id,leaves[0])
+          await leave(leaves[0])
+          const {body} = await request('GET','/bootstrap',{token})
+          assert.deepEqual(body.voice_states.map(state=>state.voice_session_id),[next.voice_session_id])
+        } finally { await leave(next.voice_session_id) }
+        assert.deepEqual(await sessions(),[])
+      }
     } finally {
       providerLines.off('line',trace)
       for (const socket of sockets) socket.destroy()

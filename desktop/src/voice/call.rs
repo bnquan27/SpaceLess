@@ -270,7 +270,27 @@ impl Engine {
     async fn release(&self, grant: Option<(Id, Id)>) {
         if let Some((room, session)) = grant {
             let path = format!("rooms/{room}/voice/leave?voice_session_id={session}");
-            let _ = self.auth.call::<()>(Method::DELETE, &path, None).await;
+            let retryable = |result: Result<(), Fault>| {
+                matches!(
+                    result,
+                    Err(Fault {
+                        status: 0 | 408 | 500..=599,
+                        ..
+                    })
+                )
+            };
+            if retryable(self.auth.call::<()>(Method::DELETE, &path, None).await) {
+                // Leave is scoped to this session. Don't delay a new join during backoff.
+                let auth = self.auth.clone();
+                tokio::spawn(async move {
+                    for delay in [250, 750, 2000, 5000] {
+                        tokio::time::sleep(Duration::from_millis(delay)).await;
+                        if !retryable(auth.call::<()>(Method::DELETE, &path, None).await) {
+                            break;
+                        }
+                    }
+                });
+            }
         }
     }
 
