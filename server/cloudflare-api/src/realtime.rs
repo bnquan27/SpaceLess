@@ -156,7 +156,7 @@ pub(crate) async fn presence_of(env: &Env, user_id: i64) -> Option<PresenceState
     response.json().await.ok()
 }
 
-const PRESENCE_PEERS: &str = include_str!("../../src/sql/presence_peers.sql");
+const PRESENCE_PEERS: &str = include_str!("sql/presence_peers.sql");
 
 pub(crate) async fn presence_peers(
     client: &(impl tokio_postgres::GenericClient + Sync),

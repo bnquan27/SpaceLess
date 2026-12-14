@@ -26,7 +26,10 @@ pub(crate) fn route(method: &Method, path: &str) -> Option<Route> {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Forgot { email: String }
+struct Forgot { email: String, #[serde(default)] desktop_return: Option<DesktopReturn> }
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct DesktopReturn { port: u16, state: String }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Reset { token: String, new_password: String }
@@ -35,6 +38,15 @@ struct Reset { token: String, new_password: String }
 struct Change { current_password: String, new_password: String }
 
 fn invalid_token() -> ApiError { ApiError::new(400, "INVALID_RESET_TOKEN", "Liên kết đã hết hạn hoặc đã được sử dụng. Hãy yêu cầu email mới.") }
+// The desktop app listens on 127.0.0.1:<port> like its Google sign-in loopback; the
+// emailed page sends the token there so no browser has to launch spacelessapp://.
+fn desktop_return_fragment(value: Option<DesktopReturn>) -> Result<Option<String>> {
+    let Some(value) = value else { return Ok(None); };
+    if value.port < 1024 || value.state.len() != 43 || !value.state.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'-' || c == b'_') {
+        return Err(ApiError::new(400, "INVALID_DESKTOP_RETURN", "Yêu cầu khôi phục từ ứng dụng không hợp lệ."));
+    }
+    Ok(Some(format!("&port={}&state={}", value.port, value.state)))
+}
 fn hex(bytes: &[u8]) -> String { bytes.iter().map(|byte| format!("{byte:02x}")).collect() }
 fn token_hash(token: &str) -> Result<Vec<u8>> {
     if token.len() != 64 || !token.bytes().all(|c| c.is_ascii_hexdigit()) { return Err(invalid_token()); }
@@ -76,6 +88,7 @@ pub(crate) async fn handle(route: Route, req: Request, client: &mut Client, secr
             let input: Forgot = auth::json_body(req).await?;
             let email: String = input.email.trim().nfc().collect();
             if email.chars().count()>100 || email.chars().any(char::is_control) || !email_address::EmailAddress::is_valid(&email) { return Err(ApiError::new(400,"INVALID_EMAIL","Email chưa hợp lệ.")); }
+            let desktop_return = desktop_return_fragment(input.desktop_return)?;
             quota(client, secret, &email, &ip).await?;
             let mail = Gmail::configured(env).map_err(|_| ApiError::unavailable())?;
             let tx = client.transaction().await?;
@@ -89,7 +102,7 @@ pub(crate) async fn handle(route: Route, req: Request, client: &mut Client, secr
                 if inserted == 1 { delivery = Some((user.get::<_,String>(1),token)); }
             }
             tx.commit().await?;
-            if let Some((username,token)) = delivery { state.wait_until(mail.send_reset(email,username,token)); }
+            if let Some((username,token)) = delivery { state.wait_until(mail.send_reset(email,username,token,desktop_return)); }
             Response::from_json(&json!({"message":"Đã tiếp nhận yêu cầu, bạn sẽ nhận được email nếu đã đăng ký"})).map_err(|_| ApiError::internal())
         }
         Route::Reset => {
@@ -153,5 +166,16 @@ mod tests {
         let value=format!("A1!{random}{}","🪐".repeat(65)); let hash=password_hash(&value).unwrap();
         assert!(Argon2::default().verify_password(value.as_bytes(), &PasswordHash::new(&hash).unwrap()).is_ok());
         assert!(password_hash(&"x".repeat(129)).is_err());
+    }
+
+    #[test]
+    fn desktop_return_accepts_only_a_user_port_and_loopback_state() {
+        let state = "A".repeat(42) + "_";
+        let ret = |port, state: &str| Some(DesktopReturn { port, state: state.into() });
+        assert_eq!(desktop_return_fragment(None).ok(), Some(None));
+        assert_eq!(desktop_return_fragment(ret(50123, &state)).ok(), Some(Some(format!("&port=50123&state={state}"))));
+        for (port, bad) in [(80, state.clone()), (50123, "short".into()), (50123, "A".repeat(42) + "&"), (50123, "A".repeat(44))] {
+            assert!(desktop_return_fragment(ret(port, &bad)).is_err());
+        }
     }
 }

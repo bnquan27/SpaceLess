@@ -27,6 +27,7 @@ import { WorkspaceTooltip } from './workspace-tooltip';
 import { FormattedMessageText } from './formatted-message-text';
 import { MessageReactionsDialog } from './message-reactions-dialog';
 import { useScrollAfterSend } from '@/lib/use-scroll-after-send';
+import { useExclusiveTask } from '@/lib/use-exclusive-task';
 import { JumpToLatest, OlderChatMessages } from './chat-history-controls';
 import { ChatComposer, ChatTimeline } from './chat-shared';
 
@@ -81,8 +82,8 @@ export const DirectMessageView: React.FC<Pick<ViewProps, 'currentUser'> & {
   const addDialog = useRef<HTMLDialogElement>(null);
   const addInput = useRef<HTMLInputElement>(null);
   const addTrigger = useRef<HTMLButtonElement>(null);
-  const addInFlight = useRef(false);
-  const [addingFriend, setAddingFriend] = useState(false);
+  const addFriendTask = useExclusiveTask();
+  const addingFriend = addFriendTask.busy;
   const [addError, setAddError] = useState("");
 
   function openAddFriend(event: React.MouseEvent<HTMLButtonElement>) {
@@ -366,28 +367,25 @@ export const DirectMessageView: React.FC<Pick<ViewProps, 'currentUser'> & {
 
   const handleAddByInput = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (addInFlight.current || !addUsernameInput.trim()) return;
+    if (addFriendTask.isRunning() || !addUsernameInput.trim()) return;
     setAddError("");
     const raw = addUsernameInput.trim();
     if (backend) {
-      addInFlight.current = true;
-      setAddingFriend(true);
-      try {
-        const result = await backend.api.request<{items:{user_id:string;username:string}[]}>(`/users/search?q=${encodeURIComponent(raw.replace(/^@/,''))}&limit=50`);
-        const person = result.items.find(person => person.username.toLocaleLowerCase() === raw.replace(/^@/,'').toLocaleLowerCase());
-        if (!person) throw new Error("Không tìm thấy tên đăng nhập chính xác. Vui lòng kiểm tra lại.");
-        await backend.api.request('/friends/requests','POST',{target_user_id:person.user_id});
-        void backend.refresh();
-        setAddUsernameInput('');
-        setDmFilter('pending');
-        addDialog.current?.close();
-      } catch(error) {
-        if (error instanceof ApiError && error.status === 401) backend.report(error);
-        else setAddError(errorText(error));
-      } finally {
-        addInFlight.current = false;
-        setAddingFriend(false);
-      }
+      await addFriendTask.run(async () => {
+        try {
+          const result = await backend.api.request<{items:{user_id:string;username:string}[]}>(`/users/search?q=${encodeURIComponent(raw.replace(/^@/,''))}&limit=50`);
+          const person = result.items.find(person => person.username.toLocaleLowerCase() === raw.replace(/^@/,'').toLocaleLowerCase());
+          if (!person) throw new Error("Không tìm thấy tên đăng nhập chính xác. Vui lòng kiểm tra lại.");
+          await backend.api.request('/friends/requests','POST',{target_user_id:person.user_id});
+          void backend.refresh();
+          setAddUsernameInput('');
+          setDmFilter('pending');
+          addDialog.current?.close();
+        } catch(error) {
+          if (error instanceof ApiError && error.status === 401) backend.report(error);
+          else setAddError(errorText(error));
+        }
+      });
       return;
     }
     const initials = raw.slice(0, 2).toUpperCase();
@@ -572,7 +570,7 @@ export const DirectMessageView: React.FC<Pick<ViewProps, 'currentUser'> & {
         </div>
       </aside>
 
-      <dialog ref={addDialog} aria-labelledby="dm-add-title" onClose={() => addTrigger.current?.focus()} onCancel={event => { if (addInFlight.current) event.preventDefault(); }} className="fixed inset-0 m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md overflow-y-auto workspace-corner-dialog border border-white/15 bg-ui-panel p-5 text-ui-ink shadow-xl backdrop:bg-black/65 sm:p-6">
+      <dialog ref={addDialog} aria-labelledby="dm-add-title" onClose={() => addTrigger.current?.focus()} onCancel={event => { if (addFriendTask.isRunning()) event.preventDefault(); }} className="fixed inset-0 m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md overflow-y-auto workspace-corner-dialog border border-white/15 bg-ui-panel p-5 text-ui-ink shadow-xl backdrop:bg-black/65 sm:p-6">
         <div className="mb-4 flex items-center justify-between gap-3">
           <h2 id="dm-add-title" className="text-lg font-bold">Thêm bạn</h2>
       <WorkspaceTooltip label="Đóng"><button type="button" aria-label="Đóng" disabled={addingFriend} onClick={() => addDialog.current?.close()} className="workspace-icon-button rounded-lg hover:bg-white/10"><X size={18} /></button></WorkspaceTooltip>

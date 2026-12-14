@@ -9,4 +9,5 @@
 - [Chạy máy chủ Rust](rust-server-run.md): cấu hình PostgreSQL, SMTP, kho tệp, LiveKit và kiểm thử API.
 
 - [QA Desktop](desktop-qa.md): chạy các bộ kiểm tra WebView2, kết nối và tệp đính kèm.
+- [Kịch bản kiểm thử staging](staging-test-scenarios.md): giới hạn gửi tin, đồng bộ lại, Google, khôi phục mật khẩu, chia sẻ màn hình VP8 và kết quả chạy.
 - [Tổng hợp nhánh frontend so với main](current-working-frontend-changes.md).

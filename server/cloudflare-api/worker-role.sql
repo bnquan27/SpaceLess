@@ -4,7 +4,7 @@ GRANT USAGE ON SCHEMA public TO :"worker_role";
 GRANT EXECUTE ON FUNCTION public.identity_key(text) TO :"worker_role";
 
 GRANT SELECT (id, username, full_name, password_hash, auth_version, is_available),
-      INSERT (id, username, full_name, password_hash), UPDATE (full_name, password_hash, auth_version)
+      INSERT (id, username, full_name, password_hash), UPDATE (username, full_name, password_hash, auth_version)
     ON public.users TO :"worker_role";
 GRANT SELECT (user_id, email, date_of_birth, phone, address, avatar_upload_id),
       INSERT (user_id, email, date_of_birth, phone), UPDATE (email, date_of_birth, phone, address, avatar_upload_id)

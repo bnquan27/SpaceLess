@@ -25,7 +25,17 @@ import './index.css'
 import './ui-redesign.css'
 import './login-screen.css'
 
-type AppSession = { kind: 'signed-out' } | { kind: 'authenticated'; api: ApiClient; fullName: string }
+type SignOutReason = 'manual' | 'expired' | 'password-changed'
+type AppSession =
+  | { kind: 'signed-out'; notice: string }
+  | { kind: 'signing-out'; reason: SignOutReason }
+  | { kind: 'authenticated'; api: ApiClient; fullName: string }
+
+function signedOutNotice(reason: SignOutReason, failure?: { error: unknown }): string {
+  if (reason === 'password-changed') return 'Đã đổi mật khẩu. Hãy đăng nhập lại bằng mật khẩu mới.'
+  if (failure) return typeof failure.error === 'string' ? failure.error : 'Đã xóa phiên trên thiết bị. Chưa thể xác nhận đăng xuất tại máy chủ.'
+  return reason === 'expired' ? 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.' : ''
+}
 
 function AppRoot() {
   const [resetToken,setResetToken]=useState<string>()
@@ -37,17 +47,15 @@ function AppRoot() {
     void subscription.then(unlisten=>{if(!active)unlisten();else void receive().catch(()=>{})})
     return()=>{active=false;void subscription.then(unlisten=>unlisten())}
   },[])
-  const [session, setSession] = useState<AppSession>({ kind: 'signed-out' })
+  const [session, setSession] = useState<AppSession>({ kind: 'signed-out', notice: '' })
   const [availability, setAvailability] = useState<AuthAvailability>({ password: false, google: false, message: 'Đang kiểm tra cấu hình đăng nhập…' })
-  const [logoutError, setLogoutError] = useState('')
-  const [loggingOut, setLoggingOut] = useState(false)
   const [startup, setStartup] = useState<ConnectionStatus | 'checking'>(isTauri() ? 'checking' : 'ready')
   const [retry, setRetry] = useState(0)
-  const logoutPending = useRef(false)
-  const passwordChanged=useRef(false)
+  // Synchronous mirror of the 'signing-out' reason: blocks re-entry and lets a password change upgrade an in-flight sign-out.
+  const signingOut = useRef<SignOutReason | null>(null)
 
   useEffect(() => {
-    if (!isTauri() || session.kind === 'authenticated' || loggingOut) return
+    if (!isTauri() || session.kind !== 'signed-out') return
     let active = true
     const update = async () => {
       const status = await checkConnection()
@@ -62,12 +70,12 @@ function AppRoot() {
     window.addEventListener('online', update)
     window.addEventListener('offline', update)
     return () => { active = false; window.removeEventListener('online', update); window.removeEventListener('offline', update) }
-  }, [retry, session.kind, loggingOut])
+  }, [retry, session.kind])
 
   const signIn = async (action: typeof googleLogin) => {
     try {
       const profile = await action()
-      passwordChanged.current=false;setLogoutError(''); setSession({ kind: 'authenticated', api: new ApiClient(), fullName: profile.full_name })
+      setSession({ kind: 'authenticated', api: new ApiClient(), fullName: profile.full_name })
     } catch (error) {
       if (isTauri()) {
         const status = await checkConnection()
@@ -77,37 +85,41 @@ function AppRoot() {
     }
   }
 
-  const signOut = useCallback(async (expired = false) => {
-    if (logoutPending.current) return
-    logoutPending.current = true
-    setLoggingOut(true)
+  const signOut = useCallback(async (reason: SignOutReason) => {
+    if (signingOut.current) {
+      if (reason === 'password-changed') { signingOut.current = reason; setSession({ kind: 'signing-out', reason }) }
+      return
+    }
+    signingOut.current = reason
     if (isTauri()) setStartup('checking')
-    setSession({ kind: 'signed-out' })
-    if (expired && !passwordChanged.current) setLogoutError('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.')
+    setSession({ kind: 'signing-out', reason })
+    let failure: { error: unknown } | undefined
     try { await logout() }
-    catch (error) { if(!passwordChanged.current)setLogoutError(typeof error === 'string' ? error : 'Đã xóa phiên trên thiết bị. Chưa thể xác nhận đăng xuất tại máy chủ.') }
-    finally { logoutPending.current = false; setLoggingOut(false) }
+    catch (error) { failure = { error } }
+    const final = signingOut.current
+    signingOut.current = null
+    setSession({ kind: 'signed-out', notice: signedOutNotice(final, failure) })
   }, [])
-  const handleLogout = useCallback(() => { void signOut() }, [signOut])
-  const handleExpired = useCallback(() => { void signOut(true) }, [signOut])
+  const handleLogout = useCallback(() => { void signOut('manual') }, [signOut])
+  const handleExpired = useCallback(() => { void signOut('expired') }, [signOut])
   useEffect(()=>{
-    const changed=()=>{passwordChanged.current=true;setLogoutError('Đã đổi mật khẩu. Hãy đăng nhập lại bằng mật khẩu mới.');void signOut()}
+    const changed=()=>{void signOut('password-changed')}
     window.addEventListener('spaceless-password-changed',changed)
     return()=>window.removeEventListener('spaceless-password-changed',changed)
   },[signOut])
 
-  if(resetToken) return <ResetPasswordPage token={resetToken} onClose={()=>{void invoke('clear_password_reset',{token:resetToken});setResetToken(undefined);if(session.kind==='authenticated')void signOut()}}/>
+  if(resetToken) return <ResetPasswordPage token={resetToken} onClose={()=>{void invoke('clear_password_reset',{token:resetToken});setResetToken(undefined);if(session.kind==='authenticated')void signOut('manual')}}/>
   if (session.kind === 'authenticated') return <BackendProvider api={session.api} onExpired={handleExpired} onLogout={handleLogout}>
     <SpaceWorkspace currentUser={session.fullName} onLogout={handleLogout} />
   </BackendProvider>
 
-  if (loggingOut) return <main className="app-login"><p className="app-auth-notice" role="status">Đang đăng xuất…</p></main>
+  if (session.kind === 'signing-out') return <main className="app-login"><p className="app-auth-notice" role="status">Đang đăng xuất…</p></main>
   if (startup !== 'ready') return <AppStatusScreen issue={startup === 'checking' ? undefined : startup} onRetry={() => { setStartup('checking'); setRetry(value => value + 1) }} />
 
   return <main className={windowsDesktop ? 'app-login app-login-desktop' : 'app-login'}>
     <SpaceLogin appLayout
-      sessionNotice={logoutError}
-      onDismissSessionNotice={() => setLogoutError('')}
+      sessionNotice={session.notice}
+      onDismissSessionNotice={() => setSession({ kind: 'signed-out', notice: '' })}
       onRegister={isTauri() ? registerAccount : undefined}
       onRecover={isTauri() && import.meta.env.VITE_PASSWORD_RECOVERY_ENABLED!=='false' ? forgotPassword : undefined}
       onSubmit={availability.password ? ({ username, password }) => signIn(() => passwordLogin({ username, password })) : undefined}

@@ -293,8 +293,16 @@ async function verify() {
     assert.deepEqual(await state(refreshed), []);
     assert.ok((await fixture({})).removals.some(call => call.identity === 'voice-' + current && !call.rejected));
 
-    step = 'leave_and_logout';
+    step = 'native_screen_participant';
     const next = await join(refreshed);
+    // The Windows app publishes from `voice-<id>-screen`; its tracks belong to session <id>.
+    await webhook('participant_joined', next + '-screen', 'PA_screen');
+    await webhook('track_published', next + '-screen', 'PA_screen', { sid: 'TR_native', source: 'SCREEN_SHARE' });
+    assert.deepEqual(await state(refreshed), [[next, 'PENDING', 'TR_native']]);
+    await webhook('track_unpublished', next + '-screen', 'PA_screen', { sid: 'TR_native', source: 3 });
+    assert.deepEqual(await state(refreshed), [[next, 'PENDING', null]]);
+
+    step = 'leave_and_logout';
     await request('DELETE', voice + '/leave?voice_session_id=' + current, 204, refreshed);
     assert.deepEqual(await state(refreshed), [[next, 'PENDING', null]]);
     await request('DELETE', voice + '/leave?voice_session_id=' + next, 204, refreshed);

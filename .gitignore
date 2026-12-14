@@ -33,13 +33,13 @@ BAO_CAO_HIEN_TRANG_MVP.md
 .agents/
 .cursor/
 .impeccable/
-AGENTS.md
 start_backend.ps1
 DESIGN.md
 PRODUCT.md
+!/DESIGN.md
+!/PRODUCT.md
 CHANGELOG.md.impeccable
 .wrangler
 .agents
 .curssor
 CHANGELOG.md
-CLAUDE.md

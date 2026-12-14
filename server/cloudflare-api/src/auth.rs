@@ -21,6 +21,7 @@ pub enum AuthRoute {
     Refresh,
     Logout,
     Me,
+    ChooseUsername,
     UpdateProfile,
 }
 
@@ -32,6 +33,7 @@ impl AuthRoute {
             (Method::Post, "/api/v1/auth/refresh") => Some(Self::Refresh),
             (Method::Post, "/api/v1/auth/logout") => Some(Self::Logout),
             (Method::Get, "/api/v1/users/me") => Some(Self::Me),
+            (Method::Put, "/api/v1/users/me/username") => Some(Self::ChooseUsername),
             (Method::Patch, "/api/v1/users/me") => Some(Self::UpdateProfile),
             _ => None,
         }
@@ -450,7 +452,7 @@ pub(crate) async fn validate_session<C: GenericClient + Sync>(
     let expires = DateTime::from_timestamp(actor.exp, 0).ok_or_else(ApiError::unauthorized)?;
     let valid = client
         .query_typed_one(
-            include_str!("../../src/sql/validate_session.sql"),
+            include_str!("sql/validate_session.sql"),
             &[
                 (&actor.sid, Type::UUID),
                 (&actor.user_id, Type::INT8),
@@ -469,7 +471,8 @@ pub(crate) async fn validate_session<C: GenericClient + Sync>(
 pub(crate) async fn profile<C: GenericClient + Sync>(client: &C, user_id: i64) -> Result<Value> {
     let row = client
         .query_typed_opt(
-            "SELECT u.username, d.email, u.full_name, d.date_of_birth, d.phone, d.address, d.avatar_upload_id
+            "SELECT u.username, d.email, u.full_name, d.date_of_birth, d.phone, d.address, d.avatar_upload_id, u.password_hash IS NOT NULL,
+                    EXISTS(SELECT 1 FROM google_identities g WHERE g.user_id=u.id)
              FROM users u JOIN user_details d ON d.user_id = u.id WHERE u.id = $1 AND u.is_available",
             &[(&user_id, Type::INT8)],
         )
@@ -479,7 +482,9 @@ pub(crate) async fn profile<C: GenericClient + Sync>(client: &C, user_id: i64) -
     Ok(json!({
         "user_id": user_id.to_string(),
         "username": row.try_get::<_, String>(0)?,
+        "needs_username": row.try_get::<_, bool>(8)? && generated_username(row.try_get(0)?),
         "email": row.try_get::<_, String>(1)?,
+        "email_verification": if row.try_get::<_, bool>(7)? { "password" } else { "google" },
         "full_name": row.try_get::<_, String>(2)?,
         "date_of_birth": row.try_get::<_, Option<NaiveDate>>(3)?,
         "phone": row.try_get::<_, Option<String>>(4)?,
@@ -569,7 +574,10 @@ async fn authenticated(
         }
         AuthRoute::Me => Response::from_json(&profile(&tx, actor.user_id).await?)
             .map_err(|_| ApiError::internal())?,
-        AuthRoute::Login | AuthRoute::Register | AuthRoute::UpdateProfile => {
+        AuthRoute::Login
+        | AuthRoute::Register
+        | AuthRoute::ChooseUsername
+        | AuthRoute::UpdateProfile => {
             return Err(ApiError::internal());
         }
     };
@@ -605,6 +613,7 @@ pub async fn handle(
     match route {
         AuthRoute::Register => register(req, client).await,
         AuthRoute::Login => login(req, client, jwt_secret).await,
+        AuthRoute::ChooseUsername => choose_username(req, client, jwt_secret).await,
         AuthRoute::UpdateProfile => update_profile(req, client, jwt_secret, env).await,
         _ => authenticated(route, req, client, jwt_secret, env).await,
     }
@@ -619,6 +628,8 @@ fn present<'de, D: serde::Deserializer<'de>, T: Deserialize<'de>>(
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ProfileUpdate {
+    current_password: Option<String>,
+    google_exchange: Option<crate::google::Exchange>,
     #[serde(default, deserialize_with = "present")]
     full_name: Option<String>,
     #[serde(default, deserialize_with = "present")]
@@ -631,6 +642,76 @@ struct ProfileUpdate {
     address: Option<Option<String>>,
     #[serde(default, deserialize_with = "present")]
     avatar_upload_id: Option<Option<crate::events::Id>>,
+}
+
+fn generated_username(name: &str) -> bool {
+    name.strip_prefix("g_").is_some_and(|id| {
+        id.len() == 32
+            && id
+                .bytes()
+                .all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase())
+    })
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct UsernameChoice {
+    username: String,
+}
+
+async fn choose_username(req: Request, client: &mut Client, key: &[u8]) -> Result<Response> {
+    let actor = actor(&req, key)?;
+    let input: UsernameChoice = json_body(req).await?;
+    let invalid = || {
+        ApiError::new(
+            400,
+            "INVALID_USERNAME",
+            "Tên tài khoản không hợp lệ. Hãy chọn tên khác.",
+        )
+    };
+    let name = username(&input.username).map_err(|_| invalid())?;
+    if generated_username(&name) {
+        return Err(invalid());
+    }
+    let tx = client.transaction().await?;
+    let user = actor.user_id;
+    let row = tx.query_typed_opt(
+        "SELECT u.username FROM users u JOIN google_identities g ON g.user_id=u.id WHERE u.id=$1 FOR UPDATE OF u",
+        &[(&user, Type::INT8)],
+    ).await?;
+    lock_session(&tx, &actor, false).await?;
+    let locked = || {
+        ApiError::new(
+            403,
+            "USERNAME_LOCKED",
+            "Tên tài khoản đã được đặt. Hãy đăng nhập lại.",
+        )
+    };
+    let current: String = row.ok_or_else(locked)?.try_get(0)?;
+    if generated_username(&current) {
+        tx.execute_typed(
+            "UPDATE users SET username=$2 WHERE id=$1",
+            &[(&user, Type::INT8), (&name, Type::TEXT)],
+        )
+        .await
+        .map_err(|error| {
+            if error.code() == Some(&tokio_postgres::error::SqlState::UNIQUE_VIOLATION) {
+                ApiError::new(
+                    409,
+                    "USERNAME_TAKEN",
+                    "Tên tài khoản đã có người dùng. Hãy chọn tên khác.",
+                )
+            } else {
+                error.into()
+            }
+        })?;
+    } else if current != name {
+        return Err(locked());
+    }
+    let response =
+        Response::from_json(&profile(&tx, user).await?).map_err(|_| ApiError::internal())?;
+    tx.commit().await?;
+    Ok(response)
 }
 
 async fn update_profile(
@@ -674,15 +755,69 @@ async fn update_profile(
     {
         return Err(invalid());
     }
+    let verified_subject = match input.google_exchange {
+        Some(exchange) if email.is_some() && input.current_password.is_none() => {
+            validate_session(client, &actor).await?;
+            Some(
+                crate::google::verified_subject(exchange, env)
+                    .await
+                    .map_err(|mut err| {
+                        if err.status == 401 {
+                            err.status = 400;
+                        }
+                        err
+                    })?,
+            )
+        }
+        Some(_) => return Err(invalid()),
+        None => None,
+    };
     let user = actor.user_id;
     let tx = client.transaction().await?;
-    tx.query_typed_opt(
-        "SELECT id FROM users WHERE id=$1 FOR UPDATE",
+    let account = tx.query_typed_opt(
+        "SELECT u.password_hash, d.email FROM users u JOIN user_details d ON d.user_id=u.id WHERE u.id=$1 FOR UPDATE OF u, d",
         &[(&user, Type::INT8)],
     )
     .await?
     .ok_or_else(ApiError::unauthorized)?;
     lock_session(&tx, &actor, false).await?;
+    if let Some(next) = &email {
+        let previous: String = account.try_get(1)?;
+        if next != &previous {
+            if let Some(hash) = account.try_get::<_, Option<String>>(0)? {
+                let password = input.current_password.as_deref().unwrap_or_default();
+                if !(1..=128).contains(&password.chars().count())
+                    || Argon2::default()
+                        .verify_password(
+                            password.as_bytes(),
+                            &PasswordHash::new(&hash).map_err(|_| ApiError::internal())?,
+                        )
+                        .is_err()
+                {
+                    return Err(ApiError::new(
+                        400,
+                        "WRONG_PASSWORD",
+                        "Mật khẩu hiện tại không đúng.",
+                    ));
+                }
+            } else {
+                let denied = || {
+                    ApiError::new(
+                        400,
+                        "GOOGLE_REAUTH_REQUIRED",
+                        "Hãy xác nhận bằng đúng tài khoản Google đang dùng.",
+                    )
+                };
+                let subject = verified_subject.ok_or_else(denied)?;
+                tx.query_typed_opt(
+                    "SELECT user_id FROM google_identities WHERE user_id=$1 AND subject=$2",
+                    &[(&user, Type::INT8), (&subject, Type::TEXT)],
+                )
+                .await?
+                .ok_or_else(denied)?;
+            }
+        }
+    }
     if let Some(name) = name {
         tx.query_typed(
             "UPDATE users SET full_name=$2 WHERE id=$1",

@@ -9,7 +9,7 @@ use worker::{
 
 use crate::auth::{self, ApiError};
 
-#[path = "../../src/link_preview_content.rs"]
+#[path = "link_preview_content.rs"]
 mod content;
 use content::{allowed_url, metadata, public_ip, thumbnail_png};
 type PreviewUrl = Url;
@@ -43,6 +43,8 @@ impl Drop for PreviewPermit {
 #[serde(deny_unknown_fields)]
 struct Input {
     url: String,
+    #[serde(default)]
+    media: bool,
 }
 
 #[derive(Serialize)]
@@ -52,6 +54,10 @@ enum Preview {
     Unverified {
         title: Option<String>,
         thumbnail: Option<String>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        description: Option<String>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        video: Option<bool>,
     },
 }
 
@@ -69,6 +75,11 @@ pub(crate) async fn handle(
     ) {
         (Some(url), Some(_permit)) => {
             let signal = AbortSignal::from(web_sys::AbortSignal::timeout_with_u32(7_000));
+            if input.media {
+                return serve_media(url, &signal)
+                    .await
+                    .ok_or_else(ApiError::unavailable);
+            }
             inspect(url, &signal).await.unwrap_or(Preview::Unavailable)
         }
         _ => Preview::Unavailable,
@@ -160,7 +171,12 @@ async fn public_host(host: &str, signal: &AbortSignal) -> Option<()> {
     (addresses > 0).then_some(())
 }
 
-async fn fetch(mut url: Url, image: bool, signal: &AbortSignal) -> Option<(Url, Vec<u8>)> {
+async fn fetch(
+    mut url: Url,
+    image: bool,
+    media: bool,
+    signal: &AbortSignal,
+) -> Option<(Url, Vec<u8>, String)> {
     for hop in 0..=3 {
         if !allowed_url(&url) {
             return None;
@@ -172,7 +188,7 @@ async fn fetch(mut url: Url, image: bool, signal: &AbortSignal) -> Option<(Url, 
             if image {
                 "image/png,image/jpeg,image/webp"
             } else {
-                "text/html,application/xhtml+xml"
+                "text/html,application/xhtml+xml,image/png,image/jpeg,image/webp,video/mp4,video/webm,video/quicktime,audio/mpeg"
             },
             signal,
         )
@@ -185,32 +201,79 @@ async fn fetch(mut url: Url, image: bool, signal: &AbortSignal) -> Option<(Url, 
             continue;
         }
         let mime = response.headers().get("Content-Type").ok()??;
-        let mime = mime.split(';').next()?.trim();
+        let mime = mime.split(';').next()?.trim().to_ascii_lowercase();
+        if !image
+            && (200..300).contains(&response.status_code())
+            && matches!(
+                mime.as_str(),
+                "video/mp4" | "video/webm" | "video/quicktime" | "audio/mpeg"
+            )
+        {
+            let bytes = if media {
+                bounded(response, 25_000_000).await?
+            } else {
+                vec![]
+            };
+            return Some((url, bytes, mime));
+        }
+        let image = image || mime.starts_with("image/");
         if !(200..300).contains(&response.status_code())
             || !(if image {
-                matches!(mime, "image/png" | "image/jpeg" | "image/webp")
+                matches!(mime.as_str(), "image/png" | "image/jpeg" | "image/webp")
             } else {
-                matches!(mime, "text/html" | "application/xhtml+xml")
+                matches!(mime.as_str(), "text/html" | "application/xhtml+xml")
             })
         {
             return None;
         }
         let bytes = bounded(response, if image { IMAGE_LIMIT } else { HTML_LIMIT }).await?;
-        return Some((url, bytes));
+        return Some((url, bytes, mime));
     }
     None
 }
 
+async fn serve_media(url: Url, signal: &AbortSignal) -> Option<Response> {
+    let (page, mut bytes, mut mime) = fetch(url, false, true, signal).await?;
+    if matches!(mime.as_str(), "text/html" | "application/xhtml+xml") {
+        let src = metadata(&String::from_utf8_lossy(&bytes)).4?;
+        (_, bytes, mime) = fetch(page.join(&src).ok()?, false, true, signal).await?;
+    }
+    if !matches!(mime.as_str(), "video/mp4" | "audio/mpeg") {
+        return None;
+    }
+    crate::file_content::validate_bytes(&bytes, &mime, 0).ok()?;
+    let mut response = Response::from_bytes(bytes).ok()?;
+    let headers = response.headers_mut();
+    headers.set("Content-Type", &mime).ok()?;
+    headers.set("Cache-Control", "private, no-store").ok()?;
+    headers.set("X-Content-Type-Options", "nosniff").ok()?;
+    Some(response)
+}
+
 async fn inspect(url: Url, signal: &AbortSignal) -> Option<Preview> {
-    let (page, bytes) = fetch(url, false, signal).await?;
-    let (title, image) = metadata(&String::from_utf8_lossy(&bytes));
+    let (page, bytes, mime) = fetch(url, false, false, signal).await?;
+    if mime.starts_with("image/") || mime.starts_with("video/") {
+        let video = mime.starts_with("video/");
+        return Some(Preview::Unverified {
+            title: None,
+            description: None,
+            video: video.then_some(true),
+            thumbnail: if video { None } else { thumbnail_png(&bytes) },
+        });
+    }
+    let (title, image, description, video, _) = metadata(&String::from_utf8_lossy(&bytes));
     let thumbnail = match image.and_then(|src| page.join(&src).ok()) {
-        Some(src) => fetch(src, true, signal)
+        Some(src) => fetch(src, true, false, signal)
             .await
-            .and_then(|(_, bytes)| thumbnail_png(&bytes)),
+            .and_then(|(_, bytes, _)| thumbnail_png(&bytes)),
         None => None,
     };
-    Some(Preview::Unverified { title, thumbnail })
+    Some(Preview::Unverified {
+        title,
+        thumbnail,
+        description,
+        video: video.then_some(true),
+    })
 }
 
 #[cfg(test)]
@@ -222,6 +285,8 @@ mod tests {
         let value = Preview::Unverified {
             title: Some("Example Domain".into()),
             thumbnail: None,
+            description: None,
+            video: None,
         };
         assert_eq!(
             serde_json::to_value(value).unwrap(),

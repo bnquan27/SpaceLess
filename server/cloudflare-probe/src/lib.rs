@@ -58,7 +58,6 @@ fn authorized(req: &Request, env: &Env) -> bool {
 
 fn hash_check() -> CheckResult {
     let salt = SaltString::encode_b64(SALT).map_err(|_| "salt")?;
-    // Identical defaults to server/src/auth.rs: Argon2id v19, m=19456,t=2,p=1.
     let hash = Argon2::default()
         .hash_password(PASSWORD, &salt)
         .map_err(|_| "hash")?;
@@ -213,7 +212,7 @@ async fn session_revocation_check(env: &Env, state: &State) -> CheckResult {
             (&expires, Type::TIMESTAMPTZ),
             (&token_jti, Type::UUID),
         ];
-        let sql = include_str!("../../src/sql/validate_session.sql");
+        let sql = include_str!("../../cloudflare-api/src/sql/validate_session.sql");
         let valid: bool = transaction
             .query_typed_one(sql, parameters)
             .await

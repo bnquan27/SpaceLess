@@ -5,6 +5,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 're
 import { ApiError, errorText, type Channel } from '@/lib/api';
 import { channelInviteCode } from '@/lib/channel-invite';
 import { useBackend } from '@/lib/workspace-backend';
+import { useExclusiveTask } from '@/lib/use-exclusive-task';
 import { ChannelModal } from './channel-modal';
 
 const avatarTypes = ['image/jpeg', 'image/png', 'image/webp'];
@@ -17,7 +18,6 @@ export function AddChannelDialog() {
   const backend = useBackend();
   const trigger = useRef<HTMLButtonElement>(null);
   const textInput = useRef<HTMLInputElement>(null);
-  const pending = useRef(false);
   const [view, setView] = useState<View | null>(null);
   const [name, setName] = useState('');
   const [link, setLink] = useState('');
@@ -26,7 +26,8 @@ export function AddChannelDialog() {
   const [created, setCreated] = useState<ChannelSummary>();
   const [error, setError] = useState('');
   const [preview, setPreview] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const submission = useExclusiveTask();
+  const busy = submission.busy;
   const [notice, setNotice] = useState<{ action: View; name: string }>();
 
   const avatarFile = avatar?.file;
@@ -73,10 +74,10 @@ export function AddChannelDialog() {
     if (!isTauri() || !backend) return;
     let active = true;
     const receive = async () => {
-      if (pending.current) return;
+      if (submission.isRunning()) return;
       try {
         const code = await invoke<string | null>('pending_channel_invite');
-        if (!active || pending.current || !code || channelInviteCode(code) !== code) return;
+        if (!active || submission.isRunning() || !code || channelInviteCode(code) !== code) return;
         setLink(code);
         switchView('join');
         await invoke('clear_channel_invite', { code });
@@ -105,7 +106,7 @@ export function AddChannelDialog() {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (pending.current || !view) return;
+    if (submission.isRunning() || !view) return;
     const mode = view;
     setError('');
     setPreview(false);
@@ -118,36 +119,33 @@ export function AddChannelDialog() {
     if (mode === 'create' && !name.trim()) return;
     if (!backend) { setPreview(true); return; }
 
-    pending.current = true;
-    setBusy(true);
-    let channel = mode === 'create' ? created : undefined;
-    try {
-      if (mode === 'join') {
-        channel = await backend.api.request<ChannelSummary>(`/channel-links/${encodeURIComponent(code)}/join`, 'POST');
-      } else {
-        channel ??= (await backend.api.request<{ channel: ChannelSummary }>('/channels', 'POST', { channel_name: name.trim() })).channel;
-        setCreated(channel);
-        if (avatar) {
-          const uploadId = avatar.uploadId ?? await backend.api.uploadChannelIcon(channel.channel_id, avatar.file);
-          setAvatar({ file: avatar.file, uploadId });
-          await backend.api.request(`/channels/${channel.channel_id}`, 'PATCH', { icon_upload_id: uploadId });
+    await submission.run(async () => {
+      let channel = mode === 'create' ? created : undefined;
+      try {
+        if (mode === 'join') {
+          channel = await backend.api.request<ChannelSummary>(`/channel-links/${encodeURIComponent(code)}/join`, 'POST');
+        } else {
+          channel ??= (await backend.api.request<{ channel: ChannelSummary }>('/channels', 'POST', { channel_name: name.trim() })).channel;
+          setCreated(channel);
+          if (avatar) {
+            const uploadId = avatar.uploadId ?? await backend.api.uploadChannelIcon(channel.channel_id, avatar.file);
+            setAvatar({ file: avatar.file, uploadId });
+            await backend.api.request(`/channels/${channel.channel_id}`, 'PATCH', { icon_upload_id: uploadId });
+          }
         }
+        close();
+        setNotice({ action: mode, name: channel.channel_name });
+        await backend.refresh().catch(backend.report);
+      } catch (cause) {
+        if (channel && mode === 'create') {
+          setError(`Kênh đã tạo. Ảnh đại diện chưa được lưu. ${errorText(cause)}`);
+          void backend.refresh().catch(backend.report);
+        } else {
+          setError(errorText(cause));
+        }
+        if (cause instanceof ApiError && cause.status === 401) backend.report(cause);
       }
-      close();
-      setNotice({ action: mode, name: channel.channel_name });
-      await backend.refresh().catch(backend.report);
-    } catch (cause) {
-      if (channel && mode === 'create') {
-        setError(`Kênh đã tạo. Ảnh đại diện chưa được lưu. ${errorText(cause)}`);
-        void backend.refresh().catch(backend.report);
-      } else {
-        setError(errorText(cause));
-      }
-      if (cause instanceof ApiError && cause.status === 401) backend.report(cause);
-    } finally {
-      pending.current = false;
-      setBusy(false);
-    }
+    });
   }
 
   const creating = view === 'create';
@@ -164,7 +162,7 @@ export function AddChannelDialog() {
     </button>
 
     <ChannelModal labelledBy="add-channel-title" open={view !== null} returnFocusRef={trigger}
-      onDismiss={() => { if (!pending.current) close(); }}
+      onDismiss={() => { if (!submission.isRunning()) close(); }}
       className="max-w-md overflow-y-auto rounded-2xl border border-ui-edge bg-ui-panel text-ui-ink shadow-xl">
       <header className="flex items-center gap-2 border-b border-ui-edge px-5 py-4">
         {view === 'join' && <button type="button" aria-label="Quay lại Thêm kênh" disabled={busy} onClick={() => switchView('create')}
