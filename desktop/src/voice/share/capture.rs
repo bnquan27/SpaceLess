@@ -101,10 +101,32 @@ impl Feed {
             false => D3D11_CREATE_DEVICE_BGRA_SUPPORT,
         };
         let (mut device, mut context) = (None, None);
+        use windows::Win32::Graphics::{Direct3D::D3D_DRIVER_TYPE_UNKNOWN, Dxgi::IDXGIAdapter};
+        let adapter: Option<IDXGIAdapter> = None;
+        #[cfg(test)]
+        let adapter = if let Ok(id) = std::env::var("QA_DXGI_VENDOR") {
+            use windows::Win32::Graphics::Dxgi::{CreateDXGIFactory1, IDXGIFactory1};
+            let vendor = u32::from_str_radix(&id, 16).expect("hexadecimal vendor");
+            let factory: IDXGIFactory1 = unsafe { CreateDXGIFactory1()? };
+            let mut index = 0;
+            loop {
+                let gpu = unsafe { factory.EnumAdapters(index)? };
+                if unsafe { gpu.GetDesc()? }.VendorId == vendor {
+                    break Some(gpu);
+                }
+                index += 1;
+            }
+        } else {
+            adapter
+        };
         unsafe {
             D3D11CreateDevice(
-                None,
-                D3D_DRIVER_TYPE_HARDWARE,
+                adapter.as_ref(),
+                if adapter.is_some() {
+                    D3D_DRIVER_TYPE_UNKNOWN
+                } else {
+                    D3D_DRIVER_TYPE_HARDWARE
+                },
                 Default::default(),
                 flags,
                 None,
