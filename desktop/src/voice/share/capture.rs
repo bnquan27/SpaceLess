@@ -47,6 +47,9 @@ const PREVIEW: u32 = 320;
 type Result<T> = std::result::Result<T, String>;
 
 fn broken(error: windows::core::Error) -> String {
+    if error.code() == windows::Win32::Foundation::E_ACCESSDENIED {
+        return super::DENIED.into();
+    }
     format!(
         "Không chụp được nội dung đã chọn. Hãy chọn lại. ({})",
         error.code()
@@ -98,10 +101,32 @@ impl Feed {
             false => D3D11_CREATE_DEVICE_BGRA_SUPPORT,
         };
         let (mut device, mut context) = (None, None);
+        use windows::Win32::Graphics::{Direct3D::D3D_DRIVER_TYPE_UNKNOWN, Dxgi::IDXGIAdapter};
+        let adapter: Option<IDXGIAdapter> = None;
+        #[cfg(test)]
+        let adapter = if let Ok(id) = std::env::var("QA_DXGI_VENDOR") {
+            use windows::Win32::Graphics::Dxgi::{CreateDXGIFactory1, IDXGIFactory1};
+            let vendor = u32::from_str_radix(&id, 16).expect("hexadecimal vendor");
+            let factory: IDXGIFactory1 = unsafe { CreateDXGIFactory1()? };
+            let mut index = 0;
+            loop {
+                let gpu = unsafe { factory.EnumAdapters(index)? };
+                if unsafe { gpu.GetDesc()? }.VendorId == vendor {
+                    break Some(gpu);
+                }
+                index += 1;
+            }
+        } else {
+            adapter
+        };
         unsafe {
             D3D11CreateDevice(
-                None,
-                D3D_DRIVER_TYPE_HARDWARE,
+                adapter.as_ref(),
+                if adapter.is_some() {
+                    D3D_DRIVER_TYPE_UNKNOWN
+                } else {
+                    D3D_DRIVER_TYPE_HARDWARE
+                },
                 Default::default(),
                 flags,
                 None,
@@ -256,17 +281,25 @@ pub struct Capture {
 }
 
 impl Capture {
-    pub fn open(origin: Origin, limit: (u32, u32)) -> Result<Self> {
+    pub fn open(origin: Origin, limit: (u32, u32), fps: u32) -> Result<Self> {
         let feed = Feed::open(origin, true)?;
         let size = (
             feed.size.Width.max(2) as u32,
             feed.size.Height.max(2) as u32,
         );
-        let converter = Converter::new(&feed.device, &feed.context, size, limit, 30);
+        let converter = Converter::new(&feed.device, &feed.context, size, limit, fps);
         Ok(Self {
             converter: converter.map_err(broken)?,
             feed,
         })
+    }
+
+    pub fn device(&self) -> &ID3D11Device {
+        &self.feed.device
+    }
+
+    pub fn texture(&self) -> &ID3D11Texture2D {
+        self.converter.texture()
     }
 
     pub fn size(&self) -> (u32, u32) {
@@ -300,6 +333,14 @@ impl Capture {
 }
 
 pub fn peek(origin: Origin) -> Result<RgbaImage> {
+    #[cfg(feature = "qa")]
+    if std::env::var_os("SPACELESS_QA_CAPTURE_DENIED")
+        .is_some_and(|p| std::path::Path::new(&p).exists())
+    {
+        return Err(broken(windows::core::Error::from_hresult(
+            windows::Win32::Foundation::E_ACCESSDENIED,
+        )));
+    }
     let mut feed = Feed::open(origin, false)?;
     let frame = feed
         .next(Duration::from_secs(2))?
@@ -382,7 +423,7 @@ fn a_real_screen_gives_a_preview_and_a_picture() {
         .find(|choice| matches!(choice.origin, Origin::Monitor(_)))
         .unwrap();
     assert_eq!(peek(screen.origin).unwrap().width(), PREVIEW);
-    let mut capture = Capture::open(screen.origin, (1280, 720)).unwrap();
+    let mut capture = Capture::open(screen.origin, (1280, 720), 30).unwrap();
     assert!(capture.update().unwrap());
     let (width, height) = capture.size();
     assert!(width <= 1280 && height <= 720);

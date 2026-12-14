@@ -157,6 +157,36 @@ impl Talk {
             self.mine.remove(&old.id);
             self.times.remove(&old.id);
         }
+        #[cfg(feature = "qa")]
+        if changed
+            && self.lines.len() == MESSAGES
+            && std::env::var_os("SPACELESS_QA_HISTORY").is_some()
+        {
+            // Report only verified synthetic sequences, never message bodies or participant IDs.
+            for end in [101usize, 102] {
+                if self
+                    .lines
+                    .iter()
+                    .enumerate()
+                    .all(|(index, line)| line.text == (end + 1 - MESSAGES + index).to_string())
+                {
+                    eprintln!("QA-HISTORY {end}");
+                }
+            }
+        }
+        #[cfg(feature = "qa")]
+        if std::env::var("SPACELESS_QA_WIRE").as_deref() == Ok("receive") {
+            let matched = self
+                .lines
+                .iter()
+                .map(|line| line.text.as_str())
+                .eq(["hello", "wire-1", "wire-3", "wire-5"]);
+            let invalid = self
+                .lines
+                .iter()
+                .any(|line| matches!(line.id.as_str(), "wire-2" | "wire-4"));
+            eprintln!("QA-WIRE merge {} {matched} {invalid}", self.lines.len());
+        }
         changed
     }
 

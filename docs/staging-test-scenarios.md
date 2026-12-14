@@ -9,19 +9,17 @@ Mọi kịch bản gọi Worker `spaceless-staging-api` qua API công khai bằn
 Chạy từ gốc repo. Runner đọc `.env.staging.local` (`DATABASE_URL`, `GOOGLE_OAUTH_CLIENT_ID`). Runner lấy `pg`, `ws`, `playwright` và `@livekit/rtc-node` từ `SPACELESS_TEST_TOOLS`, mặc định `.tools/qa/node_modules`. CA PostgreSQL lấy từ `SPACELESS_STAGING_CA`, mặc định là tệp CA Supabase trong `docs/qa/`.
 
 ```powershell
-$env:SPACELESS_VERIFY_EXE = "$PWD\src-tauri\target\windows-release-qa\release\spaceless-app.exe"
 node server/cloudflare-api/verify-staging-scenarios.mjs
 ```
 
-Chạy riêng một kịch bản bằng `--only rate-limit,resync,google,password-recovery,native-vp8` hoặc gọi thẳng `server/cloudflare-api/verify-staging-<tên>.mjs`. Mỗi kịch bản ghi `docs/qa/staging-scenarios/<tên>.json`, còn runner tổng ghi `summary.json`. Báo cáo không chứa token, mật khẩu hay email. Kịch bản khôi phục mật khẩu dùng hạn mức theo IP (20 yêu cầu trong 15 phút), nên chạy tối đa khoảng 4 lượt trong 15 phút.
+Chạy riêng một kịch bản bằng `--only rate-limit,resync,google,password-recovery` hoặc gọi thẳng `server/cloudflare-api/verify-staging-<tên>.mjs`. Mỗi kịch bản ghi `docs/qa/staging-scenarios/<tên>.json`, còn runner tổng ghi `summary.json`. Báo cáo không chứa token, mật khẩu hay email. Kịch bản khôi phục mật khẩu dùng hạn mức theo IP (20 yêu cầu trong 15 phút), nên chạy tối đa khoảng 4 lượt trong 15 phút.
 
 | Kịch bản | Tệp | Cần thêm |
 | --- | --- | --- |
 | Giới hạn 5 tin / 2 giây | `verify-staging-rate-limit.mjs` | — |
 | Đồng bộ lại sau mất kết nối | `verify-staging-resync.mjs` | — |
-| Đăng nhập Google | `verify-staging-google.mjs` | `SPACELESS_VERIFY_EXE` cho phần app desktop. Consent đầy đủ cần thêm tài khoản Google test, xem bên dưới. |
+| Đăng nhập Google | `verify-staging-google.mjs` | Consent đầy đủ cần thêm tài khoản Google test, xem bên dưới. |
 | Khôi phục mật khẩu | `verify-staging-password-recovery.mjs` | `SPACELESS_RECOVERY_QA_INBOX` để Worker gửi email thật |
-| Chia sẻ màn hình VP8 | `verify-staging-native-vp8.mjs` | Bản exe Windows có feature `native-screen-share`. Mặc định dùng `windows-release-qa`. |
 
 ## Nội dung kiểm tra
 
@@ -29,14 +27,13 @@ Chạy riêng một kịch bản bằng `--only rate-limit,resync,google,passwor
 
 **Đồng bộ lại sau mất kết nối.** Người đọc nhận tin 1 qua WebSocket rồi mất kết nối. Trong lúc đó người gửi gửi tin 2–4, sửa tin 1 và xóa tin 3. Khi kết nối lại, người đọc mở socket trước, đọc bootstrap rồi bắt kịp theo `after_sequence`/`through_sequence` với `limit=1`. Kết quả nhận đúng tin 2 và 4 mỗi tin một lần, và cursor vượt qua sequence đã xóa. Lịch sử có nội dung đã sửa. Tin mới sau khi kết nối lại có revision lớn hơn snapshot. Đánh dấu đã đọc đưa `unread_count` về 0.
 
-**Đăng nhập Google.** Google chấp nhận client desktop staging với redirect loopback và PKCE. Worker kiểm tra input, đã cấu hình secret, gọi được token endpoint của Google và trả `401 INVALID_GOOGLE_LOGIN` cho mã không do Google cấp mà không tạo tài khoản. App Windows bấm đăng nhập Google, mở cổng loopback, từ chối callback giả mạo `state` và hủy được. Bước này mở một tab Google trong trình duyệt mặc định.
+**Đăng nhập Google.** Google chấp nhận client desktop staging với redirect loopback và PKCE. Worker kiểm tra input, đã cấu hình secret, gọi được token endpoint của Google và trả `401 INVALID_GOOGLE_LOGIN` cho mã không do Google cấp mà không tạo tài khoản.
 Để chạy consent đầy đủ, dùng một tài khoản Google test, không dùng tài khoản cá nhân. Đặt `SPACELESS_GOOGLE_QA_EMAIL` và `SPACELESS_GOOGLE_QA_PROFILE`, rồi chạy một lần `node server/cloudflare-api/verify-staging-google.mjs --setup-profile` để tự đăng nhập Google trong cửa sổ Edge. Các lượt sau tự hoàn tất consent, đổi mã ở staging và đăng nhập lần hai để chứng minh dùng lại cùng tài khoản. Runner cũng kiểm tra mã chỉ dùng được một lần, kiểm tra đăng xuất, và xóa tài khoản nếu chính lượt đó tạo ra.
 
 **Khôi phục mật khẩu.** Địa chỉ không tồn tại nhận câu trả lời trung tính và bị chặn `429` từ yêu cầu thứ 4. Email sai định dạng trả `400`. Token sai định dạng, không tồn tại, đã dùng hoặc hết hạn đều trả `INVALID_RESET_TOKEN`. Mật khẩu yếu bị từ chối mà không tiêu token. Đặt lại thành công thu hồi phiên và đóng WebSocket cũ; chỉ mật khẩu mới đăng nhập được. Đổi mật khẩu khi đã đăng nhập kiểm tra mật khẩu hiện tại và thu hồi phiên.
 Có `SPACELESS_RECOVERY_QA_INBOX=<tên>@gmail.com` thì tài khoản dùng `<tên>+<marker>@gmail.com`: Worker tự cấp token và Gmail gửi email thật vào hộp thư QA. Runner thay hash của dòng token vừa cấp bằng hash nó biết, giữ hạn 15 phút do Worker đặt. Không có biến này thì runner tự chèn token (`issuance: seeded`) và không gửi email nào, để tránh email bị trả lại (bounce).
 
-**Chia sẻ màn hình VP8.** Hai tài khoản vào phòng thoại LiveKit Cloud bằng `@livekit/rtc-node`. Worker cấp quyền màn hình chỉ cho chủ phiên: identity `voice-<id>-screen`, chỉ publish và không subscribe. App Windows chụp một cửa sổ mẫu đổi màu bằng Windows Graphics Capture. App publish qua `native_screen_start`, đúng IPC mà WebView gọi sau `POST /voice/screen`. Bộ mã hóa phía gửi phải là `libvpx`. LiveKit Cloud phải báo `video/VP8` có simulcast, và người xem phải giải mã được khung hình thể hiện đúng hai màu của cửa sổ. Worker phải phát `SCREEN_SHARE_START` và ghi `screen_video_sid` trong bootstrap. Trạng thái đó phải còn sau 70 giây, tức là qua ít nhất một lượt cron đối soát. Dừng trong app phải gỡ track ở phía người xem, và Worker phải phát `SCREEN_SHARE_STOP`.
-Kịch bản không đi qua hộp chọn nguồn trong giao diện. Participant chính của người chia sẻ chạy bằng Node, không phải livekit-client trong WebView.
+Xem [kiểm thử chia sẻ màn hình GPUI](gpui-silksong.md).
 
 ## Kết quả lượt chạy 12/12/2026
 

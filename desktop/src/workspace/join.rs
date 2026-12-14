@@ -71,10 +71,7 @@ impl Picked {
         let unread = |_| "Không đọc được tệp này. Hãy chọn ảnh khác.".to_owned();
         let size = tokio::fs::metadata(&path).await.map_err(unread)?.len();
         if size > ICON_LIMIT as u64 {
-            let size = format!("{:.1}", size as f64 / 1_000_000.).replace('.', ",");
-            return Err(format!(
-                "Ảnh nặng {size} MB, tối đa 2 MB. Hãy chọn ảnh nhẹ hơn."
-            ));
+            return Err("Ảnh vượt quá 2 MB. Hãy chọn ảnh nhẹ hơn.".into());
         }
         let bytes = tokio::fs::read(&path).await.map_err(unread)?;
         let format = image_format(&bytes)
@@ -121,17 +118,19 @@ pub fn pick<V: 'static>(
     cx: &mut Context<V>,
     done: impl FnOnce(&mut V, Result<Picked, String>, &mut Context<V>) + 'static,
 ) {
-    let chosen = cx.prompt_for_paths(PathPromptOptions {
-        files: true,
-        directories: false,
-        multiple: false,
-        prompt: None,
-    });
     let fixed = std::env::var_os("SPACELESS_QA_FILE").filter(|_| cfg!(feature = "qa"));
+    let chosen = fixed.is_none().then(|| {
+        cx.prompt_for_paths(PathPromptOptions {
+            files: true,
+            directories: false,
+            multiple: false,
+            prompt: None,
+        })
+    });
     cx.spawn_in(w, async move |this, cx| {
         let path = match fixed {
             Some(path) => path.into(),
-            None => match chosen.await {
+            None => match chosen.expect("picker requested without a QA fixture").await {
                 Ok(Ok(Some(mut paths))) if !paths.is_empty() => paths.remove(0),
                 _ => return,
             },
@@ -270,8 +269,18 @@ impl Render for Create {
                     .large()
                     .h(px(AIR))
                     .off(working)
-                    .label("Chọn ảnh đại diện (tùy chọn)")
-                    .on_click(cx.listener(|_, _, w, cx| {
+                    .label(if self.picked.is_some() && !retry {
+                        "Bỏ ảnh đã chọn"
+                    } else if retry {
+                        "Chọn ảnh khác"
+                    } else {
+                        "Chọn ảnh đại diện (tùy chọn)"
+                    })
+                    .on_click(cx.listener(|s, _, w, cx| {
+                        if s.made.is_none() && s.picked.take().is_some() {
+                            s.wrong = None;
+                            return cx.notify();
+                        }
                         pick(w, cx, |s: &mut Self, picked, _| match picked {
                             Ok(picked) => (s.picked, s.wrong) = (Some(picked), None),
                             Err(message) => s.wrong = Some(message),

@@ -14,8 +14,8 @@ use windows::{
     Media::{
         Capture::{
             Frames::{
-                MediaFrameReader, MediaFrameReaderAcquisitionMode, MediaFrameSource,
-                MediaFrameSourceKind,
+                MediaFrameReader, MediaFrameReaderAcquisitionMode, MediaFrameReaderStartStatus,
+                MediaFrameSource, MediaFrameSourceKind,
             },
             MediaCapture, MediaCaptureFailedEventHandler, MediaCaptureInitializationSettings,
             MediaCaptureMemoryPreference, StreamingCaptureMode,
@@ -202,8 +202,33 @@ fn film(
         lost();
         Ok(())
     }))?;
-    reader.StartAsync()?.join()?;
+    started(reader.StartAsync()?.join()?)?;
     Ok((capture, reader))
+}
+
+fn started(status: MediaFrameReaderStartStatus) -> Result<()> {
+    match status {
+        MediaFrameReaderStartStatus::Success => Ok(()),
+        MediaFrameReaderStartStatus::DeviceNotAvailable => Err(Broken::Missing),
+        MediaFrameReaderStartStatus::ExclusiveControlNotAvailable => Err(Broken::Busy),
+        _ => Err(Broken::Failed),
+    }
+}
+
+#[test]
+fn windows_must_confirm_the_camera_is_streaming() {
+    use MediaFrameReaderStartStatus as Status;
+    assert_eq!(started(Status::Success), Ok(()));
+    assert_eq!(started(Status::DeviceNotAvailable), Err(Broken::Missing));
+    assert_eq!(
+        started(Status::ExclusiveControlNotAvailable),
+        Err(Broken::Busy)
+    );
+    assert_eq!(
+        started(Status::OutputFormatNotSupported),
+        Err(Broken::Failed)
+    );
+    assert_eq!(started(Status::UnknownFailure), Err(Broken::Failed));
 }
 
 impl Camera {
@@ -223,6 +248,20 @@ impl Camera {
         std::thread::spawn(move || {
             #[cfg(feature = "qa")]
             if super::staged::on() {
+                if std::env::var("SPACELESS_QA_CALL").as_deref() == Ok("preview") {
+                    static OPENS: std::sync::atomic::AtomicUsize =
+                        std::sync::atomic::AtomicUsize::new(0);
+                    let first = OPENS.fetch_add(1, std::sync::atomic::Ordering::Relaxed) == 0;
+                    std::thread::sleep(Duration::from_millis(1800));
+                    if first {
+                        let _ = ready.send(Err(Broken::Busy));
+                        return;
+                    }
+                    std::thread::spawn(move || {
+                        std::thread::sleep(Duration::from_millis(2200));
+                        lost();
+                    });
+                }
                 let _ = ready.send(Ok(()));
                 return super::staged::film(sink, stop);
             }

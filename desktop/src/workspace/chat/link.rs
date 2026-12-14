@@ -102,7 +102,12 @@ impl Workspace {
                     verdict: Verdict::Blocked,
                     ..
                 }) => Some("Không mở: liên kết bị cảnh báo nguy hiểm.".to_owned()),
-                Ok(_) if cfg!(feature = "qa") => Some(format!("Đã mở {url}")),
+                #[cfg(feature = "qa")]
+                Ok(_)
+                    if std::env::var("SPACELESS_QA_BROWSER_URL").as_deref() != Ok(url.as_str()) =>
+                {
+                    Some(format!("Liên kết thử: {url}"))
+                }
                 Ok(_) => net::spawn(async move { open::that_detached(url.as_str()) })
                     .await
                     .is_ok_and(|opened| opened.is_ok())

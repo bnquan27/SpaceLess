@@ -56,8 +56,12 @@ pub async fn try_microphone(wanted: Option<String>) -> Result<Microphone, Broken
     Microphone::start(wanted, source, audio::echo(), Arc::new(|_| {})).await
 }
 
-pub async fn try_camera(wanted: Option<String>, screen: Arc<Screen>) -> Result<Camera, Broken> {
-    Camera::start(wanted, camera::source(), screen, || {}).await
+pub async fn try_camera(
+    wanted: Option<String>,
+    screen: Arc<Screen>,
+    lost: impl Fn() + Send + Sync + 'static,
+) -> Result<Camera, Broken> {
+    Camera::start(wanted, camera::source(), screen, lost).await
 }
 
 pub fn try_speaker(wanted: Option<String>) -> Player {

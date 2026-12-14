@@ -1,14 +1,11 @@
+import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import {randomBytes} from 'node:crypto';
 import {createRequire} from 'node:module';
-import {readFileSync} from 'node:fs';
-import {mkdtemp,rm,mkdir,writeFile} from 'node:fs/promises';
-import {spawn} from 'node:child_process';
+import {mkdir,writeFile} from 'node:fs/promises';
 import {once} from 'node:events';
-import {join,resolve,isAbsolute} from 'node:path';
-import {tmpdir} from 'node:os';
+import {join,isAbsolute} from 'node:path';
 import {setTimeout as delay} from 'node:timers/promises';
-import {attachDesktop,desktopEnvironment} from '../../scripts/qa/desktop-target.mjs';
 const require=createRequire(import.meta.url);
 const modules=process.env.SPACELESS_TEST_TOOLS;
 assert(modules&&isAbsolute(modules));
@@ -24,7 +21,7 @@ const checks=[],roomIds=[],voiceSessions=[];
 const cacheRole=process.env.SPACELESS_VERIFY_HISTORY_CACHE_ROLE;
 async function cacheCalls(){return Number((await db.query("SELECT COALESCE(sum(calls),0)::bigint calls FROM extensions.pg_stat_statements WHERE userid=(SELECT oid FROM pg_roles WHERE rolname=$1) AND query LIKE 'WITH version AS%'",[cacheRole])).rows[0].calls);}
 const check=name=>{checks.push(name);console.log(JSON.stringify({check:name,outcome:'passed'}));};
-let step='configuration',channelId,browser,child,page,profile,socket;
+let step='configuration',channelId,socket;
 async function request(path,method='GET',body,token,status=200){
  const headers={};if(token)headers.Authorization='Bearer '+token;if(body!==undefined)headers['Content-Type']='application/json';
  const r=await fetch(api+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body),signal:AbortSignal.timeout(25000),redirect:'error'});
@@ -32,22 +29,14 @@ async function request(path,method='GET',body,token,status=200){
  if(r.status!==status)throw Object.assign(Error('Unexpected API status'),{status:r.status,expected:status,code:data?.error?.code});
  return data;
 }
-const ipc=(cmd,args={})=>page.evaluate(({cmd,args})=>window.__TAURI_INTERNALS__.invoke(cmd,args),{cmd,args});
-const own=(path,method='GET',body)=>page?ipc('workspace_request',{path,method,body:body??null}):request(path,method,body,users[0].token,method==='DELETE'?204:200);
+const own=(path,method='GET',body)=>request(path,method,body,users[0].token,method==='DELETE'?204:200);
 async function waitFor(predicate){const until=Date.now()+20000;do{const v=await predicate();if(v)return v;await delay(150)}while(Date.now()<until);throw Error('Expected state timed out');}
 try{
  await db.connect();
  step='public_status';assert.equal((await request('/status')).status,'ready');await request('/users/me','GET',undefined,undefined,401);check('public_status_and_protected_profile');
- if(process.env.SPACELESS_VERIFY_EXE){
-  const {chromium}=require(join(modules,'playwright'));
-  profile=await mkdtemp(join(tmpdir(),'spaceless-publicqa-'));const port=19500+Math.floor(Math.random()*1000);
-  child=spawn(resolve(process.env.SPACELESS_VERIFY_EXE),[],{env:desktopEnvironment(profile,port),windowsHide:true,stdio:'ignore'});
-  ({browser,page}=await attachDesktop({chromium,child,port,profile}));
-  assert.equal(await ipc('app_connection_status'),'ready');check('desktop_connects_without_staging_token');
- }
  step='registration';
  for(let i=0;i<users.length;i++){
-  const result=i===0&&page?await ipc('auth_register',{input:users[i]}):await request('/auth/register','POST',users[i],undefined,201);
+  const result=await request('/auth/register','POST',users[i],undefined,201);
   assert.equal(result.username,users[i].username);
   const rows=await db.query('SELECT id::text FROM users WHERE username=$1',[users[i].username]);users[i].id=rows.rows[0].id;assert.match(users[i].id,/^[1-9]\d*$/);
  }
@@ -58,18 +47,13 @@ try{
  step='login';
  for(const user of users){user.token=(await request('/auth/login','POST',{username:user.username,password:user.password})).access_token;}
  await request('/auth/login','POST',{username:users[0].username,password:'wrong-password'},undefined,401);
- if(page){
-  await page.getByLabel('Tên đăng nhập',{exact:true}).fill(users[0].username);await page.getByLabel('Mật khẩu',{exact:true}).fill(users[0].password);
-  await page.getByRole('button',{name:'Đăng nhập',exact:true}).click();
-  await waitFor(()=>ipc('workspace_request',{path:'/bootstrap',method:'GET',body:null}).then(v=>v.profile?.user_id===users[0].id).catch(()=>false));
- }
- assert.equal((await own('/users/me')).user_id,users[0].id);check('desktop_password_login_and_bootstrap');
+ assert.equal((await own('/users/me')).user_id,users[0].id);check('password_login_and_profile');
  step='channel';
- const created=page?await own('/channels','POST',{channel_name:mark}):await request('/channels','POST',{channel_name:mark},users[0].token,201);
+ const created=await request('/channels','POST',{channel_name:mark},users[0].token,201);
  channelId=created.channel.channel_id;
  await own('/channels/'+channelId,'PATCH',{join_mode:'PUBLIC_LINK'});
  await request('/channel-links/'+created.channel.invite_code+'/join','POST',undefined,users[1].token);
- for(const type of ['TEXT','VOICE']){const body={room_name:mark+'_'+type,type,is_private:false,member_ids:[]};const r=page?await own('/channels/'+channelId+'/rooms','POST',body):await request('/channels/'+channelId+'/rooms','POST',body,users[0].token,201);roomIds.push(r.room_id);}
+ for(const type of ['TEXT','VOICE']){const body={room_name:mark+'_'+type,type,is_private:false,member_ids:[]};const r=await request('/channels/'+channelId+'/rooms','POST',body,users[0].token,201);roomIds.push(r.room_id);}
  const text=roomIds[0],voice=roomIds[1];
  await request('/rooms/'+text+'/messages','GET',undefined,users[2].token,404);
  step='websocket';
@@ -77,10 +61,10 @@ try{
  socket.on('message',data=>{try{events.push(JSON.parse(data))}catch{}});socket.on('error',()=>{});await once(socket,'open');
  step='chat';
  const body={client_id:randomBytes(16).toString('hex'),content:'Tin thử Cloudflare',upload_ids:[]};
- const send=(r,b)=>page?own('/rooms/'+r+'/messages','POST',b):request('/rooms/'+r+'/messages','POST',b,users[0].token,201);
+ const send=(r,b)=>request('/rooms/'+r+'/messages','POST',b,users[0].token,201);
  const message=await send(text,body);
  await waitFor(()=>events.some(e=>e.type==='MESSAGE_CREATE'&&e.data?.message_id===message.message_id));
- const retry=await (page?own('/rooms/'+text+'/messages','POST',body):request('/rooms/'+text+'/messages','POST',body,users[0].token));assert.equal(retry.message_id,message.message_id);
+ const retry=await (request('/rooms/'+text+'/messages','POST',body,users[0].token));assert.equal(retry.message_id,message.message_id);
  let attachment;
  if(cacheRole){
   const upload=(randomBytes(8).readBigUInt64BE()&((1n<<60n)-1n)).toString();
@@ -133,7 +117,7 @@ try{
  step='message_context';
  const replyBody={client_id:randomBytes(16).toString('hex'),content:'Trả lời',upload_ids:[],reply_to:message.message_id};
  const reply=await send(text,replyBody);assert.equal(reply.reply_context.message_id,message.message_id);
- const replay=await (page?own('/rooms/'+text+'/messages','POST',replyBody):request('/rooms/'+text+'/messages','POST',replyBody,users[0].token));assert.equal(replay.message_id,reply.message_id);
+ const replay=await (request('/rooms/'+text+'/messages','POST',replyBody,users[0].token));assert.equal(replay.message_id,reply.message_id);
  await request('/rooms/'+text+'/messages','POST',{...replyBody,reply_to:reply.message_id},users[0].token,409);
  const forward=await send(text,{client_id:randomBytes(16).toString('hex'),forward_from:{room_id:text,message_id:message.message_id}});assert.equal(forward.forward_context.message_id,message.message_id);
  await request('/rooms/'+text+'/messages','POST',{client_id:randomBytes(16).toString('hex'),forward_from:{room_id:text,message_id:message.message_id}},users[2].token,404);
@@ -150,9 +134,9 @@ try{
  check('history_pagination_and_message_context_are_preserved');
  check('reply_forward_deduplication_delete_and_source_permissions');
  step='dm';
- const friend=page?await own('/friends/requests','POST',{target_user_id:users[1].id}):await request('/friends/requests','POST',{target_user_id:users[1].id},users[0].token,201);
+ const friend=await request('/friends/requests','POST',{target_user_id:users[1].id},users[0].token,201);
  await request('/friends/requests/'+friend.request_id,'PATCH',{decision:'ACCEPT'},users[1].token);
- const dm=page?await own('/dms','POST',{target_user_id:users[1].id}):await request('/dms','POST',{target_user_id:users[1].id},users[0].token,201);roomIds.push(dm.room_id);
+ const dm=await request('/dms','POST',{target_user_id:users[1].id},users[0].token,201);roomIds.push(dm.room_id);
  const dmMessage=await send(dm.room_id,{...body,client_id:randomBytes(16).toString('hex')});assert.equal(dmMessage.room_id,dm.room_id);
  await waitFor(()=>events.some(e=>e.type==='MESSAGE_CREATE'&&e.data?.message_id===dmMessage.message_id));
  check('friend_dm_sends_and_receives_without_staging_token');
@@ -162,7 +146,7 @@ try{
  const grant=await own('/rooms/'+voice+'/voice/join','POST');voiceSessions.push({room:voice,id:grant.voice_session_id});
  assert.match(grant.livekit_url,/^wss:\/\/[^/]+\.livekit\.cloud/);assert.equal(typeof grant.livekit_token,'string');
  await own('/rooms/'+voice+'/voice/leave?voice_session_id='+grant.voice_session_id,'DELETE');voiceSessions.length=0;
- check('desktop_voice_join_and_leave_with_authorization');
+ check('voice_join_and_leave_with_authorization');
  step='fresh_authorization';
  await request('/blocks','POST',{target_user_id:users[0].id},users[1].token,204);
  await request('/rooms/'+dm.room_id+'/messages','POST',{client_id:randomBytes(16).toString('hex'),content:'Blocked DM'},users[0].token,403);
@@ -172,12 +156,10 @@ try{
  await request('/auth/logout','POST',undefined,users[1].token,204);
  await request('/rooms/'+text+'/messages','GET',undefined,users[1].token,401);
  check('blocked_dm_and_revoked_sessions_take_effect_immediately');
- if(page){await page.screenshot({path:join(profile,'workspace.png')});await mkdir('docs/qa/public-client',{recursive:true});await page.screenshot({path:'docs/qa/public-client/desktop-workspace.png'});await ipc('auth_logout');check('desktop_logout');}
  check('all_public_client_requests_use_account_auth_without_shared_gate');
 }catch(e){console.error(JSON.stringify({outcome:'failed',step,code:e.code||e.name,status:e.status,expected:e.expected}));process.exitCode=1;
 }finally{
- socket?.terminate();if(page){for(const voice of voiceSessions)await own('/rooms/'+voice.room+'/voice/leave?voice_session_id='+voice.id,'DELETE').catch(()=>{});await ipc('auth_logout').catch(()=>{});}await browser?.close().catch(()=>{});if(child&&child.exitCode===null){child.kill();await Promise.race([once(child,'exit'),delay(5000)]);}
- if(profile)await rm(profile,{recursive:true,force:true,maxRetries:5}).catch(()=>{});
+ socket?.terminate();for(const voice of voiceSessions)await own('/rooms/'+voice.room+'/voice/leave?voice_session_id='+voice.id,'DELETE').catch(()=>{});
  try{
  const ids=(await db.query('SELECT id::text FROM users WHERE username=ANY($1::text[])',[users.map(u=>u.username)])).rows.map(r=>r.id);
  if(ids.length){

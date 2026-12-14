@@ -27,9 +27,16 @@ pub fn web_url(value: &str) -> Option<Url> {
     {
         return None;
     }
+    let (scheme, rest) = value.split_once("://")?;
+    let authority = rest.split(['/', '?', '#']).next()?;
+    if !(scheme.eq_ignore_ascii_case("http") || scheme.eq_ignore_ascii_case("https"))
+        || authority.is_empty()
+        || authority.contains('@')
+    {
+        return None;
+    }
     let url = Url::parse(value).ok()?;
     (matches!(url.scheme(), "http" | "https")
-        && value.contains("://")
         && url.has_host()
         && url.username().is_empty()
         && url.password().is_none())
@@ -274,6 +281,10 @@ mod tests {
             "xhttps://a.vn",
             "`https://a.vn`",
             "https://u:p@a.vn",
+            "https://@a.vn",
+            "http://:x@a.vn",
+            "https:///a.vn",
+            "https:a.vn/path://x",
             "[x](javascript:alert(1))",
             "ftp://a.vn",
             "http://",

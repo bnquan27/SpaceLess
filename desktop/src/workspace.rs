@@ -876,7 +876,7 @@ impl Render for Workspace {
                 row()
                     .size_full()
                     .items_stretch()
-                    .child(self.rail(&data, cx))
+                    .child(self.rail(&data, window, cx))
                     .child(
                         col()
                             .flex_1()

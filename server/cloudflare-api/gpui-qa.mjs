@@ -93,44 +93,6 @@ async function startPeer({ host, jwt }) {
   });
 }
 
-async function loadBoard(page) {
-  const { build } = await import('esbuild');
-  const {outputFiles}=await build({
-    entryPoints:['server/cloudflare-api/gpui-board-qa.tsx'],outdir:'desktop/target/qa',
-    conditions:['production'],alias:{'@':resolve('src')},bundle:true,write:false,jsx:'automatic',
-    define:{'process.env.NODE_ENV':'"production"'},
-    loader:{'.woff2':'dataurl','.woff':'dataurl','.svg':'dataurl','.png':'dataurl'},
-  });
-  await page.setViewportSize({width:1100,height:720});
-  await page.setContent('<!doctype html><style>body{margin:0}[data-excalidraw-board]{width:100vw;height:100vh}</style><div id="app"></div>');
-  for(const file of outputFiles) {
-    if(file.path.endsWith('.css')) await page.addStyleTag({content:file.text});
-    if(file.path.endsWith('.js')) await page.addScriptTag({content:file.text});
-  }
-}
-
-async function drawReply(page) {
-  await page.waitForFunction(()=>window.board.getSnapshot().scene.some(e=>e.id==='gpui-stroke'),null,{timeout:20000});
-  await page.waitForFunction(()=>{
-    const canvas = document.querySelector('canvas.static');
-    if (!canvas) return false;
-    const pixels=canvas.getContext('2d').getImageData(125,110,400,110).data;
-    let ink=0;
-    for(let i=0;i<pixels.length;i+=4) if (pixels[i+3]>200 && pixels[i]<70) ink++;
-    return ink>150;
-  },null,{timeout:5000});
-  console.log('Excalidraw rendered the GPUI stroke');
-  await page.locator('canvas.interactive').click({position:{x:500,y:500}});
-  await page.keyboard.press('p');
-  await page.mouse.move(220,330);
-  await page.mouse.down();
-  for(let i=1;i<=42;i++) await page.mouse.move(220+i*7,330+Math.sin(i/5)*50);
-  await page.mouse.up();
-  await page.waitForFunction(()=>window.board.getSnapshot().scene.some(e=>e.id!=='gpui-stroke' && e.type==='freedraw' && e.points.length>=42),null,{timeout:3000});
-  await page.screenshot({path:'docs/qa/gpui/board-web.png'});
-}
-
-const board=process.argv.includes('--board');
 const resultPath=resolve('desktop/target',room+'.json');
 let browser, child, created=false;
 try {
@@ -138,35 +100,24 @@ try {
   const page = await browser.newPage();
   await page.route('http://127.0.0.1:55790/', route => route.fulfill({contentType:'text/html',body:'<!doctype html><body></body>'}));
   await page.goto('http://127.0.0.1:55790/');
-  if(board) await loadBoard(page);
   await page.addScriptTag({path:resolve('node_modules/livekit-client/dist/livekit-client.umd.js')});
   await manage('CreateRoom',{name:room,empty_timeout:30,max_participants:2});
   created=true;
-  await page.evaluate(board ? args=>window.startBoard(args) : startPeer,{host:url.origin,jwt:participant('web')});
-  console.log(board?'Legacy board connected':'Web peer published synthetic audio and video');
-  child = spawn(resolve('desktop/target/debug/spaceless-probe.exe'),[board?'--board':'--media'],{
+  await page.evaluate(startPeer,{host:url.origin,jwt:participant('web')});
+  console.log('Web peer published synthetic audio and video');
+  child = spawn(resolve('desktop/target/debug/spaceless-probe.exe'),['--media'],{
     env:{SPACELESS_REPLAY:'1',SystemRoot:process.env.SystemRoot,PATH:process.env.PATH,LOCALAPPDATA:process.env.LOCALAPPDATA,TEMP:process.env.TEMP,USERPROFILE:process.env.USERPROFILE,SPACELESS_RESULT:resultPath,SPACELESS_PROBE_URL:url.origin,SPACELESS_PROBE_TOKEN:participant('gpui')},
     stdio:['ignore','pipe','ignore'],timeout:70000,
   });
   const exited = once(child,'close');
-  if(board) await drawReply(page);
   const [code] = await exited;
   assert.equal(code,0,'GPUI process');
   const report = JSON.parse(await readFile(resultPath,'utf8'));
-  if (board) {
-    const strokes=await page.evaluate(()=>window.board.getSnapshot().scene.map(e=>({id:e.id==='gpui-stroke'?'gpui':'web',points:e.points.length})));
-    console.log(JSON.stringify({...report,strokes}));
-    assert.equal(report.error,null);
-    assert.equal(report.gpui_points,61);
-    assert.equal(strokes.find(e=>e.id==='gpui').points,61);
-    assert.equal(report.web_points_painted,strokes.find(e=>e.id==='web').points);
-  } else {
   const [detected,stats] = await page.evaluate(()=>[window.toneChecks,window.audioStats]);
   console.log(JSON.stringify({...report, web_600hz_checks:detected,stats}));
   assert.equal(report.error,null);
   assert(report.audio_received>500 && report.audio_sent>500 && detected>50,'bidirectional audio');
   assert(report.elapsed_ms>9000 && report.fps>=24 && report.p95_ms<=85,'video pacing');
-  }
 } finally {
   if(child && child.exitCode===null) child.kill();
   await unlink(resultPath).catch(()=>{});

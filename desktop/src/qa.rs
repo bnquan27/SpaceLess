@@ -6,6 +6,7 @@ use gpui_component::{WindowExt, input::AnyInputState};
 enum Step {
     Key(Keystroke),
     Hover(f32, f32),
+    Scroll(f32, f32, f32),
     Click(f32, f32, Option<f32>, usize),
     Drop(gpui::ExternalPaths),
     Compose(Option<String>),
@@ -23,6 +24,7 @@ fn scale() -> Option<f32> {
     match std::env::var("SPACELESS_QA_SCALE").as_deref() {
         Ok("100") => Some(1.),
         Ok("125") => Some(1.25),
+        Ok("150") => Some(1.5),
         _ => None,
     }
 }
@@ -34,7 +36,9 @@ fn steps() -> Vec<Step> {
         .unwrap_or_default()
         .split_whitespace()
     {
-        if let Some(text) = token.strip_prefix("mark:") {
+        if token == "quit" {
+            steps.push(Step::Quit);
+        } else if let Some(text) = token.strip_prefix("mark:") {
             steps.push(Step::Compose(Some(text.to_owned())));
         } else if token == "unmark" {
             steps.push(Step::Compose(None));
@@ -72,6 +76,11 @@ fn steps() -> Vec<Step> {
                 None,
                 if token.starts_with("double:") { 2 } else { 1 },
             ));
+        } else if let Some(coords) = token.strip_prefix("scroll:") {
+            let mut parts = coords.split(',').map(|n| n.parse::<f32>().unwrap());
+            let (x, y) = (parts.next().unwrap(), parts.next().unwrap());
+            steps.push(Step::Hover(x, y));
+            steps.push(Step::Scroll(x, y, parts.next().unwrap()));
         } else if let Some(coords) = token.strip_prefix("drag:") {
             let mut parts = coords.split(',').map(|n| n.parse::<f32>().unwrap());
             let (x, y, end) = (
@@ -125,6 +134,12 @@ fn compose<T: EntityInputHandler>(
 }
 
 fn run(w: &mut Window, mut steps: std::vec::IntoIter<Step>, cx: &mut App) {
+    if let Some(scale) = scale()
+        && std::env::var_os("SPACELESS_QA_ROOM").is_some()
+        && w.scale_factor() != scale
+    {
+        w.set_scale_factor(scale);
+    }
     match steps.next() {
         Some(Step::Compose(text)) => w.on_next_frame(move |w, cx| {
             match w.focused_input(cx) {
@@ -185,6 +200,18 @@ fn run(w: &mut Window, mut steps: std::vec::IntoIter<Step>, cx: &mut App) {
                 );
                 run(w, steps, cx)
             })
+        }),
+        Some(Step::Scroll(x, y, delta)) => w.on_next_frame(move |w, cx| {
+            use gpui::{PlatformInput, ScrollDelta, ScrollEvent, point, px};
+            w.dispatch_event(
+                PlatformInput::Scroll(ScrollEvent {
+                    position: point(px(x), px(y)),
+                    delta: ScrollDelta::Pixels(point(px(0.), px(delta))),
+                    ..Default::default()
+                }),
+                cx,
+            );
+            run(w, steps, cx)
         }),
         Some(Step::Hover(x, y)) => w.on_next_frame(move |w, cx| {
             w.dispatch_event(
@@ -248,5 +275,41 @@ fn snapshot(w: &Window, path: OsString, steps: std::vec::IntoIter<Step>, retries
             cx.update(|w, cx| run(w, steps, cx)).ok();
         })
         .detach();
+    })
+}
+// Record layout only for the synthetic private room, without capturing pixels.
+pub fn measure_room(bar: gpui::Div, title: &str, members: bool) -> gpui::Div {
+    use crate::design::{FONT, TITLE};
+    use gpui::{FontWeight, TextRun, font, px};
+    if std::env::var("SPACELESS_QA_ROOM").as_deref() != Ok(title) {
+        return bar;
+    }
+    let text = title.to_owned();
+    bar.on_children_prepainted(move |children, w, _| {
+        let mut font = font(FONT);
+        font.weight = FontWeight::SEMIBOLD;
+        let runs = [TextRun {
+            len: text.len(),
+            font,
+            color: gpui::black(),
+            background_color: None,
+            underline: None,
+            strikethrough: None,
+        }];
+        let line = w
+            .text_system()
+            .shape_line(text.clone().into(), px(TITLE), &runs, None);
+        let size = w.viewport_size();
+        let width = children[1].size.width;
+        eprintln!(
+            "ROOM_LAYOUT {} {} {} {} {} {} {}",
+            f32::from(size.width),
+            f32::from(size.height),
+            w.scale_factor(),
+            members,
+            f32::from(width),
+            f32::from(line.width),
+            f32::from(children.last().unwrap().center().x)
+        );
     })
 }

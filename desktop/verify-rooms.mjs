@@ -1,10 +1,11 @@
+import {createServer as tlsServer} from 'node:tls'
 import {connect} from 'node:net'
 import {createServer, request as forward} from 'node:http'
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { resolve } from 'node:path'
-import { mkdir, stat, readFile, appendFile } from 'node:fs/promises'
+import { mkdir, stat, readFile, appendFile, unlink } from 'node:fs/promises'
 import { setTimeout as wait } from 'node:timers/promises'
 
 async function verifyLinks({api, account, request}) {
@@ -27,6 +28,32 @@ async function verifyLinks({api, account, request}) {
   const dir = resolve('docs/qa/gpui')
   await mkdir(dir,{recursive:true})
   const open = name => ' ctrl-k sleep:400 type:'+name+' sleep:400 enter '
+  if (process.argv.includes('--compact')) {
+    for (const scale of ['100','125','150']) {
+      const keys = 'sleep:3000 ctrl-a type:'+reader.username+' tab type:'+reader.password+' enter sleep:3500'+
+        open('noi')+'sleep:1600 click:710,34 sleep:1000 escape sleep:900 quit'
+      const env = {...process.env,USERNAME:'Compact'+scale,SPACELESS_QA_SCALE:scale,SPACELESS_QA_ROOM:'Nội bộ dự án',
+        SPACELESS_QA_DATA:resolve('desktop/target/compact-'+Date.now()),
+        SPACELESS_DESKTOP_LOCAL_API:new URL('/api/v1',api).href,SPACELESS_QA_KEYS:keys}
+      delete env.SPACELESS_SCREENSHOT
+      const child = spawn(resolve('desktop/target/debug/spaceless.exe'),['--small'],{
+        env,stdio:['ignore','ignore','pipe'],timeout:45000})
+      let log = ''
+      child.stderr.setEncoding('utf8').on('data',chunk=>{ log+=chunk })
+      assert.equal((await once(child,'close'))[0],0,log.slice(-500))
+      const states = []
+      for (const row of log.split(/\r?\n/).filter(line=>line.startsWith('ROOM_LAYOUT '))) {
+        const [,width,height,dpi,shown,available,needed] = row.split(' ')
+        if (dpi*100!==Number(scale)) continue
+        if (shown !== states.at(-1)) console.log(row)
+        assert.ok(Math.abs(width-760)<1 && Math.abs(height-700)<1,row)
+        assert.ok(Number(available)>=Number(needed),row)
+        if (shown !== states.at(-1)) states.push(shown)
+      }
+      assert.deepEqual(states,['false','true','false'])
+    }
+    return
+  }
   for (const [scale,max,x] of (process.argv.includes('--layout') ?
     [['100',false,1020],['125',false,1020],['100',true,1640],['125',true,1640],['150',true,1640]] : [['100',false,1020]])) {
     const prefix = (max?'max':'std')+'29-'+scale
@@ -44,11 +71,135 @@ async function verifyLinks({api, account, request}) {
   }
 }
 
-export async function verifyRooms({api, account, request, connect: openSocket, uploadSigned}) {
-  if (process.argv.includes('--links') || process.argv.includes('--layout')) return verifyLinks({api,account,request})
+export async function verifyRooms({api, account, request, connect: openSocket, uploadSigned, query, providerLines}) {
+  if (process.argv.includes('--spelling')) {
+    const reader = await account({full_name:'Minh An'})
+    const post = async(path,body)=>(await request('POST',path,{token:reader.token,body,status:201})).body
+    const {channel} = await post('/channels',{channel_name:'QA'})
+    await post('/channels/'+channel.channel_id+'/rooms',{room_name:'Ghi chú',type:'TEXT',is_private:false})
+    const shot = name => ' sleep:850 shot:std134-'+name+' '
+    const settings = 'click:45,710 sleep:550 click:76,571 sleep:1000 '
+    const keys = 'sleep:3000 ctrl-a type:'+reader.username+' tab type:'+reader.password+
+      ' enter sleep:3300 ctrl-k sleep:500 type:ghi sleep:500 enter sleep:2400 type:Thisss%20example%20has%20erorrs.'+
+      shot('before')+settings+shot('profile')+'click:170,326'+shot('messages')+
+      'click:366,108'+shot('off')+'click:170,240'+shot('language')+'escape'+shot('draft')+
+      settings+'click:170,240 sleep:700 click:366,108'+shot('on')+'click:170,326'+shot('shared')+'escape sleep:1000'
+    const child = spawn(resolve('desktop/target/debug/spaceless.exe'),[],{
+      env:{...process.env,USERNAME:'std134',SPACELESS_QA_DATA:resolve('desktop/target/spell-'+Date.now()),SPACELESS_QA_SCALE:'100',
+        SPACELESS_DESKTOP_LOCAL_API:new URL('/api/v1',api).href,SPACELESS_SCREENSHOT:resolve('docs/qa/gpui/std134-end.png'),SPACELESS_QA_KEYS:keys},
+      timeout:60000,stdio:['ignore','ignore','inherit']})
+    assert.equal((await once(child,'exit'))[0],0)
+    // Check the red underline in the draft at 100% scale with the Windows English dictionary.
+    const pixels = spawn('powershell.exe',['-NoProfile','-Command',`
+Add-Type -AssemblyName System.Drawing
+foreach ($name in 'before','draft','end') {
+$b=[Drawing.Bitmap]::new((Resolve-Path "docs/qa/gpui/std134-$name.png").Path)
+$count=0
+foreach($x in 365..565){foreach($y in 680..715){$p=$b.GetPixel($x,$y); if($p.R -gt $p.G+110 -and $p.R -gt $p.B+110){$count++}}}
+$b.Dispose()
+if (($name -eq 'draft') -ne ($count -eq 0)) { throw "Unexpected underline in $name" }
+Write-Output "$name $count"
+}
+    `],{windowsHide:true,stdio:'inherit'})
+    assert.equal((await once(pixels,'exit'))[0],0)
+    return
+  }
+  if (process.argv.includes('--browser')) {
+    const reader=await account({full_name:'Minh An'})
+    const {token}=reader
+    const post=async(path,body)=>(await request('POST',path,{token,body,status:201})).body
+    const {channel}=await post('/channels',{channel_name:'QA'})
+    const marker='gpui-'+Date.now()
+    // Chromium resolves *.localhost locally. Stop after ClientHello without installing a test CA.
+    const hostname = marker + '.localhost'
+    let received=false, hello=false
+    const tls = tlsServer({
+      SNICallback(name, done) {
+        if (name === hostname) hello = true
+        done(new Error('End of browser navigation probe'))
+      },
+      handshakeTimeout: 3000
+    })
+    const local=createServer((req,res)=>{
+      if (req.url!=='/'+marker) return res.writeHead(404).end()
+      received=req.headers['sec-fetch-mode']==='navigate'
+      res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'})
+      res.end('<title>SpaceLess QA</title>Đã mở liên kết thử. Bạn có thể đóng tab này.')
+    })
+    await new Promise(resolve=>local.listen(0,'127.0.0.1',resolve))
+    try {
+      await new Promise(resolve=>tls.listen(0,'127.0.0.1',resolve))
+      for (const secure of [false,true]) {
+        const scheme=secure?'https':'http'
+        const url=secure?'https://'+hostname+':'+tls.address().port+'/'+marker:'http://127.0.0.1:'+local.address().port+'/'+marker
+        const room_name=secure?'Tài liệu':'Ghi chú'
+        const {room_id}=await post('/channels/'+channel.channel_id+'/rooms',{room_name,type:'TEXT',is_private:false})
+        await post('/rooms/'+room_id+'/messages',{content:url,client_id:'test-'+scheme})
+        const label='std88-'+scheme
+        const keys='sleep:3000 ctrl-a type:'+reader.username+' tab type:'+reader.password+' enter sleep:3300 ctrl-k sleep:500 type:'+
+          (secure?'tai':'ghi')+' sleep:500 enter sleep:2400 shot:'+label+'-before click:477,611 sleep:5000'
+        const app=spawn(resolve('desktop/target/debug/spaceless.exe'),[],{env:{...process.env,
+          USERNAME:label,SPACELESS_QA_DATA:resolve('desktop/target/'+marker+scheme),SPACELESS_QA_SCALE:'100',
+          SPACELESS_DESKTOP_LOCAL_API:new URL('/api/v1',api).href,SPACELESS_QA_BROWSER_URL:url,
+          SPACELESS_SCREENSHOT:resolve('docs/qa/gpui/'+label+'-after.png'),SPACELESS_QA_KEYS:keys},
+          timeout:45000,stdio:['ignore','ignore','inherit']})
+        assert.equal((await once(app,'exit'))[0],0)
+        if(!secure) assert.ok(received,'No HTTP browser navigation')
+        else assert.ok(hello,'No TLS ClientHello for test hostname')
+        console.log(scheme,'verified')
+      }
+    } finally { tls.close(); local.close(); local.closeAllConnections() }
+    return
+  }
+  if (process.argv.includes('--motion')) {
+    const reader = await account({full_name:'Minh An'})
+    const max = process.argv.includes('--maximized')
+    const dir = resolve('docs/qa/gpui')
+    await mkdir(dir,{recursive:true})
+    for (const still of [false,true]) {
+      const prefix=(max?'max':'std')+'132-'+(still?'still':'normal')
+      const data=resolve('desktop/target/'+prefix+'-'+Date.now())
+      await mkdir(data,{recursive:true})
+      await appendFile(resolve(data,'preferences.json'),JSON.stringify({still}))
+      const shot=name=>' shot:'+prefix+'-'+name+' '
+      const file=name=>resolve(dir,prefix+'-'+name+'.png')
+      const keys='sleep:3000 ctrl-a type:'+reader.username+' tab type:'+reader.password+
+        ' enter sleep:3500'+shot('home')+'f1'+shot('opening')+'sleep:700'+shot('open')+'escape'+shot('closing')+'sleep:750'
+      const child=spawn(resolve('desktop/target/debug/spaceless.exe'),max?['--maximized']:[],{
+        env:{...process.env,USERNAME:prefix,SPACELESS_QA_DATA:data,SPACELESS_QA_SCALE:'100',
+          SPACELESS_DESKTOP_LOCAL_API:new URL('/api/v1',api).href,SPACELESS_SCREENSHOT:file('closed'),SPACELESS_QA_KEYS:keys},
+        timeout:45000,stdio:['ignore','ignore','inherit']})
+      assert.equal((await once(child,'exit'))[0],0)
+      const same=async (a,b)=>(await readFile(file(a))).equals(await readFile(file(b)))
+      const opened=await same('opening','open')
+      const closed=await same('closing','closed')
+      console.log(prefix,{opened,closed})
+      assert.equal(await same('open','closed'),false)
+      if(still) assert.ok(opened && closed)
+    }
+    return
+  }
+  if (process.argv.includes('--keyboard')) {
+    const reader = await account({full_name:'Minh An'})
+    const max = process.argv.includes('--maximized')
+    const prefix = (max?'max':'std')+'28'
+    const dir = resolve('docs/qa/gpui')
+    await mkdir(dir,{recursive:true})
+    const shot = name => ' sleep:600 shot:'+prefix+'-'+name+' '
+    const keys = 'sleep:3000 ctrl-a type:'+reader.username+' tab type:'+reader.password+' enter sleep:3500 '+
+      'shift-tab'+shot('first')+'shift-tab'+shot('second')+'shift-tab'+shot('third')+'tab'+shot('fourth')+
+      'f1 sleep:650 shift-tab'+shot('help')+'escape'+shot('back')+'enter sleep:800'
+    const child = spawn(resolve('desktop/target/debug/spaceless.exe'),max?['--maximized']:[],{
+      env:{...process.env,USERNAME:prefix,SPACELESS_QA_SCALE:'100',SPACELESS_QA_DATA:resolve('desktop/target/'+prefix+'-'+Date.now()),
+        SPACELESS_DESKTOP_LOCAL_API:new URL('/api/v1',api).href,SPACELESS_SCREENSHOT:resolve(dir,prefix+'-end.png'),SPACELESS_QA_KEYS:keys},
+      stdio:['ignore','ignore','inherit'],timeout:60000})
+    assert.equal((await once(child,'exit'))[0],0)
+    return
+  }
+  if (process.argv.includes('--links') || process.argv.includes('--layout') || process.argv.includes('--compact')) return verifyLinks({api,account,request})
   if (process.argv.includes('--drops')) return verifyDrops({api,account,request,uploadSigned})
   if (process.argv.includes('--clipboard')) return verifyClipboard({api,account,request})
-  if (process.argv.includes('--board')) return verifyBoard({api, account, request})
+  if (process.argv.includes('--board')) return verifyBoard({api, account, request, query, providerLines})
   if (process.argv.includes('--invite')) return verifyInvite({api, account, request})
   const reader = await account({ full_name: 'Minh An' })
   const owner = await account({ full_name: 'Bình' })
@@ -150,7 +301,24 @@ export async function verifyRooms({api, account, request, connect: openSocket, u
   }
 }
 
-async function verifyBoard({api, account, request}) {
+function forwardSockets(proxy,api) {
+  const sockets = new Set()
+  proxy.on('upgrade', (req, client, head) => {
+    const upstream = connect(api.port, api.hostname, () => {
+      const headers = Object.entries({ ...req.headers, host: api.host }).map(([k,v]) => k + ': ' + v)
+      upstream.write(['GET ' + req.url + ' HTTP/1.1', ...headers, '', ''].join('\r\n'))
+      upstream.write(head)
+      client.pipe(upstream).pipe(client)
+    })
+    for (const socket of [client, upstream]) {
+      sockets.add(socket)
+      socket.on('error', () => socket.destroy())
+    }
+  })
+  return sockets
+}
+
+async function verifyBoard({api, account, request, query, providerLines}) {
   const reader = await account({full_name:'Minh An'})
   const {token} = reader
   const {body:{channel}} = await request('POST','/channels',{token,body:{channel_name:'Lớp học'},status:201})
@@ -164,6 +332,311 @@ async function verifyBoard({api, account, request}) {
   await mkdir(data,{recursive:true})
   await mkdir(dir,{recursive:true})
   const bus = resolve(data,'spaceless-bus-'+room.room_id+'.jsonl')
+  function stagedCall(mode,label,keys) {
+    const env = {...process.env,USERNAME:label,SPACELESS_QA_DATA:data,TMP:data,TEMP:data,SPACELESS_QA_SCALE:'100',
+      SPACELESS_QA_CALL:mode,SPACELESS_QA_DEVICES:'440',SPACELESS_DESKTOP_LOCAL_API:new URL('/api/v1',api).href,
+      SPACELESS_SCREENSHOT:resolve(dir,label+'-end.png'),SPACELESS_QA_KEYS:keys}
+    delete env.SPACELESS_QA_CAPTURE_PID
+    delete env.SPACELESS_QA_CAPTURE_WINDOW
+    delete env.SPACELESS_QA_KEEP
+    return spawn(resolve('desktop/target/debug/spaceless.exe'),max?['--maximized']:[],{
+      timeout:60000,stdio:['ignore','ignore','pipe'],env})
+  }
+  if (process.argv.includes('--preview')) {
+    const label = (max ? 'max':'std')+'109'
+    const shot = name => ' shot:'+label+'-'+name+' '
+    const bottom = max?' scroll:845,546,-1200 ':' scroll:542,536,-1200 '
+    const preview = max?' click:707,524 ':' click:404,514 '
+    const change = max?' click:646,479 ':' click:343,469 '
+    const keys = 'sleep:2800 ctrl-a type:'+reader.username+' tab type:'+reader.password+
+      ' enter sleep:3500 ctrl-k sleep:500 type:nhom sleep:500 enter sleep:3100 '+
+      (max?'click:1055,831':'click:752,735')+' sleep:1000'+bottom+'sleep:800 '+shot('devices')+
+      preview+'sleep:300'+change+'sleep:300'+preview+'sleep:1500'+shot('opening')+
+      'sleep:900'+bottom+'sleep:300'+shot('on')+'sleep:2100'+shot('lost')+'escape sleep:400 ctrl-shift-l sleep:1000'
+    const child = stagedCall('preview',label,keys)
+    let log = ''
+    child.stderr.setEncoding('utf8').on('data',chunk=>{ log+=chunk })
+    assert.equal((await once(child,'close'))[0],0)
+    const states = log.split(/\r?\n/).filter(row=>row.startsWith('QA-PREVIEW ')).map(row=>row.slice(11))
+    assert.deepEqual(states.filter((row,i)=>row!==states[i-1]),['off','opening','off','opening','on','Missing'])
+    console.log('PASS preview: stopped attempt ignored, retry opened and reported disconnection')
+    return
+  }
+  if (process.argv.includes('--sources')) {
+    const label = (max ? 'max':'std')+'113'
+    const shot = name => ' sleep:800 shot:'+label+'-'+name+' '
+    const click = (x,y) => ' click:'+(x+(max?303:0))+','+(y+(max?10:0))+' '
+    const pick = click(310,260), reload = click(825,163)
+    const windows = click(260,163), screens = click(385,163)
+    const keys = 'sleep:2800 ctrl-a type:'+reader.username+' tab type:'+reader.password+
+      ' enter sleep:3500 ctrl-k sleep:500 type:nhom sleep:500 enter sleep:3100 '+
+      (max?'click:850,841':'click:544,745')+shot('windows')+pick+shot('chosen')+
+      click(233,540)+shot('audio')+screens+shot('screens')+pick+shot('screen')+
+      reload+shot('no-screens')+windows+shot('no-windows')+reload+shot('new-windows')+
+      pick+shot('new-window')+screens+shot('new-screens')+pick+shot('new-screen')+
+      'escape sleep:400 ctrl-shift-l sleep:1000'
+    const child = stagedCall('sources',label,keys)
+    let log = ''
+    child.stderr.setEncoding('utf8').on('data',chunk=>{ log+=chunk })
+    assert.equal((await once(child,'close'))[0],0)
+    const frames = log.split(/\r?\n/).filter(row=>row.startsWith('QA-PICKER ')).map(row=>row.slice(10))
+    const changes = frames.filter((row,i)=>row!==frames[i-1])
+    assert.deepEqual(changes,[
+      'windows 4 None false','windows 4 Some(Window(0)) false','windows 4 Some(Window(0)) true',
+      'screens 2 None true','screens 2 Some(Monitor(0)) true','screens 0 None true','windows 0 None true',
+      'windows 1 None true','windows 1 Some(Window(7)) true','screens 1 None true','screens 1 Some(Monitor(8)) true'])
+    console.log('PASS picker: windows, monitors, audio, empty + replacement lists and selection reset')
+    return
+  }
+  const sharing = process.argv.includes('--share-volume')
+  if (sharing || process.argv.includes('--volume')) {
+    const peers = []
+    const path = '/rooms/'+room.room_id+'/voice'
+    const label = (max ? 'max':'std')+(sharing?'118':'106')
+    const start = Date.now()
+    try {
+      for (const full_name of ['Bình','Chi']) {
+        const {token} = await account({full_name})
+        await request('POST','/channel-links/'+channel.invite_code+'/join',{token})
+        const {body} = await request('POST',path+'/join',{token})
+        peers.push({token,id:body.voice_session_id})
+      }
+      const shot = name => ' sleep:850 shot:'+label+'-'+name+' '
+      const click = (x,y) => 'click:'+(x+(max?303:0))+','+(y+(max?10:0))+' '
+      const mute = click(548,300)
+      const join = 'sleep:2800 ctrl-a type:'+reader.username+' tab type:'+reader.password+
+        ' enter sleep:3500 ctrl-k sleep:500 type:nhom sleep:500 enter sleep:3100'+shot('call')
+      if (sharing) {
+        const slider = x => ' click:'+(x+(max?391:0))+','+(max?755:656)+' '
+        const keys = join+slider(846)+shot('lower')+slider(807)+shot('zero')+
+          slider(752)+shot('restore')+click(865,137)+shot('next')+slider(752)+shot('muted')+
+          'ctrl-shift-l sleep:1000'
+        const child = stagedCall('share-volume',label,keys)
+        let log = ''
+        child.stderr.setEncoding('utf8').on('data',chunk=>{ log+=chunk })
+        assert.equal((await once(child,'close'))[0],0)
+        const peaks = type => log.split(/\r?\n/).filter(row=>row.startsWith(type+' '))
+          .map(row=>row.slice(type.length+1)).filter((row,i,rows)=>row!==rows[i-1])
+        console.log('Share peaks',peaks('QA-SHARE'))
+        assert.deepEqual(peaks('QA-VOLUME'),['4000 4000'])
+        assert.deepEqual(peaks('QA-SHARE'),['4000 4000','1400 4000','0 4000','1400 4000','1400 0'])
+        return
+      }
+      const keys = join+
+        'click:'+(max?960:865)+',165 '+shot('profile')+mute+shot('silent')+mute+shot('normal')+
+        click(704,261)+shot('double')+click(520,261)+shot('reset')+
+        ' sleep:2500 '+shot('left')+' sleep:3000 '+shot('rejoined')+mute+shot('remuted')+
+        'escape sleep:400 ctrl-shift-l sleep:1000'
+      const child = stagedCall('volume',label,keys)
+      let log = ''
+      child.stderr.setEncoding('utf8').on('data',chunk=>{ log+=chunk })
+      const done = once(child,'close')
+      const mark = async name => {
+        while (child.exitCode === null && child.signalCode === null) {
+          const shot = await stat(resolve(dir,label+'-'+name+'.png')).catch(()=>null)
+          if (shot?.mtimeMs >= start) return
+          await wait(80)
+        }
+        throw Error('Missing '+label+'-'+name)
+      }
+      await mark('reset')
+      const first = peers.shift()
+      await request('DELETE',path+'/leave?voice_session_id='+first.id,{token:first.token,status:204})
+      await mark('left')
+      const {body} = await request('POST',path+'/join',{token:first.token})
+      peers.push({token:first.token,id:body.voice_session_id})
+      assert.notEqual(first.id,body.voice_session_id)
+      assert.equal((await done)[0],0)
+      const levels = log.split(/\r?\n/).filter(row=>row.startsWith('QA-VOLUME ')).map(row=>row.slice(10))
+      const changes = levels.filter((row,i)=>row!==levels[i-1])
+      console.log('Volume peaks (500 Hz / 750 Hz)',changes)
+      assert.deepEqual(changes,['4000 4000','0 4000','4000 4000','8000 4000','4000 4000','0 4000'])
+    } finally {
+      for (const {token,id} of peers) await request('DELETE',path+'/leave?voice_session_id='+id,{token,status:204})
+    }
+    return
+  }
+  if (process.argv.includes('--cancel-connect')) {
+    const holdGrant = process.argv.includes('--hold-grant')
+    const label = (max?'max':'std')+'98'+(holdGrant?'-grant':'')
+    const keys = 'sleep:3000 ctrl-a type:'+reader.username+' tab type:'+reader.password+
+      ' enter sleep:3500 ctrl-k sleep:500 type:nhom sleep:500 enter sleep:1600 shot:'+label+'-joining ctrl-shift-l sleep:700 shot:'+label+'-cancel sleep:6800'
+    const env = {...process.env,USERNAME:label,SPACELESS_QA_DATA:data,SPACELESS_QA_SCALE:'100',TMP:data,TEMP:data,
+      SPACELESS_QA_DEVICES:'440',SPACELESS_DESKTOP_LOCAL_API:new URL('/api/v1',api).href,
+      SPACELESS_SCREENSHOT:resolve(dir,label+'-late.png'),SPACELESS_QA_KEYS:keys}
+    delete env.SPACELESS_QA_CALL
+    let started = 0, late = 0, cleared = 0, pending = false, attempts = 0
+    const trace = line => {
+      if (line==='rtc-pending') { attempts++; started ||= Date.now() }
+      if (line==='rtc-late') late=Date.now()
+    }
+    const leaves = []
+    const gateway = createServer((req,res)=>{
+      if (req.method==='DELETE' && req.url.includes('/voice/leave?')) {
+        leaves.push(new URL(req.url,api).searchParams.get('voice_session_id'))
+        if (leaves.length===1) return req.socket.destroy()
+        if (leaves.length===2) {
+          res.writeHead(503,{'content-type':'application/json'})
+          return res.end(JSON.stringify({message:'QA temporary outage'}))
+        }
+      }
+      const upstream = forward({hostname:api.hostname,port:api.port,path:req.url,method:req.method,
+        headers:{...req.headers,host:api.host}},async response=>{
+        if (req.url.endsWith('/voice/join') && response.statusCode===200) {
+          started = Date.now()
+          await wait(5500)
+          late = Date.now()
+        }
+        res.writeHead(response.statusCode,response.headers)
+        response.pipe(res)
+      })
+      upstream.on('error',()=>res.destroy())
+      req.pipe(upstream)
+    })
+    const sockets = forwardSockets(gateway,api)
+    if (holdGrant) {
+      await new Promise(resolve=>gateway.listen(0,'127.0.0.1',resolve))
+      env.SPACELESS_DESKTOP_LOCAL_API='http://127.0.0.1:'+gateway.address().port+'/api/v1'
+    }
+    providerLines.on('line',trace)
+    const app = spawn(resolve('desktop/target/debug/spaceless.exe'),max?['--maximized']:[],{
+      env,stdio:['ignore','ignore','inherit'],timeout:50000})
+    const done = once(app,'exit')
+    const sessions = async () => (await query('SELECT state FROM voice_sessions WHERE room_id=$1',[room.room_id])).rows
+    try {
+      while (app.exitCode===null && !app.signalCode && !cleared) {
+        if (started) {
+          const live = await sessions()
+          if (live.some(s=>s.state==='ISSUED')) pending=true
+          if (pending && !live.length) cleared=Date.now()
+        }
+        await wait(100)
+      }
+      assert.equal((await done)[0],0)
+      console.log({started,pending,cleared,late,attempts})
+      assert.equal(attempts,holdGrant?0:1)
+      const cancelled = (await stat(resolve(dir,label+'-cancel.png'))).mtimeMs
+      assert.ok(started && pending && cleared>started && started<cancelled && cancelled<late)
+      assert.ok(holdGrant ? cleared>=late : late>cleared)
+      assert.deepEqual(await sessions(),[])
+      assert.equal((await request('GET','/bootstrap',{token})).body.voice_states.length,0)
+      if (holdGrant) {
+        assert.equal(leaves.length,3)
+        assert.equal(new Set(leaves).size,1)
+        const base = '/rooms/'+room.room_id+'/voice'
+        const {body:next} = await request('POST',base+'/join',{token})
+        const leave = id => request('DELETE',base+'/leave?voice_session_id='+id,{token,status:204})
+        try {
+          assert.notEqual(next.voice_session_id,leaves[0])
+          await leave(leaves[0])
+          const {body} = await request('GET','/bootstrap',{token})
+          assert.deepEqual(body.voice_states.map(state=>state.voice_session_id),[next.voice_session_id])
+        } finally { await leave(next.voice_session_id) }
+        assert.deepEqual(await sessions(),[])
+      }
+    } finally {
+      providerLines.off('line',trace)
+      for (const socket of sockets) socket.destroy()
+      if (holdGrant) { gateway.close(); gateway.closeAllConnections() }
+      if (app.exitCode===null) app.kill()
+    }
+    return
+  }
+  if (process.argv.includes('--thumb')) {
+    const label=(max?'max':'std')+'114'
+    const title='SpaceLess QA '+Date.now()
+    const file=name=>resolve(dir,label+'-'+name+'.png')
+    const denied=resolve(data,'denied')
+    const source=spawn('powershell.exe',['-NoProfile','-STA','-Command',`
+      Add-Type -AssemblyName System.Windows.Forms
+      # Consume the hidden startup window before showing the capture fixture.
+      $initial=[Windows.Forms.Form]::new()
+      $initial.Show()
+      $initial.Close()
+      $form=[Windows.Forms.Form]::new()
+      $form.Text=$env:QA_TITLE
+      $form.Size=[Drawing.Size]::new(720,440)
+      $form.BackColor=[Drawing.Color]::RoyalBlue
+      $timer=[Windows.Forms.Timer]::new()
+      $timer.Interval=100
+      $timer.Add_Tick({
+        if (Test-Path -LiteralPath $env:QA_CHANGED) { $form.BackColor=[Drawing.Color]::Gold }
+      })
+      $timer.Start()
+      [Windows.Forms.Application]::Run($form)
+    `],{env:{...process.env,QA_TITLE:title,QA_CHANGED:resolve(data,'changed')},windowsHide:true,stdio:'inherit'})
+    const shot=name=>' sleep:1700 shot:'+label+'-'+name+' sleep:1500 '
+    const click=(x,y)=>' click:'+(x+(max?303:0))+','+(y+(max?10:0))+' '
+    const reload=click(825,163)
+    const keys='sleep:3000 ctrl-a type:'+reader.username+' tab type:'+reader.password+
+      ' enter sleep:3500 ctrl-k sleep:500 type:nhom sleep:500 enter sleep:3000 click:'+(max?'850,841':'544,745')+
+      shot('blue')+reload+shot('gold')+reload+' sleep:1400 '+click(310,260)+shot('denied')+reload+shot('again')+'escape sleep:450 ctrl-shift-l sleep:500'
+    const start=Date.now()
+    const app=spawn(resolve('desktop/target/debug/spaceless.exe'),max?['--maximized']:[],{
+      env:{...process.env,USERNAME:label,SPACELESS_QA_DATA:data,TMP:data,TEMP:data,SPACELESS_QA_SCALE:'100',
+        SPACELESS_QA_CALL:'board',SPACELESS_QA_DEVICES:'440',SPACELESS_QA_CAPTURE_WINDOW:title,
+        SPACELESS_QA_CAPTURE_PID:String(source.pid),SPACELESS_QA_CAPTURE_DENIED:denied,
+        SPACELESS_DESKTOP_LOCAL_API:new URL('/api/v1',api).href,SPACELESS_SCREENSHOT:file('end'),SPACELESS_QA_KEYS:keys},
+      stdio:['ignore','ignore','inherit'],timeout:60000})
+    const done=once(app,'exit')
+    const checkpoint=async name=>{
+      while (((await stat(file(name)).catch(()=>null))?.mtimeMs ?? 0)<start) {
+        assert.ok(app.exitCode===null && Date.now()-start<55000,name)
+        await wait(80)
+      }
+    }
+    try {
+      await checkpoint('blue')
+      await appendFile(resolve(data,'changed'),'1')
+      await checkpoint('gold')
+      await appendFile(denied,'1')
+      await checkpoint('denied')
+      await unlink(denied)
+      await checkpoint('again')
+      assert.equal((await done)[0],0)
+      const check=spawn('powershell.exe',['-NoProfile','-Command',`
+        Add-Type -AssemblyName System.Drawing
+        foreach ($name in 'blue','gold','denied','again') {
+          $bmp=[Drawing.Bitmap]::new("$env:QA_PREFIX-$name.png")
+          try {
+            $p=$bmp.GetPixel([int]$env:QA_X,[int]$env:QA_Y)
+            Write-Output "$name $p"
+            $blue=$p.B -gt 170 -and $p.R -lt 120
+            $gold=$p.R -gt 200 -and $p.G -gt 160 -and $p.B -lt 90
+            if ($blue -ne ($name -eq 'blue') -or $gold -ne ($name -in 'gold','again')) { exit 1 }
+          } finally { $bmp.Dispose() }
+        }
+      `],{windowsHide:true,stdio:'inherit',env:{...process.env,QA_PREFIX:resolve(dir,label),QA_X:max?'620':'317',QA_Y:max?'275':'265'}})
+      assert.equal((await once(check,'exit'))[0],0)
+    } finally {
+      if (source.exitCode===null) source.kill()
+      if (app.exitCode===null) app.kill()
+    }
+    return
+  }
+  if (process.argv.includes('--permissions')) {
+    const label = (max?'max':'std')+'110'
+    const shot = name=>' shot:'+label+'-'+name+' '
+    const click = (x,y)=>' click:'+x+','+y+' sleep:950 '
+    const controls = click(max?1055:752,max?831:735)
+    const toggle = ' ctrl-shift-m sleep:1000 '+click(max?744:440,max?831:735)
+    const login = 'sleep:3000 ctrl-a type:'+reader.username+' tab type:'+reader.password+
+      ' enter sleep:3500 ctrl-k sleep:500 type:nhom sleep:500 enter sleep:3200 '
+    async function run(keys,name) {
+      const app = spawn(resolve('desktop/target/debug/spaceless.exe'), max?['--maximized']:[],{
+        env:{...process.env,USERNAME:label,SPACELESS_QA_DATA:data,SPACELESS_QA_SCALE:'100',TMP:data,TEMP:data,
+          SPACELESS_QA_CALL:'board',SPACELESS_QA_DEVICES:'440',SPACELESS_DESKTOP_LOCAL_API:new URL('/api/v1',api).href,
+          SPACELESS_SCREENSHOT:resolve(dir,label+'-'+name+'.png'),SPACELESS_QA_KEYS:login+keys},
+        stdio:['ignore','ignore','inherit'],timeout:65000})
+      assert.equal((await once(app,'exit'))[0],0)
+    }
+    const block = click(max?647:343,max?222:212)+click(max?647:343,max?312:302)
+    await run(toggle+shot('on')+controls+shot('settings')+block+shot('off')+'escape sleep:1300'+shot('stopped')+'ctrl-shift-l sleep:1200','left')
+    const saved = JSON.parse(await readFile(resolve(data,'account-'+reader.id+'.json'),'utf8'))
+    assert.ok(saved.no_camera && saved.no_microphone)
+    await run(controls+shot('reopened')+'escape sleep:900 ctrl-shift-m sleep:900'+shot('mic')+click(max?744:440,max?831:735)+shot('camera')+'ctrl-shift-l sleep:1000','end')
+    return
+  }
   if (process.argv.includes('--board-paste')) {
     const name = (max ? 'max' : 'std')+'125'+(process.argv.includes('--board-files')?'-files':'')
     if (process.argv.includes('--board-files')) {
@@ -174,7 +647,7 @@ async function verifyBoard({api, account, request}) {
         $paths = [Collections.Specialized.StringCollection]::new()
         $paths.AddRange([string[]]@($env:BOARD_WEBP, $env:BOARD_JPG))
         [Windows.Forms.Clipboard]::SetFileDropList($paths)
-      `],{windowsHide:true,stdio:'inherit',env:{...process.env,BOARD_WEBP:webp,BOARD_JPG:resolve('public/assets/workspace-avatars.jpg')}})
+      `],{windowsHide:true,stdio:'inherit',env:{...process.env,BOARD_WEBP:webp,BOARD_JPG:resolve('desktop/fixtures/avatars.jpg')}})
       assert.equal((await once(files,'exit'))[0],0)
     } else {
       const fixture = spawn('powershell.exe',['-NoProfile','-STA','-Command',`
@@ -435,7 +908,7 @@ async function verifyDrops({api,account,request,uploadSigned}) {
     const clip = media === 'mp4' ? await readFile('desktop/target/colors.mp4') : Buffer.concat(Array(300).fill(silence))
     await writeFile(resolve(data,'clip.'+media),clip)
   }
-  const poster = previews && await readFile('src-tauri/icons/Square310x310Logo.png')
+  const poster = previews && await readFile('desktop/fixtures/poster.png')
   if (previews) await writeFile(resolve(data,'test.png'),poster)
   const capture = name => ' shot:' + prefix + '-' + name + ' '
   const keys = 'sleep:3000 ctrl-a type:' + reader.username + ' tab type:' + reader.password +
@@ -464,9 +937,23 @@ async function verifyDrops({api,account,request,uploadSigned}) {
     'hover:750,420 drop:test.txt,test.png sleep:1200' + capture('files') + (previews ? 'type:https://example.org/video sleep:300 ' : '') + (previews ? 'enter sleep:550'+capture('uploading')+'sleep:3100' : 'enter sleep:3500') + capture('sent') + (previews ? 'f6 sleep:500 enter sleep:700'+capture('actions')+'escape sleep:600 click:'+(max?'795,520':'540,420')+' sleep:700'+capture('picture')+'click:'+(max?'1510,120':'935,112')+' sleep:1500 escape sleep:450 click:'+(max?'750,393':'501,305')+' sleep:2200'+capture('visit')+'click:'+(max?'1300,735':'978,665')+' sleep:1100'+capture('link-download') : ''))
   let previewRequests = 0
   let imageDownloads = 0
+  let saveRequests = 0
+  const saveAs = process.argv.includes('--save-as')
   let videoLoads = 0
+  const icons = process.argv.includes('--icons')
+  let creates=0, patches=0, saved=0
+  const iconTargets = new Set()
+  let expectedIcon
   const grants = new Map()
   const proxy = createServer(async (req,res) => {
+    if (icons && req.method==='POST' && req.url.endsWith('/channels')) creates++
+    const save = icons && req.method==='PATCH' && /\/channels\/\d+$/.test(req.url)
+    if (save) iconTargets.add(req.url)
+    if (save && ++patches===1) {
+      req.resume()
+      res.writeHead(503,{'content-type':'application/json'})
+      return res.end(JSON.stringify({message:'Temporary QA outage'}))
+    }
     if (media === 'mp4' && req.url.startsWith('/files/') && ++videoLoads === 3) {
       res.writeHead(503, {'Content-Type':'application/json'})
       return res.end(JSON.stringify({message:'Temporary QA outage'}))
@@ -480,17 +967,20 @@ async function verifyDrops({api,account,request,uploadSigned}) {
       const bytes = []
       for await (const chunk of req) bytes.push(chunk)
       for (const [key,value] of Object.entries(grant.required_headers)) assert.equal(req.headers[key],value)
+      if (icons) assert.ok(Buffer.concat(bytes).equals(expectedIcon))
       const result = await uploadSigned(grant,Buffer.concat(bytes))
       res.writeHead(result.status)
       return res.end()
     }
     const upstream = forward({hostname:api.hostname,port:api.port,path:req.url,method:req.method,
       headers:{...req.headers,host:api.host,'accept-encoding':'identity'}},async response=>{
+      if (save && response.statusCode===200) saved++
       if (previews && req.url.startsWith('/files/') && response.statusCode === 200) imageDownloads++
-      if ((media || previews) && req.url.includes('/attachments/') && req.url.endsWith('/url') && response.statusCode === 200) {
+      if ((media || previews || saveAs) && req.url.includes('/attachments/') && req.url.endsWith('/url') && response.statusCode === 200) {
         const chunks = []
         for await (const chunk of response) chunks.push(chunk)
         const grant = JSON.parse(Buffer.concat(chunks))
+        if (saveAs) saveRequests++
         const url = new URL(grant.url, origin)
         assert(url.pathname.startsWith('/files/'))
         res.setHeader('Content-Type','application/json')
@@ -511,21 +1001,74 @@ async function verifyDrops({api,account,request,uploadSigned}) {
     upstream.on('error',()=>res.destroy())
     req.pipe(upstream)
   })
-  const sockets = new Set()
-  proxy.on('upgrade', (req, client, head) => {
-    const upstream = connect(api.port, api.hostname, () => {
-      const headers = Object.entries({ ...req.headers, host: api.host }).map(([k,v]) => k + ': ' + v)
-      upstream.write(['GET ' + req.url + ' HTTP/1.1', ...headers, '', ''].join('\r\n'))
-      upstream.write(head)
-      client.pipe(upstream).pipe(client)
-    })
-    for (const socket of [client, upstream]) {
-      sockets.add(socket)
-      socket.on('error', () => socket.destroy())
-    }
-  })
+  const sockets = forwardSockets(proxy,api)
   await new Promise(r => proxy.listen(0,'127.0.0.1',r))
   const origin = 'http://127.0.0.1:'+proxy.address().port
+  if (saveAs) {
+    const label = max?'max92':'std92'
+    const other = resolve(data,'other','chosen.txt')
+    await mkdir(resolve(data,'other'))
+    const shot = name=>' shot:'+label+'-'+name+' '
+    const file = ' click:'+(max?'720,710':'470,610')+' sleep:600 '
+    const choose = ' click:'+(max?'735,805':'485,704')+' sleep:4500 '
+    const sequence = 'sleep:3000 ctrl-a type:'+reader.username+' tab type:'+reader.password+
+      ' enter sleep:3500 ctrl-k sleep:500 type:tai sleep:500 enter sleep:1800 hover:750,420 drop:test.txt sleep:1200 enter sleep:3000'+
+      shot('sent')+file+shot('menu')+choose+shot('cancel')+file+choose
+    const app = spawn(resolve('desktop/target/debug/spaceless.exe'),max?['--maximized']:[],{
+      env:{...process.env,USERNAME:label,SPACELESS_QA_SCALE:'100',SPACELESS_QA_DATA:data,
+        SPACELESS_DESKTOP_LOCAL_API:origin+'/api/v1',SPACELESS_SCREENSHOT:resolve(dir,label+'-saved.png'),SPACELESS_QA_KEYS:sequence},
+      timeout:55000,stdio:['ignore','ignore','inherit']})
+    const helper = spawn('powershell.exe',['-NoProfile','-File',resolve('desktop/qa-save.ps1'),'-AppId',String(app.pid),'-Destination',other],
+      {windowsHide:true,stdio:'inherit',timeout:50000})
+    try {
+      const [done,handled] = await Promise.all([once(app,'exit'),once(helper,'exit')])
+      assert.equal(done[0],0)
+      assert.equal(handled[0],0)
+      assert.equal(saveRequests,1)
+      assert.equal(await readFile(other,'utf8'),'SpaceLess QA')
+      assert.equal(await stat(resolve(data,'test (1).txt')).catch(()=>null),null)
+      return
+    } finally {
+      for(const socket of sockets) socket.destroy()
+      proxy.close()
+      proxy.closeAllConnections()
+    }
+  }
+  if (icons) {
+    try {
+      const click = (x,y) => ' click:'+(x+(max?303:0))+','+(y+(max?10:0))+' sleep:750 '
+      for (const ext of ['jpg','webp','png','large']) {
+        const prefix = (max?'max':'std')+'31-'+ext
+        const shot = name=>' shot:'+prefix+'-'+name+' '
+        const file = resolve(data,ext==='large'?'large.txt':'test.'+ext)
+        if (ext==='jpg') await writeFile(file,await readFile('desktop/fixtures/avatars.jpg'))
+        if (ext==='webp') await writeFile(file,Buffer.from('UklGRhoAAABXRUJQVlA4TA0AAAAvAAAAEAcQERGIiP4HAA==','base64'))
+        if (ext==='large') await truncate(file,2000001)
+        expectedIcon = await readFile(file)
+        const pick = click(495,281)
+        const before = creates
+        const keys='sleep:2800 ctrl-a type:'+reader.username+' tab type:'+reader.password+' enter sleep:3500 click:45,'+(max?742:640)+' sleep:800 type:Icon'+ext+
+          pick+shot('picked')+(ext==='large'?'escape':pick+shot('clear')+pick+click(720,392)+'sleep:1500'+shot('result')+
+            (ext==='jpg'?click(700,405)+'sleep:1800':''))+' sleep:600'
+        const app = spawn(resolve('desktop/target/debug/spaceless.exe'),max?['--maximized']:[],{
+          env:{...process.env,USERNAME:prefix,SPACELESS_QA_SCALE:'100',SPACELESS_QA_FILE:file,SPACELESS_QA_DATA:resolve(data,ext),
+            SPACELESS_DESKTOP_LOCAL_API:origin+'/api/v1',SPACELESS_SCREENSHOT:resolve(dir,prefix+'-end.png'),SPACELESS_QA_KEYS:keys},
+          stdio:['ignore','ignore','inherit'],timeout:65000})
+        assert.equal((await once(app,'exit'))[0],0)
+        console.log(ext,creates,patches,saved,grants.size)
+        assert.equal(creates-before,ext==='large'?0:1)
+        assert.equal(saved,creates)
+      }
+      assert.equal(patches,4)
+      assert.equal(iconTargets.size,3)
+      assert.equal(grants.size,4)
+      return
+    } finally {
+      for (const socket of sockets) socket.destroy()
+      proxy.close()
+      proxy.closeAllConnections()
+    }
+  }
   const child = spawn(resolve('desktop/target/debug/spaceless.exe'), max ? ['--maximized'] : [], {
     env:{ ...process.env, USERNAME:prefix+'Drop', SPACELESS_QA_SCALE:'100',
       SPACELESS_DESKTOP_LOCAL_API:origin+'/api/v1',SPACELESS_QA_DATA:data,

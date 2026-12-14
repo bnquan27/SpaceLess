@@ -26,6 +26,7 @@ use crate::{
     },
 };
 
+pub(super) const AUDIO_STOPPED: &str = "Âm thanh nguồn đã dừng.";
 const PICKER: f32 = 700.;
 const THUMB: f32 = 200.;
 const SEAT: f32 = 148.;
@@ -67,6 +68,7 @@ enum Found {
 enum Thumb {
     Loading,
     Missing,
+    Denied,
     Ready(Arc<RenderImage>),
 }
 
@@ -147,10 +149,14 @@ impl Picker {
             cx.spawn(async move |this, cx| {
                 let thumb = match task.await {
                     Ok(Ok(Ok(image))) => Thumb::Ready(image),
+                    Ok(Ok(Err(reason))) if reason == share::DENIED => Thumb::Denied,
                     _ => Thumb::Missing,
                 };
                 this.update(cx, |s, cx| {
                     if s.turn == turn {
+                        if matches!(thumb, Thumb::Denied) && s.chosen == Some(origin) {
+                            s.chosen = None;
+                        }
                         s.thumbs.insert(origin, thumb);
                         cx.notify()
                     }
@@ -195,12 +201,15 @@ impl Picker {
                 .size_full()
                 .object_fit(ObjectFit::Contain)
                 .into_any_element(),
+            Some(Thumb::Denied) => caption("Không có quyền chụp", SMALL, DIM).into_any_element(),
             Some(Thumb::Missing) => {
                 caption("Mở cửa sổ rồi bấm Tải lại", SMALL, DIM).into_any_element()
             }
             _ => caption("Đang lấy ảnh…", SMALL, DIM).into_any_element(),
         };
+        let denied = matches!(self.thumbs.get(&origin), Some(Thumb::Denied));
         let button = Button::new(("choice", at))
+            .disabled(denied)
             .ghost()
             .h_auto()
             .w(px(THUMB))
@@ -208,8 +217,13 @@ impl Picker {
             .border_2()
             .border_color(if picked { rgb(INK) } else { rgb(PAPER) })
             .selected(picked)
-            .tooltip(choice.name.clone())
+            .tooltip(if denied {
+                share::DENIED.to_owned()
+            } else {
+                choice.name.clone()
+            })
             .accessibility_label(match picked {
+                _ if denied => format!("{}, {}", choice.name, share::DENIED),
                 true => format!("{}, đã chọn", choice.name),
                 false => choice.name.clone(),
             })
@@ -264,6 +278,18 @@ impl Picker {
 impl Render for Picker {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let choices = self.visible();
+        #[cfg(feature = "qa")]
+        if matches!(self.found, Found::Ready(_))
+            && std::env::var("SPACELESS_QA_CALL").as_deref() == Ok("sources")
+        {
+            let tab = if self.monitors { "screens" } else { "windows" };
+            eprintln!(
+                "QA-PICKER {tab} {} {:?} {}",
+                choices.len(),
+                self.chosen,
+                self.sound
+            );
+        }
         let centre = || {
             row()
                 .w_full()
@@ -309,11 +335,12 @@ impl Render for Picker {
         };
         let quality = RadioGroup::horizontal("quality")
             .gap(px(L))
-            .selected_index(Some((self.quality == Quality::Hd) as usize))
+            .selected_index(Some(self.quality as usize))
             .child(Radio::new(("quality", 0usize)).large().label("720p"))
             .child(Radio::new(("quality", 1usize)).large().label("1080p"))
+            .child(Radio::new(("quality", 2usize)).large().label("1440p 60 FPS"))
             .on_click(cx.listener(|s, at: &usize, _, cx| {
-                s.quality = if *at == 1 { Quality::Hd } else { Quality::Sd };
+                s.quality = [Quality::Sd, Quality::Hd, Quality::Qhd][*at];
                 cx.notify()
             }));
         col()
@@ -376,7 +403,7 @@ impl Render for Picker {
                             .aria_label("Chất lượng hình")
                             .gap(px(XS))
                             .child(quality)
-                            .child(caption("1080p rõ chữ hơn, cần mạng nhanh hơn.", SMALL, DIM)),
+                            .child(caption("1440p 60 FPS cần đường truyền ổn định.", SMALL, DIM)),
                     ),
             )
             .child(
@@ -459,6 +486,15 @@ impl Workspace {
     pub fn share_told(&mut self, switch: Switch, message: Option<String>) {
         let previous = self.voice.share;
         self.voice.share = switch;
+        if switch == Switch::Off {
+            if matches!(&self.voice.trouble, Some((Kind::Screen, text, _)) if text == AUDIO_STOPPED)
+            {
+                self.voice.trouble = None;
+            }
+            if self.notice.as_deref() == Some(AUDIO_STOPPED) {
+                self.notice = None;
+            }
+        }
         if switch == Switch::Off && message.is_none() {
             self.voice.share_ended = match previous {
                 Switch::On => Some("Đã dừng chia sẻ màn hình"),
@@ -480,11 +516,8 @@ impl Workspace {
 
     pub fn share_seats(&mut self, shares: Vec<Shared>, w: &mut Window, cx: &mut Context<Self>) {
         let voice = &mut self.voice;
-        voice
-            .loudness
-            .retain(|from, _| shares.iter().any(|share| &share.from == from));
-        for share in shares.iter().filter(|share| share.sound && !share.local) {
-            let from = share.from.clone();
+        for key in shares.iter().filter_map(Shared::volume_key) {
+            let from = key.to_owned();
             voice.loudness.entry(from.clone()).or_insert_with(|| {
                 let slider = cx.new(|_| {
                     let slider = SliderState::new().min(0.).max(100.).step(5.);
@@ -555,16 +588,17 @@ impl Workspace {
     }
 
     fn mute_share(&mut self, from: String, w: &mut Window, cx: &mut Context<Self>) {
+        if self.voice.watched().and_then(Shared::volume_key) != Some(from.as_str()) {
+            return;
+        }
         let Some(slider) = self.voice.loudness.get(&from).cloned() else {
             return;
         };
         let now = slider.read(cx).value().start() as u32;
-        let level = match now {
-            0 => self.voice.hushed.remove(&from).unwrap_or(100),
-            _ => {
-                self.voice.hushed.insert(from.clone(), now);
-                0
-            }
+        let level = if now == 0 {
+            self.voice.last_audible.get(&from).copied().unwrap_or(100)
+        } else {
+            0
         };
         slider.update(cx, |slider, cx| slider.set_value(level as f32, w, cx));
         self.voice.hear_share(&from, level);
@@ -585,8 +619,11 @@ impl Workspace {
             self.voice.share != Switch::Off || self.voice.share_ended.is_some(),
             self.voice.members.len() == 1,
         );
+        let slider = share
+            .volume_key()
+            .and_then(|key| self.voice.loudness.get(key));
         let sound =
-            self.voice.loudness.get(&share.from).map(|slider| {
+            slider.map(|slider| {
                 let level = slider.read(cx).value().start() as u32;
                 let (image, label) = match level {
                     0 => (IconName::VolumeX, "Bật tiếng"),
@@ -809,7 +846,10 @@ impl super::voice::Voice {
         self.shares.iter().find(wanted).or(self.shares.first())
     }
 
-    fn hear_share(&self, from: &str, level: u32) {
+    fn hear_share(&mut self, from: &str, level: u32) {
+        if level > 0 {
+            self.last_audible.insert(from.into(), level);
+        }
         let source = Source {
             identity: from.into(),
             screen: true,

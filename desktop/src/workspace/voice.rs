@@ -104,7 +104,7 @@ pub struct Voice {
     pub(super) watching: Option<String>,
     pub(super) big: bool,
     pub(super) loudness: HashMap<String, Entity<SliderState>>,
-    pub(super) hushed: HashMap<String, u32>,
+    pub(super) last_audible: HashMap<String, u32>,
     pub(super) source: Option<(String, bool)>,
     pub(super) share_ended: Option<&'static str>,
     deaf: bool,
@@ -227,7 +227,7 @@ impl Voice {
             watching: None,
             big: false,
             loudness: HashMap::new(),
-            hushed: HashMap::new(),
+            last_audible: HashMap::new(),
             source: None,
             share_ended: None,
             deaf: false,
@@ -268,7 +268,7 @@ impl Voice {
         self.shares.clear();
         self.watching = None;
         self.loudness.clear();
-        self.hushed.clear();
+        self.last_audible.clear();
         self.source = None;
         self.share_ended = None;
         if std::mem::take(&mut self.big) && w.is_fullscreen() {
@@ -506,6 +506,7 @@ enum Trial<T> {
 pub struct Devices {
     ear: Trial<Microphone>,
     eye: Trial<(Camera, Entity<Film>)>,
+    preview: Option<Task<()>>,
     chime: Option<Task<()>>,
     beat: Option<Task<()>>,
     workspace: Entity<Workspace>,
@@ -541,29 +542,36 @@ impl Devices {
 
     fn try_camera(&mut self, cx: &mut Context<Self>) {
         if !matches!(self.eye, Trial::Off | Trial::Failed(_)) {
-            self.eye = Trial::Off;
+            self.stop("cameras");
             return cx.notify();
         }
         self.eye = Trial::Opening;
         let wanted = self.workspace.read(cx).saved.wish.camera.clone();
         let screen = Arc::new(Screen::default());
-        let task = net::spawn(voice::try_camera(wanted, screen.clone()));
-        cx.spawn(async move |this, cx| {
+        let lost = tokio_util::sync::CancellationToken::new();
+        let signal = lost.clone();
+        let task = net::spawn(voice::try_camera(wanted, screen.clone(), move || {
+            signal.cancel()
+        }));
+        self.preview = Some(cx.spawn(async move |this, cx| {
             let opened = task.await.unwrap_or(Err(Broken::Failed));
-            this.update(cx, |s, cx| {
-                if matches!(s.eye, Trial::Opening) {
-                    s.eye = match opened {
-                        Ok(camera) => {
-                            Trial::On((camera, cx.new(|cx| Film::new(screen, RADIUS, cx))))
-                        }
-                        Err(broken) => Trial::Failed(broken),
-                    };
+            let watching = this.update(cx, |s, cx| {
+                s.eye = match opened {
+                    Ok(camera) => Trial::On((camera, cx.new(|cx| Film::new(screen, RADIUS, cx)))),
+                    Err(broken) => Trial::Failed(broken),
+                };
+                cx.notify();
+                matches!(s.eye, Trial::On(_))
+            });
+            if let Ok(true) = watching {
+                lost.cancelled().await;
+                this.update(cx, |s, cx| {
+                    s.eye = Trial::Failed(Broken::Missing);
                     cx.notify()
-                }
-            })
-            .ok();
-        })
-        .detach();
+                })
+                .ok();
+            }
+        }));
         cx.notify()
     }
 
@@ -584,7 +592,7 @@ impl Devices {
     fn stop(&mut self, id: &str) {
         match id {
             "microphones" => (self.ear, self.beat) = (Trial::Off, None),
-            "cameras" => self.eye = Trial::Off,
+            "cameras" => (self.eye, self.preview) = (Trial::Off, None),
             _ => self.chime = None,
         }
     }
@@ -754,6 +762,15 @@ impl Devices {
 
 impl Render for Devices {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        #[cfg(feature = "qa")]
+        if std::env::var("SPACELESS_QA_CALL").as_deref() == Ok("preview") {
+            match &self.eye {
+                Trial::Off => eprintln!("QA-PREVIEW off"),
+                Trial::Opening => eprintln!("QA-PREVIEW opening"),
+                Trial::On(_) => eprintln!("QA-PREVIEW on"),
+                Trial::Failed(reason) => eprintln!("QA-PREVIEW {reason:?}"),
+            }
+        }
         let saved = self.workspace.read(cx).saved.clone();
         let sought_name = self.workspace.read(cx).sought_name();
         let found = self.found.clone();
@@ -953,11 +970,14 @@ impl Workspace {
         if !ended(event, self.voice.session) {
             return;
         }
-        self.hang_up(w, cx);
-        self.notice = Some(match event.data["device_switched"].as_bool() {
-            Some(true) => "Bạn đã vào phòng thoại trên thiết bị khác.".into(),
-            _ => "Phiên thoại đã kết thúc.".into(),
-        })
+        if event.data["device_switched"].as_bool() == Some(true) {
+            self.hang_up(w, cx);
+            self.notice = Some("Bạn đã vào phòng thoại trên thiết bị khác.".into());
+            return;
+        }
+        // Retire the SDK ticket before a late reconnect can revive the ended session.
+        self.voice.line.leave();
+        self.hear(self.voice.line.ticket(), News::Ended(None), w, cx);
     }
 
     fn hear(&mut self, ticket: u64, news: News, w: &mut Window, cx: &mut Context<Self>) {
@@ -976,8 +996,7 @@ impl Workspace {
                 if let Some((_, sound)) = &mut voice.source {
                     *sound = false
                 }
-                let message = "Âm thanh nguồn đã dừng. Màn hình vẫn đang được chia sẻ.";
-                self.trouble(Kind::Screen, message.into(), false)
+                self.trouble(Kind::Screen, super::share::AUDIO_STOPPED.into(), false)
             }
             News::Shares(shares) => self.share_seats(shares, w, cx),
             News::Refused(kind, broken) => {
@@ -1166,6 +1185,7 @@ impl Workspace {
         let view = form(cx, |workspace, cx| Devices {
             ear: Trial::Off,
             eye: Trial::Off,
+            preview: None,
             chime: None,
             beat: None,
             workspace,
@@ -1231,6 +1251,15 @@ impl Workspace {
                 self.toggle_microphone(cx)
             }
             "l" => self.hang_up(w, cx),
+            #[cfg(feature = "qa")]
+            key if std::env::var_os("SPACELESS_QA_CONFLICT").is_some() && self.connected() => {
+                if let Some(say) = self.voice.talk.sheet.conflict_fixture(key) {
+                    self.voice.line.order(Order::Say(say));
+                    if let Some(board) = &self.voice.board {
+                        board.update(cx, |_, cx| cx.notify());
+                    }
+                }
+            }
             _ => {}
         }
     }
@@ -1969,7 +1998,15 @@ d.child(LiveRegion::new("alone",status).text_size(px(SMALL)).text_color(rgb(INK)
                     .into_any_element()
             }
             Call::Failed(other, message) if *other == id => centre()
-                .child(heading("Chưa vào được phòng thoại", TITLE, 2))
+                .child(heading(
+                    if message == LOST {
+                        "Đã ngắt kết nối phòng thoại"
+                    } else {
+                        "Chưa vào được phòng thoại"
+                    },
+                    TITLE,
+                    2,
+                ))
                 .child(
                     LiveRegion::new("failed", message.clone())
                         .assertive()

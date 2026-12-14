@@ -105,6 +105,10 @@ pub struct Shared {
 }
 
 impl Shared {
+    pub fn volume_key(&self) -> Option<&str> {
+        (self.sound && !self.local).then_some(&self.from)
+    }
+
     pub fn film(&self) -> String {
         format!("{}/share", self.from)
     }
@@ -270,7 +274,27 @@ impl Engine {
     async fn release(&self, grant: Option<(Id, Id)>) {
         if let Some((room, session)) = grant {
             let path = format!("rooms/{room}/voice/leave?voice_session_id={session}");
-            let _ = self.auth.call::<()>(Method::DELETE, &path, None).await;
+            let retryable = |result: Result<(), Fault>| {
+                matches!(
+                    result,
+                    Err(Fault {
+                        status: 0 | 408 | 500..=599,
+                        ..
+                    })
+                )
+            };
+            if retryable(self.auth.call::<()>(Method::DELETE, &path, None).await) {
+                // Leave is scoped to this session. Don't delay a new join during backoff.
+                let auth = self.auth.clone();
+                tokio::spawn(async move {
+                    for delay in [250, 750, 2000, 5000] {
+                        tokio::time::sleep(Duration::from_millis(delay)).await;
+                        if !retryable(auth.call::<()>(Method::DELETE, &path, None).await) {
+                            break;
+                        }
+                    }
+                });
+            }
         }
     }
 
@@ -307,6 +331,8 @@ impl Engine {
         let joined = tokio::select! {
             joined = &mut joining => joined,
             _ = self.target.changed() => {
+                // Stop SDK retries. A connection that won the race still needs closing.
+                joining.abort();
                 tokio::spawn(async move {
                     if let Ok(Ok(Ok((room, _)))) = joining.await {
                         let _ = room.close().await;
@@ -321,12 +347,50 @@ impl Engine {
             _ => return over(SLOW),
         };
         let room = Arc::new(room);
+        #[cfg(feature = "qa")]
+        eprintln!("QA-LK joined");
         let path = format!(
             "rooms/{}/voice/screen?voice_session_id={}",
             target.room, grant.voice_session_id
         );
         let mut live = Live::start(room.clone(), target, post, (self.auth.clone(), path));
+        #[cfg(feature = "qa")]
+        static PROBED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+        #[cfg(feature = "qa")]
+        let probe = (super::staged::on()
+            && std::env::var_os("SPACELESS_QA_RECONNECT").is_some()
+            && !PROBED.swap(true, std::sync::atomic::Ordering::Relaxed))
+        .then(|| {
+            let room = room.clone();
+            tokio::spawn(async move {
+                use livekit::SimulateScenario;
+                for scenario in [
+                    SimulateScenario::SignalReconnect,
+                    SimulateScenario::FullReconnect,
+                ] {
+                    tokio::time::sleep(std::time::Duration::from_secs(10)).await;
+                    eprintln!("QA-LK injecting");
+                    if room.simulate_scenario(scenario).await.is_err() {
+                        break;
+                    }
+                }
+            })
+        });
+        #[cfg(feature = "qa")]
+        let _wire = std::env::var("SPACELESS_QA_WIRE")
+            .ok()
+            .filter(|_| super::staged::on())
+            .map(|role| {
+                AbortOnDropHandle::new(tokio::spawn(super::staged::boundaries(
+                    room.clone(),
+                    role == "send",
+                )))
+            });
         let end = live.serve(events, &mut self.orders, &mut self.target).await;
+        #[cfg(feature = "qa")]
+        if let Some(probe) = probe {
+            probe.abort();
+        }
         drop(live);
         tokio::spawn(async move { room.close().await });
         end
@@ -360,6 +424,8 @@ impl Engine {
                 _ = tokio::time::sleep(Duration::from_secs(4)) => {}
             }
         }
+        let sharing = mode == "share-volume";
+        let volume = (mode == "volume" || sharing).then(Mixer::default);
         let quiet = mode == "quiet";
         tell(News::Phase(Phase::Connected));
         tell(News::Talking(!quiet));
@@ -418,6 +484,12 @@ impl Engine {
                         }
                         tell(News::Shares(shares.clone()))
                     }
+                    Some((ticket, Order::Volume(source, percent))) if ticket == target.ticket => {
+                        if let Some(mixer) = &volume {
+                            mixer.set_volume(source, percent);
+                            super::staged::measure_volume(mixer, &others, sharing);
+                        }
+                    }
                     Some((ticket, Order::Say(say))) if ticket == target.ticket => {
                         super::staged::say(target.room, session, &say)
                     }
@@ -434,7 +506,7 @@ impl Engine {
                     share.screen.draw(&camera::pattern(turn + at as u32 * 50))
                 }
             }
-            if mode == "shares"
+            if (mode == "shares" || sharing)
                 && shares.iter().filter(|share| !share.local).count() < others.len().min(2)
             {
                 shares = others
@@ -456,7 +528,10 @@ impl Engine {
                     .call::<serde_json::Value>(Method::GET, "bootstrap", None)
                     .await
             {
-                let states = data["voice_states"].as_array().cloned().unwrap_or_default();
+                let mut states = data["voice_states"].as_array().cloned().unwrap_or_default();
+                if volume.is_some() {
+                    states.sort_by(|a, b| a["user_id"].as_str().cmp(&b["user_id"].as_str()));
+                }
                 others = states
                     .iter()
                     .filter(|state| state["room_id"] == target.room.to_string())
@@ -464,6 +539,9 @@ impl Engine {
                     .filter(|id| *id != session.to_string())
                     .map(|id| format!("voice-{id}"))
                     .collect();
+                if let Some(mixer) = &volume {
+                    super::staged::measure_volume(mixer, &others, sharing);
+                }
                 let before = shares.len();
                 shares.retain(|share| share.local || others.contains(&share.owner));
                 if shares.len() != before {
@@ -501,6 +579,24 @@ enum Opened {
     Camera(Result<Filming, Broken>),
 }
 
+struct DeviceEvent<T>(CancellationToken, T);
+
+impl<T> DeviceEvent<T> {
+    fn current(self, discard: impl FnOnce(T)) -> Option<T> {
+        if self.0.is_cancelled() {
+            discard(self.1);
+            None
+        } else {
+            Some(self.1)
+        }
+    }
+}
+
+fn replace_device(slot: &mut CancellationToken) -> CancellationToken {
+    std::mem::take(slot).cancel();
+    slot.clone()
+}
+
 struct Live {
     room: Arc<Room>,
     post: Post,
@@ -513,9 +609,13 @@ struct Live {
     voice: LocalAudioTrack,
     microphone: (Switch, Option<Microphone>),
     camera: (Switch, Option<Filming>),
-    opening: JoinSet<Opened>,
-    changes: UnboundedReceiver<(Kind, Change)>,
-    change: UnboundedSender<(Kind, Change)>,
+    mic_choice: CancellationToken,
+    camera_choice: CancellationToken,
+    speaker_choice: CancellationToken,
+    mic_open: Arc<tokio::sync::Mutex<()>>,
+    opening: JoinSet<DeviceEvent<Opened>>,
+    changes: UnboundedReceiver<DeviceEvent<(Kind, Change)>>,
+    change: UnboundedSender<DeviceEvent<(Kind, Change)>>,
     sounds: HashMap<TrackSid, (Source, AbortOnDropHandle<()>)>,
     videos: HashMap<TrackSid, (Arc<Screen>, AbortOnDropHandle<()>)>,
     known: HashSet<String>,
@@ -582,6 +682,10 @@ impl Live {
             voice,
             microphone: Default::default(),
             camera: Default::default(),
+            mic_choice: CancellationToken::new(),
+            camera_choice: CancellationToken::new(),
+            speaker_choice: CancellationToken::new(),
+            mic_open: Default::default(),
             opening: JoinSet::new(),
             changes,
             change,
@@ -613,20 +717,21 @@ impl Live {
         let _ = self.post.send((self.ticket, news));
     }
 
-    fn told(&self, kind: Kind) -> Told {
+    fn told(&self, kind: Kind, choice: CancellationToken) -> Told {
         let change = self.change.clone();
         Arc::new(move |what| {
-            let _ = change.send((kind, what));
+            let _ = change.send(DeviceEvent(choice.clone(), (kind, what)));
         })
     }
 
     fn play(&mut self) {
+        let choice = replace_device(&mut self.speaker_choice);
         self.player = None;
         self.player = Some(Player::start(
             self.wish.speaker.clone(),
             self.mixer.clone(),
             self.echo.clone(),
-            self.told(Kind::Speaker),
+            self.told(Kind::Speaker, choice),
         ))
     }
 
@@ -637,6 +742,7 @@ impl Live {
     }
 
     fn switch_microphone(&mut self, on: bool) {
+        let choice = replace_device(&mut self.mic_choice);
         self.voice.mute();
         self.microphone = match on {
             true => (Switch::Starting, None),
@@ -649,10 +755,16 @@ impl Live {
         let local = self.room.local_participant();
         let (voice, source) = (self.voice.clone(), self.source.clone());
         let (wish, echo) = (self.wish.microphone.clone(), self.echo.clone());
-        let told = self.told(Kind::Microphone);
+        let told = self.told(Kind::Microphone, choice.clone());
+        let gate = self.mic_open.clone();
         self.opening.spawn(async move {
+            let _guard = gate.lock().await;
             let opened = async {
-                let microphone = Microphone::start(wish, source, echo, told).await?;
+                let start = Microphone::start(wish, source, echo, told);
+                let microphone = choice
+                    .run_until_cancelled(start)
+                    .await
+                    .ok_or(Broken::Failed)??;
                 let published = local
                     .track_publications()
                     .values()
@@ -669,15 +781,21 @@ impl Live {
                 }
                 Ok(microphone)
             };
-            Opened::Microphone(opened.await)
+            let result = opened.await;
+            DeviceEvent(choice, Opened::Microphone(result))
         });
     }
 
+    fn retire_camera(&self, (camera, track, _): Filming) {
+        drop(camera);
+        let local = self.room.local_participant();
+        tokio::spawn(async move { local.unpublish_track(&track.sid()).await });
+    }
+
     fn switch_camera(&mut self, on: bool) {
-        if let Some((camera, track, _)) = self.camera.1.take() {
-            drop(camera);
-            let local = self.room.local_participant();
-            tokio::spawn(async move { local.unpublish_track(&track.sid()).await });
+        let choice = replace_device(&mut self.camera_choice);
+        if let Some(opened) = self.camera.1.take() {
+            self.retire_camera(opened);
         }
         self.camera.0 = if on { Switch::Starting } else { Switch::Off };
         self.tell(News::Camera(self.camera.0));
@@ -686,15 +804,20 @@ impl Live {
         }
         let local = self.room.local_participant();
         let wish = self.wish.camera.clone();
-        let told = self.told(Kind::Camera);
+        let told = self.told(Kind::Camera, choice.clone());
         self.opening.spawn(async move {
             let opened = async {
                 let screen = Arc::new(Screen::default());
                 let source = camera::source();
                 let (picture, view) = (source.clone(), screen.clone());
-                let camera = Camera::start(wish, picture, view, move || told(Change::Gone)).await?;
+                let start = Camera::start(wish, picture, view, move || told(Change::Gone));
+                let camera = choice
+                    .run_until_cancelled(start)
+                    .await
+                    .ok_or(Broken::Failed)??;
                 let track =
                     LocalVideoTrack::create_video_track("camera", RtcVideoSource::Native(source));
+                track.mute();
                 let options = TrackPublishOptions {
                     source: TrackSource::Camera,
                     video_codec: VideoCodec::VP8,
@@ -711,7 +834,8 @@ impl Live {
                     .map_err(|_| Broken::Failed)?;
                 Ok((camera, track, screen))
             };
-            Opened::Camera(opened.await)
+            let result = opened.await;
+            DeviceEvent(choice, Opened::Camera(result))
         });
     }
 
@@ -760,9 +884,15 @@ impl Live {
         }
     }
 
-    fn opened(&mut self, opened: Opened) {
+    fn opened(&mut self, event: DeviceEvent<Opened>) {
+        let Some(opened) = event.current(|stale| {
+            if let Opened::Camera(Ok(camera)) = stale {
+                self.retire_camera(camera);
+            }
+        }) else {
+            return;
+        };
         match opened {
-            Opened::Microphone(_) if self.microphone.0 != Switch::Starting => {}
             Opened::Microphone(Ok(microphone)) => {
                 self.voice.unmute();
                 self.microphone = (Switch::On, Some(microphone));
@@ -773,16 +903,10 @@ impl Live {
                 self.tell(News::Refused(Kind::Microphone, broken))
             }
             Opened::Camera(Ok(opened)) => {
-                let wanted = self.camera.0 == Switch::Starting;
-                self.camera.1 = Some(opened);
-                if wanted {
-                    self.camera.0 = Switch::On;
-                    self.tell(News::Camera(Switch::On))
-                } else {
-                    self.switch_camera(false)
-                }
+                opened.1.unmute();
+                self.camera = (Switch::On, Some(opened));
+                self.tell(News::Camera(Switch::On))
             }
-            Opened::Camera(Err(_)) if self.camera.0 != Switch::Starting => {}
             Opened::Camera(Err(broken)) => {
                 self.switch_camera(false);
                 self.tell(News::Refused(Kind::Camera, broken))
@@ -945,7 +1069,10 @@ impl Live {
             };
             shares.push(Shared {
                 local: member.local,
-                sound: !member.local && find(TrackSource::ScreenshareAudio).is_some(),
+                sound: !member.local
+                    && find(TrackSource::ScreenshareAudio).is_some_and(|track| {
+                        !track.is_muted() && self.sounds.contains_key(&track.sid())
+                    }),
                 screen: screen.clone(),
                 owner,
                 from,
@@ -1025,13 +1152,23 @@ impl Live {
                     });
                 }
             }
-            RoomEvent::Reconnecting => self.tell(News::Phase(Phase::Reconnecting)),
+            RoomEvent::Reconnecting => {
+                #[cfg(feature = "qa")]
+                eprintln!("QA-LK reconnecting");
+                self.tell(News::Phase(Phase::Reconnecting))
+            }
             RoomEvent::Reconnected => {
+                #[cfg(feature = "qa")]
+                eprintln!("QA-LK reconnected");
                 self.remember();
                 self.ready = false;
                 self.tell(News::Phase(Phase::Connected))
             }
-            RoomEvent::Disconnected { .. } => return Some(over(LOST)),
+            RoomEvent::Disconnected { reason: _reason } => {
+                #[cfg(feature = "qa")]
+                eprintln!("QA-LK disconnected {_reason:?}");
+                return Some(over(LOST));
+            }
             _ => {}
         }
         self.refresh();
@@ -1060,7 +1197,11 @@ impl Live {
                     None => return End::Moved,
                 },
                 Some(step) = self.steps.recv() => self.shared(step),
-                Some((kind, change)) = self.changes.recv() => self.changed(kind, change),
+                Some(event) = self.changes.recv() => {
+                    if let Some((kind, change)) = event.current(drop) {
+                        self.changed(kind, change)
+                    }
+                }
                 Some(opened) = self.opening.join_next() => {
                     if let Ok(opened) = opened {
                         self.opened(opened)
@@ -1070,6 +1211,54 @@ impl Live {
             }
         }
     }
+}
+
+#[test]
+fn switching_devices_retires_late_opens_without_disabling_the_new_device() {
+    for newest_first in [false, true] {
+        let mut camera = CancellationToken::new();
+        let mut mic = CancellationToken::new();
+        let independent = replace_device(&mut mic);
+        let old = replace_device(&mut camera);
+        let lost = DeviceEvent(old.clone(), (Kind::Camera, Change::Gone));
+        let failure = DeviceEvent(old.clone(), Err::<(), _>(Broken::Busy));
+        let new = replace_device(&mut camera);
+        let mut opens = [DeviceEvent(old, "old"), DeviceEvent(new.clone(), "new")];
+        if newest_first {
+            opens.reverse();
+        }
+        let mut retired = Vec::new();
+        let live: Vec<_> = opens
+            .into_iter()
+            .filter_map(|event| event.current(|track| retired.push(track)))
+            .collect();
+        assert_eq!(live, ["new"]);
+        assert_eq!(retired, ["old"]);
+        assert_eq!(lost.current(drop), None);
+        assert_eq!(failure.current(drop), None);
+        assert!(!independent.is_cancelled());
+        let late = DeviceEvent(new, "new");
+        replace_device(&mut camera);
+        assert_eq!(late.current(drop), None);
+    }
+}
+
+#[test]
+fn only_a_remote_share_with_audio_exposes_its_volume() {
+    let mut share = Shared {
+        owner: "voice-12".into(),
+        from: "voice-12-screen".into(),
+        local: false,
+        sound: true,
+        screen: Arc::default(),
+    };
+    assert_eq!(share.volume_key(), Some("voice-12-screen"));
+    share.sound = false;
+    assert_eq!(share.volume_key(), None);
+    share.sound = true;
+    assert_eq!(share.volume_key(), Some("voice-12-screen"));
+    share.local = true;
+    assert_eq!(share.volume_key(), None);
 }
 
 #[test]

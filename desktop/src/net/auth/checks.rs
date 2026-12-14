@@ -133,6 +133,27 @@ fn the_callback_page_waits_for_the_verified_outcome() {
 }
 
 #[test]
+fn cancelling_before_the_first_poll_does_not_steal_the_retry() {
+    block_on(async {
+        let auth = Auth::default();
+        let google = auth.google_login();
+        assert!(auth.0.inner.lock().unwrap().pending.is_some());
+        assert!(auth.cancel());
+        let credential = format!("{:032x}", rand::random::<u128>());
+        let password = auth.password_login("fixture".into(), credential);
+        assert!(auth.begin().is_err());
+        assert_eq!(google.await.err().as_deref(), Some(CANCELLED));
+        assert!(auth.begin().is_err());
+        assert!(auth.cancel());
+        let retry = auth.begin().unwrap();
+        assert_eq!(password.await.err().as_deref(), Some(CANCELLED));
+        assert!(auth.begin().is_err());
+        drop(retry);
+        assert!(auth.begin().is_ok());
+    });
+}
+
+#[test]
 fn cancelling_prevents_a_pending_login_from_creating_a_session() {
     block_on(async {
         let auth = Auth::default();
@@ -203,6 +224,66 @@ fn received_tokens_are_revoked_unless_a_verified_session_is_committed() {
             assert_eq!(auth.session().is_some(), successful);
             assert_eq!(revoked.load(Ordering::SeqCst), usize::from(!successful));
         }
+    });
+}
+
+#[test]
+fn profile_confirmation_uses_only_the_current_token_of_the_original_session() {
+    block_on(async {
+        let calls = Arc::new(AtomicUsize::new(0));
+        let observed = calls.clone();
+        let server = Server::start(
+            Router::new()
+                .route(
+                    "/api/v1/auth/refresh",
+                    post(|| async {
+                        Json(json!({
+                            "access_token": "second",
+                            "expires_at": Utc::now() + chrono::Duration::seconds(600),
+                        }))
+                    }),
+                )
+                .route(
+                    "/api/v1/users/me",
+                    axum::routing::patch(
+                        move |headers: HeaderMap, Json(body): Json<Value>| async move {
+                            observed.fetch_add(1, Ordering::SeqCst);
+                            if headers["authorization"] != "Bearer second" {
+                                return Err(StatusCode::UNAUTHORIZED);
+                            }
+                            Ok(Json(body))
+                        },
+                    ),
+                )
+                .route(
+                    "/api/v1/auth/logout",
+                    post(|| async { StatusCode::NO_CONTENT }),
+                ),
+        )
+        .await;
+        let auth = Auth::default();
+        let original = session(server.api(), 30);
+        auth.0.inner.lock().unwrap().session = Some(original.clone());
+        let proof = json!({"google_exchange":{"code":"fixture"}});
+        let cancel = CancellationToken::new();
+        assert!(auth.renew().await.is_ok());
+        let result = auth.patch_after_google(&original, &cancel, &proof).await;
+        assert_eq!(result.unwrap(), proof);
+        cancel.cancel();
+        assert!(
+            auth.patch_after_google(&original, &cancel, &proof)
+                .await
+                .is_err()
+        );
+        auth.logout().await.unwrap();
+        auth.0.inner.lock().unwrap().session = Some(session(server.api(), 600));
+        let retry = CancellationToken::new();
+        assert!(
+            auth.patch_after_google(&original, &retry, &proof)
+                .await
+                .is_err()
+        );
+        assert_eq!(calls.load(Ordering::SeqCst), 1);
     });
 }
 

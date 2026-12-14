@@ -511,6 +511,11 @@ impl Workspace {
             .size_full()
             .child(
                 title_bar(GUTTER)
+                    .map(|bar| {
+                        #[cfg(feature = "qa")]
+                        let bar = crate::qa::measure_room(bar, &room.room_name, self.members);
+                        bar
+                    })
                     .child(match peer {
                         Some(person) => self.face(person, MARK).into_any_element(),
                         None => icon(if voice {

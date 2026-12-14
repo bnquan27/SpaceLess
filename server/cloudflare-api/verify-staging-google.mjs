@@ -5,30 +5,23 @@
 //   - Google accepts the staging desktop client ID with a loopback redirect and PKCE.
 //   - The Worker validates exchange input, has Google secrets configured, reaches Google's
 //     token endpoint and rejects an authorization code Google did not issue.
-//   - With SPACELESS_VERIFY_EXE, the Windows app starts Google sign-in against staging, opens its
-//     loopback listener, rejects a forged callback and cancels. This opens a Google tab in the
-//     default browser; the runner cannot close it.
 // Full sign-in (needs a Google test account, never a personal one):
 //   SPACELESS_GOOGLE_QA_EMAIL=<test account> and SPACELESS_GOOGLE_QA_PROFILE=<browser profile dir>.
 //   Prepare the profile once with `--setup-profile` and sign in to the test account by hand.
 //   Each run then completes consent in that profile, exchanges the code at staging, signs in
 //   twice to prove the account is reused, logs out, and deletes the account if this run created it.
 import assert from 'node:assert/strict';
-import { spawn, execFileSync } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import { once } from 'node:events';
 import { createServer } from 'node:http';
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
-import { call, database, json, marker, removeUsers, scenario, setting, tool, until } from './staging-qa.mjs';
+import { call, database, json, marker, removeUsers, scenario, setting, tool } from './staging-qa.mjs';
 
 const clientIdValue = setting('GOOGLE_OAUTH_CLIENT_ID');
 assert.match(clientIdValue, /^[\w-]+\.apps\.googleusercontent\.com$/);
 const qaEmail = setting('SPACELESS_GOOGLE_QA_EMAIL', '');
 const qaProfile = setting('SPACELESS_GOOGLE_QA_PROFILE', '');
-const exe = setting('SPACELESS_VERIFY_EXE', '');
 const secret = () => randomBytes(32).toString('base64url');
 
 function authorizationUrl(port, { state, nonce, verifier }) {
@@ -117,37 +110,6 @@ try {
   const usersAfter = Number((await db.query('SELECT count(*) FROM google_identities')).rows[0].count);
   assert.equal(usersAfter, usersBefore, 'A rejected exchange creates no identity');
   run.check('worker_validates_input_reaches_google_and_rejects_unissued_code', { forgedCode: 401 });
-
-  if (exe) {
-    run.step('desktop_google_start_and_cancel');
-    const { chromium } = tool('playwright');
-    const { attachDesktop, desktopEnvironment } = await import('../../scripts/qa/desktop-target.mjs');
-    const profile = await mkdtemp(join(tmpdir(), 'spaceless-googleqa-'));
-    const port = 19500 + Math.floor(Math.random() * 1000);
-    const child = spawn(resolve(exe), [], { env: desktopEnvironment(profile, port), windowsHide: true, stdio: 'ignore' });
-    let browser;
-    try {
-      let page;
-      ({ browser, page } = await attachDesktop({ chromium, child, port, profile }));
-      const listeners = () => execFileSync('netstat.exe', ['-ano', '-p', 'tcp'], { encoding: 'utf8' }).split(/\r?\n/)
-        .map(line => line.trim().split(/\s+/))
-        .filter(parts => parts[1]?.startsWith('127.0.0.1:') && parts[3] === 'LISTENING' && parts.at(-1) === String(child.pid))
-        .map(parts => parts[1]);
-      const before = new Set(listeners());
-      const button = page.getByRole('button', { name: /bằng Google$/ });
-      await button.click();
-      const callback = await until(() => listeners().find(address => !before.has(address)), 15000, 250);
-      assert.equal((await fetch(`http://${callback}/?state=forged&code=qa`, { signal: AbortSignal.timeout(5000) })).status, 400);
-      await page.getByRole('button', { name: 'Hủy đăng nhập Google', exact: true }).click();
-      await button.waitFor({ timeout: 15000 });
-      await until(() => !listeners().includes(callback), 10000, 250);
-      run.check('desktop_app_opens_loopback_rejects_forged_callback_and_cancels');
-    } finally {
-      await browser?.close().catch(() => {});
-      if (child.exitCode === null) { child.kill(); await Promise.race([once(child, 'exit'), delay(5000)]); }
-      await rm(profile, { recursive: true, force: true, maxRetries: 5 }).catch(() => {});
-    }
-  }
 
   if (qaEmail && qaProfile) {
     run.step('google_consent');

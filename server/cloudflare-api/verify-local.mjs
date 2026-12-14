@@ -117,7 +117,7 @@ try {
     SPACELESS_STAGING_PG_MODULE: `${tools}/pg`,
     STAGING_GATE_TOKEN: gate,
   };
-  provider = voiceProcess(['--fixture-provider'], providerEnv);
+  provider = voiceProcess(['--fixture-provider', ...(process.argv.includes('--cancel-connect') ? ['--cancel-connect'] : [])], providerEnv);
   providerLines = createInterface({ input: provider.stdout });
   const line = await Promise.race([once(providerLines,'line').then(([data]) => data), delay(5000, '', { ref: false })]);
   assert.equal(JSON.parse(line).fixtureProvider, 'ready');
@@ -184,7 +184,7 @@ try {
           return new WorkerResponse(await readFile('desktop/target/colors.mp4'),{headers:{'Content-Type':'video/mp4'}})
         }
         if (target.href === 'https://example.org/poster.png') {
-          return new WorkerResponse(await readFile('src-tauri/icons/Square310x310Logo.png'),{headers:{'Content-Type':'image/png'}})
+          return new WorkerResponse(await readFile('desktop/fixtures/poster.png'),{headers:{'Content-Type':'image/png'}})
         }
       }
       if (google.handles(request)) return google.fetch(request);
@@ -307,7 +307,7 @@ async function verify(api, name, providerEnv) {
   }};
   if (process.argv[2] === '--desktop-rooms') {
     const { verifyRooms } = await import('../../desktop/verify-rooms.mjs');
-    return run('Desktop room changes', () => verifyRooms({api, account, request, connect, uploadSigned}));
+    return run('Desktop room changes', () => verifyRooms({api, account, request, connect, uploadSigned, query, providerLines}));
   }
   if (desktopImages) {
     const { verifyImages } = await import('../../desktop/verify-images.mjs');

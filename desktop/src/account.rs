@@ -629,12 +629,11 @@ impl Account {
         }
         match self.mode {
             Mode::Login => {
-                let auth = self.auth.clone();
                 let name = self.value(Field::LoginName, cx).trim().to_owned();
                 let password = self.value(Field::LoginPassword, cx);
                 self.run(
                     Pending::Form,
-                    async move { auth.password_login(name, password).await },
+                    self.auth.password_login(name, password),
                     Self::signed_in,
                     w,
                     cx,
@@ -678,10 +677,9 @@ impl Account {
         }
         self.feedback = None;
         self.errors = [None; 10];
-        let auth = self.auth.clone();
         self.run(
             Pending::Google,
-            async move { auth.google_login().await },
+            self.auth.google_login(),
             |s, result, w, cx| {
                 w.activate_window();
                 s.signed_in(result, w, cx)

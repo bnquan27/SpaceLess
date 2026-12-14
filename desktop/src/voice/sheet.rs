@@ -297,12 +297,16 @@ pub struct Pointer {
 
 impl Pointer {
     pub fn read(value: &Value) -> Option<Self> {
-        let point = match &value["point"] {
+        let seq = whole(&value["seq"]).filter(|n| (0..=SAFE as i64 - 2).contains(n))?;
+        let point = match value.get("point")? {
             Value::Null => None,
-            point => Some([near(point.get(0)?)?, near(point.get(1)?)?]),
+            Value::Array(pair) if value["scene"] == true && pair.len() == 2 => {
+                Some([near(&pair[0])?, near(&pair[1])?])
+            }
+            _ => return None,
         };
-        (value["scene"] == true || point.is_none()).then_some(Self {
-            seq: value["seq"].as_u64()?,
+        Some(Self {
+            seq: seq as u64,
             point,
         })
     }
@@ -476,7 +480,30 @@ impl Sheet {
         }
     }
 
+    #[cfg(feature = "qa")]
+    pub fn conflict_fixture(&mut self, key: &str) -> Option<Say> {
+        // Inject deterministic concurrent revisions, including stale edits the normal editor
+        // would never originate after observing a newer version.
+        let (version, nonce, color) = match key {
+            "j" => (2, 50, "#2563eb"),
+            "k" => (1, 1, "#f59e0b"),
+            "u" => (2, 30, "#16a34a"),
+            _ => return None,
+        };
+        let mut snapshot = json!({"scene":[{
+            "id":"qa-conflict", "type":"rectangle", "x":140, "y":120,
+            "width":220, "height":120, "strokeColor":color, "backgroundColor":color,
+            "fillStyle":"solid", "version":version, "versionNonce":nonce,"isDeleted":false
+        }]});
+        let text = snapshot.to_string();
+        self.hear(News::read(&mut snapshot));
+        Some(Say::Snapshot { text, to: None })
+    }
+
     pub fn hear(&mut self, news: News) {
+        #[cfg(feature = "qa")]
+        let fixture = std::env::var_os("SPACELESS_QA_CONFLICT").is_some()
+            && news.scene.iter().any(|e| e.id == "qa-conflict");
         if let Some(picture) = news.picture
             && !self.pictures.contains_key(&picture.id)
             && self.room_for(&picture)
@@ -484,6 +511,13 @@ impl Sheet {
             self.pictures.insert(picture.id.clone(), Arc::new(picture));
         }
         self.merge(news.scene);
+        #[cfg(feature = "qa")]
+        self.report_layers();
+        #[cfg(feature = "qa")]
+        if fixture && let Some(e) = self.get("qa-conflict") {
+            let visible = self.shown().iter().filter(|item| item.id == e.id).count();
+            eprintln!("QA-SCENE {} {} {visible}", e.version, e.tie_breaker);
+        }
         for stroke in news.strokes {
             self.draw(stroke)
         }
@@ -549,7 +583,30 @@ impl Sheet {
         Some(Say::Glance(event.to_string()))
     }
 
+    #[cfg(feature = "qa")]
+    fn report_layers(&self) {
+        if std::env::var_os("SPACELESS_QA_LAYERS").is_none() {
+            return;
+        }
+        let visible = self.shown();
+        let kinds = visible
+            .iter()
+            .map(|e| e.kind.word())
+            .collect::<Vec<_>>()
+            .join(",");
+        let mut hash = Sha256::new();
+        for element in visible {
+            hash.update(serde_json::to_vec(&element.raw).unwrap());
+            if let Some(image) = element.word("fileId").and_then(|id| self.pictures.get(id)) {
+                hash.update(&image.image.bytes);
+            }
+        }
+        eprintln!("QA-LAYERS {kinds} {:x}", hash.finalize());
+    }
+
     pub fn changes(&mut self) -> Vec<Say> {
+        #[cfg(feature = "qa")]
+        self.report_layers();
         let added = std::mem::take(&mut self.added);
         let mut says: Vec<_> = added.iter().filter_map(|id| self.send(id, None)).collect();
         let changed = std::mem::take(&mut self.changed);
@@ -710,6 +767,33 @@ mod tests {
     }
 
     #[test]
+    fn conflicting_edits_converge_regardless_of_delivery_order() {
+        let edits = [element("a", 1, 1), element("a", 2, 50), element("a", 2, 30)];
+        for order in [
+            [0, 1, 2],
+            [0, 2, 1],
+            [1, 0, 2],
+            [1, 2, 0],
+            [2, 0, 1],
+            [2, 1, 0],
+        ] {
+            let mut sheet = Sheet::default();
+            for index in order {
+                sheet.hear(scene([edits[index].clone()]));
+            }
+            let shown = sheet.shown();
+            assert_eq!(shown.len(), 1);
+            assert_eq!((shown[0].version, shown[0].tie_breaker), (2, 30));
+            let mut deleted = element("a", 3, 90);
+            deleted["isDeleted"] = json!(true);
+            sheet.hear(scene([deleted]));
+            sheet.hear(scene(order.map(|index| edits[index].clone())));
+            assert!(sheet.shown().is_empty());
+            assert!(sheet.get("a").unwrap().gone);
+        }
+    }
+
+    #[test]
     fn an_old_copy_does_not_revive_what_was_deleted() {
         let mut sheet = Sheet::default();
         sheet.hear(scene([element("a", 1, 1)]));
@@ -847,6 +931,34 @@ mod tests {
         let mut whole = json!({});
         sheet.describe(&mut whole);
         assert_eq!(News::read(&mut whole).strokes.len(), STROKES);
+    }
+
+    #[test]
+    fn excalidraw_points_survive_a_snapshot_without_rounding() {
+        let mut pen = element("stroke", 1, 1);
+        pen["type"] = json!("freedraw");
+        let points = json!([[0, 0], [3.8095245361328125, 12.142852783203125]]);
+        pen["points"] = points.clone();
+        let wire = json!({"scene": [pen]}).to_string();
+        let mut sheet = Sheet::default();
+        sheet.hear(News::read(&mut serde_json::from_str(&wire).unwrap()));
+        let mut snapshot = json!({});
+        sheet.describe(&mut snapshot);
+        assert_eq!(snapshot["scene"][0]["points"], points);
+    }
+
+    #[test]
+    fn malformed_cursor_packets_cannot_hide_or_freeze_the_pointer() {
+        let read = |value: Value| Pointer::read(&value);
+        assert_eq!(read(json!({"seq":2, "scene":true})), None);
+        assert_eq!(read(json!({"seq":2, "scene":true, "point":[1,2,3]})), None);
+        assert_eq!(read(json!({"seq":SAFE - 1., "point":null})), None);
+        assert_eq!(read(json!({"seq":-1, "point":null})), None);
+        assert_eq!(read(json!({"seq":1.5, "point":null})), None);
+        let moved = read(json!({"seq":2.0, "scene":true, "point":[-1.5,1_000_000]}));
+        assert_eq!(moved.unwrap().point, Some([-1.5, 1_000_000.]));
+        let left = read(json!({"seq":SAFE - 2., "point":null}));
+        assert_eq!(left.unwrap().point, None);
     }
 
     #[test]

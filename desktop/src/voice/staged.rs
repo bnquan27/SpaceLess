@@ -46,6 +46,39 @@ pub fn speak(send: impl Fn(&[i16]), stop: &AtomicBool) {
     })
 }
 
+pub fn measure_volume(mixer: &Mixer, peers: &[String], sharing: bool) {
+    if peers.len() != 2 {
+        return;
+    }
+    for screen in [false, true] {
+        if screen && !sharing {
+            break;
+        }
+        let mut out = [0i16; FRAME * 8];
+        for (side, identity) in peers.iter().enumerate() {
+            let source = super::Source {
+                identity: if screen {
+                    format!("{identity}-screen")
+                } else {
+                    identity.clone()
+                },
+                screen,
+            };
+            let pitch = [500., 750.][side];
+            let mut tone = [0i16; FRAME * 8];
+            for (i, pair) in tone.chunks_exact_mut(2).enumerate() {
+                let t = i as f32 / RATE as f32;
+                pair[side] = ((std::f32::consts::TAU * pitch * t).sin() * 4000.) as i16;
+            }
+            mixer.push(&source, &tone);
+        }
+        mixer.mix(&mut out);
+        let peak = |side: usize| out.iter().skip(side).step_by(2).max().unwrap();
+        let kind = if screen { "QA-SHARE" } else { "QA-VOLUME" };
+        eprintln!("{kind} {} {}", peak(0), peak(1));
+    }
+}
+
 pub fn play(mixer: &Mixer, stop: &AtomicBool) {
     let mut file = std::env::var_os("SPACELESS_QA_SOUND").and_then(|path| {
         std::fs::OpenOptions::new()
@@ -144,6 +177,25 @@ pub fn listen(room: Id, session: Id, read: &mut u64) -> Vec<(String, Heard)> {
 }
 
 pub fn choices() -> Vec<Choice> {
+    if std::env::var("SPACELESS_QA_CALL").as_deref() == Ok("sources") {
+        static REFRESH: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        match REFRESH.fetch_add(1, Relaxed) {
+            0 => {}
+            1 => return Vec::new(),
+            _ => {
+                return vec![
+                    Choice {
+                        origin: Origin::Window(7),
+                        name: "Ghi chú mới".into(),
+                    },
+                    Choice {
+                        origin: Origin::Monitor(8),
+                        name: "Màn hình mới".into(),
+                    },
+                ];
+            }
+        }
+    }
     let windows = [
         "Bài tập Toán.docx - Word",
         "Đề cương ôn tập - Trình duyệt",
@@ -182,5 +234,65 @@ pub fn devices() -> super::Found {
         microphones: vec![device("Micro bàn (USB)"), device("Micro tai nghe")],
         speakers: vec![device("Loa (Realtek)"), device("Tai nghe")],
         cameras: vec![device("Camera trước")],
+    }
+}
+
+// Send raw protocol fixtures so the receiver, not the local editor, enforces the limits.
+pub async fn boundaries(room: std::sync::Arc<livekit::Room>, sender: bool) {
+    use livekit::{DataPacket, SendTextOptions, SimulateScenario};
+    use serde_json::json;
+    use tokio::time::sleep;
+    if !sender {
+        sleep(Duration::from_secs(38)).await;
+        if room
+            .simulate_scenario(SimulateScenario::SignalReconnect)
+            .await
+            .is_err()
+        {
+            eprintln!("QA-WIRE failed");
+        }
+        return;
+    }
+    for _ in 0..80 {
+        if !room.remote_participants().is_empty() {
+            break;
+        }
+        sleep(Duration::from_millis(500)).await;
+    }
+    sleep(Duration::from_secs(6)).await;
+    let local = room.local_participant();
+    for (id, size) in [
+        (1, talk::PACKET),
+        (2, talk::PACKET + 1),
+        (3, talk::SNAPSHOT),
+        (4, talk::SNAPSHOT + 1),
+        (5, 512),
+    ] {
+        let mut line = json!({"id":format!("wire-{id}"), "text":format!("wire-{id}"),"clock":id+1,"name":"QA"});
+        let event = id < 3;
+        let mut text = if event {
+            line["kind"] = json!("chat");
+            line.to_string()
+        } else {
+            json!({"messages":[line],"strokes":[]}).to_string()
+        };
+        text.push_str(&" ".repeat(size - text.len()));
+        let sent = if event {
+            local
+                .publish_data(DataPacket {
+                    payload: text.into_bytes(),
+                    topic: Some(talk::EVENTS.into()),
+                    reliable: true,
+                    ..Default::default()
+                })
+                .await
+                .is_ok()
+        } else {
+            let mut options = SendTextOptions::new_with_topic(talk::SNAPSHOTS);
+            options.compress = Some(false);
+            local.send_text(&text, options).await.is_ok()
+        };
+        eprintln!("QA-WIRE send {size} {sent}");
+        sleep(Duration::from_secs(1)).await;
     }
 }

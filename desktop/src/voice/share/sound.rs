@@ -201,17 +201,21 @@ impl Drop for Sound {
 }
 
 impl Sound {
-    pub fn start(target: Target) -> Result<Self, String> {
+    pub(super) fn new() -> Self {
         let plain = AudioSourceOptions {
             echo_cancellation: false,
             noise_suppression: false,
             auto_gain_control: false,
         };
-        let sound = Self {
+        Self {
             source: NativeAudioSource::new(plain, RATE, CHANNELS as u32, 0),
             failed: Default::default(),
             stop: Default::default(),
-        };
+        }
+    }
+
+    pub fn start(target: Target) -> Result<Self, String> {
+        let sound = Self::new();
         let (source, failed, stop) = (
             sound.source.clone(),
             sound.failed.clone(),
