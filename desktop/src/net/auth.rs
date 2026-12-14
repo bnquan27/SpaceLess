@@ -137,7 +137,14 @@ enum Renewal {
     Retry,
 }
 
+#[cfg(feature = "qa")]
+const LOOPBACK_CLIENT: &str = "cancel-fixture";
+
 pub fn google_client_id() -> Result<String, String> {
+    #[cfg(feature = "qa")]
+    if std::env::var("SPACELESS_QA_GOOGLE").as_deref() == Ok("cancel") {
+        return Ok(LOOPBACK_CLIENT.into());
+    }
     let client_id = if staging_mode() {
         std::env::var("SPACELESS_DESKTOP_GOOGLE_CLIENT_ID").ok()
     } else {
@@ -392,6 +399,10 @@ impl Auth {
         finish: impl AsyncFnOnce(Value) -> Result<T, String>,
     ) -> Result<T, String> {
         let client_id = google_client_id()?;
+        #[cfg(feature = "qa")]
+        if client_id == LOOPBACK_CLIENT && api.base.host_str() != Some("127.0.0.1") {
+            return Err(CANCELLED.into());
+        }
         api.check_google_connection().await?;
         if cancel.is_cancelled() {
             return Err(CANCELLED.into());
@@ -417,12 +428,7 @@ impl Auth {
             if cancel.is_cancelled() {
                 return Err(CANCELLED.into());
             }
-            open::that_detached(oauth.authorization_url(&client_id, port).as_str()).map_err(
-                |_| {
-                    "Không thể mở trình duyệt mặc định. Kiểm tra cài đặt trình duyệt rồi thử lại."
-                        .to_string()
-                },
-            )?;
+            oauth.open_consent(api, &client_id, port).await?;
             tokio::select! {
                 biased;
                 result = receiver => result
@@ -639,6 +645,23 @@ pub fn random_secret() -> Result<String, String> {
 }
 
 impl OAuthRequest {
+    async fn open_consent(&self, _api: &Api, client_id: &str, port: u16) -> Result<(), String> {
+        #[cfg(feature = "qa")]
+        if client_id == LOOPBACK_CLIENT {
+            _api.request(Method::POST, "qa/consent")
+                .json(&json!({"port": port, "state": self.state}))
+                .send()
+                .await
+                .and_then(reqwest::Response::error_for_status)
+                .map_err(|_| NETWORK_ERROR.to_string())?;
+            return Ok(());
+        }
+        open::that_detached(self.authorization_url(client_id, port).as_str()).map_err(|_| {
+            "Không thể mở trình duyệt mặc định. Kiểm tra cài đặt trình duyệt rồi thử lại."
+                .to_string()
+        })
+    }
+
     fn new() -> Result<Self, String> {
         Ok(Self {
             state: random_secret()?,
