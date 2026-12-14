@@ -9,7 +9,7 @@ import {database,registerAccounts,marker,json,removeUsers,api} from '../server/c
 const cfg=parseEnv(readFileSync(process.env.SPACELESS_STAGING_ENV,'utf8'))
 process.env.DATABASE_URL=cfg.DATABASE_URL
 const db=database()
-import {createHmac} from 'node:crypto'
+import {webcrypto} from 'node:crypto'
 const mark=marker('gmed')
 const clients=[]
 const shot=n=>resolve('docs/qa/gpui/'+n+'.png')
@@ -25,7 +25,9 @@ async function manage(method){
  const name='room-'+room
  const video=method==='ListRooms'?{roomList:true}:method==='DeleteRoom'?{roomCreate:true}:{roomAdmin:true,room:name}
  const d=enc({alg:'HS256',typ:'JWT'})+'.'+enc({iss:cfg.LIVEKIT_API_KEY,sub:mark,nbf:now-5,exp:now+60,video})
- const token=d+'.'+createHmac('sha256',cfg.LIVEKIT_API_SECRET).update(d).digest('base64url')
+ const key=await webcrypto.subtle.importKey('raw',Buffer.from(cfg.LIVEKIT_API_SECRET),{name:'HMAC',hash:'SHA-256'},false,['sign'])
+ const signature=await webcrypto.subtle.sign('HMAC',key,Buffer.from(d))
+ const token=d+'.'+Buffer.from(signature).toString('base64url')
  const res=await fetch('https://'+host.host+'/twirp/livekit.RoomService/'+method,{method:'POST',redirect:'error',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(method==='ListRooms'?{names:[name]}:{room:name}),signal:AbortSignal.timeout(10000)})
  if(res.status===404)return []
  if(!res.ok)throw Object.assign(Error('room'),{code:'LK'+res.status})

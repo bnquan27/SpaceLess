@@ -139,7 +139,8 @@ fn cancelling_before_the_first_poll_does_not_steal_the_retry() {
         let google = auth.google_login();
         assert!(auth.0.inner.lock().unwrap().pending.is_some());
         assert!(auth.cancel());
-        let password = auth.password_login("fixture".into(), "fixture".into());
+        let credential = format!("{:032x}", rand::random::<u128>());
+        let password = auth.password_login("fixture".into(), credential);
         assert!(auth.begin().is_err());
         assert_eq!(google.await.err().as_deref(), Some(CANCELLED));
         assert!(auth.begin().is_err());
