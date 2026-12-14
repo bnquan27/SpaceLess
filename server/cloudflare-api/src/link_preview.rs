@@ -188,7 +188,7 @@ async fn fetch(
             if image {
                 "image/png,image/jpeg,image/webp"
             } else {
-                "text/html,application/xhtml+xml,image/png,image/jpeg,image/webp,video/mp4,video/webm,video/quicktime,audio/mpeg"
+                "text/html,application/xhtml+xml,image/png,image/jpeg,image/webp,video/mp4,video/webm,video/quicktime,video/x-m4v,video/x-matroska,video/x-msvideo,video/avi,audio/mpeg"
             },
             signal,
         )
@@ -204,10 +204,7 @@ async fn fetch(
         let mime = mime.split(';').next()?.trim().to_ascii_lowercase();
         if !image
             && (200..300).contains(&response.status_code())
-            && matches!(
-                mime.as_str(),
-                "video/mp4" | "video/webm" | "video/quicktime" | "audio/mpeg"
-            )
+            && (crate::video::supported(&mime) || mime == "audio/mpeg")
         {
             let bytes = if media {
                 bounded(response, 25_000_000).await?
@@ -238,7 +235,7 @@ async fn serve_media(url: Url, signal: &AbortSignal) -> Option<Response> {
         let src = metadata(&String::from_utf8_lossy(&bytes)).4?;
         (_, bytes, mime) = fetch(page.join(&src).ok()?, false, true, signal).await?;
     }
-    if !matches!(mime.as_str(), "video/mp4" | "audio/mpeg") {
+    if !crate::video::supported(&mime) && mime != "audio/mpeg" {
         return None;
     }
     crate::file_content::validate_bytes(&bytes, &mime, 0).ok()?;

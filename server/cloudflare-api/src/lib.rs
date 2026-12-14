@@ -7,6 +7,7 @@ mod channels;
 mod db;
 mod events;
 mod file_content;
+mod video;
 mod files;
 mod google;
 mod history_cache;

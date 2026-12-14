@@ -1,46 +1,4 @@
 use std::io::Cursor;
-fn mp4(mut data: &[u8]) -> bool {
-    let (mut brand, mut movie, mut payload) = (false, false, false);
-    while !data.is_empty() {
-        if data.len() < 8 {
-            return false;
-        }
-        let size = u32::from_be_bytes(data[..4].try_into().unwrap());
-        let (size, header) = match size {
-            0 => (data.len(), 8),
-            1 if data.len() >= 16 => {
-                let Ok(n) = usize::try_from(u64::from_be_bytes(data[8..16].try_into().unwrap()))
-                else {
-                    return false;
-                };
-                (n, 16)
-            }
-            n => (n as usize, 8),
-        };
-        if size < header || size > data.len() {
-            return false;
-        }
-        let body = &data[header..size];
-        match &data[4..8] {
-            b"ftyp" => {
-                brand = body.len() >= 8
-                    && body.chunks_exact(4).any(|b| {
-                        matches!(b, b"isom" | b"mp41" | b"mp42" | b"avc1" | b"M4V " | b"dash")
-                            || b.starts_with(b"iso")
-                    })
-            }
-            b"moov" => {
-                movie =
-                    body.windows(4).any(|s| s == b"mvhd") && body.windows(4).any(|s| s == b"trak")
-            }
-            b"mdat" => payload = !body.is_empty(),
-            _ => {}
-        }
-        data = &data[size..];
-    }
-    brand && movie && payload
-}
-
 fn mp3(mut data: &[u8]) -> bool {
     if data.starts_with(b"ID3") {
         if data.len() < 10 || data[6..10].iter().any(|b| *b > 127) {
@@ -84,7 +42,6 @@ fn mp3(mut data: &[u8]) -> bool {
 
 #[test]
 fn media_checks() {
-    assert!(!mp4(b"xxxxftypisom"));
     assert!(!mp3(b"ID3"));
     let mut frame = vec![0; 417];
     frame[..4].copy_from_slice(&[255, 251, 144, 0]);
@@ -94,8 +51,8 @@ fn media_checks() {
 
 pub fn validate_bytes(bytes: &[u8], mime: &str, max_alloc: u64) -> Result<(), ()> {
     let invalid = || ();
-    if mime == "video/mp4" {
-        return mp4(bytes).then_some(()).ok_or(());
+    if mime.starts_with("video/") {
+        return crate::video::validate(bytes, mime).then_some(()).ok_or(());
     }
     if mime == "audio/mpeg" {
         return mp3(bytes).then_some(()).ok_or(());

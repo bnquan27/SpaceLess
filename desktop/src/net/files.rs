@@ -13,9 +13,14 @@ use windows::Win32::{
 
 pub const MOST: usize = 5;
 const LARGEST: u64 = 25_000_000;
-const KINDS: [(&str, &str); 13] = [
+const KINDS: &[(&str, &str)] = &[
     ("png", "image/png"),
     ("mp4", "video/mp4"),
+    ("m4v", "video/x-m4v"),
+    ("mov", "video/quicktime"),
+    ("webm", "video/webm"),
+    ("mkv", "video/x-matroska"),
+    ("avi", "video/x-msvideo"),
     ("mp3", "audio/mpeg"),
     ("jpg", "image/jpeg"),
     ("jpeg", "image/jpeg"),
@@ -46,6 +51,24 @@ pub struct Attached {
     pub size: u64,
 }
 
+pub fn media(mime: &str) -> Option<(&'static str, &'static str)> {
+    let mime = if mime == "video/avi" {
+        "video/x-msvideo"
+    } else {
+        mime
+    };
+    KINDS
+        .iter()
+        .copied()
+        .find(|(_, ty)| *ty == mime && (ty.starts_with("video/") || *ty == "audio/mpeg"))
+}
+
+pub fn video_extension(ext: &str) -> bool {
+    KINDS
+        .iter()
+        .any(|(known, mime)| *known == ext && mime.starts_with("video/"))
+}
+
 impl Attached {
     pub async fn read(path: PathBuf) -> Result<Self, String> {
         let name = path
@@ -58,7 +81,7 @@ impl Attached {
             .unwrap_or_default();
         let Some((_, mime)) = KINDS.iter().find(|(known, _)| *known == kind) else {
             return Err(format!(
-                "Chưa gửi được {name}. Hãy dùng ảnh PNG, JPG, WebP, MP4, MP3 hoặc tệp PDF, TXT, CSV, ZIP, DOCX, XLSX, PPTX."
+                "Chưa gửi được {name}. Hãy dùng ảnh PNG, JPG, WebP, video MP4, M4V, MOV, WebM, MKV, AVI, MP3 hoặc tệp PDF, TXT, CSV, ZIP, DOCX, XLSX, PPTX."
             ));
         };
         match tokio::fs::metadata(&path).await {

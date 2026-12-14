@@ -131,6 +131,8 @@ fn video_sources() {
         ("https://youtu.be/sample", true),
         ("https://www.youtube.com/watch?v=sample", true),
         ("https://example.org/clip.MP4?t=10", true),
+        ("https://example.org/clip.MKV?t=1", true),
+        ("https://example.org/clip.avi", true),
         ("https://example.org/?file=.mp4", false),
         ("https://example.org/post", false),
     ] {
@@ -139,7 +141,7 @@ fn video_sources() {
 }
 fn video_url(url: &Url) -> bool {
     let path = url.path().to_ascii_lowercase();
-    ["mp4", "webm", "mov", "m4v"].contains(&path.rsplit_once('.').map_or("", |(_, ext)| ext))
+    crate::net::files::video_extension(path.rsplit_once('.').map_or("", |(_, ext)| ext))
         || match url
             .host_str()
             .unwrap_or_default()
@@ -164,7 +166,15 @@ impl Chat {
             let name = preview
                 .and_then(|p| p.title.clone())
                 .unwrap_or_else(|| url.host_str().unwrap_or_default().to_string());
-            super::player::open(self.auth.clone(), url.to_string(), name, audio, true, w, cx)
+            super::player::open(
+                self.auth.clone(),
+                url.to_string(),
+                name,
+                if audio { "audio/mpeg" } else { "video/mp4" },
+                true,
+                w,
+                cx,
+            )
         } else {
             self.tell(|workspace, cx| workspace.visit(url, cx), cx)
         }

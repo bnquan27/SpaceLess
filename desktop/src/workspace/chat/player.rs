@@ -73,8 +73,8 @@ pub(super) fn disc(playing: bool, size: f32) -> impl IntoElement {
 }
 
 pub(super) static DECODERS: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(2);
-pub(super) fn poster(bytes: &[u8]) -> Option<Arc<gpui::Image>> {
-    let engine = Engine::new(bytes, false, true).ok()?;
+pub(super) fn poster(bytes: &[u8], mime: &str) -> Option<Arc<gpui::Image>> {
+    let engine = Engine::new(bytes, mime, true).ok()?;
     let player = &engine.player;
     player.Play().ok()?;
     for _ in 0..100 {
@@ -115,17 +115,15 @@ impl Drop for Engine {
 }
 
 impl Engine {
-    fn new(bytes: &[u8], audio: bool, thumbnail: bool) -> WinResult<Self> {
+    fn new(bytes: &[u8], mime: &str, thumbnail: bool) -> WinResult<Self> {
+        let audio = mime == "audio/mpeg";
         let stream = InMemoryRandomAccessStream::new()?;
         let writer = DataWriter::CreateDataWriter(&stream.GetOutputStreamAt(0)?)?;
         writer.WriteBytes(bytes)?;
         writer.StoreAsync()?.join()?;
         writer.DetachStream()?;
         stream.Seek(0)?;
-        let source = MediaSource::CreateFromStream(
-            &stream,
-            &HSTRING::from(if audio { "audio/mpeg" } else { "video/mp4" }),
-        )?;
+        let source = MediaSource::CreateFromStream(&stream, &HSTRING::from(mime))?;
         let player = MediaPlayer::new()?;
         let failed = Arc::new(AtomicBool::new(false));
         let flag = failed.clone();
@@ -208,7 +206,7 @@ impl Frames {
 }
 
 struct Viewer {
-    retry: Option<(Auth, String, bool)>,
+    retry: Option<(Auth, String, bool, &'static str)>,
     last_move: std::time::Instant,
     hidden: bool,
     pending: Option<gpui::Task<()>>,
@@ -230,11 +228,12 @@ pub fn open(
     auth: Auth,
     path: String,
     name: String,
-    audio: bool,
+    mime: &'static str,
     external: bool,
     w: &mut Window,
     cx: &mut gpui::App,
 ) {
+    let audio = mime == "audio/mpeg";
     let title = name.clone();
     let view = cx.new(|cx: &mut Context<Viewer>| {
         let volume = cx.new(|_| {
@@ -289,20 +288,20 @@ pub fn open(
             }
         })
         .detach();
-        let retry = (auth.clone(), path.clone(), external);
+        let retry = (auth.clone(), path.clone(), external, mime);
         let load = net::spawn(async move {
             if external {
                 auth.link_media(path).await
             } else {
-                auth.image(&path).await.map(|bytes| (bytes, audio))
+                auth.image(&path).await.map(|bytes| (bytes, mime))
             }
         });
         cx.spawn_in(w, async move |this, cx| {
-            let Ok(Ok((bytes, audio))) = load.await else {
+            let Ok(Ok((bytes, mime))) = load.await else {
                 this.update(cx, |v, cx| {
                     v.retry = Some(retry);
                     v.status = if external {
-                        "Không tải được. Cần nguồn MP4 hoặc MP3 trực tiếp, tối đa 25 MB."
+                        "Không tải được. Cần liên kết trực tiếp tới video hoặc MP3, tối đa 25 MB."
                     } else {
                         "Chưa tải được tệp. Kiểm tra kết nối rồi thử lại."
                     }
@@ -312,18 +311,23 @@ pub fn open(
                 .ok();
                 return;
             };
+            let audio = mime == "audio/mpeg";
             let bytes = Arc::new(bytes);
             let input = bytes.clone();
             let engine = cx
                 .background_executor()
-                .spawn(async move { Engine::new(&input, audio, false) })
+                .spawn(async move { Engine::new(&input, mime, false) })
                 .await;
             if this
                 .update(cx, |v, cx| {
                     v.bytes = Some(bytes);
                     v.audio = audio;
                     if external {
-                        v.name = if audio { "audio.mp3" } else { "video.mp4" }.into()
+                        v.name = if audio {
+                            "audio.mp3".into()
+                        } else {
+                            format!("video.{}", files::media(mime).unwrap().0)
+                        }
                     }
                     v.engine = engine.ok();
                     v.status = match &v.engine {
@@ -554,9 +558,9 @@ impl Render for Viewer {
         } else {
             "Toàn màn hình"
         };
-        if let Some((auth, path, external)) = self.retry.clone() {
+        if let Some((auth, path, external, mime)) = self.retry.clone() {
             let name = self.name.clone();
-            let audio = self.audio;
+
             return col()
                 .p(px(M))
                 .gap(px(M))
@@ -575,7 +579,7 @@ impl Render for Viewer {
                                         auth.clone(),
                                         path.clone(),
                                         name.clone(),
-                                        audio,
+                                        mime,
                                         external,
                                         w,
                                         cx,
@@ -846,5 +850,25 @@ impl Render for Viewer {
         } else {
             content.into_any_element()
         }
+    }
+}
+
+#[test]
+#[ignore = "Requires Windows media codecs and a GPU"]
+fn video_preview_probe() {
+    unsafe {
+        let _ = windows::Win32::System::Com::CoInitializeEx(
+            None,
+            windows::Win32::System::Com::COINIT_MULTITHREADED,
+        );
+    }
+    for ext in ["mp4", "mov", "webm", "mkv", "avi", "m4v"] {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(format!(
+            "../server/cloudflare-api/fixtures/video/test.{ext}"
+        ));
+        let attachment = crate::net::block_on(files::Attached::read(path.clone())).unwrap();
+        let data = std::fs::read(path).unwrap();
+        let rendered = poster(&data, &attachment.mime).is_some();
+        assert!(rendered, "No thumbnail for {ext}");
     }
 }
