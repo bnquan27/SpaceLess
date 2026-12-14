@@ -1,4 +1,4 @@
-import {readFileSync,mkdirSync,statSync} from 'node:fs'
+import {readFileSync,mkdirSync,statSync,copyFileSync} from 'node:fs'
 import {parseEnv} from 'node:util'
 import {resolve} from 'node:path'
 import {spawn} from 'node:child_process'
@@ -145,7 +145,36 @@ async function checkScene(){
  log('scene',{traces,passed})
  if(!passed)process.exitCode=1
 }
-const tag=conflict?'stg123':wire?'stg126':history?'stg112':sound?'stg105':reconnect?'stg101':'stg117';
+const layers=process.argv.includes('--layers')
+const scenes=[[],[]]
+function layerSteps(n){
+ const a='click:772,34 sleep:4200 r click:657,177 click:365,290 sleep:800 o click:734,177 click:427,327 sleep:2400 shot:@-front '+
+   'sleep:4000 ctrl-[ sleep:2500 shot:@-back sleep:4500 ctrl-z sleep:2400 shot:@-undo '+
+   'd click:630,284 sleep:700 a click:861,340 sleep:700 l click:375,513 sleep:700 '+
+   'p drag:403,564,533 sleep:800 f click:874,475 sleep:800 t click:634,555 sleep:800 type:SpaceLess ctrl-enter '+
+   'sleep:2300 shot:@-tools hover:690,457 drop:logo.png sleep:7000 shot:@-objects sleep:10000'
+ const b='click:1375,34 sleep:8000 shot:@-front sleep:7000 shot:@-back sleep:7500 shot:@-undo sleep:18000 shot:@-objects sleep:8000'
+ return (n?b:a)+' ctrl-shift-l sleep:2000'
+}
+async function checkLayers(){
+ await Promise.race([Promise.all(clients.map(c=>c.done)),wait(115000,undefined,{ref:false})])
+ const expected=['rectangle,ellipse','ellipse,rectangle','rectangle,ellipse']
+ const kinds='arrow,diamond,ellipse,frame,freedraw,image,line,rectangle,text'
+ const matches=scenes.map(scene=>{
+   let at=0
+   return expected.map(order=>{
+     while(at<scene.length && !scene[at].startsWith(order+' '))at++
+     return scene[at++]
+   })
+ })
+ const last=scenes[0].at(-1)
+ const passed=last && last.split(' ')[0].split(',').sort().join()===kinds &&
+   last===scenes[1].at(-1) && matches[0].every((s,i)=>s && s===matches[1][i]) &&
+   clients.every(c=>c.proc.exitCode===0)
+ log('layers',{passed,orders:scenes.map(scene=>scene.map(line=>line.split(' ')[0])),same:last===scenes[1].at(-1)})
+ if(!passed)process.exitCode=1
+}
+const tag=layers?'stg122':conflict?'stg123':wire?'stg126':history?'stg112':sound?'stg105':reconnect?'stg101':'stg117';
 const phases=[];
 let joins=0;
 mkdirSync(resolve('docs/qa/gpui'),{recursive:true});
@@ -173,6 +202,12 @@ function launch(a,n){
  const name=tag+'-'+(n?'b':'a');
  const env={...process.env,USERNAME:mark+n,SPACELESS_DESKTOP_STAGING:'1',SPACELESS_QA_DATA:resolve('desktop/target/'+mark+n),SPACELESS_QA_DEVICES:n?'660':'440',SPACELESS_QA_SCALE:'100',SPACELESS_SCREENSHOT:clientShot(n,'end')};
  for(const key of ['SPACELESS_QA_CALL','SPACELESS_QA_KEEP','SPACELESS_DESKTOP_LOCAL_API','SPACELESS_DESKTOP_STAGING_TOKEN','DATABASE_URL','SPACELESS_STAGING_ENV','LIVEKIT_API_KEY','LIVEKIT_API_SECRET'])delete env[key];
+ delete env.SPACELESS_QA_LAYERS
+ if(layers){
+   env.SPACELESS_QA_LAYERS='1'
+   mkdirSync(env.SPACELESS_QA_DATA,{recursive:true})
+   copyFileSync('packaging/logo.png',resolve(env.SPACELESS_QA_DATA,'logo.png'))
+ }
  delete env.SPACELESS_QA_CONFLICT
  if(conflict) env.SPACELESS_QA_CONFLICT='1'
  delete env.SPACELESS_QA_WIRE
@@ -189,11 +224,12 @@ function launch(a,n){
  const start='click:544,745 sleep:2200 click:310,260 sleep:700 click:649,380 sleep:400 click:839,450 '
  const aSteps='sleep:2200 '+start+'sleep:10500 shot:@-live sleep:65000 shot:@-long sleep:8500 click:544,745 sleep:6700 shot:@-stopped '+start+'sleep:13000 shot:@-again sleep:8500 ctrl-shift-l sleep:5500 shot:@-left sleep:5500'
  const bSteps='sleep:15500 shot:@-receive sleep:1300 shot:@-frame sleep:61800 shot:@-long sleep:16200 shot:@-stopped sleep:15200 shot:@-again sleep:17000 shot:@-left ctrl-shift-l sleep:1200'
- env.SPACELESS_QA_KEYS=login+(conflict?sceneSteps(n):wire?wireSteps(n):history?historySteps(n):sound?soundSteps(n):reconnect?'ctrl-shift-m sleep:9000 shot:@-resume sleep:17000 shot:@-full '+(n?'sleep:1000 ':'click:680,468 sleep:1000 ')+'sleep:12000 shot:@-return sleep:3000 ctrl-shift-l sleep:3000':n?bSteps:aSteps).replaceAll('@',name);
- const proc=spawn(resolve('desktop/target/debug/spaceless.exe'),n?['--maximized']:[],{env,stdio:['ignore','ignore',reconnect||history||wire||conflict?'pipe':'ignore']});
+ env.SPACELESS_QA_KEYS=login+(layers?layerSteps(n):conflict?sceneSteps(n):wire?wireSteps(n):history?historySteps(n):sound?soundSteps(n):reconnect?'ctrl-shift-m sleep:9000 shot:@-resume sleep:17000 shot:@-full '+(n?'sleep:1000 ':'click:680,468 sleep:1000 ')+'sleep:12000 shot:@-return sleep:3000 ctrl-shift-l sleep:3000':n?bSteps:aSteps).replaceAll('@',name);
+ const proc=spawn(resolve('desktop/target/debug/spaceless.exe'),n?['--maximized']:[],{env,stdio:['ignore','ignore',reconnect||history||wire||conflict||layers?'pipe':'ignore']});
  if(proc.stderr) {
    const lines=createInterface({input:proc.stderr})
    lines.on('line',line=>{
+     if(layers && /^QA-LAYERS [a-z,]+ [a-f0-9]{64}$/.test(line))scenes[n].push(line.slice(10))
      if(conflict && /^QA-SCENE [0-9 ]+$/.test(line)){
        traces[n].push(line.slice(9))
        log(name,line)
@@ -229,7 +265,7 @@ try {
  await json('/channel-links/'+channel.invite_code+'/join',{method:'POST',token:second.token});
  room=(await json(path+'/rooms',{token:first.token,body:{room_name:'Học nhóm',type:'VOICE',is_private:true,member_ids:[second.id]},status:201})).room_id;
  log('private voice created');
- if(!conflict && !wire && !history && !reconnect && !sound){
+ if(!layers && !conflict && !wire && !history && !reconnect && !sound){
  fixture=spawn('powershell.exe',['-NoProfile','-Sta','-NonInteractive','-Command',fx],{windowsHide:true,stdio:'ignore'});
  await wait(1300);
  if(fixture.exitCode!==null) throw Object.assign(Error(),{code:'FIXTURE_EXIT'});
@@ -240,7 +276,9 @@ try {
    await wait(wire?13000:sound?4900:1100);
    launch(second,1);
  }
- if(conflict){
+ if(layers){
+   await checkLayers()
+ } else if(conflict){
    await checkScene()
  } else if(wire){
    await checkWire()

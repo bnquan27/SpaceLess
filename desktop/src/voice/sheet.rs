@@ -508,6 +508,8 @@ impl Sheet {
         }
         self.merge(news.scene);
         #[cfg(feature = "qa")]
+        self.report_layers();
+        #[cfg(feature = "qa")]
         if fixture && let Some(e) = self.get("qa-conflict") {
             let visible = self.shown().iter().filter(|item| item.id == e.id).count();
             eprintln!("QA-SCENE {} {} {visible}", e.version, e.tie_breaker);
@@ -577,7 +579,30 @@ impl Sheet {
         Some(Say::Glance(event.to_string()))
     }
 
+    #[cfg(feature = "qa")]
+    fn report_layers(&self) {
+        if std::env::var_os("SPACELESS_QA_LAYERS").is_none() {
+            return;
+        }
+        let visible = self.shown();
+        let kinds = visible
+            .iter()
+            .map(|e| e.kind.word())
+            .collect::<Vec<_>>()
+            .join(",");
+        let mut hash = Sha256::new();
+        for element in visible {
+            hash.update(serde_json::to_vec(&element.raw).unwrap());
+            if let Some(image) = element.word("fileId").and_then(|id| self.pictures.get(id)) {
+                hash.update(&image.image.bytes);
+            }
+        }
+        eprintln!("QA-LAYERS {kinds} {:x}", hash.finalize());
+    }
+
     pub fn changes(&mut self) -> Vec<Say> {
+        #[cfg(feature = "qa")]
+        self.report_layers();
         let added = std::mem::take(&mut self.added);
         let mut says: Vec<_> = added.iter().filter_map(|id| self.send(id, None)).collect();
         let changed = std::mem::take(&mut self.changed);
