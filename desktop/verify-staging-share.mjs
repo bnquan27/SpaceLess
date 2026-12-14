@@ -93,7 +93,24 @@ function measure(data){
  }
  return {voice,chimes}
 }
-const tag=sound?'stg105':reconnect?'stg101':'stg117';
+const history=process.argv.includes('--history')
+const sequences=[[],[]]
+function historySteps(n){
+ const input=n?'click:1490,34 ':'click:880,34 '
+ const send=Array.from({length:101},(_,i)=>'type:'+(i+1)+' enter sleep:120').join(' ')
+ const steps=n?'sleep:2500 shot:@-late type:102 enter sleep:4500':'sleep:900 '+send+' sleep:800 shot:@-sent sleep:40000'
+ return input+steps+' shot:@-reply ctrl-shift-l sleep:2000'
+}
+async function checkHistory(second){
+ const until=Date.now()+150000
+ while(!sequences[0].length && clients[0].proc.exitCode===null && Date.now()<until) await wait(500)
+ if(sequences[0][0]!==101) throw Object.assign(Error(),{code:'SENDER_HISTORY'})
+ launch(second,1)
+ await Promise.race([Promise.all(clients.map(c=>c.done)),wait(70000,undefined,{ref:false})])
+ log('history',{sequences,exits:clients.map(c=>c.proc.exitCode)})
+ if(sequences.some(seq=>seq.join()!=='101,102') || clients.some(c=>c.proc.exitCode!==0))process.exitCode=1
+}
+const tag=history?'stg112':sound?'stg105':reconnect?'stg101':'stg117';
 const phases=[];
 let joins=0;
 mkdirSync(resolve('docs/qa/gpui'),{recursive:true});
@@ -121,6 +138,8 @@ function launch(a,n){
  const name=tag+'-'+(n?'b':'a');
  const env={...process.env,USERNAME:mark+n,SPACELESS_DESKTOP_STAGING:'1',SPACELESS_QA_DATA:resolve('desktop/target/'+mark+n),SPACELESS_QA_DEVICES:n?'660':'440',SPACELESS_QA_SCALE:'100',SPACELESS_SCREENSHOT:clientShot(n,'end')};
  for(const key of ['SPACELESS_QA_CALL','SPACELESS_QA_KEEP','SPACELESS_DESKTOP_LOCAL_API','SPACELESS_DESKTOP_STAGING_TOKEN','DATABASE_URL','SPACELESS_STAGING_ENV','LIVEKIT_API_KEY','LIVEKIT_API_SECRET'])delete env[key];
+ delete env.SPACELESS_QA_HISTORY
+ if(history) env.SPACELESS_QA_HISTORY='1'
  delete env.SPACELESS_QA_SOUND
  if(sound && !n) env.SPACELESS_QA_SOUND=pcm
  if(sound && n) env.SPACELESS_QA_DEVICES='440'
@@ -131,11 +150,15 @@ function launch(a,n){
  const start='click:544,745 sleep:2200 click:310,260 sleep:700 click:649,380 sleep:400 click:839,450 '
  const aSteps='sleep:2200 '+start+'sleep:10500 shot:@-live sleep:65000 shot:@-long sleep:8500 click:544,745 sleep:6700 shot:@-stopped '+start+'sleep:13000 shot:@-again sleep:8500 ctrl-shift-l sleep:5500 shot:@-left sleep:5500'
  const bSteps='sleep:15500 shot:@-receive sleep:1300 shot:@-frame sleep:61800 shot:@-long sleep:16200 shot:@-stopped sleep:15200 shot:@-again sleep:17000 shot:@-left ctrl-shift-l sleep:1200'
- env.SPACELESS_QA_KEYS=login+(sound?soundSteps(n):reconnect?'ctrl-shift-m sleep:9000 shot:@-resume sleep:17000 shot:@-full '+(n?'sleep:1000 ':'click:680,468 sleep:1000 ')+'sleep:12000 shot:@-return sleep:3000 ctrl-shift-l sleep:3000':n?bSteps:aSteps).replaceAll('@',name);
- const proc=spawn(resolve('desktop/target/debug/spaceless.exe'),n?['--maximized']:[],{env,stdio:['ignore','ignore',reconnect?'pipe':'ignore']});
+ env.SPACELESS_QA_KEYS=login+(history?historySteps(n):sound?soundSteps(n):reconnect?'ctrl-shift-m sleep:9000 shot:@-resume sleep:17000 shot:@-full '+(n?'sleep:1000 ':'click:680,468 sleep:1000 ')+'sleep:12000 shot:@-return sleep:3000 ctrl-shift-l sleep:3000':n?bSteps:aSteps).replaceAll('@',name);
+ const proc=spawn(resolve('desktop/target/debug/spaceless.exe'),n?['--maximized']:[],{env,stdio:['ignore','ignore',reconnect||history?'pipe':'ignore']});
  if(proc.stderr) {
    const lines=createInterface({input:proc.stderr})
    lines.on('line',line=>{
+     if(history && /^QA-HISTORY (101|102)$/.test(line)){
+       sequences[n].push(Number(line.slice(11)))
+       log(name,line)
+     }
      if(/^QA-LK [a-zA-Z ]+$/.test(line)) log(name,line)
      if(!n && line==='QA-LK joined') joins++
      if(!n && /^QA-LK (reconnecting|reconnected)$/.test(line)) phases.push(line.slice(6))
@@ -157,16 +180,20 @@ try {
  await json('/channel-links/'+channel.invite_code+'/join',{method:'POST',token:second.token});
  room=(await json(path+'/rooms',{token:first.token,body:{room_name:'Học nhóm',type:'VOICE',is_private:true,member_ids:[second.id]},status:201})).room_id;
  log('private voice created');
- if(!reconnect && !sound){
+ if(!history && !reconnect && !sound){
  fixture=spawn('powershell.exe',['-NoProfile','-Sta','-NonInteractive','-Command',fx],{windowsHide:true,stdio:'ignore'});
  await wait(1300);
  if(fixture.exitCode!==null) throw Object.assign(Error(),{code:'FIXTURE_EXIT'});
  }
  await json(path,{method:'PATCH',token:first.token,body:{join_mode:'PRIVATE'}});
  launch(first,0);
- await wait(sound?4900:1100);
- launch(second,1);
- if(sound){
+ if(!history){
+   await wait(sound?4900:1100);
+   launch(second,1);
+ }
+ if(history){
+   await checkHistory(second)
+ } else if(sound){
    await checkSound()
  } else if(reconnect){
    const until=Date.now()+75000

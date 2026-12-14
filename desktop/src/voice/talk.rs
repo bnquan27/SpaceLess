@@ -157,6 +157,23 @@ impl Talk {
             self.mine.remove(&old.id);
             self.times.remove(&old.id);
         }
+        #[cfg(feature = "qa")]
+        if changed
+            && self.lines.len() == MESSAGES
+            && std::env::var_os("SPACELESS_QA_HISTORY").is_some()
+        {
+            // Report only verified synthetic sequences, never message bodies or participant IDs.
+            for end in [101usize, 102] {
+                if self
+                    .lines
+                    .iter()
+                    .enumerate()
+                    .all(|(index, line)| line.text == (end + 1 - MESSAGES + index).to_string())
+                {
+                    eprintln!("QA-HISTORY {end}");
+                }
+            }
+        }
         changed
     }
 
