@@ -80,7 +80,7 @@ async fn parsed<T: DeserializeOwned>(response: reqwest::Response) -> Result<T, F
     response.json().await.map_err(|_| Fault::invalid())
 }
 
-async fn attempt<T: DeserializeOwned>(
+pub(super) async fn attempt<T: DeserializeOwned>(
     session: Session,
     method: Method,
     path: &str,
@@ -149,7 +149,7 @@ impl Auth {
         let mut failure = None;
         let result = Self::google_flow(&api, &cancel, async |proof| {
             body["google_exchange"] = proof;
-            attempt(session, Method::PATCH, "users/me", Some(&body))
+            self.patch_after_google(&session, &cancel, &body)
                 .await
                 .map_err(|fault| {
                     failure = Some(fault);

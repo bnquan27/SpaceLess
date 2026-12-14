@@ -358,6 +358,20 @@ impl Auth {
         .await
     }
 
+    pub(super) async fn patch_after_google(
+        &self,
+        previous: &Session,
+        cancel: &CancellationToken,
+        body: &Value,
+    ) -> Result<Value, super::workspace::Fault> {
+        let _guard = self.0.exclusive.lock().await;
+        let session = self
+            .session()
+            .filter(|_| !previous.cancel.is_cancelled() && !cancel.is_cancelled())
+            .ok_or_else(|| super::workspace::Fault::new(400, "Đã hủy xác nhận đổi email."))?;
+        super::workspace::attempt(session, Method::PATCH, "users/me", Some(body)).await
+    }
+
     pub(super) async fn google_flow<T>(
         api: &Api,
         cancel: &CancellationToken,
