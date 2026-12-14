@@ -193,6 +193,25 @@ mod tests {
     }
 
     #[test]
+    fn restarting_a_share_keeps_its_mute_without_muting_the_speaker() {
+        let mixer = Mixer::default();
+        let voice = source("a");
+        let screen = Source {
+            identity: "a-screen".into(),
+            screen: true,
+        };
+        mixer.push(&voice, &[300; START * 2]);
+        mixer.push(&screen, &[1000; START]);
+        mixer.set_volume(screen.clone(), 0);
+        assert_eq!(played(&mixer), 300);
+        mixer.remove(&screen);
+        mixer.push(&screen, &[1000; START]);
+        assert_eq!(played(&mixer), 300);
+        mixer.set_volume(screen, 50);
+        assert_eq!(played(&mixer), 800);
+    }
+
+    #[test]
     fn a_person_is_speaking_only_while_heard() {
         let mixer = Mixer::default();
         mixer.push(&source("a"), &[1000; 960]);

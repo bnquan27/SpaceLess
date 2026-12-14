@@ -493,11 +493,8 @@ impl Workspace {
 
     pub fn share_seats(&mut self, shares: Vec<Shared>, w: &mut Window, cx: &mut Context<Self>) {
         let voice = &mut self.voice;
-        voice
-            .loudness
-            .retain(|from, _| shares.iter().any(|share| &share.from == from));
-        for share in shares.iter().filter(|share| share.sound && !share.local) {
-            let from = share.from.clone();
+        for key in shares.iter().filter_map(Shared::volume_key) {
+            let from = key.to_owned();
             voice.loudness.entry(from.clone()).or_insert_with(|| {
                 let slider = cx.new(|_| {
                     let slider = SliderState::new().min(0.).max(100.).step(5.);
@@ -568,6 +565,9 @@ impl Workspace {
     }
 
     fn mute_share(&mut self, from: String, w: &mut Window, cx: &mut Context<Self>) {
+        if self.voice.watched().and_then(Shared::volume_key) != Some(from.as_str()) {
+            return;
+        }
         let Some(slider) = self.voice.loudness.get(&from).cloned() else {
             return;
         };
@@ -598,8 +598,11 @@ impl Workspace {
             self.voice.share != Switch::Off || self.voice.share_ended.is_some(),
             self.voice.members.len() == 1,
         );
+        let slider = share
+            .volume_key()
+            .and_then(|key| self.voice.loudness.get(key));
         let sound =
-            self.voice.loudness.get(&share.from).map(|slider| {
+            slider.map(|slider| {
                 let level = slider.read(cx).value().start() as u32;
                 let (image, label) = match level {
                     0 => (IconName::VolumeX, "Bật tiếng"),

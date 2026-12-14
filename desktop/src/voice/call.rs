@@ -105,6 +105,10 @@ pub struct Shared {
 }
 
 impl Shared {
+    pub fn volume_key(&self) -> Option<&str> {
+        (self.sound && !self.local).then_some(&self.from)
+    }
+
     pub fn film(&self) -> String {
         format!("{}/share", self.from)
     }
@@ -1005,7 +1009,10 @@ impl Live {
             };
             shares.push(Shared {
                 local: member.local,
-                sound: !member.local && find(TrackSource::ScreenshareAudio).is_some(),
+                sound: !member.local
+                    && find(TrackSource::ScreenshareAudio).is_some_and(|track| {
+                        !track.is_muted() && self.sounds.contains_key(&track.sid())
+                    }),
                 screen: screen.clone(),
                 owner,
                 from,
@@ -1140,6 +1147,24 @@ impl Live {
             }
         }
     }
+}
+
+#[test]
+fn only_a_remote_share_with_audio_exposes_its_volume() {
+    let mut share = Shared {
+        owner: "voice-12".into(),
+        from: "voice-12-screen".into(),
+        local: false,
+        sound: true,
+        screen: Arc::default(),
+    };
+    assert_eq!(share.volume_key(), Some("voice-12-screen"));
+    share.sound = false;
+    assert_eq!(share.volume_key(), None);
+    share.sound = true;
+    assert_eq!(share.volume_key(), Some("voice-12-screen"));
+    share.local = true;
+    assert_eq!(share.volume_key(), None);
 }
 
 #[test]
