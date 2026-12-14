@@ -14,8 +14,8 @@ use windows::{
     Media::{
         Capture::{
             Frames::{
-                MediaFrameReader, MediaFrameReaderAcquisitionMode, MediaFrameSource,
-                MediaFrameSourceKind,
+                MediaFrameReader, MediaFrameReaderAcquisitionMode, MediaFrameReaderStartStatus,
+                MediaFrameSource, MediaFrameSourceKind,
             },
             MediaCapture, MediaCaptureFailedEventHandler, MediaCaptureInitializationSettings,
             MediaCaptureMemoryPreference, StreamingCaptureMode,
@@ -202,8 +202,33 @@ fn film(
         lost();
         Ok(())
     }))?;
-    reader.StartAsync()?.join()?;
+    started(reader.StartAsync()?.join()?)?;
     Ok((capture, reader))
+}
+
+fn started(status: MediaFrameReaderStartStatus) -> Result<()> {
+    match status {
+        MediaFrameReaderStartStatus::Success => Ok(()),
+        MediaFrameReaderStartStatus::DeviceNotAvailable => Err(Broken::Missing),
+        MediaFrameReaderStartStatus::ExclusiveControlNotAvailable => Err(Broken::Busy),
+        _ => Err(Broken::Failed),
+    }
+}
+
+#[test]
+fn windows_must_confirm_the_camera_is_streaming() {
+    use MediaFrameReaderStartStatus as Status;
+    assert_eq!(started(Status::Success), Ok(()));
+    assert_eq!(started(Status::DeviceNotAvailable), Err(Broken::Missing));
+    assert_eq!(
+        started(Status::ExclusiveControlNotAvailable),
+        Err(Broken::Busy)
+    );
+    assert_eq!(
+        started(Status::OutputFormatNotSupported),
+        Err(Broken::Failed)
+    );
+    assert_eq!(started(Status::UnknownFailure), Err(Broken::Failed));
 }
 
 impl Camera {
