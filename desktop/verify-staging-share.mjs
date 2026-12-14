@@ -1,4 +1,4 @@
-import {readFileSync,mkdirSync} from 'node:fs'
+import {readFileSync,mkdirSync,statSync} from 'node:fs'
 import {parseEnv} from 'node:util'
 import {resolve} from 'node:path'
 import {spawn} from 'node:child_process'
@@ -33,7 +33,67 @@ async function manage(method){
 }
 let fixture;
 const reconnect=process.argv.includes('--reconnect');
-const tag=reconnect?'stg101':'stg117';
+const sound=process.argv.includes('--sound')
+const pcm=resolve('desktop/target/'+mark+'-output.pcm')
+function soundSteps(n) {
+ const back='ctrl-shift-l sleep:3500 ctrl-k sleep:500 type:hoc%20nhom enter sleep:6000 ctrl-shift-m '
+ return n
+   ? 'ctrl-shift-m sleep:14000 '+back+'sleep:19000 '+back+'sleep:11000 ctrl-shift-l sleep:2000'
+   : 'sleep:13000 shot:@-playing click:648,745 sleep:1300 shot:@-muted sleep:24000 shot:@-quiet click:648,745 sleep:1300 shot:@-on sleep:27000 shot:@-heard ctrl-shift-l sleep:2000'
+}
+async function checkSound() {
+ const started=Date.now()
+ const marks={}
+ const peers=[]
+ while(Date.now()-started<145000 && clients.some(c=>c.proc.exitCode===null)){
+   await wait(1000)
+   const offset=statSync(pcm,{throwIfNoEntry:false})?.size
+   if(!offset) continue
+   for(const step of ['muted','quiet']){
+     if(!marks[step] && statSync(clientShot(0,step),{throwIfNoEntry:false})?.mtimeMs>started)
+       marks[step]=offset
+   }
+   const active=(await manage('ListParticipants')).filter(p=>p.state==='ACTIVE')
+   const count=active.length
+   if(peers.at(-1)?.count!==count) peers.push({offset,count})
+ }
+ const data=readFileSync(pcm)
+ const {muted,quiet}=marks
+ log('speaker marks',marks,peers)
+ if(!muted || !quiet || quiet-muted<48000*4*10) throw Object.assign(Error(),{code:'SHORT_MUTE'})
+ const silence=data.subarray(muted,quiet-48000*4)
+ const samples=measure(data.subarray(0,muted))
+ const resumed=measure(data.subarray(quiet))
+ const rejoined=peers.filter(p=>p.offset>muted && p.offset<quiet).map(p=>p.count)
+ log('speaker output',{samples,resumed,rejoined,silent:silence.every(b=>b===0)})
+ if(silence.some(b=>b!==0) || rejoined.join()!=='1,2' || samples.voice<20 || resumed.voice<20 ||
+    samples.chimes!==2 || resumed.chimes!==1 || clients.some(c=>c.proc.exitCode!==0))process.exitCode=1
+}
+
+// Project 50 ms of the left channel onto the test tone and the second note of the join chime.
+function measure(data){
+ let voice=0,chimes=0,last=-10
+ const frames=2400
+ for(let n=0;(n+1)*frames*4<=data.length;n++){
+   const level=hz=>{
+     let x=0,y=0
+     for(let i=0;i<frames;i++){
+       const v=data.readInt16LE((n*frames+i)*4)
+       const angle=2*Math.PI*hz*i/48000
+       x+=v*Math.cos(angle)
+       y+=v*Math.sin(angle)
+     }
+     return Math.hypot(x,y)*2/frames
+   }
+   if(level(440)>500) voice++
+   if(level(880)>350){
+     if(n-last>6) chimes++
+     last=n
+   }
+ }
+ return {voice,chimes}
+}
+const tag=sound?'stg105':reconnect?'stg101':'stg117';
 const phases=[];
 let joins=0;
 mkdirSync(resolve('docs/qa/gpui'),{recursive:true});
@@ -61,6 +121,9 @@ function launch(a,n){
  const name=tag+'-'+(n?'b':'a');
  const env={...process.env,USERNAME:mark+n,SPACELESS_DESKTOP_STAGING:'1',SPACELESS_QA_DATA:resolve('desktop/target/'+mark+n),SPACELESS_QA_DEVICES:n?'660':'440',SPACELESS_QA_SCALE:'100',SPACELESS_SCREENSHOT:clientShot(n,'end')};
  for(const key of ['SPACELESS_QA_CALL','SPACELESS_QA_KEEP','SPACELESS_DESKTOP_LOCAL_API','SPACELESS_DESKTOP_STAGING_TOKEN','DATABASE_URL','SPACELESS_STAGING_ENV','LIVEKIT_API_KEY','LIVEKIT_API_SECRET'])delete env[key];
+ delete env.SPACELESS_QA_SOUND
+ if(sound && !n) env.SPACELESS_QA_SOUND=pcm
+ if(sound && n) env.SPACELESS_QA_DEVICES='440'
  delete env.SPACELESS_QA_RECONNECT
  if(fixture) Object.assign(env,{SPACELESS_QA_CAPTURE_WINDOW:title,SPACELESS_QA_CAPTURE_PID:String(fixture.pid)})
  if(reconnect && !n) env.SPACELESS_QA_RECONNECT='1'
@@ -68,7 +131,7 @@ function launch(a,n){
  const start='click:544,745 sleep:2200 click:310,260 sleep:700 click:649,380 sleep:400 click:839,450 '
  const aSteps='sleep:2200 '+start+'sleep:10500 shot:@-live sleep:65000 shot:@-long sleep:8500 click:544,745 sleep:6700 shot:@-stopped '+start+'sleep:13000 shot:@-again sleep:8500 ctrl-shift-l sleep:5500 shot:@-left sleep:5500'
  const bSteps='sleep:15500 shot:@-receive sleep:1300 shot:@-frame sleep:61800 shot:@-long sleep:16200 shot:@-stopped sleep:15200 shot:@-again sleep:17000 shot:@-left ctrl-shift-l sleep:1200'
- env.SPACELESS_QA_KEYS=login+(reconnect?'ctrl-shift-m sleep:9000 shot:@-resume sleep:17000 shot:@-full '+(n?'sleep:1000 ':'click:680,468 sleep:1000 ')+'sleep:12000 shot:@-return sleep:3000 ctrl-shift-l sleep:3000':n?bSteps:aSteps).replaceAll('@',name);
+ env.SPACELESS_QA_KEYS=login+(sound?soundSteps(n):reconnect?'ctrl-shift-m sleep:9000 shot:@-resume sleep:17000 shot:@-full '+(n?'sleep:1000 ':'click:680,468 sleep:1000 ')+'sleep:12000 shot:@-return sleep:3000 ctrl-shift-l sleep:3000':n?bSteps:aSteps).replaceAll('@',name);
  const proc=spawn(resolve('desktop/target/debug/spaceless.exe'),n?['--maximized']:[],{env,stdio:['ignore','ignore',reconnect?'pipe':'ignore']});
  if(proc.stderr) {
    const lines=createInterface({input:proc.stderr})
@@ -94,16 +157,18 @@ try {
  await json('/channel-links/'+channel.invite_code+'/join',{method:'POST',token:second.token});
  room=(await json(path+'/rooms',{token:first.token,body:{room_name:'Học nhóm',type:'VOICE',is_private:true,member_ids:[second.id]},status:201})).room_id;
  log('private voice created');
- if(!reconnect){
+ if(!reconnect && !sound){
  fixture=spawn('powershell.exe',['-NoProfile','-Sta','-NonInteractive','-Command',fx],{windowsHide:true,stdio:'ignore'});
  await wait(1300);
  if(fixture.exitCode!==null) throw Object.assign(Error(),{code:'FIXTURE_EXIT'});
  }
  await json(path,{method:'PATCH',token:first.token,body:{join_mode:'PRIVATE'}});
  launch(first,0);
- await wait(1100);
+ await wait(sound?4900:1100);
  launch(second,1);
- if(reconnect){
+ if(sound){
+   await checkSound()
+ } else if(reconnect){
    const until=Date.now()+75000
    let restored=false
    while(Date.now()<until && clients.every(c=>c.proc.exitCode===null)){
