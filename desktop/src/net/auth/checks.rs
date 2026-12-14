@@ -133,6 +133,26 @@ fn the_callback_page_waits_for_the_verified_outcome() {
 }
 
 #[test]
+fn cancelling_before_the_first_poll_does_not_steal_the_retry() {
+    block_on(async {
+        let auth = Auth::default();
+        let google = auth.google_login();
+        assert!(auth.0.inner.lock().unwrap().pending.is_some());
+        assert!(auth.cancel());
+        let password = auth.password_login("fixture".into(), "fixture".into());
+        assert!(auth.begin().is_err());
+        assert_eq!(google.await.err().as_deref(), Some(CANCELLED));
+        assert!(auth.begin().is_err());
+        assert!(auth.cancel());
+        let retry = auth.begin().unwrap();
+        assert_eq!(password.await.err().as_deref(), Some(CANCELLED));
+        assert!(auth.begin().is_err());
+        drop(retry);
+        assert!(auth.begin().is_ok());
+    });
+}
+
+#[test]
 fn cancelling_prevents_a_pending_login_from_creating_a_session() {
     block_on(async {
         let auth = Auth::default();

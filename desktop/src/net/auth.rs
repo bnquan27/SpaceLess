@@ -77,13 +77,13 @@ pub enum Resumed {
     Expired(String),
 }
 
-struct Attempt<'a> {
-    state: &'a Shared,
+struct Attempt {
+    state: Arc<Shared>,
     generation: u64,
     cancel: CancellationToken,
 }
 
-impl Attempt<'_> {
+impl Attempt {
     fn commit(&self, session: Session) -> Result<(), String> {
         let mut inner = self.state.inner.lock().unwrap();
         if self.cancel.is_cancelled() || inner.generation != self.generation {
@@ -95,7 +95,7 @@ impl Attempt<'_> {
     }
 }
 
-impl Drop for Attempt<'_> {
+impl Drop for Attempt {
     fn drop(&mut self) {
         let mut inner = self.state.inner.lock().unwrap();
         if inner
@@ -204,7 +204,7 @@ async fn profile(api: &Api, token: &str) -> Result<Option<Profile>, String> {
 async fn establish(
     api: Api,
     response: reqwest::Response,
-    attempt: &Attempt<'_>,
+    attempt: &Attempt,
 ) -> Result<Profile, String> {
     let token = token(response).await?;
     let result = async {
@@ -245,7 +245,7 @@ async fn establish(
 }
 
 impl Auth {
-    fn begin(&self) -> Result<Attempt<'_>, String> {
+    fn begin(&self) -> Result<Attempt, String> {
         let mut inner = self.0.inner.lock().unwrap();
         let busy = inner
             .pending
@@ -259,7 +259,7 @@ impl Auth {
         let cancel = CancellationToken::new();
         inner.pending = Some((generation, cancel.clone()));
         Ok(Attempt {
-            state: &self.0,
+            state: self.0.clone(),
             generation,
             cancel,
         })
@@ -303,25 +303,33 @@ impl Auth {
         Ok(Resumed::SignedIn(profile))
     }
 
-    pub async fn password_login(
+    pub fn password_login(
         &self,
         username: String,
         password: String,
-    ) -> Result<Profile, String> {
-        let api = Api::configured()?;
-        let attempt = self.begin()?;
-        let request = api
-            .request(Method::POST, "auth/login")
-            .json(&json!({"username": username, "password": password}));
-        let response = tokio::select! {
-            biased;
-            _ = attempt.cancel.cancelled() => return Err(CANCELLED.into()),
-            response = request.send() => response.map_err(|_| NETWORK_ERROR.to_string())?,
-        };
-        if response.status() == StatusCode::UNAUTHORIZED {
-            return Err("Tên đăng nhập hoặc mật khẩu không khớp. Vui lòng kiểm tra lại.".into());
+    ) -> impl Future<Output = Result<Profile, String>> + use<> {
+        let attempt = self.begin();
+        async move {
+            let attempt = attempt?;
+            if attempt.cancel.is_cancelled() {
+                return Err(CANCELLED.into());
+            }
+            let api = Api::configured()?;
+            let request = api
+                .request(Method::POST, "auth/login")
+                .json(&json!({"username": username, "password": password}));
+            let response = tokio::select! {
+                biased;
+                _ = attempt.cancel.cancelled() => return Err(CANCELLED.into()),
+                response = request.send() => response.map_err(|_| NETWORK_ERROR.to_string())?,
+            };
+            if response.status() == StatusCode::UNAUTHORIZED {
+                return Err(
+                    "Tên đăng nhập hoặc mật khẩu không khớp. Vui lòng kiểm tra lại.".into(),
+                );
+            }
+            establish(api, response, &attempt).await
         }
-        establish(api, response, &attempt).await
     }
 
     pub async fn choose_username(&self, username: String) -> Result<Profile, String> {
@@ -343,19 +351,25 @@ impl Auth {
         Ok(profile)
     }
 
-    pub async fn google_login(&self) -> Result<Profile, String> {
-        let api = Api::configured()?;
-        let attempt = self.begin()?;
-        Self::google_flow(&api, &attempt.cancel, async |proof| {
-            let response = api
-                .request(Method::POST, "auth/google/exchange")
-                .json(&proof)
-                .send()
-                .await
-                .map_err(|_| NETWORK_ERROR.to_string())?;
-            establish(api.clone(), response, &attempt).await
-        })
-        .await
+    pub fn google_login(&self) -> impl Future<Output = Result<Profile, String>> + use<> {
+        let attempt = self.begin();
+        async move {
+            let attempt = attempt?;
+            if attempt.cancel.is_cancelled() {
+                return Err(CANCELLED.into());
+            }
+            let api = Api::configured()?;
+            Self::google_flow(&api, &attempt.cancel, async |proof| {
+                let response = api
+                    .request(Method::POST, "auth/google/exchange")
+                    .json(&proof)
+                    .send()
+                    .await
+                    .map_err(|_| NETWORK_ERROR.to_string())?;
+                establish(api.clone(), response, &attempt).await
+            })
+            .await
+        }
     }
 
     pub(super) async fn patch_after_google(
@@ -400,6 +414,9 @@ impl Auth {
                 .await
         });
         let submission = async {
+            if cancel.is_cancelled() {
+                return Err(CANCELLED.into());
+            }
             open::that_detached(oauth.authorization_url(&client_id, port).as_str()).map_err(
                 |_| {
                     "Không thể mở trình duyệt mặc định. Kiểm tra cài đặt trình duyệt rồi thử lại."
