@@ -262,7 +262,7 @@ impl Auth {
             .await
     }
 
-    pub async fn link_media(&self, url: String) -> Result<(Vec<u8>, bool), Fault> {
+    pub async fn link_media(&self, url: String) -> Result<(Vec<u8>, &'static str), Fault> {
         let session = self.session().ok_or_else(Fault::expired)?;
         let request = session
             .api
@@ -274,15 +274,14 @@ impl Auth {
             .until_cancelled(async {
                 let mut response =
                     checked(request.send().await.map_err(|_| Fault::network())?).await?;
-                let audio = match response
-                    .headers()
-                    .get("content-type")
-                    .and_then(|v| v.to_str().ok())
-                {
-                    Some("video/mp4") => false,
-                    Some("audio/mpeg") => true,
-                    _ => return Err(Fault::invalid()),
-                };
+                let (_, mime) = super::files::media(
+                    response
+                        .headers()
+                        .get("content-type")
+                        .and_then(|v| v.to_str().ok())
+                        .unwrap_or_default(),
+                )
+                .ok_or_else(Fault::invalid)?;
                 let mut bytes = Vec::new();
                 while let Some(chunk) = response.chunk().await.map_err(|_| Fault::network())? {
                     if bytes.len() + chunk.len() > MAX_FILE {
@@ -290,7 +289,7 @@ impl Auth {
                     }
                     bytes.extend_from_slice(&chunk)
                 }
-                Ok((bytes, audio))
+                Ok((bytes, mime))
             })
             .await
     }

@@ -162,13 +162,12 @@ fn validate_metadata(upload: &Upload, purpose: &str) -> Result<()> {
     }
     let mime = upload.mime_type.as_str();
     let image = matches!(mime, "image/png" | "image/jpeg" | "image/webp");
-    let document = matches!(
+    let document = crate::video::supported(mime) || matches!(
         mime,
         "application/pdf"
             | "text/plain"
             | "text/csv"
             | "application/zip"
-            | "video/mp4"
             | "audio/mpeg"
             | "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
             | "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
@@ -1037,6 +1036,18 @@ mod tests {
         assert!(verify_download(&token, key, &actor, 8, 119).is_err());
         actor.sid = Uuid::new_v4();
         assert!(verify_download(&token, key, &actor, 7, 119).is_err());
+    }
+
+    #[test]
+    fn video_is_only_for_attachments() {
+        let mut upload = Upload {file_name: "clip.webm".into(), mime_type: "video/webm".into(), file_size_bytes: 25_000_000};
+        assert!(validate_metadata(&upload,"ATTACHMENT").is_ok());
+        upload.file_size_bytes+=1;
+        assert!(validate_metadata(&upload,"ATTACHMENT").is_err());
+        upload.file_size_bytes=512;
+        assert!(validate_metadata(&upload,"AVATAR").is_err());
+        upload.mime_type="video/unknown".into();
+        assert!(validate_metadata(&upload,"ATTACHMENT").is_err());
     }
 
     #[test]

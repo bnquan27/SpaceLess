@@ -112,11 +112,32 @@ pub struct Preview {
     pub message_id: Id,
     pub sender_id: Id,
     pub time_created: DateTime<Utc>,
+    #[serde(deserialize_with = "preview_content")]
     pub content: String,
     #[serde(default)]
     pub is_forwarded: bool,
     #[serde(default)]
     pub has_attachments: bool,
+}
+
+fn preview_content<'de, D: Deserializer<'de>>(input: D) -> Result<String, D::Error> {
+    Ok(Option::<String>::deserialize(input)?.unwrap_or_default())
+}
+
+#[test]
+fn direct_message_without_text_still_loads() {
+    let mut preview = serde_json::json!({"message_id":"1","room_sequence":"2","sender_id":"3","time_created":"2026-12-14T00:00:00Z","content":null,"has_attachments":true});
+    let message: Preview = serde_json::from_value(preview.clone()).unwrap();
+    assert!(message.content.is_empty() && message.has_attachments);
+    preview["content"] = serde_json::json!("hello");
+    assert_eq!(
+        serde_json::from_value::<Preview>(preview.clone())
+            .unwrap()
+            .content,
+        "hello"
+    );
+    preview["content"] = serde_json::json!(42);
+    assert!(serde_json::from_value::<Preview>(preview).is_err());
 }
 
 #[derive(Clone, Debug, Deserialize)]

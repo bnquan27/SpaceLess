@@ -772,10 +772,11 @@ impl Chat {
             .files
             .iter()
             .enumerate()
-            .filter(|(_, f)| f.mime == "video/mp4")
+            .filter(|(_, f)| f.mime.starts_with("video/"))
         {
             let client = outgoing.client.clone();
             let path = file.path.clone();
+            let mime = file.mime.clone();
             let size = file.size;
             let task = net::spawn(async move {
                 let _permit = player::DECODERS.acquire().await.ok()?;
@@ -790,7 +791,7 @@ impl Chat {
                     if bytes.len() as u64 != size {
                         return None;
                     }
-                    player::poster(&bytes)
+                    player::poster(&bytes, &mime)
                 })
                 .await
                 .ok()

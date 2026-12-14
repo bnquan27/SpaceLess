@@ -334,7 +334,7 @@ impl Chat {
             )
             .children(preview)
             .children(item.attachments.iter().map(|file| {
-                if matches!(file.mime_type.as_str(), "video/mp4" | "audio/mpeg") {
+                if let Some((_, mime)) = crate::net::files::media(&file.mime_type) {
                     let audio = file.mime_type == "audio/mpeg";
                     let name = file.file_name.clone();
                     let path = format!("attachments/{}/url", file.attachment_id);
@@ -351,7 +351,7 @@ impl Chat {
                                     auth.clone(),
                                     path.clone(),
                                     name.clone(),
-                                    false,
+                                    mime,
                                     false,
                                     w,
                                     cx,
@@ -382,7 +382,7 @@ impl Chat {
                                 auth.clone(),
                                 path.clone(),
                                 name.clone(),
-                                audio,
+                                mime,
                                 false,
                                 w,
                                 cx,
@@ -558,7 +558,8 @@ impl Chat {
     }
 
     fn picture(&mut self, file: &Attachment, cx: &mut Context<Self>) -> Option<Arc<Image>> {
-        let video = file.mime_type == "video/mp4";
+        let mime = file.mime_type.clone();
+        let video = mime.starts_with("video/");
         if (!video && !file.mime_type.starts_with("image/")) || file.file_size_bytes > PICTURE {
             return None;
         }
@@ -582,7 +583,7 @@ impl Chat {
             }
             let bytes = auth.image(&format!("attachments/{id}/url")).await.ok()?;
             if video {
-                return tokio::task::spawn_blocking(move || super::player::poster(&bytes))
+                return tokio::task::spawn_blocking(move || super::player::poster(&bytes, &mime))
                     .await
                     .ok()
                     .flatten();
@@ -853,7 +854,7 @@ impl Chat {
         let retry_selected = self.position() == Some(at + self.thread.items.len());
         let (again, drop) = (item.client.clone(), item.client.clone());
         let files = item.files.iter().enumerate().map(|(index, file)| {
-            if file.mime == "video/mp4" {
+            if file.mime.starts_with("video/") {
                 let picture = self
                     .pending_movies
                     .get(&(item.client.clone(), index))
