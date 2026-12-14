@@ -10,6 +10,8 @@ use crate::{
 };
 
 fn entry(
+    w: &mut gpui::Window,
+    cx: &mut Context<Workspace>,
     id: impl Into<gpui::ElementId>,
     caption: impl Into<SharedString>,
     label: String,
@@ -17,9 +19,33 @@ fn entry(
     mark: impl IntoElement,
     unread: u32,
 ) -> Button {
+    let id = id.into();
+    let key = gpui::ElementId::NamedChild(std::sync::Arc::new(id.clone()), "rail-focus".into());
+    let focus = w
+        .use_keyed_state(key, cx, |_, cx| cx.focus_handle())
+        .read(cx)
+        .clone();
+    let hint = focus.is_focused(w) && w.last_input_was_keyboard();
     Button::new(id)
+        .track_focus(&focus)
         .ghost()
-        .tooltip(label.clone())
+        .when(!hint, |button| button.tooltip(label.clone()))
+        .when(hint, |button| {
+            button.child(
+                div().absolute().left(px(RAIL)).top(px(M)).child(
+                    gpui::deferred(
+                        text(label.clone(), SMALL, PANEL)
+                            .bg(rgb(INK))
+                            .rounded(px(S))
+                            .px(px(M))
+                            .py(px(S))
+                            .max_w(px(300.))
+                            .shadow_md(),
+                    )
+                    .with_priority(10),
+                ),
+            )
+        })
         .accessibility_label(if selected {
             format!("{label}, đang mở")
         } else {
@@ -59,7 +85,12 @@ fn entry(
 const SLOW: u64 = 1000;
 
 impl Workspace {
-    pub fn rail(&self, data: &Snapshot, cx: &mut Context<Self>) -> impl IntoElement {
+    pub fn rail(
+        &self,
+        data: &Snapshot,
+        w: &mut gpui::Window,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
         let current = self.current();
         let talks = data.dms.iter().filter(|room| room.kind == RoomKind::Dm);
         let letters: u32 = talks.map(|room| room.unread_count).sum();
@@ -72,38 +103,44 @@ impl Workspace {
             home = format!("{home}, {askers} lời mời kết bạn")
         }
         let notices = Self::waiting_invitations(data) as u32 + self.notices.unread();
-        let channels = data.channels.iter().map(|channel| {
-            let id = channel.channel_id;
-            let unread = unread(data, id);
-            let code = self.codes.get(&id);
-            let mut label = channel.channel_name.clone();
-            if let Some(code) = code {
-                label = format!("{label} ({code})");
-            }
-            if unread > 0 {
-                label = format!("{label}, {} tin chưa đọc", super::count(unread));
-            }
-            let selected = current == Some(id);
-            let button = entry(
-                ("channel", id.0),
-                code.cloned()
-                    .unwrap_or_else(|| channel.channel_name.clone()),
-                label,
-                selected,
-                self.mark(channel, MARK),
-                unread,
-            )
-            .on_click(cx.listener(move |s, _, w, cx| {
-                let place = s
-                    .rooms
-                    .get(&id)
-                    .copied()
-                    .filter(|room| s.channel_of(*room).is_some() && !s.dials(*room))
-                    .map_or(Place::Channel(id), Place::Room);
-                s.open(place, w, cx)
-            }));
-            kept(("keep", id.0), &self.rail_scroll, selected, button)
-        });
+        let channels = data
+            .channels
+            .iter()
+            .map(|channel| {
+                let id = channel.channel_id;
+                let unread = unread(data, id);
+                let code = self.codes.get(&id);
+                let mut label = channel.channel_name.clone();
+                if let Some(code) = code {
+                    label = format!("{label} ({code})");
+                }
+                if unread > 0 {
+                    label = format!("{label}, {} tin chưa đọc", super::count(unread));
+                }
+                let selected = current == Some(id);
+                let button = entry(
+                    w,
+                    cx,
+                    ("channel", id.0),
+                    code.cloned()
+                        .unwrap_or_else(|| channel.channel_name.clone()),
+                    label,
+                    selected,
+                    self.mark(channel, MARK),
+                    unread,
+                )
+                .on_click(cx.listener(move |s, _, w, cx| {
+                    let place = s
+                        .rooms
+                        .get(&id)
+                        .copied()
+                        .filter(|room| s.channel_of(*room).is_some() && !s.dials(*room))
+                        .map_or(Place::Channel(id), Place::Room);
+                    s.open(place, w, cx)
+                }));
+                kept(("keep", id.0), &self.rail_scroll, selected, button)
+            })
+            .collect::<Vec<_>>();
         col()
             .w(px(RAIL))
             .flex_shrink_0()
@@ -116,6 +153,8 @@ impl Workspace {
             .gap(px(XS))
             .child(
                 entry(
+                    w,
+                    cx,
                     "home",
                     "Tổng quan",
                     home,
@@ -127,6 +166,8 @@ impl Workspace {
             )
             .child(
                 entry(
+                    w,
+                    cx,
                     "find",
                     "Tìm chung",
                     "Tìm kênh, phòng hoặc bạn bè (Ctrl+K)".into(),
@@ -138,6 +179,8 @@ impl Workspace {
             )
             .child(
                 entry(
+                    w,
+                    cx,
                     "inbox",
                     "Thông báo",
                     match notices {
@@ -174,6 +217,8 @@ impl Workspace {
             .child(div().mx(px(M)).my(px(XS)).h(px(1.)).bg(rgb(LINE)))
             .child(
                 entry(
+                    w,
+                    cx,
                     "add",
                     "Thêm kênh",
                     "Tạo hoặc tham gia kênh".into(),
@@ -183,16 +228,23 @@ impl Workspace {
                 )
                 .on_click(cx.listener(|s, _, w, cx| s.create(w, cx))),
             )
-            .child(self.account(data, cx))
+            .child(self.account(data, w, cx))
             .child(self.signal())
     }
 
-    fn account(&self, data: &Snapshot, cx: &mut Context<Self>) -> impl IntoElement {
+    fn account(
+        &self,
+        data: &Snapshot,
+        w: &mut gpui::Window,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
         let profile = &data.profile;
         let name = profile.full_name.clone();
         let this = cx.entity().downgrade();
         opens(
             entry(
+                w,
+                cx,
                 "account",
                 "Tài khoản",
                 if self.link == Link::Ready {

@@ -71,6 +71,23 @@ async function verifyLinks({api, account, request}) {
 }
 
 export async function verifyRooms({api, account, request, connect: openSocket, uploadSigned}) {
+  if (process.argv.includes('--keyboard')) {
+    const reader = await account({full_name:'Minh An'})
+    const max = process.argv.includes('--maximized')
+    const prefix = (max?'max':'std')+'28'
+    const dir = resolve('docs/qa/gpui')
+    await mkdir(dir,{recursive:true})
+    const shot = name => ' sleep:600 shot:'+prefix+'-'+name+' '
+    const keys = 'sleep:3000 ctrl-a type:'+reader.username+' tab type:'+reader.password+' enter sleep:3500 '+
+      'shift-tab'+shot('first')+'shift-tab'+shot('second')+'shift-tab'+shot('third')+'tab'+shot('fourth')+
+      'f1 sleep:650 shift-tab'+shot('help')+'escape'+shot('back')+'enter sleep:800'
+    const child = spawn(resolve('desktop/target/debug/spaceless.exe'),max?['--maximized']:[],{
+      env:{...process.env,USERNAME:prefix,SPACELESS_QA_SCALE:'100',SPACELESS_QA_DATA:resolve('desktop/target/'+prefix+'-'+Date.now()),
+        SPACELESS_DESKTOP_LOCAL_API:new URL('/api/v1',api).href,SPACELESS_SCREENSHOT:resolve(dir,prefix+'-end.png'),SPACELESS_QA_KEYS:keys},
+      stdio:['ignore','ignore','inherit'],timeout:60000})
+    assert.equal((await once(child,'exit'))[0],0)
+    return
+  }
   if (process.argv.includes('--links') || process.argv.includes('--layout') || process.argv.includes('--compact')) return verifyLinks({api,account,request})
   if (process.argv.includes('--drops')) return verifyDrops({api,account,request,uploadSigned})
   if (process.argv.includes('--clipboard')) return verifyClipboard({api,account,request})
