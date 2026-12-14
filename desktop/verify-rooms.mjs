@@ -27,6 +27,32 @@ async function verifyLinks({api, account, request}) {
   const dir = resolve('docs/qa/gpui')
   await mkdir(dir,{recursive:true})
   const open = name => ' ctrl-k sleep:400 type:'+name+' sleep:400 enter '
+  if (process.argv.includes('--compact')) {
+    for (const scale of ['100','125','150']) {
+      const keys = 'sleep:3000 ctrl-a type:'+reader.username+' tab type:'+reader.password+' enter sleep:3500'+
+        open('noi')+'sleep:1600 click:710,34 sleep:1000 escape sleep:900 quit'
+      const env = {...process.env,USERNAME:'Compact'+scale,SPACELESS_QA_SCALE:scale,SPACELESS_QA_ROOM:'Nội bộ dự án',
+        SPACELESS_QA_DATA:resolve('desktop/target/compact-'+Date.now()),
+        SPACELESS_DESKTOP_LOCAL_API:new URL('/api/v1',api).href,SPACELESS_QA_KEYS:keys}
+      delete env.SPACELESS_SCREENSHOT
+      const child = spawn(resolve('desktop/target/debug/spaceless.exe'),['--small'],{
+        env,stdio:['ignore','ignore','pipe'],timeout:45000})
+      let log = ''
+      child.stderr.setEncoding('utf8').on('data',chunk=>{ log+=chunk })
+      assert.equal((await once(child,'close'))[0],0,log.slice(-500))
+      const states = []
+      for (const row of log.split(/\r?\n/).filter(line=>line.startsWith('ROOM_LAYOUT '))) {
+        const [,width,height,dpi,shown,available,needed] = row.split(' ')
+        if (dpi*100!==Number(scale)) continue
+        if (shown !== states.at(-1)) console.log(row)
+        assert.ok(Math.abs(width-760)<1 && Math.abs(height-700)<1,row)
+        assert.ok(Number(available)>=Number(needed),row)
+        if (shown !== states.at(-1)) states.push(shown)
+      }
+      assert.deepEqual(states,['false','true','false'])
+    }
+    return
+  }
   for (const [scale,max,x] of (process.argv.includes('--layout') ?
     [['100',false,1020],['125',false,1020],['100',true,1640],['125',true,1640],['150',true,1640]] : [['100',false,1020]])) {
     const prefix = (max?'max':'std')+'29-'+scale
@@ -45,7 +71,7 @@ async function verifyLinks({api, account, request}) {
 }
 
 export async function verifyRooms({api, account, request, connect: openSocket, uploadSigned}) {
-  if (process.argv.includes('--links') || process.argv.includes('--layout')) return verifyLinks({api,account,request})
+  if (process.argv.includes('--links') || process.argv.includes('--layout') || process.argv.includes('--compact')) return verifyLinks({api,account,request})
   if (process.argv.includes('--drops')) return verifyDrops({api,account,request,uploadSigned})
   if (process.argv.includes('--clipboard')) return verifyClipboard({api,account,request})
   if (process.argv.includes('--board')) return verifyBoard({api, account, request})
