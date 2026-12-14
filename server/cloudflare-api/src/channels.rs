@@ -724,7 +724,7 @@ async fn cancel_ineligible_invitations(
 ) -> Result<()> {
     let cancelled: Vec<Invitation> = conn
         .query_typed(
-            include_str!("../../src/sql/cancel_ineligible_invitations.sql"),
+            include_str!("sql/cancel_ineligible_invitations.sql"),
             &[
                 (&channel.0, Type::INT8),
                 (&inviter.map(|id| id.0), Type::INT8),

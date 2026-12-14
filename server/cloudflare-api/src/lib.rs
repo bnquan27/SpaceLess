@@ -1,5 +1,4 @@
 mod auth;
-#[path = "../../src/password_policy.rs"]
 mod password_policy;
 mod gmail;
 mod recovery;
@@ -7,6 +6,7 @@ mod bootstrap;
 mod channels;
 mod db;
 mod events;
+mod file_content;
 mod files;
 mod google;
 mod history_cache;

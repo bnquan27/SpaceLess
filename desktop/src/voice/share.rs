@@ -1,0 +1,227 @@
+mod capture;
+mod nv12;
+mod sound;
+
+use std::{
+    sync::{Arc, atomic::Ordering::Acquire},
+    time::{Duration, Instant},
+};
+
+use gpui::RenderImage;
+use livekit::{
+    options::{
+        AudioEncoding, TrackPublishOptions, VideoCodec, VideoEncoderBackend, VideoEncoding,
+        VideoPreset,
+    },
+    prelude::*,
+    webrtc::{
+        audio_source::RtcAudioSource,
+        video_frame::{NV12Buffer, VideoFrame, VideoRotation},
+        video_source::{RtcVideoSource, VideoResolution, native::NativeVideoSource},
+    },
+};
+use serde::Deserialize;
+use tokio::{runtime::Handle, time::timeout};
+use tokio_util::sync::CancellationToken;
+
+use capture::Capture;
+use sound::Sound;
+
+const RATE: f64 = 30.;
+const PACE: Duration = Duration::from_nanos(1_000_000_000 / 30);
+const REPEAT: Duration = Duration::from_millis(500);
+const FIRST: Duration = Duration::from_secs(5);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Origin {
+    Window(isize),
+    Monitor(isize),
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Quality {
+    Sd,
+    #[default]
+    Hd,
+}
+
+impl Quality {
+    fn limit(self) -> (u32, u32) {
+        match self {
+            Self::Sd => (1280, 720),
+            Self::Hd => (1920, 1080),
+        }
+    }
+
+    fn rates(self) -> (u64, VideoPreset) {
+        match self {
+            Self::Sd => (2_500_000, VideoPreset::new(960, 540, 1_000_000, RATE)),
+            Self::Hd => (5_000_000, VideoPreset::new(1280, 720, 2_000_000, RATE)),
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Choice {
+    pub origin: Origin,
+    pub name: String,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Offer {
+    pub origin: Origin,
+    pub quality: Quality,
+    pub sound: bool,
+}
+
+#[derive(Deserialize)]
+pub struct Grant {
+    livekit_url: String,
+    livekit_token: String,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum Step {
+    Live,
+    Silent,
+    Over(Option<String>),
+}
+
+pub fn list() -> Result<Vec<Choice>, String> {
+    #[cfg(feature = "qa")]
+    if super::staged::on() {
+        return Ok(super::staged::choices());
+    }
+    capture::list()
+}
+
+pub fn peek(origin: Origin) -> Result<Arc<RenderImage>, String> {
+    #[cfg(feature = "qa")]
+    if super::staged::on() {
+        return super::staged::peek(origin);
+    }
+    let picture = capture::peek(origin)?;
+    Ok(Arc::new(RenderImage::new([image::Frame::new(picture)])))
+}
+
+pub fn run(offer: Offer, grant: Grant, cancel: CancellationToken, tell: impl Fn(Step)) {
+    let result = share(offer, &grant, &cancel, &tell);
+    tell(Step::Over(result.err().filter(|_| !cancel.is_cancelled())))
+}
+
+fn share(
+    offer: Offer,
+    grant: &Grant,
+    cancel: &CancellationToken,
+    tell: &impl Fn(Step),
+) -> Result<(), String> {
+    let mut capture = Capture::open(offer.origin, offer.quality.limit())?;
+    let (width, height) = capture.size();
+    let source = NativeVideoSource::new(VideoResolution { width, height }, true);
+    let mut options = RoomOptions::default();
+    options.auto_subscribe = false;
+    let runtime = Handle::current();
+    let joining = Room::connect(&grant.livekit_url, &grant.livekit_token, options);
+    let joined = runtime.block_on(async {
+        tokio::select! {
+            _ = cancel.cancelled() => None,
+            joined = timeout(Duration::from_secs(14), joining) => Some(joined),
+        }
+    });
+    let Some(joined) = joined else {
+        return Ok(());
+    };
+    let (room, mut events) = joined
+        .map_err(|_| "Quá thời gian kết nối để chia sẻ màn hình. Hãy thử lại.")?
+        .map_err(|_| "Không kết nối được phòng thoại để chia sẻ màn hình. Hãy thử lại.")?;
+    let mut sound = None;
+    let result = (|| {
+        let (max_bitrate, low) = offer.quality.rates();
+        let video =
+            LocalVideoTrack::create_video_track("screen", RtcVideoSource::Native(source.clone()));
+        let options = TrackPublishOptions {
+            source: TrackSource::Screenshare,
+            video_codec: VideoCodec::VP8,
+            video_encoder: VideoEncoderBackend::Software,
+            simulcast: true,
+            simulcast_layers: Some(vec![low]),
+            video_encoding: Some(VideoEncoding {
+                max_bitrate,
+                max_framerate: RATE,
+            }),
+            ..Default::default()
+        };
+        let local = room.local_participant();
+        let publish = local.publish_track(LocalTrack::Video(video), options);
+        runtime
+            .block_on(async { timeout(Duration::from_secs(12), publish).await })
+            .map_err(|_| "Quá thời gian bắt đầu chia sẻ màn hình. Hãy thử lại.")?
+            .map_err(|_| "Phòng thoại từ chối luồng chia sẻ màn hình.")?;
+        if offer.sound && !cancel.is_cancelled() {
+            let opened = Sound::start(sound::target(offer.origin)?)?;
+            let audio = LocalAudioTrack::create_audio_track(
+                "screen-audio",
+                RtcAudioSource::Native(opened.source.clone()),
+            );
+            sound = Some(opened);
+            let options = TrackPublishOptions {
+                source: TrackSource::ScreenshareAudio,
+                audio_encoding: Some(AudioEncoding {
+                    max_bitrate: 96_000,
+                }),
+                dtx: false,
+                ..Default::default()
+            };
+            let publish = local.publish_track(LocalTrack::Audio(audio), options);
+            runtime
+                .block_on(async { timeout(Duration::from_secs(8), publish).await })
+                .map_err(|_| "Quá thời gian bắt đầu phát âm thanh chia sẻ. Hãy thử lại.")?
+                .map_err(|_| "Phòng thoại từ chối âm thanh chia sẻ.")?;
+        }
+        let start = Instant::now();
+        let (mut next, mut sent) = (start, None::<Instant>);
+        let mut picture: Option<VideoFrame<NV12Buffer>> = None;
+        let mut quiet = false;
+        while !cancel.is_cancelled() {
+            if sent.is_none() && start.elapsed() > FIRST {
+                return Err("Chưa gửi được hình đầu tiên. Hãy thử lại.".into());
+            }
+            while let Ok(event) = events.try_recv() {
+                if matches!(event, RoomEvent::Disconnected { .. }) {
+                    return Err("Mất kết nối nên đã dừng chia sẻ màn hình.".into());
+                }
+            }
+            if !quiet && sound.as_ref().is_some_and(|s| s.failed.load(Acquire)) {
+                quiet = true;
+                tell(Step::Silent)
+            }
+            std::thread::sleep(next.saturating_duration_since(Instant::now()));
+            let changed = capture.update()?;
+            let now = Instant::now();
+            if changed {
+                let mut buffer = NV12Buffer::new(width, height);
+                let (luma, chroma) = buffer.strides();
+                let (y, uv) = buffer.data_mut();
+                capture.read((y, luma as usize), (uv, chroma as usize))?;
+                picture = Some(VideoFrame {
+                    rotation: VideoRotation::VideoRotation0,
+                    timestamp_us: 0,
+                    frame_metadata: None,
+                    buffer,
+                });
+                next = (next + PACE).max(now)
+            } else if sent.is_some_and(|at| now - at < REPEAT) {
+                continue;
+            }
+            let Some(picture) = &picture else { continue };
+            source.capture_frame(picture);
+            if sent.replace(now).is_none() {
+                tell(Step::Live)
+            }
+        }
+        Ok(())
+    })();
+    drop(sound);
+    let _ = runtime.block_on(async { timeout(Duration::from_secs(4), room.close()).await });
+    result
+}

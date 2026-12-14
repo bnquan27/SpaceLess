@@ -30,8 +30,8 @@ export function UserSettingsView({ currentUser, onClose, onLogout }: {
 }) {
   const backend = useBackend();
   const [spellcheck, setSpellcheck] = useSpellcheck();
-  const [saving,setSaving] = useState(false);
-  const [saved,setSaved] = useState(false);
+  const [profileSave, setProfileSave] = useState<'idle' | 'saving' | 'saved'>('idle');
+  const saving = profileSave === 'saving';
   const [changingPassword,setChangingPassword]=useState(false);
   const [section, setSection] = useState("Thông tin tài khoản");
   const [search, setSearch] = useState("");
@@ -92,12 +92,11 @@ export function UserSettingsView({ currentUser, onClose, onLogout }: {
               {backend && <form className="mt-8 space-y-4 border-t border-white/10 pt-6" onSubmit={async event => {
                 event.preventDefault();
                 if (saving) return;
-                setSaving(true); setSaved(false);
+                setProfileSave('saving');
                 const values = Object.fromEntries(new FormData(event.currentTarget));
                 if (!values.phone) delete values.phone;
-                try { await backend.api.request('/users/me', 'PATCH', values); await backend.refresh(); setSaved(true); }
-                catch (error) { backend.report(error); }
-                finally { setSaving(false); }
+                try { await backend.api.request('/users/me', 'PATCH', values); await backend.refresh(); setProfileSave('saved'); }
+                catch (error) { setProfileSave('idle'); backend.report(error); }
               }}>
                 <h2 className="text-lg font-semibold">Chỉnh sửa hồ sơ</h2>
                 <fieldset disabled={saving} className="space-y-4">{[
@@ -106,7 +105,7 @@ export function UserSettingsView({ currentUser, onClose, onLogout }: {
                   { name: 'phone', label: 'Số điện thoại', type: 'tel', value: backend.data.profile.phone },
                 ].map(field => <label className="block text-sm" key={field.name}>{field.label}<input name={field.name} type={field.type} required={field.name !== 'phone' || !!field.value} defaultValue={field.value ?? ''} maxLength={100} className={fieldClass}/></label>)}</fieldset>
                 <button disabled={saving} className="rounded-xl bg-ui-accent px-4 py-2 text-sm font-semibold text-ui-accent-ink">{saving ? 'Đang lưu…' : 'Lưu hồ sơ'}</button>
-                {saved && <p role="status" className="text-sm text-ui-signal">Đã lưu hồ sơ trên máy chủ.</p>}
+                {profileSave === 'saved' && <p role="status" className="text-sm text-ui-signal">Đã lưu hồ sơ trên máy chủ.</p>}
               </form>}
               <section className="mt-8 border-t border-white/10 pt-8"><h2 className="flex items-center gap-2 text-xl font-semibold"><LockKeyhole size={20}/>Mật khẩu và bảo mật</h2><div className="mt-5 flex items-center justify-between gap-4"><span className="text-sm">Mật khẩu</span><button disabled={!backend || import.meta.env.VITE_PASSWORD_RECOVERY_ENABLED==='false'} title={import.meta.env.VITE_PASSWORD_RECOVERY_ENABLED==='false'?'Luồng mật khẩu đang tắt trong cấu hình bản dựng':undefined} aria-expanded={changingPassword} onClick={()=>setChangingPassword(!changingPassword)} className="rounded-lg bg-ui-raised px-4 py-2.5 text-sm hover:bg-ui-accent/20 disabled:opacity-50">{changingPassword?'Hủy':'Thay đổi mật khẩu'}</button></div>{changingPassword && <ChangePasswordPanel onComplete={()=>onLogout?.()}/>}</section>
             </> : section === "Ngôn ngữ và thời gian" ? <div className="mt-8 space-y-6">

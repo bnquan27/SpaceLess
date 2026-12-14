@@ -41,6 +41,8 @@ DB staging cần migration 1–12 của `server/migrations`. Áp dụng migratio
 
 Để kiểm chứng, đặt `SPACELESS_TEST_TOOLS` thành đường dẫn tới `node_modules` chứa `pg`, `ws`, `playwright`; đặt `SPACELESS_STAGING_CA` thành tệp CA PostgreSQL và nạp `DATABASE_URL` từ nơi lưu bí mật. Chạy `node server/cloudflare-api/verify-public-client.mjs` từ gốc repo. Đặt thêm `SPACELESS_VERIFY_EXE` để kiểm tra qua Tauri IPC và form đăng nhập thật. Runner tạo tài khoản/phòng riêng và dọn dữ liệu sau lượt chạy; kết quả ở `docs/qa/public-client/`.
 
+Kiểm chứng giới hạn gửi tin, đồng bộ lại sau mất kết nối, đăng nhập Google, khôi phục mật khẩu và chia sẻ màn hình VP8 từ app Windows bằng `node server/cloudflare-api/verify-staging-scenarios.mjs`; xem [kịch bản kiểm thử staging](staging-test-scenarios.md).
+
 Kiểm chứng media thật bằng `verify-livekit-cloud.mjs` với `SPACELESS_PUBLIC_CLIENT_SMOKE=1`. Runner dùng cấu hình DB/LiveKit staging hiện có, truyền âm thanh hai chiều và video thử giữa hai máy khách Cloud, rồi thu hồi phiên và dọn dữ liệu. Không dùng kết quả cấp token đơn thuần để kết luận media hoạt động.
 
 Cấu hình `wrangler.jsonc` ở gốc repo phục vụ frontend `spaceless`. Không dùng cấu hình đó cho Worker API. Không đánh dấu ba Durable Object là `deleted` để xử lý lỗi deploy nhầm frontend.

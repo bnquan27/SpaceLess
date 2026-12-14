@@ -8,7 +8,7 @@ import { readdir, readFile } from 'node:fs/promises';
 import { createInterface } from 'node:readline';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
-import { social } from '../test/accounts.mjs';
+import { cancellations, social } from './qa/accounts.mjs';
 import { verifyChannels } from './verify-channels.mjs';
 import { googleFixture, verifyGoogle } from './verify-google.mjs';
 
@@ -18,7 +18,12 @@ assert(tools, 'Set SPACELESS_TEST_TOOLS to a node_modules directory with minifla
 const { Miniflare, Response: WorkerResponse } = require(`${tools}/miniflare`);
 const { Client } = require(`${tools}/pg`);
 const { WebSocket } = require(`${tools}/ws`);
-const dbUrl = new URL(process.env.SPACELESS_TEST_POSTGRES ?? '');
+const serve = process.argv[2] === '--serve';
+const desktopImages = ['--desktop-images', '--desktop-rooms'].includes(process.argv[2]);
+const dbUrl = serve || desktopImages
+  ? (await import('./local-postgres.mjs')).startPostgres(await fixturePort())
+  : new URL(process.env.SPACELESS_TEST_POSTGRES ?? '');
+assert.notEqual(dbUrl.port, '55440', 'Never use the existing SpaceLess database');
 assert.equal(dbUrl.protocol, 'postgresql:');
 assert.equal(dbUrl.hostname, '127.0.0.1', 'PostgreSQL must be an isolated loopback cluster');
 assert.equal(dbUrl.pathname, '/postgres', 'Connect to the PostgreSQL maintenance database');
@@ -94,10 +99,13 @@ try {
   }
   await db.query(`CREATE ROLE "${role}" LOGIN`);
   roleCreated = true;
+  const workerPassword = randomBytes(32).toString('hex');
+  await db.query(`ALTER ROLE "${role}" PASSWORD '${workerPassword}'`);
   const grants = await readFile(new URL('./worker-role.sql',import.meta.url),'utf8');
   await db.query(grants.replaceAll(':"worker_role"',`"${role}"`));
   const workerDb = new URL(dbUrl);
   workerDb.username = role;
+  workerDb.password = workerPassword;
 
   const providerOrigin = `http://127.0.0.1:${await fixturePort()}`;
   const providerEnv = {
@@ -115,7 +123,7 @@ try {
   assert.equal(JSON.parse(line).fixtureProvider, 'ready');
 
   const bindings = {
-    ...google.bindings,
+    ...(serve || desktopImages ? { SPACELESS_PUBLIC_API: 'true' } : google.bindings),
     STAGING_GATE_TOKEN: gate, APP_JWT_SECRET: jwt, FILE_GATEWAY_SECRET: fileKey,
     R2_ACCOUNT_ID: '1'.repeat(32), R2_BUCKET: bucket, R2_ACCESS_KEY_ID: accessKey, R2_SECRET_ACCESS_KEY: accessSecret,
     LIVEKIT_URL: providerOrigin.replace(/^http:/, 'ws:'), LIVEKIT_API_KEY: voiceKey,
@@ -141,9 +149,44 @@ try {
     },
     exports: Object.fromEntries(Object.values(classes).map(key => [key,{ type:'durable-object', storage:'sqlite' }])),
   };
-  mf = new Miniflare({ cf:false, enableDevRegistry:false, host:'127.0.0.1', workers:[{
+  mf = new Miniflare({ cf:false, enableDevRegistry:false, host:'127.0.0.1', ...(serve && { port:55784 }), workers:[{
     config:configuration,
     dev:{ unsafeEphemeralDurableObjects:true, outboundService:{ type:'fetcher', handler: async request => {
+      if (process.argv.includes('--links') && desktopImages) {
+        const target = new URL(request.url)
+        const name = target.searchParams.get('name')
+        if (target.origin === 'https://cloudflare-dns.com' && ['example.org','rust-lang.org','www.rust-lang.org'].includes(name)) {
+          const ips = name === 'example.org' ? ['93.184.216.34'] : await (await import('node:dns/promises')).resolve4(name)
+          return new WorkerResponse(JSON.stringify({Status:0,Answer:ips.map(data=>({type:1,data}))}))
+        }
+        if (['https://rust-lang.org/', 'https://www.rust-lang.org/static/images/rust-social-wide.jpg',
+          'https://rust-lang.org/static/images/rust-social-wide.jpg'].includes(target.href)) {
+          const res = await fetch(target.href,{redirect:'manual',signal:AbortSignal.timeout(6000)})
+          const headers = {'content-type':res.headers.get('content-type')}
+          if (res.headers.has('location')) headers.location = res.headers.get('location')
+          return new WorkerResponse(await res.arrayBuffer(),{status:res.status,headers})
+        }
+        if (target.href === 'https://example.org/broken') return new WorkerResponse(null,{status:503})
+        if (target.href === 'https://example.org/slow') {
+          await new Promise(resolve=>setTimeout(resolve,3500))
+          return new WorkerResponse('<title>Late preview</title>',{headers:{'content-type':'text/html'}})
+        }
+      }
+      if (process.argv.includes('--previews') && desktopImages) {
+        const target = new URL(request.url)
+        if (target.origin === 'https://cloudflare-dns.com' && target.searchParams.get('name') === 'example.org') {
+          return new WorkerResponse(JSON.stringify({Status:0,Answer:[{type:1,data:'93.184.216.34'}]}))
+        }
+        if (target.href === 'https://example.org/video') {
+          return new WorkerResponse('<head><meta property="og:title" content="SpaceLess"><meta property="og:description" content="Video thử nghiệm"><meta property="og:video" content="/colors.mp4"><meta property="og:image" content="/poster.png"></head>',{headers:{'Content-Type':'text/html'}})
+        }
+        if (target.href === 'https://example.org/colors.mp4') {
+          return new WorkerResponse(await readFile('desktop/target/colors.mp4'),{headers:{'Content-Type':'video/mp4'}})
+        }
+        if (target.href === 'https://example.org/poster.png') {
+          return new WorkerResponse(await readFile('src-tauri/icons/Square310x310Logo.png'),{headers:{'Content-Type':'image/png'}})
+        }
+      }
       if (google.handles(request)) return google.fetch(request);
       if (new URL(request.url).origin === providerOrigin) {
         const result = await fetch(request.url, { method:request.method, headers:request.headers,
@@ -154,6 +197,29 @@ try {
     } } },
   }] });
   const api = await mf.ready;
+  if (serve) {
+    console.log(`SPACELESS_DESKTOP_LOCAL_API=${new URL('/api/v1',api)}`);
+    await new Promise(resolve => {
+      process.once('SIGINT', resolve);
+      process.once('SIGTERM', resolve);
+    });
+  } else {
+    await verify(api, name, providerEnv);
+    assert(checks.length > 0 && checks.every(check=>check.passed));
+    console.log(JSON.stringify({ passed:checks.length }));
+  }
+} finally {
+  for (const socket of sockets) socket.terminate();
+  await mf?.dispose();
+  providerLines?.close();
+  provider?.kill();
+  await db?.end();
+  if (databaseCreated) await maintenance.query(`DROP DATABASE "${dbName}"`);
+  if (roleCreated) await maintenance.query(`DROP ROLE "${role}"`);
+  await maintenance.end();
+}
+
+async function verify(api, name, providerEnv) {
   const r2 = await mf.getR2Bucket('FILES', name);
   async function call(method, url, options = {}) {
     const headers = new Headers(options.headers);
@@ -164,7 +230,9 @@ try {
       body:options.body===undefined?undefined:JSON.stringify(options.body)});
     const bytes = Buffer.from(await response.arrayBuffer());
     const body = options.asBytes ? bytes : response.headers.get('content-type')?.includes('application/json') ? JSON.parse(bytes.toString()) : null;
-    assert.equal(response.status, options.status ?? 200, `${method} ${url.pathname} ${body?.error?.code ?? ''}`);
+    const expected = options.status ?? 200;
+    const status = Array.isArray(expected) ? expected : [expected];
+    assert(status.includes(response.status), `${method} ${url.pathname} expected ${status.join('/')} got ${response.status} ${body?.error?.code ?? ''}`);
     if (options.code) assert.equal(body?.error?.code, options.code);
     return {status:response.status,headers:response.headers,body};
   }
@@ -237,6 +305,14 @@ try {
     assert.equal(target.origin,api.origin);
     return call('GET',target,{...options,asBytes:true});
   }};
+  if (process.argv[2] === '--desktop-rooms') {
+    const { verifyRooms } = await import('../../desktop/verify-rooms.mjs');
+    return run('Desktop room changes', () => verifyRooms({api, account, request, connect, uploadSigned}));
+  }
+  if (desktopImages) {
+    const { verifyImages } = await import('../../desktop/verify-images.mjs');
+    return run('Desktop image access', () => verifyImages({api,account,request,uploadSigned}));
+  }
   await run('An idle WebSocket and completed cron release their PostgreSQL connections', async () => {
     const user = await account();
     const socket = await connect(user.token);
@@ -257,6 +333,7 @@ try {
     }
   });
   await social(context);
+  await cancellations(context, { senderEcho: false });
   await verifyChannels(context);
   const { verifyFiles }=await import('./verify-files.mjs');
   await verifyFiles(context);
@@ -274,7 +351,7 @@ try {
     );
     assert(await r2.head(object.staging_key));
     const worker = await mf.getWorker(name);
-    const scheduled = await worker.scheduled({ cron: '* * * * *' });
+    const scheduled = await worker.scheduled({ cron: '* * * * *', scheduledTime: new Date(600_000) });
     assert.equal(scheduled.outcome, 'ok');
     const deadline = Date.now() + 5000;
     while (Date.now() < deadline) {
@@ -283,6 +360,26 @@ try {
     }
     assert.equal((await query('SELECT id FROM file_uploads WHERE id=$1',[upload.upload_id])).rowCount,0);
     assert.equal(await r2.head(object.staging_key),null);
+  });
+  await run('Changing email verifies the current password before any profile write', async () => {
+    const { token, password } = await account();
+    const before = (await request('GET', '/users/me', { token })).body;
+    assert.equal(before.email_verification, 'password');
+    assert.equal(before.needs_username, false);
+    await request('PUT', '/users/me/username', {
+      token, body: { username: 'renamed' }, status: 403, code: 'USERNAME_LOCKED',
+    });
+    const body = { email: 'changed-' + before.email, full_name: 'Verified' };
+    for (const current_password of [undefined, '', 'wrong', 'x'.repeat(129)]) {
+      await request('PATCH', '/users/me', {
+        token, body: { ...body, current_password }, status: 400, code: 'WRONG_PASSWORD',
+      });
+    }
+    assert.deepEqual((await request('GET', '/users/me', { token })).body, before);
+    await request('PATCH', '/users/me', { token, body: { email: before.email, full_name: 'Name only' } });
+    const saved = await request('PATCH', '/users/me', { token, body: { ...body, current_password: password } });
+    assert.deepEqual(saved.body, { ...before, ...body });
+    assert.deepEqual((await request('GET', '/users/me', { token })).body, saved.body);
   });
   await run('Google signed identity, provisioning and account state', () => verifyGoogle({
     fixture:google,fetch:(path,init)=>mf.dispatchFetch(new URL(path,api),init),gate,query,
@@ -293,15 +390,4 @@ try {
     const [status]=await once(voice,'close');
     assert.equal(status,0);
   });
-} finally {
-  for (const socket of sockets) socket.terminate();
-  await mf?.dispose();
-  providerLines?.close();
-  provider?.kill();
-  await db?.end();
-  if (databaseCreated) await maintenance.query(`DROP DATABASE "${dbName}"`);
-  if (roleCreated) await maintenance.query(`DROP ROLE "${role}"`);
-  await maintenance.end();
 }
-assert(checks.length > 0 && checks.every(check=>check.passed));
-console.log(JSON.stringify({ passed:checks.length }));

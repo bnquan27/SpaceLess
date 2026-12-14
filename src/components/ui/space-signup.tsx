@@ -1,8 +1,9 @@
-import { useId, useRef, useState, type FormEvent } from 'react'
+import { useId, useState, type FormEvent } from 'react'
 import { ArrowUpRight, Eye, EyeOff } from 'lucide-react'
 import type { AuthProfile, Registration } from '@/lib/auth'
 import { passwordStrength, PASSWORD_RULES } from '@/lib/password-policy'
 import { PasswordStrength } from './password-strength'
+import { useExclusiveTask } from '@/lib/use-exclusive-task'
 
 type Field = keyof Registration | 'confirmPassword'
 type Errors = Partial<Record<Field, string>>
@@ -19,15 +20,15 @@ export function SpaceSignup({ onBack, onRegister, onCreated, onPending }: {
   const [showConfirmation, setShowConfirmation] = useState(false)
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
-  const [pending, setPending] = useState(false)
+  const submission = useExclusiveTask()
+  const pending = submission.busy
   const [newPassword, setNewPassword] = useState('')
-  const submitting = useRef(false)
   const today = new Date()
   const maxDate = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (submitting.current) return
+    if (submission.isRunning()) return
     const form = event.currentTarget
     const data = new FormData(form)
     const value = (name: Field) => String(data.get(name) ?? '')
@@ -51,14 +52,15 @@ export function SpaceSignup({ onBack, onRegister, onCreated, onPending }: {
     const first = Object.keys(next)[0] as Field | undefined
     if (first) { (form.elements.namedItem(first) as HTMLInputElement)?.focus(); return }
     if (!onRegister) { setNotice('Thông tin đã hợp lệ. Đây là bản xem thử, tài khoản chưa được tạo.'); return }
-    submitting.current = true
-    setPending(true); onPending(true)
-    try {
-      const profile = await onRegister({ username: value('username'), full_name: value('full_name'), email: value('email'), phone: value('phone'), date_of_birth: value('date_of_birth'), password: value('password') })
-      onCreated(profile.username)
-    } catch (error) {
-      setError(error instanceof Error ? error.message : 'Không thể tạo tài khoản. Vui lòng thử lại.')
-    } finally { submitting.current = false; setPending(false); onPending(false) }
+    onPending(true)
+    await submission.run(async () => {
+      try {
+        const profile = await onRegister({ username: value('username'), full_name: value('full_name'), email: value('email'), phone: value('phone'), date_of_birth: value('date_of_birth'), password: value('password') })
+        onCreated(profile.username)
+      } catch (error) {
+        setError(error instanceof Error ? error.message : 'Không thể tạo tài khoản. Vui lòng thử lại.')
+      } finally { onPending(false) }
+    })
   }
 
   const fields: { name: Field; label: string; type: string; placeholder?: string; maxLength?: number; autoComplete?: string }[] = [

@@ -1,0 +1,598 @@
+import {connect} from 'node:net'
+import {createServer, request as forward} from 'node:http'
+import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
+import { resolve } from 'node:path'
+import { mkdir, stat, readFile, appendFile } from 'node:fs/promises'
+import { setTimeout as wait } from 'node:timers/promises'
+
+async function verifyLinks({api, account, request}) {
+  const reader = await account({full_name:'Minh An'})
+  const post = async (path,body,status=201) => (await request('POST',path,{token:reader.token,body,status})).body
+  const {channel} = await post('/channels',{channel_name:'Lớp học'})
+  const url = 'https://rust-lang.org/'
+  const broken = 'https://example.org/broken'
+  if (process.argv.includes('--links')) {
+    const preview = await post('/link-previews',{url},200)
+    assert.equal(preview.status,'unverified',JSON.stringify(preview))
+    assert.match(preview.title,/Rust/)
+    assert.ok(preview.description)
+    assert.equal((await post('/link-previews',{url:broken},200)).status,'unavailable')
+  }
+  for (const [room_name,links] of [['Tài liệu',[url,broken]],['Chờ tải',['https://example.org/slow']],['Nội bộ dự án',[]]]) {
+    const {room_id} = await post('/channels/'+channel.channel_id+'/rooms',{room_name,type:'TEXT',is_private:!links.length})
+    for (const [i,content] of links.entries()) await post('/rooms/'+room_id+'/messages',{client_id:'fixture-'+room_id+'-'+i,content})
+  }
+  const dir = resolve('docs/qa/gpui')
+  await mkdir(dir,{recursive:true})
+  const open = name => ' ctrl-k sleep:400 type:'+name+' sleep:400 enter '
+  for (const [scale,max,x] of (process.argv.includes('--layout') ?
+    [['100',false,1020],['125',false,1020],['100',true,1640],['125',true,1640],['150',true,1640]] : [['100',false,1020]])) {
+    const prefix = (max?'max':'std')+'29-'+scale
+    const start = Date.now()
+    const end = resolve(dir,prefix+'-members.png')
+    const keys = 'sleep:3000 ctrl-a type:'+reader.username+' tab type:'+reader.password+' enter sleep:3400'+
+      (process.argv.includes('--links') ? open('tai')+'sleep:5400 shot:std89-meta'+open('cho')+'sleep:600 shot:std89-loading' : '')+
+      open('noi')+'sleep:3700 shot:'+prefix+'-room click:'+x+',35 sleep:900'
+    const child = spawn(resolve('desktop/target/debug/spaceless.exe'),max?['--maximized']:[],{
+      env:{...process.env,USERNAME:prefix,SPACELESS_QA_SCALE:scale,SPACELESS_QA_DATA:resolve('desktop/target/'+prefix+'-'+start),
+        SPACELESS_DESKTOP_LOCAL_API:new URL('/api/v1',api).href,SPACELESS_SCREENSHOT:end,SPACELESS_QA_KEYS:keys},
+      stdio:['ignore','ignore','inherit']})
+    assert.equal((await once(child,'exit'))[0],0)
+    assert.ok((await stat(end)).mtimeMs>=start)
+  }
+}
+
+export async function verifyRooms({api, account, request, connect: openSocket, uploadSigned}) {
+  if (process.argv.includes('--links') || process.argv.includes('--layout')) return verifyLinks({api,account,request})
+  if (process.argv.includes('--drops')) return verifyDrops({api,account,request,uploadSigned})
+  if (process.argv.includes('--clipboard')) return verifyClipboard({api,account,request})
+  if (process.argv.includes('--board')) return verifyBoard({api, account, request})
+  if (process.argv.includes('--invite')) return verifyInvite({api, account, request})
+  const reader = await account({ full_name: 'Minh An' })
+  const owner = await account({ full_name: 'Bình' })
+  const {body:pending} = await request('POST','/friends/requests',{token:reader.token,body:{target_user_id:owner.id},status:201})
+  await request('PATCH','/friends/requests/'+pending.request_id,{token:owner.token,body:{decision:'ACCEPT'}})
+  const call = async (method, path, body, status = 200, token = owner.token) =>
+    (await request(method, path, {body, status, token})).body
+  const {channel} = await call('POST', '/channels', {channel_name:'Nhóm thử'}, 201)
+  const base = '/channels/' + channel.channel_id
+  await call('POST', '/channel-links/' + channel.invite_code + '/join', undefined, 200, reader.token)
+  const moderator = await account({full_name:'Điều hành'})
+  await call('POST', '/channel-links/' + channel.invite_code + '/join', undefined, 200, moderator.token)
+  await call('PATCH', base + '/members/' + moderator.id + '/role', {role:'MODERATOR'})
+  const {category_id} = await call('POST', base + '/categories', {category_name:'Trước đổi'}, 201)
+  const {room_id} = await call('POST', base + '/rooms', {room_name:'Ghi chú', type:'TEXT', is_private:false, category_id}, 201)
+  const room = base + '/rooms/' + room_id
+  const messages = '/rooms/' + room_id + '/messages'
+  await call('POST', messages, {client_id:'fixture-before', content:'Lịch sử đầu tiên'}, 201)
+  const max = process.argv.includes('--maximized')
+  const prefix = max ? 'max74' : 'std74'
+  const dir = resolve('docs/qa/gpui')
+  await mkdir(dir, {recursive:true})
+  const shot = name => resolve(dir, prefix + '-' + name + '.png')
+  const capture = name => ' shot:' + prefix + '-' + name + ' '
+  const boundary = 'a'.repeat(3999) + '👋'
+  const keys = 'sleep:2500 ctrl-a type:Thu ctrl-a ctrl-c end ctrl-v' + capture('login-copy') +
+    'ctrl-a ctrl-x' + capture('login-cut') + 'ctrl-v' + capture('login-paste') + 'ctrl-a type:' + reader.username + ' tab type:' + reader.password +
+    ' enter sleep:3300 ctrl-k sleep:500 type:ghi sleep:500 enter sleep:1200' + capture('before') +
+    'sleep:2900' + capture('renamed') + 'sleep:2900' + capture('moved') +
+    'click:720,' + (max ? 790 : 690) + ' type:Thu ctrl-a ctrl-c end ctrl-v' + capture('copy') +
+    'ctrl-a ctrl-x' + capture('cut') + 'ctrl-v' + capture('paste') +
+    'ctrl-a backspace mark:' + boundary + 'x unmark enter sleep:500' + capture('over') +
+    'backspace enter sleep:1800' + capture('sent') + 'sleep:3200' + capture('private') + 'sleep:3100' + capture('revoked') +
+    'sleep:3000' + capture('deleted') +
+    'sleep:2700' + capture('one') + 'sleep:2800' + capture('none') + 'sleep:2700' + capture('back')
+  const start = Date.now()
+  const child = spawn(resolve('desktop/target/debug/spaceless.exe'), max ? ['--maximized'] : [], {
+    env:{ ...process.env, USERNAME:prefix + 'Rooms', SPACELESS_QA_SCALE:'100',
+      SPACELESS_DESKTOP_LOCAL_API: new URL('/api/v1', api).href,
+      SPACELESS_QA_DATA:resolve('desktop/target/' + prefix + '-' + start),
+      SPACELESS_SCREENSHOT:shot('end'), SPACELESS_QA_KEYS:keys }, stdio:['ignore','ignore','inherit'] })
+  const done = once(child,'exit')
+  async function checkpoint(name) {
+    while (child.exitCode === null && Date.now()-start < 130000) {
+      if ((await stat(shot(name)).catch(() => null))?.mtimeMs >= start) return
+      await wait(100)
+    }
+    throw Error('Missing screenshot ' + name)
+  }
+  try {
+    await checkpoint('before')
+    await call('PATCH', base + '/categories/' + category_id, {category_name:'Sau đổi'})
+    await checkpoint('renamed')
+    const moved = await call('PATCH', room, {category_id:null})
+    assert.equal(moved.category_id, null)
+    await checkpoint('sent')
+    const history = (await call('GET', messages)).items
+    console.log('message lengths', history.map(m => Array.from(m.content).length))
+    const visible = async user => (await call('GET','/bootstrap',undefined,200,user.token)).rooms.some(r => r.room_id === room_id)
+    assert(await visible(moderator))
+    await call('PATCH', room, {is_private:true, member_ids:[reader.id], room_mod_ids:[reader.id], denied_moderator_ids:[moderator.id]})
+    assert(!await visible(moderator))
+    await call('PATCH', room, {room_name:'Tên do quản trị phòng đặt'}, 200, reader.token)
+    await checkpoint('private')
+    await call('PATCH', room, {member_ids:[], room_mod_ids:[], denied_moderator_ids:[]})
+    assert(await visible(moderator))
+    assert(!await visible(reader))
+    await checkpoint('revoked')
+    await call('DELETE', base, undefined, 204)
+    const snapshot = await call('GET', '/bootstrap', undefined, 200, reader.token)
+    assert(!snapshot.channels.some(c => c.channel_id === channel.channel_id))
+    await checkpoint('deleted')
+    const presence = async () => (await call('GET','/bootstrap',undefined,200,reader.token)).friend_presence[owner.id]
+    const first = await openSocket(owner.token)
+    const other = await call('POST','/auth/login',{username:owner.username,password:owner.password})
+    const second = await openSocket(other.access_token)
+    first.close()
+    await first.closed
+    const one = await presence()
+    assert(one.online)
+    await checkpoint('one')
+    second.close()
+    await second.closed
+    await wait(350)
+    const none = await presence()
+    assert(!none.online)
+    await checkpoint('none')
+    const third = await openSocket(owner.token)
+    const back = await presence()
+    assert(back.online)
+    assert(BigInt(back.version) > BigInt(none.version) && BigInt(none.version) > BigInt(one.version))
+    assert.equal((await done)[0], 0)
+    third.close()
+    assert.equal(history.length, 2)
+    assert.equal(history.filter(m => m.content === boundary).length, 1)
+    assert(history.some(m => m.content === 'Lịch sử đầu tiên'))
+  } finally {
+    if (child.exitCode === null) child.kill()
+  }
+}
+
+async function verifyBoard({api, account, request}) {
+  const reader = await account({full_name:'Minh An'})
+  const {token} = reader
+  const {body:{channel}} = await request('POST','/channels',{token,body:{channel_name:'Lớp học'},status:201})
+  const {body:room} = await request('POST','/channels/'+channel.channel_id+'/rooms',{
+    token,status:201,body:{room_name:'Học nhóm',type:'VOICE',is_private:false}})
+  const max = process.argv.includes('--maximized')
+  const delayed = process.argv.includes('--delayed')
+  const prefix = (max ? 'max':'std') + (delayed ? '88':'76')
+  const dir = resolve('docs/qa/gpui')
+  const data = resolve('desktop/target/' + prefix + '-' + Date.now())
+  await mkdir(data,{recursive:true})
+  await mkdir(dir,{recursive:true})
+  const bus = resolve(data,'spaceless-bus-'+room.room_id+'.jsonl')
+  if (process.argv.includes('--board-paste')) {
+    const name = (max ? 'max' : 'std')+'125'+(process.argv.includes('--board-files')?'-files':'')
+    if (process.argv.includes('--board-files')) {
+      const webp = resolve(data,'pixel.webp')
+      await appendFile(webp,Buffer.from('UklGRhoAAABXRUJQVlA4TA0AAAAvAAAAEAcQERGIiP4HAA==','base64'))
+      const files = spawn('powershell.exe',['-NoProfile','-STA','-Command',`
+        Add-Type -AssemblyName System.Windows.Forms
+        $paths = [Collections.Specialized.StringCollection]::new()
+        $paths.AddRange([string[]]@($env:BOARD_WEBP, $env:BOARD_JPG))
+        [Windows.Forms.Clipboard]::SetFileDropList($paths)
+      `],{windowsHide:true,stdio:'inherit',env:{...process.env,BOARD_WEBP:webp,BOARD_JPG:resolve('public/assets/workspace-avatars.jpg')}})
+      assert.equal((await once(files,'exit'))[0],0)
+    } else {
+      const fixture = spawn('powershell.exe',['-NoProfile','-STA','-Command',`
+        Add-Type -AssemblyName System.Windows.Forms
+        $bmp = [Drawing.Bitmap]::new(160,100)
+        $g = [Drawing.Graphics]::FromImage($bmp)
+        try {
+          $g.Clear([Drawing.Color]::RoyalBlue)
+          $g.FillEllipse([Drawing.Brushes]::Gold,50,20,60,60)
+          [Windows.Forms.Clipboard]::SetImage($bmp)
+        } finally { $g.Dispose(); $bmp.Dispose() }
+      `],{windowsHide:true,stdio:'inherit'})
+      assert.equal((await once(fixture,'exit'))[0],0)
+    }
+    const keys = 'sleep:2700 ctrl-a type:'+reader.username+' tab type:'+reader.password+
+      ' enter sleep:3200 ctrl-k sleep:500 type:nhom sleep:500 enter sleep:3000 click:'+(max?1368:770)+',33 sleep:1300 shot:'+name+'-empty ctrl-v sleep:1800 shot:'+name+'-paste ctrl-v sleep:1300 ctrl-shift-l sleep:1000'
+    const app = spawn(resolve('desktop/target/debug/spaceless.exe'),max?['--maximized']:[],{
+      env:{...process.env,USERNAME:name,TMP:data,TEMP:data,SPACELESS_QA_SCALE:'100',SPACELESS_QA_CALL:'board',
+        SPACELESS_QA_DEVICES:'440',SPACELESS_DESKTOP_LOCAL_API:new URL('/api/v1',api).href,SPACELESS_QA_DATA:data,
+        SPACELESS_SCREENSHOT:resolve(dir,name+'-end.png'),SPACELESS_QA_KEYS:keys},stdio:['ignore','ignore','inherit']})
+    assert.equal((await once(app,'exit'))[0],0)
+    const events = (await readFile(bus,'utf8')).trim().split('\n').map(line=>JSON.parse(JSON.parse(line)[2]))
+    const images = events.filter(event=>event.image).map(event=>event.image)
+    const types = process.argv.includes('--board-files') ? ['image/jpeg','image/webp'] : ['image/png']
+    assert.deepEqual(images.map(image=>image.mimeType).sort(),types)
+    const placed = events.flatMap(event=>event.scene || []).filter(element=>element.type==='image')
+    for (const image of images) {
+      const ids = placed.filter(element=>element.fileId===image.id).map(element=>element.id)
+      assert.equal(new Set(ids).size,2,'Each repeated paste should reference the same upload')
+    }
+    return
+  }
+
+  const shot = name => resolve(dir, prefix + '-' + name + '.png')
+  const capture = name => ' shot:' + prefix + '-' + name + ' '
+  const keys = 'sleep:2700 ctrl-a type:' + reader.username + ' tab type:' + reader.password +
+    ' enter sleep:3200 ctrl-k sleep:500 type:nhom sleep:500 enter ' + (delayed ? 'sleep:450'+capture('joining')+'ctrl-shift-l sleep:450'+capture('cancel')+'ctrl-k sleep:500 type:nhom sleep:500 enter sleep:4700'+capture('ready')+'ctrl-shift-l sleep:400' : 'sleep:2600' + capture('call') +
+    'sleep:5000 click:' + (max ? 1490 : 880) + ',34 sleep:850' + capture('chat') +
+    'click:45,' + (max ? 810 : 710) + ' sleep:550 click:76,' + (max ? 670 : 571) + ' sleep:1000' + capture('settings') +
+    'ctrl-shift-m sleep:1200' + capture('mic') + 'ctrl-shift-m sleep:750' + capture('muted') +
+    'escape sleep:750' + capture('returned') + 'sleep:10000 ctrl-shift-l sleep:1400')
+  const child = spawn(resolve('desktop/target/debug/spaceless.exe'), max ? ['--maximized'] : [], {
+    env:{ ...process.env, USERNAME:prefix+'Board', SPACELESS_QA_SCALE:'100', TMP:data,TEMP:data,
+      SPACELESS_QA_CALL:delayed ? 'slow':'quiet',SPACELESS_QA_DEVICES:'440',
+      SPACELESS_DESKTOP_LOCAL_API:new URL('/api/v1',api).href,SPACELESS_QA_DATA:data,
+      SPACELESS_SCREENSHOT:shot('end'),SPACELESS_QA_KEYS:keys },stdio:['ignore','ignore','inherit'] })
+  if (delayed) {
+    assert.equal((await once(child,'exit'))[0],0)
+    return
+  }
+  const done = once(child,'exit')
+  try {
+    const start = Date.now()
+    while (child.exitCode === null && Date.now()-start < 65000 && !await stat(bus).catch(()=>null)) await wait(150)
+    assert(await stat(bus).catch(()=>null),'No staged call')
+    await wait(2000)
+    const element = n => ({id:String(n),type:'rectangle',version:1,versionNonce:1,isDeleted:false,
+      x:(n%40)*12,y:Math.floor(n/40)*12,width:10,height:10})
+    let sequence = 90000
+    async function test(scene,check,events=[]) {
+      const peer = String(++sequence)
+      const lines = [...events,[peer,false,JSON.stringify({scene,boardStarter:'Bình'}),null],[peer,true,'{"kind":"sync"}',null]]
+      await appendFile(bus,lines.map(v => JSON.stringify(v)+'\n').join(''))
+      for (let i=0;i<28;i++) {
+        await wait(140)
+        const records = (await readFile(bus,'utf8')).split('\n').slice(0,-1).map(line=>JSON.parse(line))
+        const reply = records.find(v=>v[3]==='voice-'+peer && !v[1])
+        if (reply) {
+          const result = JSON.parse(reply[2]).scene
+          console.log(scene.length,JSON.stringify(scene).length,'=>',result.length,JSON.stringify(result).length)
+          return check(result,JSON.parse(reply[2]).messages)
+        }
+      }
+      throw Error('No response to sync')
+    }
+    const heavy = size => {
+      const e = {...element(0),extra:''}
+      e.extra = 'x'.repeat(size - JSON.stringify([e]).length)
+      return [e]
+    }
+    await test(heavy(650000),s=>assert.equal(JSON.stringify(s).length,650000))
+    await test([{...element(0),version:2}],s=>assert.equal(s[0].version,2))
+    await test(heavy(650001).map(e=>({...e,version:3})),s=>assert.equal(s[0].version,2))
+    await test([{...element(1),x:1000001},{...element(2),y:-1000001}],s=>assert.equal(s.length,1))
+    const many = count => Array.from({length:count},(_,i)=>element(i))
+    await test(many(801),s=>assert.equal(s.length,1))
+    await test(many(800),s=>assert.equal(s.length,800))
+    await test([element(800)],s=>assert.equal(s.length,800))
+    const line = clock => ({id:'chat-'+clock,clock,name:'Bình',text:'Tin '+clock})
+    const padded = (obj,limit) => {
+      const text = JSON.stringify(obj)
+      return text + ' '.repeat(limit - (obj.kind ? Buffer.byteLength(text) : text.length))
+    }
+    const event = n => ['101',true,padded({kind:'chat',...line(n)},n===102?12001:12000),null]
+    const snapshot = (n,len) => ['102',false,padded({messages:[line(n)]},len),null]
+    const batch = Array.from({length:100},(_,i)=>line(i+1))
+    const packet = ['101',false,JSON.stringify({messages:batch}),null]
+    await test([],(_,messages)=>assert.deepEqual(messages,batch),[packet,packet])
+    await test([],(_,messages)=>{
+      assert.equal(messages.length,100)
+      assert.deepEqual(messages.map(m=>m.clock),[...batch.slice(2).map(m=>m.clock),101,103])
+    },[event(101),event(102),snapshot(103,2000000),snapshot(104,2000001)])
+    assert.equal((await done)[0],0)
+  } finally {
+    if (child.exitCode === null) child.kill()
+  }
+}
+
+async function verifyInvite({api,account,request}) {
+  const reader = await account({full_name:'Minh An'})
+  const owner = await account({full_name:'Bình'})
+  const {body:{channel}} = await request('POST','/channels',{token:owner.token,body:{channel_name:'Kênh đích'},status:201})
+  const code = channel.invite_code
+  const {body:room} = await request('POST','/channels/'+channel.channel_id+'/rooms',{
+    token:owner.token,status:201,body:{room_name:'Nhật ký',type:'TEXT',is_private:false}})
+  const messages = '/rooms/' + room.room_id + '/messages'
+  const send = async (client_id,content) => (await request('POST',messages,{
+    token:owner.token,body:{client_id,content},status:201})).body.message_id
+  const edit = await send('old','Tin cũ')
+  const remove = await send('remove','Tin cần xóa')
+  let offline = false
+  let retry = false, attempts = 0, created = 0
+  const links = []
+  const proxy = createServer((req,res) => {
+    if (offline) return res.destroy()
+    const path = req.url.split('?')[0]
+    if (path.endsWith('/bootstrap')) {
+      attempts++
+      if (!retry) {
+        res.writeHead(503, {'content-type':'application/json'})
+        return res.end('{"message":"Offline"}')
+      }
+    }
+    if (path.includes('/channel-links/')) links.push(path.split('/').at(-1))
+    if (path.endsWith('/channels') && req.method === 'POST') created++
+    const upstream = forward({ hostname:api.hostname, port:api.port, path:req.url, method:req.method,
+      headers:{...req.headers,host:api.host} }, response => {
+      res.writeHead(response.statusCode, response.headers)
+      response.pipe(res)
+    })
+    upstream.on('error', () => res.destroy())
+    req.pipe(upstream)
+  })
+  const sockets = new Set()
+  proxy.on('upgrade', (req, client, head) => {
+    if (offline) return client.destroy()
+    const upstream = connect(api.port, api.hostname, () => {
+      const headers = Object.entries({ ...req.headers, host: api.host }).map(([k,v]) => k + ': ' + v)
+      upstream.write(['GET ' + req.url + ' HTTP/1.1', ...headers, '', ''].join('\r\n'))
+      upstream.write(head)
+      client.pipe(upstream).pipe(client)
+    })
+    for (const socket of [client, upstream]) {
+      sockets.add(socket)
+      socket.on('error', () => socket.destroy())
+    }
+  })
+  await new Promise(r => proxy.listen(0,'127.0.0.1',r))
+  const max = process.argv.includes('--maximized')
+  const prefix = max ? 'max75' : 'std75'
+  const dir = resolve('docs/qa/gpui')
+  await mkdir(dir, {recursive:true})
+  const shot = name => resolve(dir, prefix + '-' + name + '.png')
+  const capture = name => ' shot:' + prefix + '-' + name + ' '
+  const center = (x,y) => ' click:' + (x + (max ? 303 : 0)) + ',' + (y + (max ? 10 : 0)) + ' '
+  const add = ' click:45,' + (max ? 742 : 640) + ' sleep:600 '
+  const keys = 'sleep:2800 ctrl-a type:' + reader.username + ' tab type:' + reader.password +
+    ' enter sleep:3000' + capture('error') + 'sleep:500 click:' + (max ? '805,488' : '500,438') + ' sleep:2500' + capture('home') +
+    'hover:45,' + (max ? 742 : 640) + ' sleep:1200' + capture('hover') + add + capture('add') +
+    'type:Test' + center(728,390).repeat(2) + 'sleep:1800' + capture('created') + add +
+    center(470,342) + 'sleep:500' + capture('join') +
+    'mark:' + 'a'.repeat(257) + ' unmark enter sleep:500' + capture('long') +
+    'ctrl-a mark:' + 'b'.repeat(256) + ' unmark enter sleep:800' + capture('limit') +
+    'ctrl-a mark:https://spaceless.whgaming200.workers.dev/invite/' + code + ' unmark enter sleep:1000' + capture('preview') +
+    center(712,308) + 'sleep:1700 ctrl-k sleep:450 type:nhat sleep:450 enter sleep:1700' + capture('before') +
+    'sleep:2600' + capture('offline') + 'sleep:9500' + capture('after') +
+    'sleep:2400' + capture('offline2') + 'sleep:10500' + capture('removed') +
+    'f1 sleep:500 shift-tab sleep:600' + capture('help') + 'escape sleep:600' + capture('escape')
+  const start = Date.now()
+  const child = spawn(resolve('desktop/target/debug/spaceless.exe'), ['spacelessapp://invite/' + code + '?join=true', ...(max ? ['--maximized'] : [])], {
+    env:{ ...process.env, USERNAME:prefix + 'Invite', SPACELESS_QA_SCALE:'100',
+      SPACELESS_DESKTOP_LOCAL_API:'http://127.0.0.1:' + proxy.address().port + '/api/v1',
+      SPACELESS_QA_DATA:resolve('desktop/target/' + prefix + '-' + start),
+      SPACELESS_SCREENSHOT:shot('end'), SPACELESS_QA_KEYS:keys }, stdio:['ignore','ignore','inherit'] })
+  const done = once(child,'exit')
+  try {
+    while (child.exitCode === null && Date.now()-start < 45000) {
+      if ((await stat(shot('error')).catch(() => null))?.mtimeMs >= start) break
+      await wait(100)
+    }
+    assert(attempts > 0)
+    retry = true
+    async function reached(name) {
+      while (child.exitCode === null && Date.now()-start < 150000) {
+        if ((await stat(shot(name)).catch(() => null))?.mtimeMs >= start) return
+        await wait(100)
+      }
+      throw Error('Missing ' + name)
+    }
+    await reached('before')
+    offline = true
+    for (const socket of sockets) socket.destroy()
+    await request('PATCH',messages+'/'+edit,{token:owner.token,body:{content:'Đã sửa'}})
+    await request('DELETE',messages+'/'+remove,{token:owner.token,status:204})
+    await send('new1','Tin mới một')
+    await send('new2','Tin mới hai')
+    await reached('offline')
+    offline = false
+    await reached('after')
+    offline = true
+    for (const socket of sockets) socket.destroy()
+    await request('DELETE','/channels/'+channel.channel_id+'/members/'+reader.id,{token:owner.token,status:204})
+    await reached('offline2')
+    offline = false
+    assert.equal((await done)[0],0)
+    console.log({attempts,created,links:links.map(s=>s.length)})
+    assert(attempts >= 2)
+    assert.equal(created,1)
+    assert.deepEqual(links,['b'.repeat(256),code,'join'])
+    const {body} = await request('GET','/bootstrap',{token:reader.token})
+    assert.equal(body.channels.length,1)
+    assert.equal(body.channels.find(c => c.channel_name === 'Test').role,'CREATOR')
+  } finally {
+    if (child.exitCode === null) child.kill()
+    for (const socket of sockets) socket.destroy()
+    proxy.close()
+    proxy.closeAllConnections()
+  }
+}
+
+async function verifyDrops({api,account,request,uploadSigned}) {
+  const reader = await account({full_name:'Minh An'})
+  const {token} = reader
+  const {body:{channel}} = await request('POST','/channels',{token,body:{channel_name:'Lớp học'},status:201})
+  const {body:room} = await request('POST','/channels/'+channel.channel_id+'/rooms',{
+    token,status:201,body:{room_name:'Tài liệu',type:'TEXT',is_private:false}})
+  const max = process.argv.includes('--maximized')
+  const media = process.argv.includes('--mp4') ? 'mp4' : process.argv.includes('--mp3') ? 'mp3' : null
+  const previews = process.argv.includes('--previews')
+  const prefix = (max ? 'max' : 'std') + (media || (previews ? '87':'79'))
+  const dir = resolve('docs/qa/gpui')
+  const data = resolve('desktop/target/' + prefix + '-' + Date.now())
+  await mkdir(data,{recursive:true})
+  await mkdir(dir,{recursive:true})
+  const {writeFile,truncate} = await import('node:fs/promises')
+  await writeFile(resolve(data,'large.txt'),'')
+  await truncate(resolve(data,'large.txt'),25000001)
+  await writeFile(resolve(data,'test.txt'),'SpaceLess QA')
+  await writeFile(resolve(data,'test.bin'),'SpaceLess QA')
+  await writeFile(resolve(data,'test.png'),Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGMw0Qj4DwAC7AGs0MTr5gAAAABJRU5ErkJggg==','base64'))
+  if ((media === 'mp4' || previews) && !(await stat('desktop/target/colors.mp4').catch(()=>null))?.size) {
+    const fixture = spawn('powershell.exe',['-NoProfile','-File',resolve('desktop/qa-media.ps1')],{windowsHide:true,stdio:'inherit'})
+    assert.equal((await once(fixture,'exit'))[0],0)
+  }
+  if (media) {
+    const silence = Buffer.alloc(417)
+    silence.set([255,251,144,0])
+    const clip = media === 'mp4' ? await readFile('desktop/target/colors.mp4') : Buffer.concat(Array(300).fill(silence))
+    await writeFile(resolve(data,'clip.'+media),clip)
+  }
+  const poster = previews && await readFile('src-tauri/icons/Square310x310Logo.png')
+  if (previews) await writeFile(resolve(data,'test.png'),poster)
+  const capture = name => ' shot:' + prefix + '-' + name + ' '
+  const keys = 'sleep:3000 ctrl-a type:' + reader.username + ' tab type:' + reader.password +
+    ' enter sleep:3500 ctrl-k sleep:500 type:tai sleep:500 enter sleep:1800 ' + (media ?
+      'hover:750,420 drop:clip.'+media+' sleep:800 enter sleep:850'+capture('uploading')+'sleep:4000'+capture('sent')+
+      'click:'+(max?'688,697':'460,595')+' sleep:1200'+capture('playing')+
+      'sleep:1700'+capture('later')+
+      (media==='mp4' ? (max ? 'click:380,735 sleep:400 drag:600,690,1140' : 'click:95,665 sleep:400 drag:230,621,830') :
+        (max ? 'click:620,201 sleep:400 drag:675,145,1045' : 'click:320,191 sleep:400 drag:395,136,740'))+
+      ' sleep:700'+capture('seek')+
+      (media==='mp4' ?
+        (max?'drag:1200,735,1150':'drag:860,665,810')+' sleep:500'+capture('level')+
+        'click:610,350 sleep:70 double:610,350 sleep:900'+capture('full')+
+        'sleep:2600'+capture('hidden')+'hover:720,390 sleep:400'+capture('awake')+
+        'click:720,390 sleep:720'+capture('surface-play')+'click:720,390 sleep:720'+capture('surface-pause')+
+        'click:610,350 sleep:70 double:610,350 sleep:1100'+capture('restored')+
+        (max?'click:1232,735':'click:912,665')+' sleep:1100'+capture('button')+
+        'click:1583,930 sleep:1000'+capture('minimize')+'double:610,350 sleep:1000 escape sleep:1100'+capture('escape') :
+        (max?'drag:1010,190,960':'drag:695,180,650')+' sleep:500'+capture('level'))+
+      (media==='mp4' ? (max ? 'click:1290,735' : 'click:978,665') :
+        (max ? 'click:1055,201' : 'click:754,191'))+
+      ' sleep:1000'+capture('saved')+'escape sleep:900 '+
+      (media==='mp4' ? 'click:'+(max?'688,697':'460,595')+' sleep:900'+capture('failure')+
+        'click:'+(max?'415,198':'122,188')+' sleep:1500'+capture('retry')+'escape sleep:400' : '') :
+      'hover:750,420 drop:large.txt,test.bin sleep:1100' + capture('bad') +
+    'hover:750,420 drop:test.txt,test.png sleep:1200' + capture('files') + (previews ? 'type:https://example.org/video sleep:300 ' : '') + (previews ? 'enter sleep:550'+capture('uploading')+'sleep:3100' : 'enter sleep:3500') + capture('sent') + (previews ? 'f6 sleep:500 enter sleep:700'+capture('actions')+'escape sleep:600 click:'+(max?'795,520':'540,420')+' sleep:700'+capture('picture')+'click:'+(max?'1510,120':'935,112')+' sleep:1500 escape sleep:450 click:'+(max?'750,393':'501,305')+' sleep:2200'+capture('visit')+'click:'+(max?'1300,735':'978,665')+' sleep:1100'+capture('link-download') : ''))
+  let previewRequests = 0
+  let imageDownloads = 0
+  let videoLoads = 0
+  const grants = new Map()
+  const proxy = createServer(async (req,res) => {
+    if (media === 'mp4' && req.url.startsWith('/files/') && ++videoLoads === 3) {
+      res.writeHead(503, {'Content-Type':'application/json'})
+      return res.end(JSON.stringify({message:'Temporary QA outage'}))
+    }
+    if (previews && req.url.endsWith('/link-previews')) {
+      previewRequests++
+    }
+    if (req.method === 'PUT' && grants.has(req.url)) {
+      if (previews || media) await wait(1500)
+      const grant = grants.get(req.url)
+      const bytes = []
+      for await (const chunk of req) bytes.push(chunk)
+      for (const [key,value] of Object.entries(grant.required_headers)) assert.equal(req.headers[key],value)
+      const result = await uploadSigned(grant,Buffer.concat(bytes))
+      res.writeHead(result.status)
+      return res.end()
+    }
+    const upstream = forward({hostname:api.hostname,port:api.port,path:req.url,method:req.method,
+      headers:{...req.headers,host:api.host,'accept-encoding':'identity'}},async response=>{
+      if (previews && req.url.startsWith('/files/') && response.statusCode === 200) imageDownloads++
+      if ((media || previews) && req.url.includes('/attachments/') && req.url.endsWith('/url') && response.statusCode === 200) {
+        const chunks = []
+        for await (const chunk of response) chunks.push(chunk)
+        const grant = JSON.parse(Buffer.concat(chunks))
+        const url = new URL(grant.url, origin)
+        assert(url.pathname.startsWith('/files/'))
+        res.setHeader('Content-Type','application/json')
+        return res.end(JSON.stringify({...grant,url:origin+url.pathname+url.search}))
+      }
+      if (req.url.endsWith('/uploads/presign') && response.statusCode === 200) {
+        const chunks = []
+        for await (const chunk of response) chunks.push(chunk)
+        const grant = JSON.parse(Buffer.concat(chunks))
+        const path = '/upload/'+grant.upload_id
+        grants.set(path,grant)
+        res.setHeader('Content-Type','application/json')
+        return res.end(JSON.stringify({...grant,put_url:origin+path}))
+      }
+      res.writeHead(response.statusCode,response.headers)
+      response.pipe(res)
+    })
+    upstream.on('error',()=>res.destroy())
+    req.pipe(upstream)
+  })
+  const sockets = new Set()
+  proxy.on('upgrade', (req, client, head) => {
+    const upstream = connect(api.port, api.hostname, () => {
+      const headers = Object.entries({ ...req.headers, host: api.host }).map(([k,v]) => k + ': ' + v)
+      upstream.write(['GET ' + req.url + ' HTTP/1.1', ...headers, '', ''].join('\r\n'))
+      upstream.write(head)
+      client.pipe(upstream).pipe(client)
+    })
+    for (const socket of [client, upstream]) {
+      sockets.add(socket)
+      socket.on('error', () => socket.destroy())
+    }
+  })
+  await new Promise(r => proxy.listen(0,'127.0.0.1',r))
+  const origin = 'http://127.0.0.1:'+proxy.address().port
+  const child = spawn(resolve('desktop/target/debug/spaceless.exe'), max ? ['--maximized'] : [], {
+    env:{ ...process.env, USERNAME:prefix+'Drop', SPACELESS_QA_SCALE:'100',
+      SPACELESS_DESKTOP_LOCAL_API:origin+'/api/v1',SPACELESS_QA_DATA:data,
+      SPACELESS_SCREENSHOT:resolve(dir,prefix+'-end.png'),SPACELESS_QA_KEYS:keys },stdio:['ignore','ignore','inherit'] })
+  try {
+    assert.equal((await once(child,'exit'))[0],0)
+  } finally {
+    for(const socket of sockets) socket.destroy()
+    proxy.close()
+    proxy.closeAllConnections()
+  }
+  const {body} = await request('GET','/rooms/'+room.room_id+'/messages',{token})
+  assert.equal(body.items.length,1)
+  if (media) {
+    assert.deepEqual(body.items[0].attachments.map(f=>f.file_name), ['clip.'+media])
+    assert((await readFile(resolve(data,'clip (1).'+media))).equals(await readFile(resolve(data,'clip.'+media))))
+    return
+  }
+  assert.deepEqual(body.items[0].attachments.map(f=>f.file_name).sort(),['test.png','test.txt'])
+  if (previews) {
+    assert(imageDownloads > 0, 'Missing signed image download')
+    assert.deepEqual(await readFile(resolve(data,'test (1).png')), poster)
+    assert(previewRequests >= 2, 'Expected metadata and media requests')
+    assert((await readFile(resolve(data,'video.mp4'))).equals(await readFile('desktop/target/colors.mp4')))
+  }
+}
+
+async function verifyClipboard({api,account,request}) {
+  const reader = await account()
+  const {token} = reader
+  await request('POST','/channels',{token,body:{channel_name:'Nhóm học'},status:201})
+  const dir = resolve('docs/qa/gpui')
+  await mkdir(dir,{recursive:true})
+  const start = Date.now()
+  const keys = 'sleep:3100 ctrl-a type:' + reader.username + ' tab type:' + reader.password +
+    ' enter sleep:3600 click:44,255 sleep:650 click:295,32 sleep:550 shot:std86-menu sleep:4200 click:194,172 sleep:600 shot:std86-error' +
+    ' sleep:5500 click:295,32 sleep:550 click:194,172 sleep:750 shot:std86-ok sleep:550'
+  const child = spawn(resolve('desktop/target/debug/spaceless.exe'),[],{
+    env:{...process.env, USERNAME:'Clipboard85', SPACELESS_QA_SCALE:'100',
+      SPACELESS_DESKTOP_LOCAL_API:new URL('/api/v1',api).href,SPACELESS_QA_DATA:resolve('desktop/target/clip-'+start),
+      SPACELESS_SCREENSHOT:resolve(dir,'std86-end.png'),SPACELESS_QA_KEYS:keys },stdio:['ignore','ignore','inherit'] })
+  const done = once(child,'exit')
+  const command = `Add-Type -AssemblyName System.Windows.Forms
+Add-Type -Name ClipboardProbe -Namespace QA -MemberDefinition '
+[DllImport("user32.dll")] static extern bool OpenClipboard(IntPtr w);
+[DllImport("user32.dll")] static extern bool CloseClipboard();
+public static void Hold(string path, IntPtr hwnd) {
+ if(!OpenClipboard(hwnd))throw new Exception("Clipboard busy");
+ try {
+  Console.WriteLine("locked "+DateTime.Now.ToString("T"));
+  var start = DateTime.UtcNow;
+  for(int i=0;i<160 && System.IO.File.GetLastWriteTimeUtc(path)<start.AddMilliseconds(1);i++)System.Threading.Thread.Sleep(60);
+  Console.WriteLine("released "+DateTime.Now.ToString("T"));
+ } finally { CloseClipboard(); }
+}'
+$form = New-Object System.Windows.Forms.Form
+try { [QA.ClipboardProbe]::Hold($env:SPACELESS_QA_CHECKPOINT,$form.Handle) } finally { $form.Dispose() }`
+  try {
+    while (child.exitCode === null && Date.now()-start < 40000) {
+      if ((await stat(resolve(dir,'std86-menu.png')).catch(()=>null))?.mtimeMs >= start) break
+      await wait(60)
+    }
+    assert.equal(child.exitCode,null)
+    const lock=spawn('powershell.exe',['-NoProfile','-NonInteractive','-EncodedCommand',Buffer.from(command,'utf16le').toString('base64')],{windowsHide:true,stdio:'inherit',env:{...process.env,SPACELESS_QA_CHECKPOINT:resolve(dir,'std86-error.scale')}})
+    assert.equal((await once(lock,'exit'))[0],0)
+    assert.equal((await done)[0],0)
+  } finally {
+    if(child.exitCode===null) child.kill()
+  }
+}

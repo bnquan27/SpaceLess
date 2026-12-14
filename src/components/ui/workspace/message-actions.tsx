@@ -1,6 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { visibleMessageText } from '@/lib/message-format';
+import { useExclusiveTask } from '@/lib/use-exclusive-task';
 import { WorkspaceTooltip } from './workspace-tooltip';
 import { UserIdentity } from './user-interactions';
 import { SmilePlus, MoreHorizontal, Copy, Reply, Forward, Pin, Bookmark, Bell, Headphones, Link2, Info, Trash2, Flag, Fingerprint, Pencil } from "lucide-react";
@@ -74,13 +75,14 @@ export function MessageActions({ text, messageId, historyId = messageId, sender,
   const [saved, setSaved] = useState(false);
   const [unread, setUnread] = useState(false);
   const [notice, setNotice] = useState("");
-  const [confirmingDelete, setConfirmingDelete] = useState(false);
-  const [deleting, setDeleting] = useState(false);
+  const [deletion, setDeletion] = useState<'idle' | 'confirming' | 'deleting'>('idle');
+  const confirmingDelete = deletion === 'confirming';
+  const deleting = deletion === 'deleting';
   const [popup, setPopup] = useState<{ x: number; y: number; picker: boolean } | null>(null);
   const popupRef = useRef<HTMLDivElement>(null);
   const moreRef = useRef<HTMLButtonElement>(null);
-  const reacting = useRef(false);
-  const [reactionBusy, setReactionBusy] = useState(false);
+  const reactionTask = useExclusiveTask();
+  const reactionBusy = reactionTask.busy;
   const canWrite = !readOnly;
 
   useLayoutEffect(() => {
@@ -112,23 +114,20 @@ export function MessageActions({ text, messageId, historyId = messageId, sender,
   }, [popup]);
 
   const react = async (emoji: string) => {
-    if (!canWrite || reacting.current) return;
+    if (!canWrite || reactionTask.isRunning()) return;
     if (popup) moreRef.current?.focus();
     setPopup(null);
     if (!onReaction) { setReaction(previous => previous === emoji ? "" : emoji); return; }
-    reacting.current = true; setReactionBusy(true);
-    try { await onReaction(emoji); }
-    finally { reacting.current = false; setReactionBusy(false); }
+    await reactionTask.run(() => onReaction(emoji));
   };
   const action = (callback: () => void) => { moreRef.current?.focus(); setPopup(null); callback(); };
-  const openDeleteConfirmation = () => action(() => setConfirmingDelete(true));
+  const openDeleteConfirmation = () => action(() => setDeletion('confirming'));
   const confirmDelete = async () => {
-    setConfirmingDelete(false);
-    if (!isMe || !canWrite || deleting) return;
+    if (deletion !== 'confirming' || !isMe || !canWrite) { setDeletion('idle'); return; }
     moreRef.current?.closest<HTMLElement>('[data-chat-history]')?.focus({ preventScroll: true });
-    setDeleting(true);
+    setDeletion('deleting');
     try { await onDelete(); }
-    finally { setDeleting(false); }
+    finally { setDeletion('idle'); }
   };
   const open = (button: HTMLButtonElement, picker = false) => {
     const box = button.getBoundingClientRect();
@@ -173,7 +172,7 @@ export function MessageActions({ text, messageId, historyId = messageId, sender,
     {delivery && <span data-message-delivery className="mt-1 text-xs text-ui-signal">✓ {delivery}</span>}
     {notice && <p role="status" className="mt-1 text-xs text-ui-accent">{notice}</p>}
     {confirmingDelete && <DeleteMessageDialog text={text} hasAttachments={hasAttachments} disabled={!canWrite}
-      onCancel={() => setConfirmingDelete(false)} onConfirm={() => void confirmDelete()} />}
+      onCancel={() => setDeletion('idle')} onConfirm={() => void confirmDelete()} />}
     {popup && createPortal(<div ref={popupRef} role="menu" aria-label={popup.picker ? "Chọn biểu cảm" : "Thao tác tin nhắn"} onContextMenu={event => { event.preventDefault(); event.stopPropagation(); }}
       onKeyDown={event => {
         if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;

@@ -126,6 +126,7 @@ pub fn run() {
         .manage(auth::AuthState::default())
         .manage(invite_link::PendingInvite::default())
         .manage(password_recovery::PendingReset::default())
+        .manage(password_recovery::ResetReturn::default())
         .invoke_handler(tauri::generate_handler![
             open_message_link,
             screen_capture::screen_capture_sources,

@@ -20,16 +20,17 @@ impl Gmail {
         Ok(Self { username, password, reset_url })
     }
 
-    pub(crate) async fn send_reset(self, email: String, username: String, token: String) {
-        let result = self.send(&email, &username, &token).await;
+    pub(crate) async fn send_reset(self, email: String, username: String, token: String, desktop_return: Option<String>) {
+        let link = format!("{}#token={token}{}", self.reset_url, desktop_return.unwrap_or_default());
+        let result = self.send(&email, &username, &link).await;
         if result.is_err() { worker::console_warn!("Password reset email delivery failed; no credentials or recipient logged."); }
     }
 
-    async fn send(&self, email: &str, username: &str, token: &str) -> Result<(), ()> {
+    async fn send(&self, email: &str, username: &str, link: &str) -> Result<(), ()> {
         let socket = Socket::builder().secure_transport(SecureTransport::On).connect("smtp.gmail.com", 465).map_err(|_| ())?;
         let mut io = BufReader::new(socket);
         let result = {
-            let exchange = Box::pin(self.exchange(&mut io, email, username, token));
+            let exchange = Box::pin(self.exchange(&mut io, email, username, link));
             match select(exchange, Box::pin(Delay::from(Duration::from_secs(15)))).await {
                 Either::Left((result, _)) => result,
                 Either::Right(_) => Err(()),
@@ -39,7 +40,7 @@ impl Gmail {
         result
     }
 
-    async fn exchange(&self, io: &mut BufReader<Socket>, email: &str, username: &str, token: &str) -> Result<(), ()> {
+    async fn exchange(&self, io: &mut BufReader<Socket>, email: &str, username: &str, link: &str) -> Result<(), ()> {
         response(io, 220).await?;
         command(io, "EHLO spaceless.app", 250).await?;
         let auth = STANDARD.encode(format!("\0{}\0{}", self.username, self.password));
@@ -47,7 +48,7 @@ impl Gmail {
         command(io, &format!("MAIL FROM:<{}>", self.username), 250).await?;
         command(io, &format!("RCPT TO:<{email}>"), 250).await?;
         command(io, "DATA", 354).await?;
-        let body = format!("Xin chào {username},\n\nBạn đã yêu cầu đặt lại mật khẩu SpaceLess. Mở liên kết sau và chọn Mở SpaceLess để đặt mật khẩu mới:\n\n{}#token={token}\n\nLiên kết có hiệu lực 15 phút và chỉ dùng một lần. Nếu không yêu cầu, bạn có thể bỏ qua email này.\n",self.reset_url);
+        let body = format!("Xin chào {username},\n\nBạn đã yêu cầu đặt lại mật khẩu SpaceLess. Mở liên kết sau và chọn Mở SpaceLess để đặt mật khẩu mới:\n\n{link}\n\nLiên kết có hiệu lực 15 phút và chỉ dùng một lần. Nếu không yêu cầu, bạn có thể bỏ qua email này.\n");
         let encoded = STANDARD.encode(body);
         let wrapped = encoded.as_bytes().chunks(76).map(|c| std::str::from_utf8(c).unwrap()).collect::<Vec<_>>().join("\r\n");
         let message = format!("From: SpaceLess <{}>\r\nTo: <{email}>\r\nSubject: =?UTF-8?B?{}?=\r\nDate: {}\r\nMessage-ID: <{}@spaceless.app>\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n{wrapped}\r\n.\r\n", self.username, STANDARD.encode("Đặt lại mật khẩu SpaceLess"), chrono::Utc::now().to_rfc2822(), uuid::Uuid::new_v4());

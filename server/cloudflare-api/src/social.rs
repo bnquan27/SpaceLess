@@ -17,6 +17,7 @@ pub(crate) enum Route {
     Search,
     Request,
     Resolve(i64),
+    Cancel(i64),
     Remove(i64),
     Block,
     Unblock(i64),
@@ -38,6 +39,7 @@ pub(crate) fn route(req: &Request) -> Result<Option<Route>> {
             (Method::Get, ["users", "search"]) => Route::Search,
             (Method::Post, ["friends", "requests"]) => Route::Request,
             (Method::Patch, ["friends", "requests", req]) => Route::Resolve(id(req)?),
+            (Method::Delete, ["friends", "requests", req]) => Route::Cancel(id(req)?),
             (Method::Delete, ["friends", user]) => Route::Remove(id(user)?),
             (Method::Post, ["blocks"]) => Route::Block,
             (Method::Delete, ["blocks", user]) => Route::Unblock(id(user)?),
@@ -223,6 +225,37 @@ struct DecisionInput {
 #[serde(deny_unknown_fields)]
 struct Target {
     target_user_id: Id,
+}
+
+async fn cancel(tx: &Transaction<'_>, user: i64, request: i64) -> Result<()> {
+    let row = tx
+        .query_typed_opt(
+            "SELECT lo,hi FROM relations WHERE id=$1 AND requester_id=$2",
+            &[(&request, Type::INT8), (&user, Type::INT8)],
+        )
+        .await?
+        .ok_or_else(not_found)?;
+    let pair = Pair {
+        lo: row.get(0),
+        hi: row.get(1),
+    };
+    pair.lock(tx).await?;
+    let row = tx
+        .query_typed_opt(
+            "DELETE FROM relations WHERE id=$1 AND requester_id=$2 AND status='PENDING'
+             RETURNING id,requester_id,status,created_at",
+            &[(&request, Type::INT8), (&user, Type::INT8)],
+        )
+        .await?
+        .ok_or_else(conflict)?;
+    events::emit(
+        tx,
+        pair.scope(),
+        "FRIEND_REQUEST_UPDATE",
+        relation_view(&row, pair, "CANCELLED"),
+    )
+    .await?;
+    Ok(())
 }
 
 async fn resolve(
@@ -442,6 +475,10 @@ pub(crate) async fn handle(
     let response = match route {
         Route::Search => search(req, &tx, user).await?,
         Route::Resolve(request) => resolve(&tx, user, request, auth::json_body(req).await?).await?,
+        Route::Cancel(request) => {
+            cancel(&tx, user, request).await?;
+            no_content()?
+        }
         Route::Remove(target) | Route::Unblock(target) => {
             let pair = Pair::new(user, target)?;
             pair.lock(&tx).await?;

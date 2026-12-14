@@ -22,7 +22,7 @@ pub(crate) async fn handle(
     let profile = auth::profile(&tx, actor.user_id).await?;
     let row = tx
         .query_typed_one(
-            include_str!("../../src/sql/bootstrap.sql"),
+            include_str!("sql/bootstrap.sql"),
             &[(&actor.user_id, Type::INT8)],
         )
         .await?;

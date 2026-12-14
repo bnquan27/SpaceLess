@@ -54,7 +54,7 @@ impl Drop for ExchangePermit {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Exchange {
+pub(crate) struct Exchange {
     code: String,
     code_verifier: String,
     nonce: String,
@@ -432,6 +432,13 @@ fn invalid_google() -> ApiError {
         "INVALID_GOOGLE_LOGIN",
         "Đăng nhập Google không hợp lệ hoặc đã hết hạn. Vui lòng thử lại.",
     )
+}
+
+pub(crate) async fn verified_subject(exchange: Exchange, env: &Env) -> Result<String> {
+    exchange.validate()?;
+    let config = Config::from_env(env)?;
+    let _permit = ExchangePermit::acquire()?;
+    Ok(config.identity(&exchange).await?.subject)
 }
 
 pub(crate) async fn handle(
