@@ -147,6 +147,32 @@ pub fn run(offer: Offer, grant: Grant, cancel: CancellationToken, tell: impl Fn(
     tell(Step::Over(result.err().filter(|_| !cancel.is_cancelled())))
 }
 
+fn failed_audio(sound: &mut Option<(Sound, LocalAudioTrack)>) -> Option<LocalAudioTrack> {
+    let (_, track) = sound.take_if(|(source, _)| source.failed.load(Acquire))?;
+    track.mute();
+    Some(track)
+}
+
+#[test]
+fn a_failed_loopback_mutes_and_retires_only_its_audio_once() {
+    crate::net::block_on(async {
+        let source = Sound::new();
+        let failed = source.failed.clone();
+        let track = LocalAudioTrack::create_audio_track(
+            "screen-audio",
+            RtcAudioSource::Native(source.source.clone()),
+        );
+        let mut audio = Some((source, track.clone()));
+        assert!(failed_audio(&mut audio).is_none());
+        assert!(!track.is_muted());
+        failed.store(true, std::sync::atomic::Ordering::Release);
+        let retired = failed_audio(&mut audio).unwrap();
+        assert!(track.is_muted());
+        assert_eq!(retired.sid(), track.sid());
+        assert!(failed_audio(&mut audio).is_none());
+    });
+}
+
 fn share(
     offer: Offer,
     grant: &Grant,
@@ -208,7 +234,7 @@ fn share(
                 "screen-audio",
                 RtcAudioSource::Native(opened.source.clone()),
             );
-            sound = Some(opened);
+            sound = Some((opened, audio.clone()));
             let options = TrackPublishOptions {
                 source: TrackSource::ScreenshareAudio,
                 audio_encoding: Some(AudioEncoding {
@@ -226,7 +252,6 @@ fn share(
         let start = Instant::now();
         let (mut next, mut sent) = (start, None::<Instant>);
         let mut picture: Option<VideoFrame<NV12Buffer>> = None;
-        let mut quiet = false;
         while !cancel.is_cancelled() {
             if sent.is_none() && start.elapsed() > FIRST {
                 return Err("Chưa gửi được hình đầu tiên. Hãy thử lại.".into());
@@ -236,8 +261,11 @@ fn share(
                     return Err("Mất kết nối nên đã dừng chia sẻ màn hình.".into());
                 }
             }
-            if !quiet && sound.as_ref().is_some_and(|s| s.failed.load(Acquire)) {
-                quiet = true;
+            if let Some(track) = failed_audio(&mut sound) {
+                let sender = local.clone();
+                runtime.spawn(async move {
+                    let _ = sender.unpublish_track(&track.sid()).await;
+                });
                 tell(Step::Silent)
             }
             std::thread::sleep(next.saturating_duration_since(Instant::now()));
