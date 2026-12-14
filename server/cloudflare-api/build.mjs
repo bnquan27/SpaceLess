@@ -27,6 +27,13 @@ buildSync({
   banner: { js: "import {createRequire as makeRequire} from 'node:module';const require=makeRequire(import.meta.url);" },
   outfile: join(bundle, 'screen-authorization.js'),
 });
+buildSync({
+  entryPoints: [join(root, 'staging-screen/google-chat.mjs')],
+  bundle: true,
+  platform: 'browser',
+  format: 'esm',
+  outfile: join(bundle, 'google-chat.js'),
+});
 const save = (path, value) => writeFileSync(path, JSON.stringify(value, null, 2) + '\n');
 save(join(output, 'config.json'), { buildContext: { isPreview: false } });
 save(join(worker, 'worker.config.json'), {
@@ -59,5 +66,5 @@ save(join(worker, 'worker.config.json'), {
     ].map(name => [name, { type: 'secret' }])),
   },
   exports: Object.fromEntries(['AuthApi', 'UserSockets', 'MessageOutbox', 'ScreenSession'].map(name => [name, { type: 'durable-object', storage: 'sqlite' }])),
-  manifest: { type: 'complete', mainModule: 'main-entry.js', modules: { 'main-entry.js': { type: 'esm' }, 'screen-authorization.js': { type: 'esm' }, 'index.js': { type: 'esm' }, 'index_bg.wasm': { type: 'wasm' } } },
+  manifest: { type: 'complete', mainModule: 'main-entry.js', modules: { 'google-chat.js': { type: 'esm' }, 'main-entry.js': { type: 'esm' }, 'screen-authorization.js': { type: 'esm' }, 'index.js': { type: 'esm' }, 'index_bg.wasm': { type: 'wasm' } } },
 });
