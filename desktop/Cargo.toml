@@ -35,7 +35,7 @@ open = { version = "5", features = ["shellexecute-on-windows"] }
 chrono = { version = "0.4", default-features = false, features = ["clock", "serde"] }
 futures-util = "=0.3.34"
 image = { version = "=0.25.10", default-features = false, features = ["bmp", "png"] }
-serde_json = "=1.0.157"
+serde_json = { version = "=1.0.157", features = ["float_roundtrip"] }
 icu_normalizer = { version = "2", default-features = false, features = ["compiled_data"] }
 serde = { version = "1", features = ["derive"] }
 windows = { version = "0.62.2", features = ["Foundation", "Graphics_Capture", "Graphics_DirectX_Direct3D11", "Win32_Graphics_Direct3D", "Win32_Graphics_Direct3D11", "Win32_Graphics_Dxgi_Common", "Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_System_WinRT_Graphics_Capture", "Win32_System_WinRT_Direct3D11", "Win32_UI_WindowsAndMessaging", "Win32_Globalization", "Networking_Connectivity", "Win32_Security", "Win32_Security_Credentials", "Win32_System_Com", "Win32_System_Com_StructuredStorage", "Win32_System_Variant", "Win32_System_Threading", "Win32_System_WinRT", "Win32_UI_Shell", "Win32_UI_Shell_PropertiesSystem", "Win32_Devices_FunctionDiscovery", "Win32_Media_Audio", "Win32_Media_KernelStreaming", "Devices_Enumeration", "Foundation_Collections", "Graphics_Imaging", "Media_Core","Media_Playback","Storage_Streams","Media_Capture", "Media_Capture_Frames", "Media_MediaProperties", "Media_Devices"] }

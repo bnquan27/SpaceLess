@@ -332,6 +332,10 @@ async function verifyBoard({api, account, request, query, providerLines}) {
   await mkdir(data,{recursive:true})
   await mkdir(dir,{recursive:true})
   const bus = resolve(data,'spaceless-bus-'+room.room_id+'.jsonl')
+  if (process.argv.includes('--legacy')) {
+    const {verifyLegacyBoard} = await import('./verify-board-legacy.mjs')
+    return verifyLegacyBoard({api,account,request,channel,room,reader,data,bus,dir})
+  }
   if (process.argv.includes('--cancel-connect')) {
     const holdGrant = process.argv.includes('--hold-grant')
     const label = (max?'max':'std')+'98'+(holdGrant?'-grant':'')

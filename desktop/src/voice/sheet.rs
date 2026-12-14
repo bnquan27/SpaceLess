@@ -934,6 +934,20 @@ mod tests {
     }
 
     #[test]
+    fn excalidraw_points_survive_a_snapshot_without_rounding() {
+        let mut pen = element("stroke", 1, 1);
+        pen["type"] = json!("freedraw");
+        let points = json!([[0, 0], [3.8095245361328125, 12.142852783203125]]);
+        pen["points"] = points.clone();
+        let wire = json!({"scene": [pen]}).to_string();
+        let mut sheet = Sheet::default();
+        sheet.hear(News::read(&mut serde_json::from_str(&wire).unwrap()));
+        let mut snapshot = json!({});
+        sheet.describe(&mut snapshot);
+        assert_eq!(snapshot["scene"][0]["points"], points);
+    }
+
+    #[test]
     fn malformed_cursor_packets_cannot_hide_or_freeze_the_pointer() {
         let read = |value: Value| Pointer::read(&value);
         assert_eq!(read(json!({"seq":2, "scene":true})), None);
