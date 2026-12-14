@@ -13,6 +13,7 @@ path = "src/app.rs"
 qa = ["gpui_platform/test-support", "image/png"]
 
 [dependencies]
+tempfile = "=3.27.0"
 gpui = { package = "gpui-pre", version = "=0.3.16" }
 gpui_platform = { package = "gpui-pre-platform", version = "=0.3.16", default-features = false, features = ["runtime_shaders"] }
 gpui-base = "=0.13.0"

@@ -507,6 +507,8 @@ async function verifyDrops({api,account,request,uploadSigned}) {
     'hover:750,420 drop:test.txt,test.png sleep:1200' + capture('files') + (previews ? 'type:https://example.org/video sleep:300 ' : '') + (previews ? 'enter sleep:550'+capture('uploading')+'sleep:3100' : 'enter sleep:3500') + capture('sent') + (previews ? 'f6 sleep:500 enter sleep:700'+capture('actions')+'escape sleep:600 click:'+(max?'795,520':'540,420')+' sleep:700'+capture('picture')+'click:'+(max?'1510,120':'935,112')+' sleep:1500 escape sleep:450 click:'+(max?'750,393':'501,305')+' sleep:2200'+capture('visit')+'click:'+(max?'1300,735':'978,665')+' sleep:1100'+capture('link-download') : ''))
   let previewRequests = 0
   let imageDownloads = 0
+  let saveRequests = 0
+  const saveAs = process.argv.includes('--save-as')
   let videoLoads = 0
   const icons = process.argv.includes('--icons')
   let creates=0, patches=0, saved=0
@@ -544,10 +546,11 @@ async function verifyDrops({api,account,request,uploadSigned}) {
       headers:{...req.headers,host:api.host,'accept-encoding':'identity'}},async response=>{
       if (save && response.statusCode===200) saved++
       if (previews && req.url.startsWith('/files/') && response.statusCode === 200) imageDownloads++
-      if ((media || previews) && req.url.includes('/attachments/') && req.url.endsWith('/url') && response.statusCode === 200) {
+      if ((media || previews || saveAs) && req.url.includes('/attachments/') && req.url.endsWith('/url') && response.statusCode === 200) {
         const chunks = []
         for await (const chunk of response) chunks.push(chunk)
         const grant = JSON.parse(Buffer.concat(chunks))
+        if (saveAs) saveRequests++
         const url = new URL(grant.url, origin)
         assert(url.pathname.startsWith('/files/'))
         res.setHeader('Content-Type','application/json')
@@ -583,6 +586,36 @@ async function verifyDrops({api,account,request,uploadSigned}) {
   })
   await new Promise(r => proxy.listen(0,'127.0.0.1',r))
   const origin = 'http://127.0.0.1:'+proxy.address().port
+  if (saveAs) {
+    const label = max?'max92':'std92'
+    const other = resolve(data,'other','chosen.txt')
+    await mkdir(resolve(data,'other'))
+    const shot = name=>' shot:'+label+'-'+name+' '
+    const file = ' click:'+(max?'720,710':'470,610')+' sleep:600 '
+    const choose = ' click:'+(max?'735,805':'485,704')+' sleep:4500 '
+    const sequence = 'sleep:3000 ctrl-a type:'+reader.username+' tab type:'+reader.password+
+      ' enter sleep:3500 ctrl-k sleep:500 type:tai sleep:500 enter sleep:1800 hover:750,420 drop:test.txt sleep:1200 enter sleep:3000'+
+      shot('sent')+file+shot('menu')+choose+shot('cancel')+file+choose
+    const app = spawn(resolve('desktop/target/debug/spaceless.exe'),max?['--maximized']:[],{
+      env:{...process.env,USERNAME:label,SPACELESS_QA_SCALE:'100',SPACELESS_QA_DATA:data,
+        SPACELESS_DESKTOP_LOCAL_API:origin+'/api/v1',SPACELESS_SCREENSHOT:resolve(dir,label+'-saved.png'),SPACELESS_QA_KEYS:sequence},
+      timeout:55000,stdio:['ignore','ignore','inherit']})
+    const helper = spawn('powershell.exe',['-NoProfile','-File',resolve('desktop/qa-save.ps1'),'-AppId',String(app.pid),'-Destination',other],
+      {windowsHide:true,stdio:'inherit',timeout:50000})
+    try {
+      const [done,handled] = await Promise.all([once(app,'exit'),once(helper,'exit')])
+      assert.equal(done[0],0)
+      assert.equal(handled[0],0)
+      assert.equal(saveRequests,1)
+      assert.equal(await readFile(other,'utf8'),'SpaceLess QA')
+      assert.equal(await stat(resolve(data,'test (1).txt')).catch(()=>null),null)
+      return
+    } finally {
+      for(const socket of sockets) socket.destroy()
+      proxy.close()
+      proxy.closeAllConnections()
+    }
+  }
   if (icons) {
     try {
       const click = (x,y) => ' click:'+(x+(max?303:0))+','+(y+(max?10:0))+' sleep:750 '

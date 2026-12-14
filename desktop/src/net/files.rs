@@ -167,7 +167,19 @@ pub async fn store(place: Destination, bytes: Vec<u8>) -> std::io::Result<PathBu
             let folder = downloads().ok_or(std::io::ErrorKind::NotFound)?;
             unused(&folder, &name).await?
         }
-        Destination::Chosen(path) => (tokio::fs::File::create(&path).await?, path),
+        Destination::Chosen(path) => {
+            // Preserve any previous file until the entire replacement is on disk.
+            return tokio::task::spawn_blocking(move || {
+                use std::io::Write;
+                let folder = path.parent().ok_or(std::io::ErrorKind::InvalidInput)?;
+                let mut pending = tempfile::NamedTempFile::new_in(folder)?;
+                pending.write_all(&bytes)?;
+                pending.as_file().sync_all()?;
+                pending.persist(&path).map_err(|e| e.error)?;
+                Ok(path)
+            })
+            .await?;
+        }
     };
     let written = async {
         file.write_all(&bytes).await?;
@@ -220,6 +232,33 @@ mod tests {
             let script = folder.join("a.exe");
             assert!(Attached::read(script).await.unwrap_err().contains("PNG"));
             std::fs::remove_dir_all(folder).unwrap();
+        });
+    }
+
+    #[test]
+    fn save_as_preserves_a_locked_destination_and_cleans_up() {
+        use std::os::windows::fs::OpenOptionsExt;
+        block_on(async {
+            let dir = tempfile::tempdir().unwrap();
+            let path = dir.path().join("Bản ghi.txt");
+            std::fs::write(&path, b"original").unwrap();
+            let lock = std::fs::OpenOptions::new()
+                .read(true)
+                .share_mode(1)
+                .open(&path)
+                .unwrap();
+            assert!(
+                store(Destination::Chosen(path.clone()), vec![1])
+                    .await
+                    .is_err()
+            );
+            drop(lock);
+            assert_eq!(std::fs::read(&path).unwrap(), b"original");
+            assert_eq!(dir.path().read_dir().unwrap().count(), 1);
+            store(Destination::Chosen(path.clone()), vec![2])
+                .await
+                .unwrap();
+            assert_eq!(std::fs::read(path).unwrap(), [2]);
         });
     }
 
