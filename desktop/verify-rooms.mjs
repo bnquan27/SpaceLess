@@ -70,7 +70,7 @@ async function verifyLinks({api, account, request}) {
   }
 }
 
-export async function verifyRooms({api, account, request, connect: openSocket, uploadSigned}) {
+export async function verifyRooms({api, account, request, connect: openSocket, uploadSigned, query, providerLines}) {
   if (process.argv.includes('--keyboard')) {
     const reader = await account({full_name:'Minh An'})
     const max = process.argv.includes('--maximized')
@@ -91,7 +91,7 @@ export async function verifyRooms({api, account, request, connect: openSocket, u
   if (process.argv.includes('--links') || process.argv.includes('--layout') || process.argv.includes('--compact')) return verifyLinks({api,account,request})
   if (process.argv.includes('--drops')) return verifyDrops({api,account,request,uploadSigned})
   if (process.argv.includes('--clipboard')) return verifyClipboard({api,account,request})
-  if (process.argv.includes('--board')) return verifyBoard({api, account, request})
+  if (process.argv.includes('--board')) return verifyBoard({api, account, request, query, providerLines})
   if (process.argv.includes('--invite')) return verifyInvite({api, account, request})
   const reader = await account({ full_name: 'Minh An' })
   const owner = await account({ full_name: 'Bình' })
@@ -193,7 +193,7 @@ export async function verifyRooms({api, account, request, connect: openSocket, u
   }
 }
 
-async function verifyBoard({api, account, request}) {
+async function verifyBoard({api, account, request, query, providerLines}) {
   const reader = await account({full_name:'Minh An'})
   const {token} = reader
   const {body:{channel}} = await request('POST','/channels',{token,body:{channel_name:'Lớp học'},status:201})
@@ -207,6 +207,67 @@ async function verifyBoard({api, account, request}) {
   await mkdir(data,{recursive:true})
   await mkdir(dir,{recursive:true})
   const bus = resolve(data,'spaceless-bus-'+room.room_id+'.jsonl')
+  if (process.argv.includes('--cancel-connect')) {
+    const holdGrant = process.argv.includes('--hold-grant')
+    const label = (max?'max':'std')+'98'+(holdGrant?'-grant':'')
+    const keys = 'sleep:3000 ctrl-a type:'+reader.username+' tab type:'+reader.password+
+      ' enter sleep:3500 ctrl-k sleep:500 type:nhom sleep:500 enter sleep:1600 shot:'+label+'-joining ctrl-shift-l sleep:700 shot:'+label+'-cancel sleep:6800'
+    const env = {...process.env,USERNAME:label,SPACELESS_QA_DATA:data,SPACELESS_QA_SCALE:'100',TMP:data,TEMP:data,
+      SPACELESS_QA_DEVICES:'440',SPACELESS_DESKTOP_LOCAL_API:new URL('/api/v1',api).href,
+      SPACELESS_SCREENSHOT:resolve(dir,label+'-late.png'),SPACELESS_QA_KEYS:keys}
+    delete env.SPACELESS_QA_CALL
+    let started = 0, late = 0, cleared = 0, pending = false, attempts = 0
+    const trace = line => {
+      if (line==='rtc-pending') { attempts++; started ||= Date.now() }
+      if (line==='rtc-late') late=Date.now()
+    }
+    const gateway = createServer((req,res)=>{
+      const upstream = forward({hostname:api.hostname,port:api.port,path:req.url,method:req.method,
+        headers:{...req.headers,host:api.host}},async response=>{
+        if (req.url.endsWith('/voice/join') && response.statusCode===200) {
+          started = Date.now()
+          await wait(5500)
+          late = Date.now()
+        }
+        res.writeHead(response.statusCode,response.headers)
+        response.pipe(res)
+      })
+      upstream.on('error',()=>res.destroy())
+      req.pipe(upstream)
+    })
+    if (holdGrant) {
+      await new Promise(resolve=>gateway.listen(0,'127.0.0.1',resolve))
+      env.SPACELESS_DESKTOP_LOCAL_API='http://127.0.0.1:'+gateway.address().port+'/api/v1'
+    }
+    providerLines.on('line',trace)
+    const app = spawn(resolve('desktop/target/debug/spaceless.exe'),max?['--maximized']:[],{
+      env,stdio:['ignore','ignore','inherit'],timeout:50000})
+    const done = once(app,'exit')
+    const sessions = async () => (await query('SELECT state FROM voice_sessions WHERE room_id=$1',[room.room_id])).rows
+    try {
+      while (app.exitCode===null && !app.signalCode && !cleared) {
+        if (started) {
+          const live = await sessions()
+          if (live.some(s=>s.state==='ISSUED')) pending=true
+          if (pending && !live.length) cleared=Date.now()
+        }
+        await wait(100)
+      }
+      assert.equal((await done)[0],0)
+      console.log({started,pending,cleared,late,attempts})
+      assert.equal(attempts,holdGrant?0:1)
+      const cancelled = (await stat(resolve(dir,label+'-cancel.png'))).mtimeMs
+      assert.ok(started && pending && cleared>started && started<cancelled && cancelled<late)
+      assert.ok(holdGrant ? cleared>=late : late>cleared)
+      assert.deepEqual(await sessions(),[])
+      assert.equal((await request('GET','/bootstrap',{token})).body.voice_states.length,0)
+    } finally {
+      providerLines.off('line',trace)
+      if (holdGrant) { gateway.close(); gateway.closeAllConnections() }
+      if (app.exitCode===null) app.kill()
+    }
+    return
+  }
   if (process.argv.includes('--permissions')) {
     const label = (max?'max':'std')+'110'
     const shot = name=>' shot:'+label+'-'+name+' '

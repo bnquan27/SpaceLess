@@ -307,6 +307,8 @@ impl Engine {
         let joined = tokio::select! {
             joined = &mut joining => joined,
             _ = self.target.changed() => {
+                // Stop SDK retries. A connection that won the race still needs closing.
+                joining.abort();
                 tokio::spawn(async move {
                     if let Ok(Ok(Ok((room, _)))) = joining.await {
                         let _ = room.close().await;

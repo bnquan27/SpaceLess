@@ -112,6 +112,17 @@ async function runProvider() {
       reply(401, {});
     }
   });
+  if (process.argv.includes('--cancel-connect')) {
+    provider.on('upgrade', (request,socket) => {
+      if (!request.url.startsWith('/rtc')) return socket.destroy()
+      socket.on('error',()=>socket.destroy())
+      console.log('rtc-pending')
+      setTimeout(()=>{
+        console.log('rtc-late')
+        socket.end('HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\nContent-Length: 0\r\n\r\n')
+      },5500)
+    })
+  }
   provider.listen(Number(address.port), address.hostname.replace(/^\[|\]$/g, ''));
   await once(provider, 'listening');
   console.log(JSON.stringify({ fixtureProvider: 'ready', url: address.href.replace(/^http:/, 'ws:') }));
