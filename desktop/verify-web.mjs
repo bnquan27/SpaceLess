@@ -63,9 +63,21 @@ async function verify(max) {
     await visit('/invite/' + value)
     assert.equal(await open.getAttribute('href'), 'spacelessapp://invite/' + value)
     assert.equal(await code.inputValue(), value)
-    // Simulate a browser refusing external navigation without invoking a registered Windows app.
-    await open.evaluate(el => el.addEventListener('click', event => event.preventDefault(), { once: true }))
+    // Keep the installed app untouched while exercising Chromium's missing-handler path.
+    const missing = 'spaceless-qa-' + crypto.randomUUID() + '://invite/' + value
+    const session = await page.context().newCDPSession(page)
+    await session.send('Page.enable')
+    const requests = []
+    session.on('Page.frameRequestedNavigation', event => requests.push(event.url))
+    await open.evaluate((el, url) => { el.href = url }, missing)
     await open.click()
+    await page.waitForTimeout(300)
+    await session.detach()
+    assert.ok(requests.includes(missing))
+    assert.equal(page.url(), host + '/invite/' + value)
+    assert.match(await page.locator('#help').innerText(), /Thêm kênh → Tham gia kênh rồi dán mã/)
+    assert.equal(await code.inputValue(), value)
+    await open.evaluate((el, url) => { el.href = url }, 'spacelessapp://invite/' + value)
     assert.equal(await code.isVisible(), true)
     await page.locator('#copy').click()
     if (max) {
