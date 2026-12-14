@@ -508,8 +508,20 @@ async function verifyDrops({api,account,request,uploadSigned}) {
   let previewRequests = 0
   let imageDownloads = 0
   let videoLoads = 0
+  const icons = process.argv.includes('--icons')
+  let creates=0, patches=0, saved=0
+  const iconTargets = new Set()
+  let expectedIcon
   const grants = new Map()
   const proxy = createServer(async (req,res) => {
+    if (icons && req.method==='POST' && req.url.endsWith('/channels')) creates++
+    const save = icons && req.method==='PATCH' && /\/channels\/\d+$/.test(req.url)
+    if (save) iconTargets.add(req.url)
+    if (save && ++patches===1) {
+      req.resume()
+      res.writeHead(503,{'content-type':'application/json'})
+      return res.end(JSON.stringify({message:'Temporary QA outage'}))
+    }
     if (media === 'mp4' && req.url.startsWith('/files/') && ++videoLoads === 3) {
       res.writeHead(503, {'Content-Type':'application/json'})
       return res.end(JSON.stringify({message:'Temporary QA outage'}))
@@ -523,12 +535,14 @@ async function verifyDrops({api,account,request,uploadSigned}) {
       const bytes = []
       for await (const chunk of req) bytes.push(chunk)
       for (const [key,value] of Object.entries(grant.required_headers)) assert.equal(req.headers[key],value)
+      if (icons) assert.ok(Buffer.concat(bytes).equals(expectedIcon))
       const result = await uploadSigned(grant,Buffer.concat(bytes))
       res.writeHead(result.status)
       return res.end()
     }
     const upstream = forward({hostname:api.hostname,port:api.port,path:req.url,method:req.method,
       headers:{...req.headers,host:api.host,'accept-encoding':'identity'}},async response=>{
+      if (save && response.statusCode===200) saved++
       if (previews && req.url.startsWith('/files/') && response.statusCode === 200) imageDownloads++
       if ((media || previews) && req.url.includes('/attachments/') && req.url.endsWith('/url') && response.statusCode === 200) {
         const chunks = []
@@ -569,6 +583,41 @@ async function verifyDrops({api,account,request,uploadSigned}) {
   })
   await new Promise(r => proxy.listen(0,'127.0.0.1',r))
   const origin = 'http://127.0.0.1:'+proxy.address().port
+  if (icons) {
+    try {
+      const click = (x,y) => ' click:'+(x+(max?303:0))+','+(y+(max?10:0))+' sleep:750 '
+      for (const ext of ['jpg','webp','png','large']) {
+        const prefix = (max?'max':'std')+'31-'+ext
+        const shot = name=>' shot:'+prefix+'-'+name+' '
+        const file = resolve(data,ext==='large'?'large.txt':'test.'+ext)
+        if (ext==='jpg') await writeFile(file,await readFile('public/assets/workspace-avatars.jpg'))
+        if (ext==='webp') await writeFile(file,Buffer.from('UklGRhoAAABXRUJQVlA4TA0AAAAvAAAAEAcQERGIiP4HAA==','base64'))
+        if (ext==='large') await truncate(file,2000001)
+        expectedIcon = await readFile(file)
+        const pick = click(495,281)
+        const before = creates
+        const keys='sleep:2800 ctrl-a type:'+reader.username+' tab type:'+reader.password+' enter sleep:3500 click:45,'+(max?742:640)+' sleep:800 type:Icon'+ext+
+          pick+shot('picked')+(ext==='large'?'escape':pick+shot('clear')+pick+click(720,392)+'sleep:1500'+shot('result')+
+            (ext==='jpg'?click(700,405)+'sleep:1800':''))+' sleep:600'
+        const app = spawn(resolve('desktop/target/debug/spaceless.exe'),max?['--maximized']:[],{
+          env:{...process.env,USERNAME:prefix,SPACELESS_QA_SCALE:'100',SPACELESS_QA_FILE:file,SPACELESS_QA_DATA:resolve(data,ext),
+            SPACELESS_DESKTOP_LOCAL_API:origin+'/api/v1',SPACELESS_SCREENSHOT:resolve(dir,prefix+'-end.png'),SPACELESS_QA_KEYS:keys},
+          stdio:['ignore','ignore','inherit'],timeout:65000})
+        assert.equal((await once(app,'exit'))[0],0)
+        console.log(ext,creates,patches,saved,grants.size)
+        assert.equal(creates-before,ext==='large'?0:1)
+        assert.equal(saved,creates)
+      }
+      assert.equal(patches,4)
+      assert.equal(iconTargets.size,3)
+      assert.equal(grants.size,4)
+      return
+    } finally {
+      for (const socket of sockets) socket.destroy()
+      proxy.close()
+      proxy.closeAllConnections()
+    }
+  }
   const child = spawn(resolve('desktop/target/debug/spaceless.exe'), max ? ['--maximized'] : [], {
     env:{ ...process.env, USERNAME:prefix+'Drop', SPACELESS_QA_SCALE:'100',
       SPACELESS_DESKTOP_LOCAL_API:origin+'/api/v1',SPACELESS_QA_DATA:data,
