@@ -215,12 +215,11 @@ pub fn birth_date(value: &str) -> Option<NaiveDate> {
         .filter(|date| *date >= NaiveDate::from_ymd_opt(1900, 1, 1).unwrap())
 }
 
-fn problem(field: Field, value: &str, original: Option<&str>) -> Option<&'static str> {
+fn profile_problem(field: Field, value: &str) -> Option<&'static str> {
     let empty = value.trim().is_empty();
     match field {
         Field::LoginName | Field::Username if empty => Some("Nhập tên đăng nhập."),
         Field::Username if !named(value) => Some("Viết liền như bao.an_21, không có dấu cách."),
-        Field::LoginPassword if value.is_empty() => Some("Nhập mật khẩu."),
         Field::RecoveryEmail if empty => Some("Nhập email đã đăng ký."),
         Field::Email if empty => Some("Nhập email."),
         Field::RecoveryEmail | Field::Email if !valid_email(value.trim()) => {
@@ -238,11 +237,18 @@ fn problem(field: Field, value: &str, original: Option<&str>) -> Option<&'static
             }
             Some(_) => None,
         },
-        Field::Password if value.is_empty() => Some("Nhập mật khẩu."),
+        _ => None,
+    }
+}
+
+fn problem(field: Field, value: &str, original: Option<&str>) -> Option<&'static str> {
+    match field {
+        Field::LoginPassword | Field::Password if value.is_empty() => Some("Nhập mật khẩu."),
         Field::Password if !strength(value).valid() => Some("Mật khẩu chưa đủ điều kiện."),
         Field::Confirm if value.is_empty() => Some("Cần xác nhận mật khẩu."),
         Field::Confirm if Some(value) != original => Some("Mật khẩu nhập lại không khớp."),
-        _ => None,
+        Field::LoginPassword | Field::Password | Field::Confirm => None,
+        _ => profile_problem(field, value),
     }
 }
 
@@ -563,7 +569,7 @@ impl Account {
             return;
         }
         let name = self.value(Field::Username, cx).trim().to_owned();
-        if let Some(error) = problem(Field::Username, &name, None) {
+        if let Some(error) = profile_problem(Field::Username, &name) {
             self.errors[Field::Username as usize] = Some(error);
             self.focus(Field::Username, w, cx);
             return cx.notify();
@@ -967,7 +973,7 @@ mod tests {
             (Field::Birth, "1/2/2004", true),
             (Field::Birth, "01022004", true),
         ] {
-            assert_eq!(problem(field, value, None).is_none(), valid, "{value}");
+            assert_eq!(profile_problem(field, value).is_none(), valid, "{value}");
         }
         let sample = format!("Aa!{:05}", rand::random::<u16>());
         assert!(problem(Field::Password, &sample[..3], None).is_some());
