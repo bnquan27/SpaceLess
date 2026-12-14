@@ -2,6 +2,7 @@ import {readFileSync,mkdirSync} from 'node:fs'
 import {parseEnv} from 'node:util'
 import {resolve} from 'node:path'
 import {spawn} from 'node:child_process'
+import {createInterface} from 'node:readline'
 import {once} from 'node:events'
 import {setTimeout as wait} from 'node:timers/promises'
 import {database,registerAccounts,marker,json,removeUsers,api} from '../server/cloudflare-api/staging-qa.mjs'
@@ -31,7 +32,10 @@ async function manage(method){
  const body=await res.json();return method==='ListRooms'?(body.rooms||[]).filter(r=>r.name===name):body.participants||[]
 }
 let fixture;
-const tag='stg117';
+const reconnect=process.argv.includes('--reconnect');
+const tag=reconnect?'stg101':'stg117';
+const phases=[];
+let joins=0;
 mkdirSync(resolve('docs/qa/gpui'),{recursive:true});
 const title='SpaceLess QA '+mark;
 const clientShot=(n,s)=>shot(tag+'-'+(n?'b':'a')+'-'+s);
@@ -55,14 +59,25 @@ $timer.Start()
 `;
 function launch(a,n){
  const name=tag+'-'+(n?'b':'a');
- const env={...process.env,USERNAME:mark+n,SPACELESS_DESKTOP_STAGING:'1',SPACELESS_QA_DATA:resolve('desktop/target/'+mark+n),SPACELESS_QA_DEVICES:n?'660':'440',SPACELESS_QA_CAPTURE_WINDOW:title,SPACELESS_QA_CAPTURE_PID:String(fixture.pid),SPACELESS_QA_SCALE:'100',SPACELESS_SCREENSHOT:clientShot(n,'end')};
+ const env={...process.env,USERNAME:mark+n,SPACELESS_DESKTOP_STAGING:'1',SPACELESS_QA_DATA:resolve('desktop/target/'+mark+n),SPACELESS_QA_DEVICES:n?'660':'440',SPACELESS_QA_SCALE:'100',SPACELESS_SCREENSHOT:clientShot(n,'end')};
  for(const key of ['SPACELESS_QA_CALL','SPACELESS_QA_KEEP','SPACELESS_DESKTOP_LOCAL_API','SPACELESS_DESKTOP_STAGING_TOKEN','DATABASE_URL','SPACELESS_STAGING_ENV','LIVEKIT_API_KEY','LIVEKIT_API_SECRET'])delete env[key];
+ delete env.SPACELESS_QA_RECONNECT
+ if(fixture) Object.assign(env,{SPACELESS_QA_CAPTURE_WINDOW:title,SPACELESS_QA_CAPTURE_PID:String(fixture.pid)})
+ if(reconnect && !n) env.SPACELESS_QA_RECONNECT='1'
  const login='sleep:4200 ctrl-a type:'+a.username+' tab type:'+encodeURIComponent(a.password)+' enter sleep:5000 ctrl-k sleep:500 type:hoc%20nhom enter sleep:7300 shot:'+name+'-joined ';
  const start='click:544,745 sleep:2200 click:310,260 sleep:700 click:649,380 sleep:400 click:839,450 '
  const aSteps='sleep:2200 '+start+'sleep:10500 shot:@-live sleep:65000 shot:@-long sleep:8500 click:544,745 sleep:6700 shot:@-stopped '+start+'sleep:13000 shot:@-again sleep:8500 ctrl-shift-l sleep:5500 shot:@-left sleep:5500'
  const bSteps='sleep:15500 shot:@-receive sleep:1300 shot:@-frame sleep:61800 shot:@-long sleep:16200 shot:@-stopped sleep:15200 shot:@-again sleep:17000 shot:@-left ctrl-shift-l sleep:1200'
- env.SPACELESS_QA_KEYS=login+(n?bSteps:aSteps).replaceAll('@',name);
- const proc=spawn(resolve('desktop/target/debug/spaceless.exe'),n?['--maximized']:[],{env,stdio:'ignore'});
+ env.SPACELESS_QA_KEYS=login+(reconnect?'ctrl-shift-m sleep:9000 shot:@-resume sleep:17000 shot:@-full '+(n?'sleep:1000 ':'click:680,468 sleep:1000 ')+'sleep:12000 shot:@-return sleep:3000 ctrl-shift-l sleep:3000':n?bSteps:aSteps).replaceAll('@',name);
+ const proc=spawn(resolve('desktop/target/debug/spaceless.exe'),n?['--maximized']:[],{env,stdio:['ignore','ignore',reconnect?'pipe':'ignore']});
+ if(proc.stderr) {
+   const lines=createInterface({input:proc.stderr})
+   lines.on('line',line=>{
+     if(/^QA-LK [a-zA-Z ]+$/.test(line)) log(name,line)
+     if(!n && line==='QA-LK joined') joins++
+     if(!n && /^QA-LK (reconnecting|reconnected)$/.test(line)) phases.push(line.slice(6))
+   })
+ }
  const done=once(proc,'exit');
  clients.push({proc,done});
 }
@@ -79,13 +94,30 @@ try {
  await json('/channel-links/'+channel.invite_code+'/join',{method:'POST',token:second.token});
  room=(await json(path+'/rooms',{token:first.token,body:{room_name:'Học nhóm',type:'VOICE',is_private:true,member_ids:[second.id]},status:201})).room_id;
  log('private voice created');
+ if(!reconnect){
  fixture=spawn('powershell.exe',['-NoProfile','-Sta','-NonInteractive','-Command',fx],{windowsHide:true,stdio:'ignore'});
  await wait(1300);
  if(fixture.exitCode!==null) throw Object.assign(Error(),{code:'FIXTURE_EXIT'});
+ }
  await json(path,{method:'PATCH',token:first.token,body:{join_mode:'PRIVATE'}});
  launch(first,0);
  await wait(1100);
  launch(second,1);
+ if(reconnect){
+   const until=Date.now()+75000
+   let restored=false
+   while(Date.now()<until && clients.every(c=>c.proc.exitCode===null)){
+     await wait(1800)
+     const active=(await manage('ListParticipants')).filter(p=>p.state==='ACTIVE')
+     log('active',active.length,'tracks',active.map(p=>p.tracks?.length||0))
+     if((phases.length===4 || joins===2) && active.length===2) restored=true
+   }
+   await Promise.race([Promise.all(clients.map(c=>c.done)),wait(6000,undefined,{ref:false})])
+   log('reconnect',{phases,joins,restored,exits:clients.map(c=>c.proc.exitCode)})
+   const recovered=phases.join()==='reconnecting,reconnected,reconnecting,reconnected' ||
+     (phases.join()==='reconnecting,reconnected,reconnecting' && joins===2)
+   if(!restored || !recovered || clients.some(c=>c.proc.exitCode!==0))process.exitCode=1
+ } else {
  let periods=[], previous=false;
  let tracks=0, peak=0, ended=false, firstTrackAt, lastTrackAt;
  for(let i=0;i<110&&clients.some(c=>c.proc.exitCode===null);i++){
@@ -117,6 +149,7 @@ try {
  log('result',JSON.stringify({exits:clients.map(c=>c.proc.exitCode),peak,screenSamples:tracks,screenRemoved:ended,observedMs:lastTrackAt-firstTrackAt}));
  log('staging active sessions',(await db.query("select count(*) from voice_sessions where room_id=$1 and state in ('CONNECTING','ACTIVE','CONNECTED')",[room])).rows[0].count);
  if(periods.length!==2 || previous || periods[0].duration<60000 || peak<3 || !tracks || !ended || clients.some(c=>c.proc.exitCode!==0))process.exitCode=1;
+ }
 } catch(e) { log('failed',e.name,e.code,e.status,e.cause?.code); process.exitCode=1; }
 finally {
  if(fixture?.exitCode===null)fixture.kill();

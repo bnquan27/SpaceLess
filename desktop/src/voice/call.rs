@@ -343,12 +343,40 @@ impl Engine {
             _ => return over(SLOW),
         };
         let room = Arc::new(room);
+        #[cfg(feature = "qa")]
+        eprintln!("QA-LK joined");
         let path = format!(
             "rooms/{}/voice/screen?voice_session_id={}",
             target.room, grant.voice_session_id
         );
         let mut live = Live::start(room.clone(), target, post, (self.auth.clone(), path));
+        #[cfg(feature = "qa")]
+        static PROBED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+        #[cfg(feature = "qa")]
+        let probe = (super::staged::on()
+            && std::env::var_os("SPACELESS_QA_RECONNECT").is_some()
+            && !PROBED.swap(true, std::sync::atomic::Ordering::Relaxed))
+        .then(|| {
+            let room = room.clone();
+            tokio::spawn(async move {
+                use livekit::SimulateScenario;
+                for scenario in [
+                    SimulateScenario::SignalReconnect,
+                    SimulateScenario::FullReconnect,
+                ] {
+                    tokio::time::sleep(std::time::Duration::from_secs(10)).await;
+                    eprintln!("QA-LK injecting");
+                    if room.simulate_scenario(scenario).await.is_err() {
+                        break;
+                    }
+                }
+            })
+        });
         let end = live.serve(events, &mut self.orders, &mut self.target).await;
+        #[cfg(feature = "qa")]
+        if let Some(probe) = probe {
+            probe.abort();
+        }
         drop(live);
         tokio::spawn(async move { room.close().await });
         end
@@ -1047,13 +1075,23 @@ impl Live {
                     });
                 }
             }
-            RoomEvent::Reconnecting => self.tell(News::Phase(Phase::Reconnecting)),
+            RoomEvent::Reconnecting => {
+                #[cfg(feature = "qa")]
+                eprintln!("QA-LK reconnecting");
+                self.tell(News::Phase(Phase::Reconnecting))
+            }
             RoomEvent::Reconnected => {
+                #[cfg(feature = "qa")]
+                eprintln!("QA-LK reconnected");
                 self.remember();
                 self.ready = false;
                 self.tell(News::Phase(Phase::Connected))
             }
-            RoomEvent::Disconnected { .. } => return Some(over(LOST)),
+            RoomEvent::Disconnected { reason: _reason } => {
+                #[cfg(feature = "qa")]
+                eprintln!("QA-LK disconnected {_reason:?}");
+                return Some(over(LOST));
+            }
             _ => {}
         }
         self.refresh();

@@ -953,11 +953,14 @@ impl Workspace {
         if !ended(event, self.voice.session) {
             return;
         }
-        self.hang_up(w, cx);
-        self.notice = Some(match event.data["device_switched"].as_bool() {
-            Some(true) => "Bạn đã vào phòng thoại trên thiết bị khác.".into(),
-            _ => "Phiên thoại đã kết thúc.".into(),
-        })
+        if event.data["device_switched"].as_bool() == Some(true) {
+            self.hang_up(w, cx);
+            self.notice = Some("Bạn đã vào phòng thoại trên thiết bị khác.".into());
+            return;
+        }
+        // Retire the SDK ticket before a late reconnect can revive the ended session.
+        self.voice.line.leave();
+        self.hear(self.voice.line.ticket(), News::Ended(None), w, cx);
     }
 
     fn hear(&mut self, ticket: u64, news: News, w: &mut Window, cx: &mut Context<Self>) {
@@ -1969,7 +1972,15 @@ d.child(LiveRegion::new("alone",status).text_size(px(SMALL)).text_color(rgb(INK)
                     .into_any_element()
             }
             Call::Failed(other, message) if *other == id => centre()
-                .child(heading("Chưa vào được phòng thoại", TITLE, 2))
+                .child(heading(
+                    if message == LOST {
+                        "Đã ngắt kết nối phòng thoại"
+                    } else {
+                        "Chưa vào được phòng thoại"
+                    },
+                    TITLE,
+                    2,
+                ))
                 .child(
                     LiveRegion::new("failed", message.clone())
                         .assertive()
