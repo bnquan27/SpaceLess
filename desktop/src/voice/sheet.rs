@@ -297,12 +297,16 @@ pub struct Pointer {
 
 impl Pointer {
     pub fn read(value: &Value) -> Option<Self> {
-        let point = match &value["point"] {
+        let seq = whole(&value["seq"]).filter(|n| (0..=SAFE as i64 - 2).contains(n))?;
+        let point = match value.get("point")? {
             Value::Null => None,
-            point => Some([near(point.get(0)?)?, near(point.get(1)?)?]),
+            Value::Array(pair) if value["scene"] == true && pair.len() == 2 => {
+                Some([near(&pair[0])?, near(&pair[1])?])
+            }
+            _ => return None,
         };
-        (value["scene"] == true || point.is_none()).then_some(Self {
-            seq: value["seq"].as_u64()?,
+        Some(Self {
+            seq: seq as u64,
             point,
         })
     }
@@ -927,6 +931,20 @@ mod tests {
         let mut whole = json!({});
         sheet.describe(&mut whole);
         assert_eq!(News::read(&mut whole).strokes.len(), STROKES);
+    }
+
+    #[test]
+    fn malformed_cursor_packets_cannot_hide_or_freeze_the_pointer() {
+        let read = |value: Value| Pointer::read(&value);
+        assert_eq!(read(json!({"seq":2, "scene":true})), None);
+        assert_eq!(read(json!({"seq":2, "scene":true, "point":[1,2,3]})), None);
+        assert_eq!(read(json!({"seq":SAFE - 1., "point":null})), None);
+        assert_eq!(read(json!({"seq":-1, "point":null})), None);
+        assert_eq!(read(json!({"seq":1.5, "point":null})), None);
+        let moved = read(json!({"seq":2.0, "scene":true, "point":[-1.5,1_000_000]}));
+        assert_eq!(moved.unwrap().point, Some([-1.5, 1_000_000.]));
+        let left = read(json!({"seq":SAFE - 2., "point":null}));
+        assert_eq!(left.unwrap().point, None);
     }
 
     #[test]
