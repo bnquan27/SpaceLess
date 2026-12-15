@@ -1,0 +1,54 @@
+# Living Chat · Cổng 0
+
+Công cụ độc lập cho ba tình huống đợt 1 trong [bản đã rà soát](../../docs/living-chat-plan.md). Không nối với tin nhắn đang hoạt động, không ghi dữ liệu vào PostgreSQL, không yêu cầu cài mô hình trên desktop. Kết quả chỉ là gợi ý phân loại, không thể chốt kế hoạch hay xác nhận thanh toán.
+
+## Chuẩn bị dữ liệu
+
+Nhờ ít nhất hai người viết hội thoại giả lập và gán nhãn chéo. Người A và B mỗi người viết 75 đoạn chat thường, 25 đoạn rủ đi ăn, 25 đoạn đặt món và 25 đoạn chia tiền. Sau đó A gán nhãn cho B và ngược lại. Kiểm tra bất đồng trước khi khóa bộ đánh giá. Dùng mã A, B thay tên thật. Không dùng tin nhắn thật, thông tin cá nhân, tệp, liên kết bí mật hoặc hội thoại do model đang thử tạo.
+
+Lưu UTF-8, mỗi dòng là một đối tượng JSON, tại `tools/living/data.jsonl` (Git bỏ qua). Có thể gửi tệp này cho người phụ trách dự án qua kênh đã thống nhất. Xem [sáu ví dụ định dạng](examples.ndjson) chỉ dành cho phát triển. Hai dòng minh họa dưới đây không tính vào 300 đoạn.
+
+```json
+{"id":"A-001","split":"dev","author":"A","labeler":"B","tags":["correction"],"messages":["Đặt cơm trưa nhé","Cho tớ 1 phần","Đổi thành 2 phần nha"],"expected":{"scenario":"order","action":"update","source":2}}
+{"id":"B-001","split":"dev","author":"B","labeler":"A","tags":["joke"],"messages":["Hôm nay ăn gì?","Ăn deadline thôi 😂"],"expected":{"scenario":"none","action":"ignore","source":1}}
+```
+
+- `id` duy nhất. Dùng `split: "eval"` cho 300 đoạn độc lập. Đoạn dùng để chỉnh luật hoặc prompt phải có `split: "dev"` và không được đưa vào tập đánh giá. Không thay số tiền hay tên rồi lặp lại cùng kịch bản.
+- `messages` theo thứ tự thời gian. Chấm **tin cuối**, các tin trước là ngữ cảnh. Có thể đặt mã người nói ngay trong câu. `source` là số tin trừ 1.
+- `scenario` nhận `none` (không cần làm gì), `meal` (rủ đi ăn), `order` (đặt món), `expense` (chia chi phí).
+- `action` nhận `ignore` khi và chỉ khi `none`, `create` khi tạo mới, `update` khi đổi rõ nghĩa, `clarify` khi cần hỏi lại, `conflict` khi mâu thuẫn với điều kiện trước. Cần cả ca tạo và cập nhật để tính đủ chỉ số. Khoản tiền luôn cần người trả xác nhận trước khi áp dụng.
+- `tags` có thể rỗng từng dòng. Toàn bộ tập cần có câu đùa `joke`, phủ định `negation`, sửa ý `correction`, nhiều chủ đề `multi_topic`, chỉ dẫn đánh lừa `prompt_injection`, không dấu `unaccented`, viết tắt `abbreviation`, `teencode` và lẫn tiếng Anh `code_switching`.
+- Chương trình chỉ kiểm tra mã người viết và người gán nhãn, cấu trúc, số lượng và trùng nội dung. Người phụ trách xác minh nguồn gốc và chất lượng nhãn.
+
+## Đánh giá tiền VND độc lập
+
+Chuẩn bị riêng `tools/living/money.jsonl` gồm ít nhất 100 cách diễn đạt khác nhau, mỗi dòng một câu có một khoản tiền rõ ràng và số đồng đúng. Có thể lấy câu từ bộ hội thoại trên. Chỉ đổi chữ số trong cùng mẫu không được tính là cách viết mới. Không dùng các câu trong unit test làm tập đánh giá. Mục tiêu đúng ít nhất 99%.
+
+```json
+{"text":"Tớ trả hết 1tr2 cho cả bàn","vnd":1200000}
+{"text":"Phí gửi xe là 50.000đ","vnd":50000}
+```
+
+## Chạy ngoại tuyến
+
+Từ gốc nhánh Living Chat, dùng Node 24 và Cargo hỗ trợ Rust 2024. Nếu chưa có dependency, chạy `cargo fetch --locked --manifest-path tools/living/Cargo.toml` trước.
+
+```powershell
+cargo test --offline --locked --manifest-path tools/living/Cargo.toml
+node tools/living/run.mjs dev tools/living/examples.ndjson
+node tools/living/run.mjs money tools/living/money.jsonl
+node tools/living/run.mjs check tools/living/data.jsonl
+node tools/living/run.mjs eval tools/living/data.jsonl
+```
+
+`check` chỉ kiểm tra dữ liệu. `eval` tính độ chính xác khi tạo, khả năng phát hiện cập nhật, tỷ lệ tạo nhầm và tỷ lệ bỏ sót của bộ lọc. Mỗi tỷ lệ kèm khoảng Wilson 95%, riêng tạo nhầm có thêm cận trên một phía chính xác 95%. Mã thoát 1 khi không đạt ngưỡng hoặc thiếu mẫu để tính, 2 khi lỗi dữ liệu hoặc chạy. Điểm `dev` không có giá trị nghiệm thu. Không dùng tập eval để điều chỉnh prompt.
+
+## So sánh Workers AI khi đã được phép
+
+Hiện chưa đủ bằng chứng để mở Cổng 0. Worker đang đọc và ghi nội dung văn bản trong `messages.rs`. Chế độ tài khoản `standard` không chứng minh có trần miễn phí. API subscriptions trả 403 khi chưa có Billing Read. Không chạy cloud cho đến khi xác minh gói Free chặn cứng, điều khoản model, dữ liệu giả lập và quyền dùng tài khoản. Không dùng Groq hoặc dữ liệu thật cho bước này.
+
+- Dùng duy nhất một checkout và một tiến trình cho mỗi lượt đánh giá. Truyền `CLOUDFLARE_ACCOUNT_ID` và `CLOUDFLARE_API_TOKEN` qua môi trường bảo mật của máy thử. Không dán khóa vào chat, mã nguồn hay tham số lệnh. Xác nhận thủ công bằng `LIVING_CONFIRMED_FREE=yes` và `LIVING_SYNTHETIC_ONLY=yes` trong phiên được phép. Các biến này không tự kiểm tra gói.
+- Chạy lại lệnh eval thêm đối số cuối `gpt` hoặc `gemma` (lần lượt GPT-OSS 20B và Gemma 4 26B A4B). Dùng cùng tập đã khóa. Chỉ hàng được bộ lọc Rust chọn mới gửi mảng tin nhắn và prompt. Không gửi nhãn, mã tác giả hoặc mã hội thoại. Theo dõi lỗi JSON, số token, thời gian p95 và Neurons ước tính từ [bảng giá](https://developers.cloudflare.com/workers-ai/platform/pricing/).
+- Mô phỏng 10 phòng theo số thứ tự dòng, giới hạn 400 Neurons/phòng, 8.000 tổng/ngày UTC, giữ 50% tới 18 giờ Việt Nam. Giữ chỗ theo byte đầu vào cộng biên an toàn và tối đa 1.000 token đầu ra. Đây là ước tính nội bộ trên máy chạy thử, không phải trần thanh toán của tài khoản.
+- `usage.sqlite` lưu số liệu và kết quả phân loại theo mã băm, không lưu hội thoại hay đầu ra thô. Khi hết hạn mức, dừng. Chủ động chạy lại cùng lệnh vào khung tiếp theo để dùng lại kết quả đã đo. Không xóa sổ để vượt hạn mức. Lỗi mạng hoặc thiếu usage giữ nguyên phần dự trù. Kết quả AI không đúng cấu trúc dùng dự đoán Rust và chặn báo đạt.
+- Không coi báo cáo phân loại là quyết định mở Cổng 0. Cần kiểm tra chất lượng đọc tiền trên cách viết độc lập, chi phí thực, quyền riêng tư và hiệu năng trước khi tích hợp. Đánh giá nghĩa vụ pháp lý trước pilot. Không chạy migration, triển khai hoặc gửi tin thật bằng công cụ này.

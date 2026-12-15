@@ -1,0 +1,6 @@
+{"id":"dev-1","split":"dev","author":"example","labeler":"example","tags":[],"messages":["Hôm nay trời đẹp ghê"],"expected":{"scenario":"none","action":"ignore","source":0}}
+{"id":"dev-2","split":"dev","author":"example","labeler":"example","tags":[],"messages":["Mai đi ăn lẩu lúc 19h nhé?"],"expected":{"scenario":"meal","action":"create","source":0}}
+{"id":"dev-3","split":"dev","author":"example","labeler":"example","tags":[],"messages":["Tối nay đặt trà sữa không?"],"expected":{"scenario":"order","action":"create","source":0}}
+{"id":"dev-4","split":"dev","author":"example","labeler":"example","tags":[],"messages":["Đặt trà sữa nhé","Đổi sang size M"],"expected":{"scenario":"order","action":"update","source":1}}
+{"id":"dev-5","split":"dev","author":"example","labeler":"example","tags":[],"messages":["Chia tiền ăn 300k cho 3 người nhé"],"expected":{"scenario":"expense","action":"create","source":0}}
+{"id":"dev-6","split":"dev","author":"example","labeler":"example","tags":[],"messages":["Tao chỉ đi ăn được sau 7h","Chốt đi ăn 7h30 nhé","Đổi giờ xuất phát sang 6h"],"expected":{"scenario":"meal","action":"conflict","source":2}}
