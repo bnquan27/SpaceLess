@@ -128,31 +128,65 @@ impl Workspace {
 #[test]
 fn video_sources() {
     for (link, expected) in [
-        ("https://youtu.be/sample", true),
-        ("https://www.youtube.com/watch?v=sample", true),
         ("https://example.org/clip.MP4?t=10", true),
         ("https://example.org/clip.MKV?t=1", true),
         ("https://example.org/clip.avi", true),
         ("https://example.org/?file=.mp4", false),
         ("https://example.org/post", false),
     ] {
-        assert_eq!(video_url(&Url::parse(link).unwrap()), expected);
+        assert_eq!(
+            player_mime(&Url::parse(link).unwrap(), false).is_some(),
+            expected
+        );
+    }
+    assert_eq!(
+        player_mime(&Url::parse("https://example.org/file").unwrap(), true),
+        Some("video/mp4")
+    );
+    assert_eq!(
+        player_mime(&Url::parse("https://example.org/file.mp3").unwrap(), false),
+        Some("audio/mpeg")
+    );
+}
+
+#[test]
+fn youtube_opens_in_browser_even_with_video_metadata() {
+    for link in [
+        "https://youtu.be/M7lc1UVf-VE?t=10",
+        "https://www.youtube.com/watch?v=M7lc1UVf-VE",
+        "https://m.youtube.com/shorts/M7lc1UVf-VE",
+        "https://music.youtube.com/watch?v=M7lc1UVf-VE",
+        "https://youtube.com/live/M7lc1UVf-VE",
+        "https://www.youtube-nocookie.com/embed/M7lc1UVf-VE",
+    ] {
+        let url = Url::parse(link).unwrap();
+        assert_eq!(player_mime(&url, false), None);
+        assert_eq!(player_mime(&url, true), None);
     }
 }
-fn video_url(url: &Url) -> bool {
+
+fn player_mime(url: &Url, video: bool) -> Option<&'static str> {
+    let host = url.host_str()?.trim_end_matches('.');
+    if ["youtube.com", "youtu.be", "youtube-nocookie.com"]
+        .iter()
+        .any(|domain| {
+            host == *domain
+                || host
+                    .strip_suffix(domain)
+                    .is_some_and(|prefix| prefix.ends_with('.'))
+        })
+    {
+        return None;
+    }
     let path = url.path().to_ascii_lowercase();
-    crate::net::files::video_extension(path.rsplit_once('.').map_or("", |(_, ext)| ext))
-        || match url
-            .host_str()
-            .unwrap_or_default()
-            .trim_start_matches("www.")
-        {
-            "youtu.be" | "vimeo.com" => path.len() > 1,
-            "youtube.com" | "m.youtube.com" => {
-                path == "/watch" || path.starts_with("/shorts/") || path.starts_with("/embed/")
-            }
-            _ => false,
-        }
+    if path.ends_with(".mp3") {
+        return Some("audio/mpeg");
+    }
+    let extension = path.rsplit_once('.').map_or("", |(_, ext)| ext);
+    (video
+        || crate::net::files::video_extension(extension)
+        || (host.trim_start_matches("www.") == "vimeo.com" && path.len() > 1))
+        .then_some("video/mp4")
 }
 
 impl Chat {
@@ -161,20 +195,11 @@ impl Chat {
         if preview.is_some_and(|p| p.verdict == Verdict::Blocked) {
             return;
         }
-        let audio = url.path().to_ascii_lowercase().ends_with(".mp3");
-        if audio || video_url(&url) || preview.is_some_and(|p| p.video == Some(true)) {
+        if let Some(mime) = player_mime(&url, preview.is_some_and(|p| p.video == Some(true))) {
             let name = preview
                 .and_then(|p| p.title.clone())
                 .unwrap_or_else(|| url.host_str().unwrap_or_default().to_string());
-            super::player::open(
-                self.auth.clone(),
-                url.to_string(),
-                name,
-                if audio { "audio/mpeg" } else { "video/mp4" },
-                true,
-                w,
-                cx,
-            )
+            super::player::open(self.auth.clone(), url.to_string(), name, mime, true, w, cx)
         } else {
             self.tell(|workspace, cx| workspace.visit(url, cx), cx)
         }
@@ -223,9 +248,12 @@ impl Chat {
             Some(_) => format!("{host} · {state}"),
             None => state.to_owned(),
         };
-        let audio = url.path().to_ascii_lowercase().ends_with(".mp3");
-        let video =
-            audio || video_url(&url) || preview.as_ref().and_then(|p| p.video) == Some(true);
+        let mime = player_mime(
+            &url,
+            preview.as_ref().is_some_and(|p| p.video == Some(true)),
+        );
+        let video = mime.is_some();
+        let audio = mime == Some("audio/mpeg");
         let description = preview.as_ref().and_then(|p| p.description.clone());
         Some(
             row()
