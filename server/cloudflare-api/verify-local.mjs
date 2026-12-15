@@ -366,9 +366,11 @@ async function verify(api, name, providerEnv) {
     const before = (await request('GET', '/users/me', { token })).body;
     assert.equal(before.email_verification, 'password');
     assert.equal(before.needs_username, false);
-    await request('PUT', '/users/me/username', {
-      token, body: { username: 'renamed' }, status: 403, code: 'USERNAME_LOCKED',
+    const renamed = await request('PUT', '/users/me/username', {
+      token, body: { username: 'renamed' },
     });
+    assert.equal(renamed.body.username, 'renamed');
+    await request('PUT', '/users/me/username', { token, body: { username: before.username } });
     const body = { email: 'changed-' + before.email, full_name: 'Verified' };
     for (const current_password of [undefined, '', 'wrong', 'x'.repeat(129)]) {
       await request('PATCH', '/users/me', {

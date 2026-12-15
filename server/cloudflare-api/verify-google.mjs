@@ -146,14 +146,16 @@ export async function verifyGoogle({ fixture, fetch, gate, query }) {
   for (const invalid of ['bad name', profile.username, 'a'.repeat(51)]) {
     await choose(invalid, { status: 400, code: 'INVALID_USERNAME' });
   }
-  const names = ['a_' + random, 'b_' + random];
-  const attempts = await Promise.all(names.map(username => choose(username, { status: [200, 403] })));
-  const selected = attempts.find(value => value.username);
-  assert.ok(names.includes(selected.username));
+  const initial = await choose('a_' + random);
+  assert.equal(initial.needs_username, false);
+  const renamed = await choose('b_' + random);
+  assert.equal(renamed.username, 'b_' + random);
+  const selected = await request('/api/v1/users/me', {
+    method: 'PATCH', token: first.access_token, body: { username: 'c_' + random },
+  });
+  assert.equal(selected.username, 'c_' + random);
+  assert.equal(selected.user_id, profile.user_id);
   assert.equal(selected.needs_username, false);
-  assert.equal(attempts.filter(value => value.error?.code === 'USERNAME_LOCKED').length, 1);
-  assert.equal((await choose(selected.username)).username, selected.username);
-  await choose('second_' + random, { status: 403, code: 'USERNAME_LOCKED' });
 
   await request(exchange, {
     body: fixture.issue({ sub: subject + '-other', email: address }),

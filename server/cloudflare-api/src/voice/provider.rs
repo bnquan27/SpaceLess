@@ -361,6 +361,20 @@ mod tests {
     }
 
     #[test]
+    fn screen_token_only_publishes_screen_media_in_the_parent_room() {
+        let jwt = provider().issue_screen(17, 23, TIME).unwrap();
+        let payload = URL_SAFE_NO_PAD.decode(jwt.split('.').nth(1).unwrap()).unwrap();
+        let claims: Value = serde_json::from_slice(&payload).unwrap();
+        assert_eq!(claims["sub"], "voice-23-screen");
+        assert_eq!(claims["exp"], TIME + 90);
+        assert_eq!(claims["video"], json!({
+            "roomJoin": true, "room": "room-17", "canPublish": true,
+            "canSubscribe": false, "canPublishData": false, "canUpdateOwnMetadata": false,
+            "canPublishSources": ["screen_share", "screen_share_audio"]
+        }));
+    }
+
+    #[test]
     fn join_token_authorizes_one_room_and_supported_media_sources_only() {
         let jwt = provider()
             .issue(9_007_199_254_740_993, 9_007_199_254_740_995, TIME)

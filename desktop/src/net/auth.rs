@@ -351,11 +351,18 @@ impl Auth {
         if profile.needs_username {
             return Err(INVALID_RESPONSE.into());
         }
+        self.remember_username(&profile.username)?;
+        Ok(profile)
+    }
+
+    pub fn remember_username(&self, username: &str) -> Result<(), String> {
         let mut inner = self.0.inner.lock().unwrap();
         let session = inner.session.as_mut().ok_or_else(|| CANCELLED.to_owned())?;
-        session.username = profile.username.clone();
-        session.keep();
-        Ok(profile)
+        if session.username != username {
+            session.username = username.to_owned();
+            session.keep();
+        }
+        Ok(())
     }
 
     pub fn google_login(&self) -> impl Future<Output = Result<Profile, String>> + use<> {

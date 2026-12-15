@@ -2,11 +2,11 @@
 
 Worker `spaceless-staging-api` chạy backend Rust trong `server/cloudflare-api`.
 
-## Giữ luồng khôi phục mật khẩu khi deploy
+## Quyền chia sẻ màn hình
 
-Worker staging chính hiện tự cấp quyền tại `POST /api/v1/rooms/{id}/voice/screen`. [Entry point staging](../server/cloudflare-api/staging-screen/main-entry.mjs) ghép quyền chia sẻ và Durable Object `ScreenSession` vào gói Rust/Wasm đang chạy. Các route xác thực tiếp tục dùng gói đó để giữ bản khôi phục mật khẩu của teammate.
+Worker Rust xử lý POST /api/v1/rooms/{id}/voice/screen và xác minh tài khoản, phòng và phiên thoại trước khi cấp token LiveKit. [Entry point staging](../server/cloudflare-api/staging-screen/main-entry.mjs) vẫn xuất ScreenSession để các Durable Object đã tồn tại hoàn thành việc kiểm tra phiên cũ.
 
-Trước khi thay gói staging bằng bản build từ repo, kiểm tra revision dùng để build đã có cả luồng khôi phục mật khẩu lẫn quyền chia sẻ trong Worker chính.
+Sau khi triển khai, kiểm tra người dùng đang ở trong phòng phát được màn hình. Yêu cầu dùng phiên của người khác hoặc phiên đã rời phòng phải bị từ chối.
 
 ## Cấu hình Workers Builds
 
@@ -53,3 +53,24 @@ Cấu hình `wrangler.jsonc` ở gốc repo phục vụ frontend `spaceless`. Kh
 `DB` tiếp tục tắt cache. `DB_CACHED` trỏ tới `spaceless-staging-history-cache`, chỉ đọc nội dung lịch sử có khóa room revision; TTL 60 giây và không trả stale. Tài khoản kết nối riêng dùng quyền trong `history-cache-role.sql`; không cấp quyền auth hoặc ghi. Hai pool có origin connection limit 5 mỗi pool. Giữ cả hai binding khi cập nhật Build Output hoặc deploy bằng PowerShell.
 
 Cron kiểm tra voice và thử lại outbox mỗi phút; dọn tệp mỗi 10 phút theo thời điểm tick được cung cấp. Chi tiết thiết kế, phiên bản kiểm chứng và cách kiểm tra số query origin nằm trong [hyperdrive-optimization.md](hyperdrive-optimization.md).
+
+## Xem trước liên kết trong SpaceLess GPUI
+
+GPUI gọi `POST /api/v1/link-previews` bằng phiên đăng nhập SpaceLess. Gửi tin trong GPUI không kích hoạt Google Chat. Khi thử lại sau khi cập nhật Worker, thoát hẳn ứng dụng rồi mở lại để xóa kết quả cũ trong bộ nhớ.
+
+Với video YouTube công khai, kiểm tra tiêu đề, tên kênh và ảnh thu nhỏ trên cả liên kết đầy đủ và `youtu.be`. Thẻ Facebook cơ bản chỉ hiển thị loại liên kết và tên miền. Trạng thái `unverified` cho biết liên kết chưa được xác minh an toàn.
+
+## Google Chat trên staging
+
+Trong Google Chat API của dự án SpaceLess, dùng chế độ Workspace add-on với HTTP endpoint. Đặt URL của Message hoặc URL chung cho các trigger thành `https://spaceless-staging-api.whgaming200.workers.dev/api/v1/google-chat` và giữ nguyên đường dẫn, không có dấu gạch chéo cuối.
+
+Đăng ký mẫu `*.youtube.com`, `*.github.com`, `*.facebook.com` với tiền tố đường dẫn trống. Đăng ký thêm từng tên miền gốc nếu cần nhận cả liên kết không có tên miền con, đặc biệt là `github.com`. Trong phòng có ứng dụng, gửi một đường dẫn phù hợp, ví dụ `https://www.youtube.com/watch?v=M7lc1UVf-VE`. Kiểm tra thẻ đính kèm ngay bên dưới tin nhắn và nút mở liên kết.
+
+Worker xác minh chữ ký OIDC bằng khóa công khai Google, issuer, audience, hạn dùng và email tài khoản dịch vụ đã xác minh của dự án. Nếu chuyển dự án hoặc tên miền, cập nhật endpoint và tài khoản dịch vụ trong `staging-screen/google-chat.mjs` cùng các bài kiểm thử. Không dùng OAuth Client Secret của ứng dụng desktop để xác thực sự kiện Chat.
+
+Chỉ trường `chat.messagePayload.message.matchedUrl.url` được dùng để dựng thẻ. Với video YouTube và kho GitHub, Worker gửi mã video hoặc tên chủ sở hữu và kho đến API công khai tương ứng. Facebook dùng thông tin từ đường dẫn. Nếu nguồn không có metadata, thẻ vẫn có nút mở liên kết. Sự kiện khác nhận phản hồi rỗng.
+
+Từ `server/cloudflare-api`, sau khi cài dependency, chạy `node --test staging-screen/check-google-chat.mjs`. Một POST không có bearer token phải nhận HTTP 401.
+
+- [Google Chat link previews](https://developers.google.com/workspace/chat/preview-links)
+- [Xác thực yêu cầu từ Google Chat](https://developers.google.com/workspace/chat/verify-requests-from-chat)

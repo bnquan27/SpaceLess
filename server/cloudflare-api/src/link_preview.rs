@@ -247,7 +247,118 @@ async fn serve_media(url: Url, signal: &AbortSignal) -> Option<Response> {
     Some(response)
 }
 
+fn youtube_id(url: &Url) -> Option<String> {
+    let host = url.host_str()?;
+    let mut path = url.path_segments()?;
+    let id = match host {
+        "youtu.be" => path.next()?.to_owned(),
+        "youtube.com" | "www.youtube.com" | "m.youtube.com" | "music.youtube.com" => {
+            match path.next()? {
+                "watch" => url
+                    .query_pairs()
+                    .find(|(key, _)| key == "v")?
+                    .1
+                    .into_owned(),
+                "shorts" | "embed" | "live" => path.next()?.to_owned(),
+                _ => return None,
+            }
+        }
+        _ => return None,
+    };
+    (id.len() == 11
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_')))
+    .then_some(id)
+}
+
+async fn youtube(id: &str, signal: &AbortSignal) -> Preview {
+    let details = async {
+        let mut url = Url::parse("https://www.youtube.com/oembed").ok()?;
+        url.query_pairs_mut()
+            .append_pair("format", "json")
+            .append_pair("url", &format!("https://www.youtube.com/watch?v={id}"));
+        let response = send(&url, "application/json", signal).await?;
+        if response.status_code() != 200 {
+            return None;
+        }
+        let value: serde_json::Value =
+            serde_json::from_slice(&bounded(response, 32 * 1024).await?).ok()?;
+        Some((
+            value["title"]
+                .as_str()?
+                .chars()
+                .take(160)
+                .collect::<String>(),
+            value["author_name"]
+                .as_str()?
+                .chars()
+                .take(100)
+                .collect::<String>(),
+        ))
+    };
+    let poster = async {
+        let url = Url::parse(&format!("https://i.ytimg.com/vi/{id}/mqdefault.jpg")).ok()?;
+        let response = send(&url, "image/jpeg", signal).await?;
+        if response.status_code() != 200 {
+            return None;
+        }
+        thumbnail_png(&bounded(response, IMAGE_LIMIT).await?)
+    };
+    let (info, thumbnail) = futures_util::join!(details, poster);
+    let (title, description) =
+        info.unwrap_or_else(|| ("Video YouTube".into(), format!("YouTube · {id}")));
+    Preview::Unverified {
+        title: Some(title),
+        description: Some(description),
+        thumbnail,
+        video: Some(true),
+    }
+}
+
+#[test]
+fn youtube_urls_only_pass_video_ids() {
+    for path in [
+        "www.youtube.com/watch?v=M7lc1UVf-VE&t=42",
+        "youtu.be/M7lc1UVf-VE",
+        "m.youtube.com/shorts/M7lc1UVf-VE",
+    ] {
+        assert_eq!(
+            youtube_id(&Url::parse(&format!("https://{path}")).unwrap()).as_deref(),
+            Some("M7lc1UVf-VE")
+        );
+    }
+    for path in [
+        "youtube.com.example.org/watch?v=M7lc1UVf-VE",
+        "youtube.com/watch?v=123%2F4567890",
+        "youtu.be/short",
+    ] {
+        assert!(youtube_id(&Url::parse(&format!("https://{path}")).unwrap()).is_none());
+    }
+}
+
 async fn inspect(url: Url, signal: &AbortSignal) -> Option<Preview> {
+    if let Some(id) = youtube_id(&url) {
+        return Some(youtube(&id, signal).await);
+    }
+    if let Some(host) = url
+        .host_str()
+        .filter(|host| *host == "facebook.com" || host.ends_with(".facebook.com"))
+    {
+        let title = if url.path().contains("/posts/") {
+            "Bài viết Facebook"
+        } else if url.path().starts_with("/reel/") {
+            "Facebook Reels"
+        } else {
+            "Facebook"
+        };
+        return Some(Preview::Unverified {
+            title: Some(title.into()),
+            description: Some(host.into()),
+            thumbnail: None,
+            video: None,
+        });
+    }
     let (page, bytes, mime) = fetch(url, false, false, signal).await?;
     if mime.starts_with("image/") || mime.starts_with("video/") {
         let video = mime.starts_with("video/");
