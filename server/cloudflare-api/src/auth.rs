@@ -613,8 +613,9 @@ pub async fn handle(
     match route {
         AuthRoute::Register => register(req, client).await,
         AuthRoute::Login => login(req, client, jwt_secret).await,
-        AuthRoute::ChooseUsername => choose_username(req, client, jwt_secret).await,
-        AuthRoute::UpdateProfile => update_profile(req, client, jwt_secret, env).await,
+        AuthRoute::ChooseUsername | AuthRoute::UpdateProfile => {
+            update_profile(req, client, jwt_secret, env).await
+        }
         _ => authenticated(route, req, client, jwt_secret, env).await,
     }
 }
@@ -625,9 +626,11 @@ fn present<'de, D: serde::Deserializer<'de>, T: Deserialize<'de>>(
     T::deserialize(input).map(Some)
 }
 
-#[derive(Deserialize)]
+#[derive(Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ProfileUpdate {
+    #[serde(default, deserialize_with = "present")]
+    username: Option<String>,
     current_password: Option<String>,
     google_exchange: Option<crate::google::Exchange>,
     #[serde(default, deserialize_with = "present")]
@@ -659,9 +662,7 @@ struct UsernameChoice {
     username: String,
 }
 
-async fn choose_username(req: Request, client: &mut Client, key: &[u8]) -> Result<Response> {
-    let actor = actor(&req, key)?;
-    let input: UsernameChoice = json_body(req).await?;
+fn chosen_username(value: &str) -> Result<String> {
     let invalid = || {
         ApiError::new(
             400,
@@ -669,49 +670,11 @@ async fn choose_username(req: Request, client: &mut Client, key: &[u8]) -> Resul
             "Tên tài khoản không hợp lệ. Hãy chọn tên khác.",
         )
     };
-    let name = username(&input.username).map_err(|_| invalid())?;
+    let name = username(value).map_err(|_| invalid())?;
     if generated_username(&name) {
         return Err(invalid());
     }
-    let tx = client.transaction().await?;
-    let user = actor.user_id;
-    let row = tx.query_typed_opt(
-        "SELECT u.username FROM users u JOIN google_identities g ON g.user_id=u.id WHERE u.id=$1 FOR UPDATE OF u",
-        &[(&user, Type::INT8)],
-    ).await?;
-    lock_session(&tx, &actor, false).await?;
-    let locked = || {
-        ApiError::new(
-            403,
-            "USERNAME_LOCKED",
-            "Tên tài khoản đã được đặt. Hãy đăng nhập lại.",
-        )
-    };
-    let current: String = row.ok_or_else(locked)?.try_get(0)?;
-    if generated_username(&current) {
-        tx.execute_typed(
-            "UPDATE users SET username=$2 WHERE id=$1",
-            &[(&user, Type::INT8), (&name, Type::TEXT)],
-        )
-        .await
-        .map_err(|error| {
-            if error.code() == Some(&tokio_postgres::error::SqlState::UNIQUE_VIOLATION) {
-                ApiError::new(
-                    409,
-                    "USERNAME_TAKEN",
-                    "Tên tài khoản đã có người dùng. Hãy chọn tên khác.",
-                )
-            } else {
-                error.into()
-            }
-        })?;
-    } else if current != name {
-        return Err(locked());
-    }
-    let response =
-        Response::from_json(&profile(&tx, user).await?).map_err(|_| ApiError::internal())?;
-    tx.commit().await?;
-    Ok(response)
+    Ok(name)
 }
 
 async fn update_profile(
@@ -721,7 +684,16 @@ async fn update_profile(
     env: &Env,
 ) -> Result<Response> {
     let actor = actor(&req, key)?;
-    let input: ProfileUpdate = json_body(req).await?;
+    let input: ProfileUpdate = if req.method() == Method::Put {
+        let choice: UsernameChoice = json_body(req).await?;
+        ProfileUpdate {
+            username: Some(choice.username),
+            ..Default::default()
+        }
+    } else {
+        json_body(req).await?
+    };
+    let login = input.username.as_deref().map(chosen_username).transpose()?;
     let invalid = || ApiError::new(400, "BAD_REQUEST", "Thông tin hồ sơ không hợp lệ.");
     let normalize = |value: Option<String>, max| -> Result<Option<String>> {
         value
@@ -818,6 +790,24 @@ async fn update_profile(
             }
         }
     }
+    if let Some(name) = login {
+        tx.execute_typed(
+            "UPDATE users SET username=$2 WHERE id=$1",
+            &[(&user, Type::INT8), (&name, Type::TEXT)],
+        )
+        .await
+        .map_err(|error| {
+            if error.code() == Some(&tokio_postgres::error::SqlState::UNIQUE_VIOLATION) {
+                ApiError::new(
+                    409,
+                    "USERNAME_TAKEN",
+                    "Tên tài khoản đã có người dùng. Hãy chọn tên khác.",
+                )
+            } else {
+                error.into()
+            }
+        })?;
+    }
     if let Some(name) = name {
         tx.query_typed(
             "UPDATE users SET full_name=$2 WHERE id=$1",
@@ -883,6 +873,15 @@ async fn update_profile(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn profile_accepts_username_changes_and_reserves_generated_names() {
+        let patch: ProfileUpdate = serde_json::from_value(json!({"username":"  Lan.2 "})).unwrap();
+        assert_eq!(chosen_username(&patch.username.unwrap()).unwrap(), "Lan.2");
+        assert!(chosen_username("bad name").is_err());
+        assert!(chosen_username(&format!("g_{}", "a".repeat(32))).is_err());
+        assert!(serde_json::from_value::<ProfileUpdate>(json!({"username":null})).is_err());
+    }
 
     const SECRET: &[u8] = b"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
     const LEGACY_TOKEN: &str = "eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJzdWIiOiI5MjIzMzcyMDM2ODU0Nzc1ODA3IiwianRpIjoiN2M5ZTY2NzktNzQyNS00MGRlLTk0NGItZTA3ZmMxZjkwYWU3IiwiZXhwIjoyMDAwMDAwMDAwLCJhdXRoX3ZlcnNpb24iOjN9.1iIKWVhHzyq5iRs7nxP-6KJUqgl315Yn7z3U3KtbuuA";

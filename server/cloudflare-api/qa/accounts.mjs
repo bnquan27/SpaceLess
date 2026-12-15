@@ -81,7 +81,7 @@ export async function accounts({ run, observe, request, account, psql, connect }
             token, body: { full_name: 'Rejected change', email: other.email, current_password: owner.password }, status: 409,
         });
         await request('PATCH', '/users/me', {
-            token, body: { username: 'cannot-change' }, status: 400, code: 'INVALID_BODY',
+            token, body: { username: other.username, full_name: 'Rejected change' }, status: 409, code: 'USERNAME_TAKEN',
         });
         assert.deepEqual((await request('GET', '/users/me', { token })).body, expected);
         const cleared = await request('PATCH', '/users/me', { token, body: { address: null } });

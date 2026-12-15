@@ -190,7 +190,7 @@ fn dated(value: &str) -> bool {
         && matches!(parts[..], [8] | [1..=2, 1..=2, 4])
 }
 
-fn named(value: &str) -> bool {
+pub(crate) fn named(value: &str) -> bool {
     value
         .trim()
         .chars()

@@ -286,7 +286,7 @@ impl Account {
                 div().child(self.field(Field::Username, cx))
             })
             .child(strong(
-                "Sau khi xác nhận, bạn không thể đổi tên đăng nhập.",
+                "Bạn có thể đổi tên đăng nhập trong Cài đặt → Hồ sơ.",
                 LABEL,
             ))
             .child(

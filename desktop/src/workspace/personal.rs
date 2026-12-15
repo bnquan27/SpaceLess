@@ -56,6 +56,7 @@ const PAGES: [Entry; 5] = [
         "Hồ sơ",
         &[
             ("Ảnh đại diện", "avatar hình cá nhân"),
+            ("Tên đăng nhập", "username đổi tên tài khoản"),
             ("Họ và tên", "đổi tên hiển thị"),
             ("Email", "thư điện tử mail"),
             ("Số điện thoại", "sđt phone"),
@@ -261,10 +262,11 @@ pub struct Personal {
     name: Entity<InputState>,
     email: Entity<InputState>,
     phone: Entity<InputState>,
+    username: Entity<InputState>,
     load: Load,
     picked: Option<Picked>,
     wrong: Option<String>,
-    errors: [Option<&'static str>; 3],
+    errors: [Option<&'static str>; 4],
     asked: Part,
     devices: Option<Entity<Devices>>,
     back: Place,
@@ -284,9 +286,20 @@ fn faults(name: &str, email: &str, phone: &str, had_phone: bool) -> [Option<&'st
     ]
 }
 
+fn username_error(value: &str) -> Option<&'static str> {
+    if value.is_empty() {
+        Some("Nhập tên đăng nhập.")
+    } else if value.chars().count() > 50 || !crate::account::named(value) {
+        Some("Dùng tối đa 50 chữ cái, chữ số hoặc các ký tự . _ -")
+    } else {
+        None
+    }
+}
+
 impl Personal {
-    fn values(&self, cx: &gpui::App) -> [String; 3] {
-        [&self.name, &self.email, &self.phone].map(|field| field.read(cx).value().trim().to_owned())
+    fn values(&self, cx: &gpui::App) -> [String; 4] {
+        [&self.name, &self.email, &self.phone, &self.username]
+            .map(|field| field.read(cx).value().trim().to_owned())
     }
 
     fn changes(&self, cx: &gpui::App) -> Map<String, Value> {
@@ -297,8 +310,9 @@ impl Personal {
             old.full_name.as_str(),
             &old.email,
             old.phone.as_deref().unwrap_or_default(),
+            &old.username,
         ];
-        ["full_name", "email", "phone"]
+        ["full_name", "email", "phone", "username"]
             .into_iter()
             .zip(self.values(cx))
             .zip(before)
@@ -313,13 +327,14 @@ impl Personal {
 
     fn fill(&mut self, details: Details, w: &mut Window, cx: &mut Context<Self>) {
         for (field, value) in [
+            (&self.username, details.username.clone()),
             (&self.name, details.full_name.clone()),
             (&self.email, details.email.clone()),
             (&self.phone, details.phone.clone().unwrap_or_default()),
         ] {
             field.update(cx, |field, cx| field.set_value(value, w, cx))
         }
-        self.errors = [None; 3];
+        self.errors = [None; 4];
         self.load = Load::Ready(details);
         cx.notify()
     }
@@ -352,14 +367,15 @@ impl Personal {
             return;
         }
         self.asked = Part::Details;
-        let [name, email, phone] = self.values(cx);
-        self.errors = faults(&name, &email, &phone, old.phone.is_some());
+        let [name, email, phone, username] = self.values(cx);
+        self.errors[..3].copy_from_slice(&faults(&name, &email, &phone, old.phone.is_some()));
+        self.errors[3] = username_error(&username);
         if !body.contains_key("phone") {
             self.errors[2] = None
         }
         cx.notify();
         if let Some(at) = self.errors.iter().position(Option::is_some) {
-            let field = [&self.name, &self.email, &self.phone][at];
+            let field = [&self.name, &self.email, &self.phone, &self.username][at];
             return field.update(cx, |field, cx| field.focus(w, cx));
         }
         if body.contains_key("email") {
@@ -434,6 +450,7 @@ impl Personal {
         self.workspace.update(cx, |s, cx| {
             let (auth, email) = (s.auth.clone(), body.contains_key("email"));
             let work = async move {
+                let body_has_username = body.contains_key("username");
                 let body = Value::Object(body);
                 let saved = match google {
                     Some(cancel) => auth.google_profile(body, cancel).await,
@@ -443,12 +460,13 @@ impl Personal {
                     }
                 };
                 saved.map_err(|fault| match fault.status {
-                    409 if email => Fault::new(409, TAKEN),
+                    409 if email && !body_has_username => Fault::new(409, TAKEN),
                     _ => fault,
                 })
             };
             s.act(true, work, w, cx, move |s, saved, w, cx| {
-                if let Ok(details) = serde_json::from_value(saved) {
+                if let Ok(details) = serde_json::from_value::<Details>(saved) {
+                    let _ = s.auth.remember_username(&details.username);
                     if email {
                         w.close_dialog(cx);
                     }
@@ -671,13 +689,18 @@ impl Personal {
                 let restored = old.clone();
                 col()
                     .gap(px(M))
-                    .child(
-                        col()
-                            .gap(px(XS))
-                            .child(strong("Tên đăng nhập", LABEL))
-                            .child(text(old.username.clone(), BODY, INK))
-                            .child(text("Không đổi được tên đăng nhập.", SMALL, DIM)),
-                    )
+                    .child(sought(
+                        "keep-username",
+                        &scroll,
+                        sought_name == Some("Tên đăng nhập"),
+                        field(
+                            &self.username,
+                            "Tên đăng nhập",
+                            "Ví dụ bao.an_21",
+                            error(3),
+                            working,
+                        ),
+                    ))
                     .child(sought(
                         "keep-full-name",
                         &scroll,
@@ -1016,7 +1039,8 @@ impl Workspace {
             return view.clone();
         }
         let view = form(cx, |workspace, cx| {
-            let fields = [NAME, NAME, PHONE].map(|limit| cx.new(|cx| limited(limit, false, w, cx)));
+            let fields =
+                [NAME, NAME, PHONE, 50].map(|limit| cx.new(|cx| limited(limit, false, w, cx)));
             for (at, field) in fields.iter().enumerate() {
                 cx.subscribe_in(
                     field,
@@ -1032,7 +1056,7 @@ impl Workspace {
                 )
                 .detach();
             }
-            let [name, email, phone] = fields;
+            let [name, email, phone, username] = fields;
             cx.observe_in(&workspace, w, |s: &mut Personal, _, w, cx| s.heard(w, cx))
                 .detach();
             Personal {
@@ -1041,10 +1065,11 @@ impl Workspace {
                 name,
                 email,
                 phone,
+                username,
                 load: Load::Loading,
                 picked: None,
                 wrong: None,
-                errors: [None; 3],
+                errors: [None; 4],
                 asked: Part::Details,
                 devices: None,
                 back: Place::Home,
@@ -1291,6 +1316,10 @@ fn a_setting_is_found_by_its_name_or_by_what_it_holds() {
 
 #[test]
 fn the_profile_follows_the_rules_of_the_server() {
+    assert!(username_error("Hà.2_test-3").is_none());
+    assert!(username_error("").is_some());
+    assert!(username_error("a b").is_some());
+    assert!(username_error(&"a".repeat(51)).is_some());
     let wrong = |name, email, phone, had| faults(name, email, phone, had).map(|e| e.is_some());
     assert_eq!(
         wrong("Lê Hà", "ha@example.com", "+84901234567", true),
