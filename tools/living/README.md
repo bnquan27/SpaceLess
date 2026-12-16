@@ -70,3 +70,17 @@ Chỉ đánh giá lại các dự đoán update từng đủ điều kiện tự
 Hiệu chỉnh trên hai tập đã xem (668 và 600 v1). Chọn nhóm có ít nhất 30 mẫu và cận dưới Wilson 95% của precision trên 75% ở từng tập. Chỉ nhóm `supported_update` đạt cả hai, với 37/38 và 43/45. Đây là tiêu chí chọn luật ở bước phát triển. Không gán xác suất cho từng tin.
 
 Trong báo cáo `routing.highConfidenceUpdates`, precision đo tỷ lệ đúng trong số update Rust giữ lại, recall đo số giữ đúng trên toàn bộ update theo nhãn. `updateEvidence` tách số đúng và khoảng Wilson theo lý do. Khi so sánh hai bản, dùng cùng một tệp chưa xem, đo cả số sai, số đúng bị chuyển đi và tổng tỷ lệ cần AI. Điểm `rust` vẫn tính trên dự đoán gốc.
+
+### Đánh giá với trạng thái phòng
+
+Chế độ `route` nhận mỗi dòng là mảng tin nhắn theo định dạng cũ hoặc một đối tượng có `messages` và `state`. Lệnh `node tools/living/run.mjs eval evaluation-600.jsonl` tự chọn theo từng dòng. Ví dụ dưới đây dùng hai thẻ cùng loại.
+
+```json
+{"messages":["Hủy một bàn đi"],"state":{"objects":[{"id":"a","scenario":"meal","name":"Nhà Gỗ","status":"open"},{"id":"b","scenario":"meal","name":"Bếp Xanh","status":"locked"}],"replyTo":"a"}}
+```
+
+Chỉ lấy `state` từ nguồn tin cậy của phòng ngay trước tin cuối. `replyTo` là mã thẻ được trả lời trực tiếp. Mỗi mã duy nhất trong phòng, trạng thái là `open`, `locked` hoặc `closed`. Danh sách rỗng biểu thị phòng chưa có thẻ. Thiếu trường `state` chạy lại cơ chế cũ để so sánh, không đủ căn cứ cho phép ghi. CLI chỉ chuyển danh sách tin và trạng thái sang Rust. Yêu cầu Workers AI hiện chỉ gửi tin và prompt.
+
+Trong ví dụ, trả lời a cho kết quả update với target a. Trả lời b cho conflict. Bỏ replyTo cho clarify vì có hai thẻ khớp. Không tự chuyển từ một mã mất hiệu lực sang thẻ khác. Một số câu sửa yếu vẫn được giữ dưới dạng dự đoán chờ xét ở route cloud. Chỉ tính update tin cậy cao khi route local và confidence high. Khi có trạng thái, kiểm tra thêm target thực sự trỏ tới thẻ mở đúng loại. Báo cáo riêng precision của tất cả dự đoán update và recall trên toàn bộ update theo nhãn.
+
+Đây là bộ kiểm tra ngoại tuyến. Chưa có kết nối kho thẻ thật, xác minh quyền sửa, kiểm tra phiên bản khi ghi hoặc quyết định thanh toán. Tên thẻ được so khớp sau chuẩn hóa. Việc phân biệt mục con và điều kiện trong thẻ còn dựa vào câu chữ.
