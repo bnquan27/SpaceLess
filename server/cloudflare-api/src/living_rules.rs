@@ -1,3 +1,5 @@
+#[path = "living_clarify.rs"]
+mod clarify;
 #[path = "living_conflict.rs"]
 mod conflict;
 
@@ -236,9 +238,12 @@ impl Turn {
             .collect::<Vec<_>>()
             .join(" ");
         let folded: String = body
+            .nfc()
+            .collect::<String>()
+            .to_lowercase()
+            .replace("bớt", "giảm")
             .nfd()
             .filter(|character| !is_combining_mark(*character))
-            .flat_map(char::to_lowercase)
             .map(|character| if character == 'đ' { 'd' } else { character })
             .collect();
         let words: Vec<String> = folded
@@ -483,6 +488,7 @@ impl Turn {
         ]) && self.has(FOOD)
             || self.has(&[
                 "dat ts",
+                "dat nc",
                 "dat cf",
                 "dat do",
                 "dat nuoc",
@@ -993,7 +999,13 @@ impl Turn {
         }
     }
 
-    fn ambiguous(&self, scenario: Scenario, times: &[(usize, u16)], active: bool) -> bool {
+    fn ambiguous(
+        &self,
+        scenario: Scenario,
+        times: &[(usize, u16)],
+        active: bool,
+        history: &[Turn],
+    ) -> bool {
         if self.has(AMBIGUOUS) && !self.has(&["ai an gi", "ai uong gi"])
             || self.has(&["hay", "or"])
                 && (self.question || self.has(FOOD))
@@ -1008,7 +1020,10 @@ impl Turn {
                     .filter(|(index, _)| self.bound(*index).is_none())
                     .count();
                 proposals > 1 && !self.has(CHANGE)
-                    || proposals == 0 && self.has(&["doi gio", "doi lich", "lui"]) && !self.date()
+                    || proposals == 0
+                        && self.has(&["doi gio", "doi lich", "lui"])
+                        && !self.date()
+                        && !clarify::relative_shift(history, self)
                     || active && self.question && self.has(&["huy", "bo keo"])
             }
             Scenario::Order => self.has(&["doi mon", "doi suat", "them mon"]) && !self.has(FOOD),
@@ -1058,6 +1073,9 @@ pub fn predict(messages: &[String]) -> Value {
     let prior: Vec<Turn> = history.iter().map(|message| Turn::new(message)).collect();
     if let Some(scenario) = conflict::detect(&prior, &latest) {
         return prediction(true, Some(scenario), "conflict");
+    }
+    if let Some(scenario) = clarify::detect(&prior, &latest) {
+        return prediction(true, Some(scenario), "clarify");
     }
     let active = prior.iter().rev().take(6).find_map(Turn::context);
     let direct = latest.direct();
@@ -1183,7 +1201,7 @@ pub fn predict(messages: &[String]) -> Value {
                         })
                 })
             });
-    let action = if latest.ambiguous(scenario, &times, active) {
+    let action = if latest.ambiguous(scenario, &times, active, &prior) {
         "clarify"
     } else if conflict {
         "conflict"
@@ -1210,7 +1228,7 @@ mod tests {
     use super::predict;
     use serde_json::json;
 
-    fn check(messages: &[&str], candidate: bool, scenario: &str, action: &str) {
+    pub(super) fn check(messages: &[&str], candidate: bool, scenario: &str, action: &str) {
         let messages: Vec<_> = messages.iter().map(|message| message.to_string()).collect();
         assert_eq!(
             predict(&messages),
