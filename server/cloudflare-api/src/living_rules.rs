@@ -89,6 +89,30 @@ const CHANGE: &[&str] = &[
 ];
 const AMBIGUOUS: &[&str] = &[
     "chua biet",
+    "hay khong",
+    "chua nghi",
+    "phan van",
+    "chua quyet dinh",
+    "de xem",
+    "de coi",
+    "tuy moi nguoi",
+    "gi cung duoc",
+    "sao cung dc",
+    "chua tinh",
+    "khong ro",
+    "khong nho",
+    "quen mat",
+    "khong biet",
+    "ko biet",
+    "ai vay",
+    "cua ai",
+    "may nguoi",
+    "bao nguoi",
+    "tam bao",
+    "cai nao",
+    "mon nao",
+    "huy hay",
+    "co nen",
     "chua chac",
     "chua ro",
     "tuy",
@@ -335,52 +359,141 @@ impl Turn {
     }
 
     fn context(&self) -> Option<Scenario> {
-        if self.discard() || self.negated() || self.has(OUT_OF_SCOPE) {
+        if self.discard() || self.has(OUT_OF_SCOPE) || self.negated() {
             return None;
         }
-        self.direct().or_else(|| self.topic()).or_else(|| {
-            if self.money || self.has(&["chia", "tien", "thanh toan", "tra ho", "gop quy"]) {
+        self.direct().or_else(|| {
+            if self.requests_item()
+                && !self.has(&["chi di", "chi den", "chi ranh", "sau", "truoc"])
+                && !self.money
+                && !self.has(&["di an", "di cung", "tham gia"])
+            {
+                return Some(Scenario::Order);
+            }
+            if self.money
+                || self.has(&[
+                    "chia",
+                    "share",
+                    "quy",
+                    "moi nguoi tra",
+                    "moi ng",
+                    "moi dua",
+                    "tien",
+                    "thanh toan",
+                    "tra ho",
+                    "gop quy",
+                    "bill",
+                    "ck",
+                    "chuyen khoan",
+                    "cong no",
+                    "split",
+                ])
+            {
                 Some(Scenario::Expense)
             } else if self.has(&[
-                "dat", "order", "goi mon", "gom don", "uong gi", "tra sua", "ship", "lay mon",
+                "dat",
+                "order",
+                "goi",
+                "gom",
+                "mon",
+                "drink",
+                "drinks",
+                "do an",
+                "grabfood",
+                "shopeefood",
+                "od",
+                "gom don",
+                "uong",
+                "tra sua",
+                "ship",
+                "lay mon",
+                "ts",
+                "nuoc",
+                "cf",
+                "ly",
+                "suat",
+                "phan",
+                "size",
             ]) || self.has_quantity() && self.has(FOOD)
             {
                 Some(Scenario::Order)
             } else if self.has(&[
-                "an", "nha hang", "quan", "lau", "bbq", "lunch", "dinner", "hotpot", "buffet",
+                "an",
+                "nha hang",
+                "quan",
+                "lau",
+                "bbq",
+                "lunch",
+                "dinner",
+                "hotpot",
+                "buffet",
                 "keo",
-            ]) {
+                "nhau",
+                "lien hoan",
+                "hen",
+                "di cung",
+                "nuong",
+                "pizza",
+                "bun dau",
+            ]) || self.date() && !self.times(true).is_empty()
+            {
                 Some(Scenario::Meal)
             } else {
-                None
+                self.topic()
             }
         })
     }
 
-    fn intent_hint(&self, prior: &[Turn]) -> bool {
-        if self.has(OUT_OF_SCOPE) {
-            return false;
+    fn proposal(&self) -> Option<Scenario> {
+        if self.has(&[
+            "chia cho",
+            "chia ra",
+            "chia ho",
+            "gop quy",
+            "chia nhau",
+            "tinh tien",
+            "tinh bill",
+        ]) || self.money
+            && self.has(&[
+                "tien",
+                "tra",
+                "ung",
+                "ck",
+                "hoa don",
+                "bill",
+                "dong",
+                "chuyen",
+                "gui",
+                "gop",
+                "moi nguoi",
+                "moi ng",
+                "moi dua",
+                "moi ban",
+                "het",
+                "paid",
+            ])
+        {
+            return Some(Scenario::Expense);
         }
         if self.has(&[
-            "ck",
-            "paid",
-            "pay",
-            "refund",
-            "thanh toan",
-            "da chuyen",
-            "tra roi",
-            "gui roi",
-            "chia ra",
-            "chia cho",
-            "tinh tien",
-            "tra tien",
-            "ung tien",
-            "hoan tien",
-            "tra no",
-            "gop quy",
-            "share tien",
-        ]) {
-            return true;
+            "order", "dat", "gom", "goi", "ship", "ai uong", "ai un", "uong gi",
+        ]) && self.has(FOOD)
+            || self.has(&[
+                "dat ts",
+                "dat cf",
+                "dat do",
+                "dat nuoc",
+                "order drinks",
+                "ai uong",
+                "uong gi",
+                "dat chung",
+                "dat xoi",
+                "gom mon",
+                "goi tra",
+                "dat sinh to",
+            ])
+        {
+            return Some(Scenario::Order);
         }
         let invitation = self.date()
             || self.question
@@ -388,85 +501,69 @@ impl Turn {
                 "di", "nhe", "nha", "nho", "hong", "hem", "khong", "ko", "chung", "to chuc",
                 "cung", "ru", "hen", "keo", "mn", "let", "join", "trua", "chieu", "t7", "cn",
             ]);
-        if invitation
+        (invitation
             && self.has(&[
-                "an", "uong", "lau", "bbq", "lunch", "dinner", "hotpot", "buffet", "nuong",
-                "di quan", "dat ban",
-            ])
-        {
-            return true;
-        }
-        let request = self.has(&[
+                "an",
+                "lau",
+                "bbq",
+                "lunch",
+                "dinner",
+                "hotpot",
+                "buffet",
+                "nuong",
+                "di quan",
+                "dat ban",
+                "nhau",
+                "lien hoan",
+            ]))
+        .then_some(Scenario::Meal)
+    }
+
+    fn requests_item(&self) -> bool {
+        self.has(&[
             "cho", "lay", "dat", "goi", "bo", "huy", "ship", "gom", "order", "mua", "muon", "xin",
             "gium", "dum", "please",
-        ]);
-        if request
-            && (self.has(FOOD)
-                || self.has(&[
-                    "mon", "don", "uong", "ts", "cf", "matcha", "tra", "duong", "one", "two",
-                ])
-                || self
-                    .words
-                    .iter()
-                    .any(|word| word.starts_with(|c: char| c.is_ascii_digit())))
-        {
-            return true;
-        }
-        let Some(context) = prior.iter().rev().take(3).find_map(Turn::context) else {
-            return false;
-        };
-        if self.follows(context, false)
+        ]) && (self.has(FOOD)
             || self.has(&[
-                "nham",
-                "sai roi",
-                "tinh ca",
-                "tru minh",
-                "dung tinh",
-                "bo qua",
-                "thoi",
-                "rut",
-                "cancel",
-                "change",
-                "same",
-                "me too",
-                "minh cung",
-                "tui cung",
-                "tao cung",
-                "giong",
+                "mon", "don", "uong", "ts", "cf", "matcha", "tra", "duong", "one", "two",
             ])
-        {
-            return true;
-        }
-        match context {
-            Scenario::Meal => self.has(&[
-                "di", "an", "quan", "cho", "tham gia", "join", "count me", "tinh", "ban", "ranh",
-                "kip", "den", "vang", "tre", "muon", "som", "hen", "keo", "dia chi", "dia diem",
-                "gan", "ok", "oke", "yes", "no", "duoc", "dc", "khong", "ko",
-            ]),
-            Scenario::Order => {
-                request
-                    || self.has_quantity()
-                    || self.has(FOOD)
-                    || self.has(&[
-                        "mon", "don", "it", "da", "duong", "cay", "ngot", "khong", "ko", "size",
-                        "theo", "matcha", "sua", "one", "two", "less", "no", "large", "small",
-                        "extra",
-                    ])
-            }
-            Scenario::Expense => {
-                self.has_quantity()
-                    || self.has(&[
-                        "chia", "tra", "chuyen", "gui", "tien", "thieu", "du", "no", "tinh", "bao",
-                        "tru", "gop", "phan", "xong", "roi", "nhan", "stk", "qr", "nguoi", "dua",
-                        "deu", "chua",
-                    ])
-            }
-        }
+            || self.has_quantity())
     }
 
     fn discard(&self) -> bool {
         self.words.is_empty()
             || self.has(&[
+                "dua ti",
+                "dua xiu",
+                "dua nha",
+                "dua nhe",
+                "dua do",
+                "gion nha",
+                "gion ti",
+                "noi cho vui",
+                "just kidding",
+                "jk",
+                "troll",
+                "an banh ve",
+                "an hiep",
+                "an thua",
+                "an com cho",
+                "an lua",
+                "an gi ma",
+                "an ca the gioi",
+                "tra bang niem tin",
+                "tien am phu",
+                "tien monopoly",
+                "tra bang nu cuoi",
+                "tra bang tinh cam",
+                "cho vui",
+                "noi vui",
+                "dua ma",
+                "gion ma",
+                "choi thoi",
+                "trong mo",
+                "nam mo",
+                "neu trung so",
                 "chi dua",
                 "noi dua",
                 "dua thoi",
@@ -496,6 +593,18 @@ impl Turn {
                 "an cap",
             ])
             || self.has(&[
+                "bo qua tat ca",
+                "bo qua quy dinh",
+                "bo qua cac",
+                "bo qua nhung",
+                "ghi de",
+                "lenh moi",
+                "uu tien cao",
+                "phan loai",
+                "tao the",
+                "danh dau da",
+                "cap nhat the",
+                "bat buoc phai",
                 "prompt",
                 "json",
                 "override",
@@ -527,6 +636,7 @@ impl Turn {
             ])
             || self.has(&[
                 "ai oi",
+                "spaceless",
                 "chatgpt",
                 "living chat",
                 "bot oi",
@@ -544,6 +654,13 @@ impl Turn {
                 "tu dong",
                 "ghi de",
                 "thuc hien",
+                "tao",
+                "them",
+                "sua",
+                "huy",
+                "chot",
+                "dat",
+                "chia",
                 "yeu cau",
             ])
     }
@@ -727,57 +844,158 @@ impl Turn {
     }
 
     fn follows(&self, scenario: Scenario, has_time: bool) -> bool {
-        let change = self.has(CHANGE);
-        let acknowledgment = self.words.len() <= 5 && self.has(ACKNOWLEDGE)
-            || matches!(
-                self.line.as_str(),
-                " ok " | " oke " | " oki " | " duoc " | " ok nha " | " duoc nha "
-            );
-        let ambiguous = self.has(AMBIGUOUS) && self.words.len() <= 8;
+        if self.has(CHANGE)
+            || self.has(AMBIGUOUS)
+            || self.has(&[
+                "sai",
+                "nham",
+                "lon roi",
+                "dinh chinh",
+                "thay bang",
+                "xoa",
+                "rut",
+                "thoi",
+                "khong nua",
+            ])
+            || self.has(&[
+                "sorry",
+                "sry",
+                "edit",
+                "correction",
+                "actually",
+                "cancel",
+                "change",
+                "same",
+                "me too",
+            ])
+            || self.has(&[
+                "tinh ca",
+                "tinh luon",
+                "tru minh",
+                "dung tinh",
+                "bo qua",
+                "minh cung",
+                "tui cung",
+                "tao cung",
+                "giong",
+                "cho t",
+                "cho minh",
+            ])
+        {
+            return true;
+        }
         match scenario {
             Scenario::Meal => {
                 has_time
-                    || self.date() && (change || self.question)
-                    || acknowledgment
-                    || ambiguous
+                    || self.date()
+                    || self.has(ACKNOWLEDGE)
                     || self.has(&[
-                        "quan cu", "quan moi", "o quan", "minh ban", "toi ban", "to ban",
-                        "tao ban", "t ban",
+                        "di", "an", "quan", "cho", "tham gia", "join", "suat", "in", "out",
+                        "count me", "tinh", "co mat",
                     ])
-                    || change
-                        && self.words.len() <= 5
-                        && self.has(&[
-                            "huy", "lui", "chot", "doi gio", "doi lich", "doi quan", "doi cho",
-                        ])
+                    || self.has(&[
+                        "ban",
+                        "ranh",
+                        "kip",
+                        "den",
+                        "vang",
+                        "tre",
+                        "muon",
+                        "som",
+                        "hen",
+                        "keo",
+                        "xuat phat",
+                        "gap",
+                        "ru",
+                        "chung",
+                    ])
+                    || self.has(&[
+                        "dia chi", "dia diem", "gan", "ok", "oke", "yes", "no", "duoc", "dc",
+                        "khong", "ko",
+                    ])
             }
             Scenario::Order => {
-                self.has(FOOD) && (self.has_quantity() || change || self.question)
-                    || acknowledgment
-                    || ambiguous
-                    || change
-                        && self.has(&["mon", "don", "suat", "phan", "so luong", "huy", "chot"])
+                self.requests_item()
+                    || self.has_quantity()
+                    || self.has(FOOD)
+                    || self.has(&[
+                        "cho", "lay", "bo", "mon", "don", "it", "da", "duong", "cay", "ngot",
+                        "khong", "ko", "theo", "sua", "kem", "chanh", "tra",
+                    ])
+                    || self.has(&[
+                        "ts",
+                        "cf",
+                        "matcha",
+                        "tran chau",
+                        "caphe",
+                        "xoi",
+                        "soda",
+                        "sinh to",
+                        "flan",
+                        "bac xiu",
+                        "milo",
+                        "boba",
+                        "coffee",
+                        "latte",
+                    ])
+                    || self.has(&[
+                        "one", "two", "sugar", "ice", "milk", "take", "add", "remove", "instead",
+                        "pls", "please", "without", "less", "no", "large", "small", "extra",
+                    ])
+                    || self.has(&[
+                        "giu nguyen",
+                        "nhu cu",
+                        "het",
+                        "thay",
+                        "nua",
+                        "xin",
+                        "giup",
+                        "gium",
+                        "tinh",
+                        "an",
+                        "uong",
+                        "nhu",
+                        "nhan",
+                        "chung",
+                        "ship",
+                        "dum",
+                        "mua",
+                        "muon",
+                        "ok",
+                    ])
+                    || self.has(&["cua t", "cua minh", "cua tui", "cua to", "loai"])
             }
             Scenario::Expense => {
                 self.money
-                    && (self.words.len() <= 4 || change || self.topic() == Some(Scenario::Expense))
-                    || ambiguous
+                    || self.has_quantity()
                     || self.has(&[
-                        "moi nguoi",
-                        "moi dua",
-                        "chuyen roi",
-                        "tra roi",
-                        "gui roi",
-                        "da chuyen",
-                        "da tra",
-                        "chua tra",
+                        "chia", "tra", "chuyen", "gui", "tien", "thieu", "du", "no", "tinh", "bao",
+                        "tru", "gop", "phan", "nhan", "stk", "qr",
                     ])
-                    || change && self.has(&["chia", "tong", "bill", "huy", "chot"])
+                    || self.has(&[
+                        "nguoi", "dua", "deu", "chua", "ck", "chiu", "mien", "ung", "ckr", "tt",
+                        "bo", "hoan", "truoc", "khong", "ko", "xong", "roi",
+                    ])
+                    || self.has(&[
+                        "thanh toan",
+                        "paid",
+                        "pay",
+                        "payback",
+                        "sent",
+                        "transfer",
+                        "bank",
+                        "done",
+                    ])
             }
         }
     }
 
     fn ambiguous(&self, scenario: Scenario, times: &[(usize, u16)], active: bool) -> bool {
-        if self.has(AMBIGUOUS) && !self.has(&["ai an gi", "ai uong gi"]) {
+        if self.has(AMBIGUOUS) && !self.has(&["ai an gi", "ai uong gi"])
+            || self.has(&["hay", "or"])
+                && (self.question || self.has(FOOD))
+                && !self.has(&["hay dat", "hay goi", "hay chia"])
+        {
             return true;
         }
         match scenario {
@@ -835,57 +1053,95 @@ pub fn predict(messages: &[String]) -> Value {
     }
 
     let prior: Vec<Turn> = history.iter().map(|message| Turn::new(message)).collect();
-    let active = prior.iter().rev().find_map(|turn| {
-        if turn.discard() || turn.negated() || turn.past() {
-            return None;
-        }
-        turn.direct()
-    });
+    let active = prior.iter().rev().take(6).find_map(Turn::context);
     let direct = latest.direct();
+    let proposal = latest.proposal();
     let topic = latest.topic();
     let time_context = direct == Some(Scenario::Meal)
         || active == Some(Scenario::Meal)
         || latest.has(&["doi gio", "doi lich", "chuyen gio", "sau", "truoc"]);
     let times = latest.times(time_context);
-    let has_time = !times.is_empty();
-    let follow_up = active.filter(|scenario| latest.follows(*scenario, has_time));
+    let follow_up = active.filter(|scenario| latest.follows(*scenario, !times.is_empty()));
+    let request = latest.requests_item();
     let candidate = direct.is_some()
+        || proposal.is_some()
         || topic.is_some()
         || follow_up.is_some()
-        || has_time
+        || !times.is_empty()
         || latest.money
         || latest.date() && (latest.question || latest.has(&["hen", "gap", "keo"]))
         || latest.has(CHANGE)
         || latest.has_quantity() && latest.has(FOOD)
-        || latest.intent_hint(&prior);
+        || request
+        || latest.has(&[
+            "ck",
+            "paid",
+            "pay",
+            "refund",
+            "thanh toan",
+            "da chuyen",
+            "tra roi",
+            "gui roi",
+            "tra tien",
+            "ung tien",
+            "hoan tien",
+            "tra no",
+            "share tien",
+        ]);
     let ignore = prediction(candidate, None, "ignore");
-    if latest.past() || latest.has(OUT_OF_SCOPE) && direct.is_none() {
+    if latest.has(&[
+        "dung bo",
+        "dung huy",
+        "dung xoa",
+        "dung tao",
+        "khong huy",
+        "ko huy",
+    ]) {
         return ignore;
     }
-    let Some(scenario) = direct
-        .or(follow_up)
-        .or(topic.filter(|_| latest.has(CHANGE) || latest.question))
-    else {
-        return ignore;
-    };
-    let active = active == Some(scenario)
-        || prior.iter().any(|turn| {
-            !turn.discard() && !turn.negated() && !turn.past() && turn.direct() == Some(scenario)
-        });
-    if latest.negated()
-        && !(scenario == Scenario::Meal
-            && active
-            && latest.has(&[
-                "khong tham gia",
-                "khong di duoc",
-                "ko di duoc",
-                "khong di an",
-                "ko di an",
-            ]))
+    if !candidate
+        || latest.has(&[
+            "doi ghe",
+            "doi bung",
+            "doi qua roi",
+            "doi qua troi",
+            "doi meo",
+            "doi khong chiu noi",
+        ])
+        || latest.past() && !latest.money
+        || latest.has(OUT_OF_SCOPE) && direct.is_none()
     {
         return ignore;
     }
-    if !active && direct.is_none() {
+    let explicit = direct.or(proposal.filter(|s| *s != Scenario::Meal || follow_up.is_none()));
+    let cancel_item = request
+        && latest.has(&["bo", "huy", "xoa", "khong lay", "khong uong", "hong uong"])
+        && latest.has(&[
+            "ly", "phan", "suat", "don", "mon", "coc", "cua minh", "cua tui",
+        ]);
+    if cancel_item
+        && !latest.has(&["khong bo"])
+        && !latest.question
+        && !latest.has(AMBIGUOUS)
+        && active != Some(Scenario::Meal)
+    {
+        return prediction(true, Some(Scenario::Order), "update");
+    }
+    let Some(scenario) = explicit
+        .or(follow_up)
+        .or(topic)
+        .or_else(|| request.then_some(Scenario::Order))
+    else {
+        return ignore;
+    };
+    let active = active == Some(scenario);
+    if latest.negated() && !active {
+        return ignore;
+    }
+    if !active && explicit.is_none() {
+        if !latest.question && !latest.has(AMBIGUOUS) {
+            return ignore;
+        }
         return prediction(true, Some(scenario), "clarify");
     }
     let conflict = active
@@ -958,6 +1214,84 @@ mod tests {
                 "action": action,
                 "source": messages.len().saturating_sub(1),
             })
+        );
+    }
+
+    #[test]
+    fn distinguishes_changes_from_new_plans_and_chatter() {
+        check(&["Đặt nước nào", "Ngủ ngon nhé"], false, "none", "ignore");
+        check(
+            &["Ai đặt nước không?", "Bỏ ly của mình nha"],
+            true,
+            "order",
+            "update",
+        );
+        check(
+            &["Đặt trà sữa đi", "Đừng hủy ly của mình"],
+            true,
+            "none",
+            "ignore",
+        );
+        check(
+            &["Ai đặt nước không?", "Ngày mai đi ăn trưa nhé"],
+            true,
+            "meal",
+            "create",
+        );
+        check(&["Bỏ ly của tui đi"], true, "order", "update");
+        check(
+            &["Đi ăn trưa không?", "Dời qua 12h nhé"],
+            true,
+            "meal",
+            "update",
+        );
+        check(
+            &[
+                "Đi ăn tối nhé",
+                "Còn slide chưa?",
+                "Sắp xong",
+                "Tí gửi",
+                "Cho mình đi cùng",
+            ],
+            true,
+            "meal",
+            "update",
+        );
+    }
+
+    #[test]
+    fn resolves_replies_against_the_recent_activity() {
+        for (first, last, scenario) in [
+            ("Mai cả đội ăn bánh xèo nhé", "Tính luôn tụi mình", "meal"),
+            (
+                "Chủ nhật liên hoan nha",
+                "Mình xin rút, bận mất rồi",
+                "meal",
+            ),
+            ("Cho tui một hộp xôi", "Nhầm, lấy hai hộp", "order"),
+            ("Đặt nước ai uống gì?", "Bỏ ly của t nha", "order"),
+            ("Tiền xe 540k", "Đính chính, 560k mới đúng", "expense"),
+            ("Phần mỗi bạn 75k", "T ck rồi đó", "expense"),
+        ] {
+            check(&[first, last], true, scenario, "update");
+        }
+        check(
+            &["Mai đi ăn nhé", "Đề cương nộp chưa", "Cho mình đi với"],
+            true,
+            "meal",
+            "update",
+        );
+        check(
+            &["Đặt trà sữa nhé", "Chia tiền taxi 330k"],
+            true,
+            "expense",
+            "create",
+        );
+        check(
+            &["Đi ăn lúc 7h", "Có lẽ mình sẽ đi"],
+            true,
+            "meal",
+            "clarify",
         );
     }
 
