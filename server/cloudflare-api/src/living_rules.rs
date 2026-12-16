@@ -547,6 +547,57 @@ impl Turn {
     }
 
     fn unrelated_topic(&self) -> bool {
+        let settings = self.has(&[
+            "mat khau",
+            "nhac chuong",
+            "hinh nen",
+            "anh dai dien",
+            "thong bao",
+            "tai khoan",
+            "man hinh",
+            "che do toi",
+            "ngon ngu",
+            "cai dat",
+        ]);
+        let language = self.has(&["chu", "tu", "cau", "cum tu"])
+            && self.has(&["doc", "dich", "phat am", "viet", "nghia"])
+            && self.has(&["tieng", "ngon ngu", "tu dien"]);
+        let schedule = self.has(&[
+            "lich tap",
+            "lich thi",
+            "lich hoc",
+            "lich truc",
+            "lich lam",
+            "lich hop",
+            "lich phong van",
+        ]);
+        if language
+            || !self.has(&[
+                "di an",
+                "doi gio an",
+                "chia tien",
+                "dat mon",
+                "dat ban",
+                "tra tien",
+                "chuyen tien",
+                "giao don",
+            ]) && (settings
+                && self.has(&["doi", "sua", "quen", "dat lai", "tat", "bat", "khoi phuc"])
+                && !self.has(OUT_OF_SCOPE)
+                || schedule
+                    && self.has(&[
+                        "chot lich",
+                        "huy lich",
+                        "sua lich",
+                        "nhac lich",
+                        "gui lich",
+                        "lui lich",
+                        "lich tap chot",
+                    ]))
+        {
+            return true;
+        }
+
         let edit = self.has(&[
             "doi",
             "sua",
@@ -1671,6 +1722,46 @@ mod tests {
             true,
             "meal",
             "update",
+        );
+    }
+
+    #[test]
+    fn checks_what_is_being_rescheduled() {
+        check(
+            &[
+                "Đi ăn sau buổi tập nhé",
+                "Đang đợi lịch trực, chưa chắc đi được",
+            ],
+            true,
+            "meal",
+            "clarify",
+        );
+        check(
+            &["Đi ăn sau buổi tập nhé", "Chốt lịch tập ngày mai chưa?"],
+            false,
+            "none",
+            "ignore",
+        );
+        check(
+            &[
+                "Đi ăn sau buổi tập nhé",
+                "Lịch tập đổi rồi, chốt đi ăn lúc 19h",
+            ],
+            true,
+            "meal",
+            "update",
+        );
+        check(
+            &["Đặt sinh tố nhé", "Quên mật khẩu điện thoại rồi"],
+            false,
+            "none",
+            "ignore",
+        );
+        check(
+            &["Gom đơn bánh", "Chữ bánh phát âm tiếng Anh thế nào?"],
+            false,
+            "none",
+            "ignore",
         );
     }
 
