@@ -120,9 +120,12 @@ export async function compare(rows, baseline, model, db, env, request = fetch) {
       if (!success || !Number.isSafeInteger(input) || !Number.isSafeInteger(output) || input <= 0 || output < 0)
         throw new Error("Missing reliable token usage. Reservation retained.");
       const actual = cost(input, output, rate);
-      db.prepare("UPDATE calls SET cost=? WHERE rowid=?").run(actual, id);
-      if (actual > hold) throw new Error("Unexpected token usage. Recheck model limits.");
-      sample = {decision:parseDecision(result, row.messages.length-1), input, output, neurons:actual/1000, ms:Math.round(performance.now()-start)};
+      const measured = result.usage.neurons;
+      const reported = Number.isFinite(measured) && measured >= 0 ? measured : null;
+      const charged = Math.max(actual, Math.ceil((reported ?? 0)*1000));
+      db.prepare("UPDATE calls SET cost=? WHERE rowid=?").run(charged, id);
+      if (charged > hold) throw new Error("Unexpected token usage. Recheck model limits.");
+      sample = {decision:parseDecision(result, row.messages.length-1), input, output, measured:reported, neurons:actual/1000, ms:Math.round(performance.now()-start)};
       db.prepare("INSERT OR IGNORE INTO results VALUES (?,?)").run(key, JSON.stringify(sample));
       samples.push(sample);
     }
@@ -131,5 +134,6 @@ export async function compare(rows, baseline, model, db, env, request = fetch) {
   const sum = field => samples.reduce((n,s) => n+s[field],0);
   const times = samples.map(s=>s.ms).sort((a,b)=>a-b);
   return {predictions, stats:{model:name, calls:samples.length, cached, invalid:predictions.filter(p=>!p).length,
+    reportedNeurons:samples.length && samples.every(s=>s.measured != null) ? sum("measured") : null,
     input:sum("input"), output:sum("output"), estimatedNeurons:sum("neurons"), p95ms:times[Math.ceil(times.length*0.95)-1] ?? null}};
 }

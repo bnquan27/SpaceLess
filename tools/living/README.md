@@ -48,7 +48,17 @@ node tools/living/run.mjs eval tools/living/data.jsonl
 Hiện chưa đủ bằng chứng để mở Cổng 0. Worker đang đọc và ghi nội dung văn bản trong `messages.rs`. Chế độ tài khoản `standard` không chứng minh có trần miễn phí. API subscriptions trả 403 khi chưa có Billing Read. Không chạy cloud cho đến khi xác minh gói Free chặn cứng, điều khoản model, dữ liệu giả lập và quyền dùng tài khoản. Không dùng Groq hoặc dữ liệu thật cho bước này.
 
 - Dùng duy nhất một checkout và một tiến trình cho mỗi lượt đánh giá. Truyền `CLOUDFLARE_ACCOUNT_ID` và `CLOUDFLARE_API_TOKEN` qua môi trường bảo mật của máy thử. Không dán khóa vào chat, mã nguồn hay tham số lệnh. Xác nhận thủ công bằng `LIVING_CONFIRMED_FREE=yes` và `LIVING_SYNTHETIC_ONLY=yes` trong phiên được phép. Các biến này không tự kiểm tra gói.
-- Chạy lại lệnh eval thêm đối số cuối `gpt` hoặc `gemma` (lần lượt GPT-OSS 20B và Gemma 4 26B A4B). Dùng cùng tập đã khóa. Chỉ hàng được bộ lọc Rust chọn mới gửi mảng tin nhắn và prompt. Không gửi nhãn, mã tác giả hoặc mã hội thoại. Theo dõi lỗi JSON, số token, thời gian p95 và Neurons ước tính từ [bảng giá](https://developers.cloudflare.com/workers-ai/platform/pricing/).
+- Chạy lại lệnh eval thêm đối số cuối `gpt` hoặc `gemma` (lần lượt GPT-OSS 20B và Gemma 4 26B A4B). Dùng cùng tập đã khóa. Chỉ hàng có `route=cloud` mới gửi mảng tin nhắn và prompt. Không gửi nhãn, mã tác giả hoặc mã hội thoại. Theo dõi lỗi JSON, số token, thời gian p95 và Neurons ước tính từ [bảng giá](https://developers.cloudflare.com/workers-ai/platform/pricing/).
 - Mô phỏng 10 phòng theo số thứ tự dòng, giới hạn 400 Neurons/phòng, 8.000 tổng/ngày UTC, giữ 50% tới 18 giờ Việt Nam. Giữ chỗ theo byte đầu vào cộng biên an toàn và tối đa 1.000 token đầu ra. Đây là ước tính nội bộ trên máy chạy thử, không phải trần thanh toán của tài khoản.
-- `usage.sqlite` lưu số liệu và kết quả phân loại theo mã băm, không lưu hội thoại hay đầu ra thô. Khi hết hạn mức, dừng. Chủ động chạy lại cùng lệnh vào khung tiếp theo để dùng lại kết quả đã đo. Không xóa sổ để vượt hạn mức. Lỗi mạng hoặc thiếu usage giữ nguyên phần dự trù. Kết quả AI không đúng cấu trúc dùng dự đoán Rust và chặn báo đạt.
+- `usage.sqlite` lưu số liệu và kết quả phân loại theo mã băm, không lưu hội thoại hay đầu ra thô. Khi hết hạn mức, dừng. Chủ động chạy lại cùng lệnh vào khung tiếp theo để dùng lại kết quả đã đo. Không xóa sổ để vượt hạn mức. Lỗi mạng hoặc thiếu usage giữ nguyên phần dự trù. Kết quả AI không đúng cấu trúc để trống quyết định và chặn báo đạt. Lượt đọc cache không cộng lại token, Neurons hoặc độ trễ.
 - Không coi báo cáo phân loại là quyết định mở Cổng 0. Cần kiểm tra chất lượng đọc tiền trên cách viết độc lập, chi phí thực, quyền riêng tư và hiệu năng trước khi tích hợp. Đánh giá nghĩa vụ pháp lý trước pilot. Không chạy migration, triển khai hoặc gửi tin thật bằng công cụ này.
+
+## Độ tin cậy trong bộ kiểm tra
+
+Chạy `node tools/living/run.mjs eval evaluation-600.jsonl` để đo ngoại tuyến. Chế độ Rust `route` giữ nguyên dự đoán gốc và thêm lý do, đường xử lý và mức tin cậy quy ước. Mức này chưa được hiệu chuẩn thành xác suất. Không dùng để tự sửa dữ liệu người dùng.
+
+- `local` gồm dự đoán có căn cứ theo luật, cả đề nghị hỏi lại người dùng. Đo độ tin cậy thực nghiệm bằng `exact / total` của nhóm.
+- `blocked` chặn gửi ngữ cảnh khớp luật phát hiện chỉ thị. Luật có thể bỏ sót. Chỉ thử trên dữ liệu giả lập.
+- `cloud` đánh dấu dự đoán yếu, kể cả một số tin Rust định bỏ qua. `caught / errors` đo tỷ lệ lỗi Rust được chuyển đi. `coldReservations` là tổng dự trù nếu chưa có cache. Chỉ `reportedNeurons` lấy trực tiếp từ usage của các lượt gọi mới khi có đủ số đo. Khi dịch vụ lỗi hoặc vượt ngân sách, lượt chạy dừng và không có điểm nghiệm thu.
+
+Khóa luật, prompt và tiêu chí trước khi đối chiếu nhãn. Báo riêng kết quả trên toàn bộ dữ liệu đã dùng phát triển và tập mới. Sau khi xem lỗi, dùng tập mới cho hồi quy và lấy một tập chưa xem cho vòng nghiệm thu tiếp theo.

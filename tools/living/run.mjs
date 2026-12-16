@@ -48,7 +48,7 @@ async function run() {
   const summary = {split:mode, rust:score(cases,predictions), filtered:predictions.filter(p=>!p.candidate).length};
   const exact = results => results.filter((p,i) => {
     const expected = cases[i].expected;
-    return p.source === expected.source && p.action === expected.action && p.scenario === expected.scenario;
+    return p && p.source === expected.source && p.action === expected.action && p.scenario === expected.scenario;
   }).length;
   summary.rust.exact = exact(predictions);
   const {routing, openBudget, compare} = await import("./cloud.mjs");
@@ -58,7 +58,7 @@ async function run() {
     try {
       const result = await compare(cases,predictions,cloud,db,process.env);
       summary.cloud = result.stats.invalid
-        ? {...result.stats, pass:false}
+        ? {...result.stats, decided:cases.length-result.stats.invalid, exact:exact(result.predictions), pass:false}
         : {...result.stats, exact:exact(result.predictions), ...score(cases,result.predictions)};
     } finally { db.close(); }
   }

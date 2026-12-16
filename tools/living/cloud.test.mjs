@@ -47,15 +47,17 @@ test("no labels transmitted, measured usage, resumable, invalid decisions fail c
   const request=async(url,{body})=>{
     assert.ok(!body.includes("hidden-author"));
     assert.deepEqual(JSON.parse(JSON.parse(body).messages[1].content),rows[0].messages);
-    return Response.json({success:true,result:{response:'{"scenario":"meal","action":"conflict","source":0}',usage:{prompt_tokens:1000,completion_tokens:400}}});
+    return Response.json({success:true,result:{response:'{"scenario":"meal","action":"conflict","source":0}',usage:{prompt_tokens:1000,completion_tokens:400,neurons:29.0912}}});
   };
   const first=await compare(rows,base,"gpt",db,env,request);
+  assert.equal(first.stats.reportedNeurons,29.0912);
   assert.equal(first.stats.estimatedNeurons,29.092);
   assert.equal(first.predictions[0].action,"conflict");
   const second=await compare(rows,base,"gpt",db,env,()=>assert.fail());
   assert.equal(second.stats.cached,1);
   assert.equal(second.stats.estimatedNeurons,0);
   assert.equal(second.stats.calls,0);
+  assert.equal(second.stats.reportedNeurons,null);
   const bad=await compare(rows,base,"gemma",db,env,async()=>Response.json({
     success:true,result:{response:"{}",usage:{prompt_tokens:200,completion_tokens:20}},
   }));
