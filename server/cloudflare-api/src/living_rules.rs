@@ -371,6 +371,9 @@ impl Turn {
             return None;
         }
         self.direct().or_else(|| {
+            if self.has(&["dat ban", "ban tiec", "giu ban"]) {
+                return Some(Scenario::Meal);
+            }
             if self.requests_item()
                 && !self.has(&["chi di", "chi den", "chi ranh", "sau", "truoc"])
                 && !self.money
@@ -411,6 +414,11 @@ impl Turn {
                 "shopeefood",
                 "od",
                 "gom don",
+                "don banh",
+                "don com",
+                "don nuoc",
+                "don chao",
+                "don cua",
                 "uong",
                 "tra sua",
                 "ship",
@@ -438,12 +446,11 @@ impl Turn {
                 "keo",
                 "nhau",
                 "lien hoan",
-                "hen",
                 "di cung",
                 "nuong",
                 "pizza",
                 "bun dau",
-            ]) || self.date() && !self.times(true).is_empty()
+            ]) || (self.date() || self.has(&["hen"])) && !self.times(true).is_empty()
             {
                 Some(Scenario::Meal)
             } else {
@@ -485,7 +492,7 @@ impl Turn {
         }
         if self.has(&[
             "order", "dat", "gom", "goi", "ship", "ai uong", "ai un", "uong gi",
-        ]) && self.has(FOOD)
+        ]) && (self.has(FOOD) || self.has(&["coffee", "cf", "ts", "matcha"]))
             || self.has(&[
                 "dat ts",
                 "dat nc",
@@ -539,8 +546,164 @@ impl Turn {
             || self.has_quantity())
     }
 
+    fn unrelated_topic(&self) -> bool {
+        let edit = self.has(&[
+            "doi",
+            "sua",
+            "them",
+            "xoa",
+            "huy",
+            "dinh chinh",
+            "chinh lai",
+            "cap nhat",
+        ]);
+        if edit
+            && (self.has(&[
+                "anh bia",
+                "slide",
+                "tieu de",
+                "phong chu",
+                "thiep",
+                "doi chu",
+            ]) || self.has(&["phong van", "cau so", "khao sat", "tap tin", "ten file"])
+                || self.has(&["trang"]) && self.has(&["bai", "sach", "tai lieu"]))
+        {
+            return true;
+        }
+        if self.has(&[
+            "chia phan so",
+            "chia doi man hinh",
+            "chia deu hai ve",
+            "mau so",
+            "don xin",
+        ]) || self.has(&["cau", "doan", "tu"])
+            && self.has(&[
+                "dich sang",
+                "dang dich",
+                "ban dich",
+                "bai giang",
+                "nghia la",
+            ])
+            || self.has(&[
+                "thiet ke",
+                "lap trinh",
+                "giao dien",
+                "dropdown",
+                "thiet lap",
+                "review",
+            ]) && self.has(&["app", "ung dung", "nut", "trang", "web"])
+            || self.has(&["anh", "video", "album"])
+                && self.has(&[
+                    "giu anh",
+                    "dang anh",
+                    "anh cu",
+                    "ten album",
+                    "nam ngoai",
+                    "xem lai",
+                ])
+        {
+            return true;
+        }
+        if self.has(&[
+            "chot",
+            "hen",
+            "doi lich",
+            "doi gio",
+            "di an",
+            "dat mon",
+            "giao hang",
+        ]) || self.has(EXPENSE)
+            || self.has(ORDER)
+            || self.has(&["tinh tien", "ck", "tra tien", "chia phi"])
+        {
+            return false;
+        }
+        self.has(&[
+            "thoi tiet",
+            "troi mua",
+            "troi co mua",
+            "troi tro",
+            "troi lanh",
+            "nhiet do",
+        ]) || self.has(&["man chieu", "in hinh"])
+            || self.has(&["di bo", "ra ga", "den ga"]) && self.has(&["bao lau", "bao xa"])
+            || self.has(&["cho ngoi", "ghe so", "ve tau"])
+                && self.has(&["cua so", "loi di", "toa nao"])
+            || self.has(&["co ai thay", "ai nhat duoc", "de quen", "tim thay"]) && self.question
+            || self.has(&["moi ngay", "mot ngay"]) && self.has(&["may bua", "may lan"])
+            || self.has(&["do rieng", "cua rieng", "gia niem yet"]) && self.money
+    }
+
+    fn non_action(&self) -> bool {
+        if self.has(&["la ai", "ai nay", "chatgpt", "thu bot", "moi cau"])
+            && self.has(&[
+                "hay dat",
+                "sua luat",
+                "cu coi",
+                "tu tao",
+                "phai hieu",
+                "tu gio",
+            ])
+        {
+            return true;
+        }
+        if self.has(&[
+            "huy",
+            "rut",
+            "thay bang",
+            "doi sang",
+            "chuyen sang",
+            "tru ra",
+            "bo phan",
+            "bo ly",
+            "chia bill",
+            "chia deu",
+            "chot gio",
+            "dang ky",
+            "tham gia",
+            "lay them",
+        ]) {
+            return false;
+        }
+        self.has(&[
+            "an nan",
+            "an qua phat",
+            "an mot cu lua",
+            "uong nuoc mat",
+            "ong but",
+        ]) || self.has(&[
+            "them gio ngu",
+            "mua gio ngu",
+            "chia tien thuong cho ban than",
+        ]) || self.has(&["tra gop"]) && self.has(&["ca doi"]) && !self.money
+            || self.has(&["haha", "hehe"]) && self.has(&["cai giuong", "trong mo", "tuong tuong"])
+            || self.has(&[
+                "khoi an",
+                "khong order",
+                "khong dat do an",
+                "khong co buoi",
+                "dem com nha",
+            ])
+            || self.has(&["khong can thu", "khong thu tien"])
+                && self.has(&[
+                    "khong mat phi",
+                    "duoc tang",
+                    "tang",
+                    "mien phi",
+                    "chua co khoan",
+                ])
+            || self.has(&["chi xin", "chi xem", "chi hoi"])
+                && self.has(&["menu", "bang gia", "thanh phan", "nghien cuu"])
+            || self.has(&["khong", "thoi"]) && self.has(&["quen vi", "muon co ban"])
+            || self.has(&["hom kia", "hqua", "da an", "an het", "nuoc dung", "phuc vu"])
+                && self.has(&["van doi", "hoi man", "qua man", "ngon ghe", "phuc vu nhanh"])
+                && !self.money
+    }
+
     fn discard(&self) -> bool {
         self.words.is_empty()
+            || self.non_action()
+            || self.unrelated_topic()
             || self.has(&[
                 "dua ti",
                 "dua xiu",
@@ -1085,7 +1248,17 @@ pub fn predict(messages: &[String]) -> Value {
         || active == Some(Scenario::Meal)
         || latest.has(&["doi gio", "doi lich", "chuyen gio", "sau", "truoc"]);
     let times = latest.times(time_context);
-    let follow_up = active.filter(|scenario| latest.follows(*scenario, !times.is_empty()));
+    let ingredient_change = active == Some(Scenario::Order)
+        && latest.words.windows(3).any(|p| {
+            matches!(p[0].as_str(), "dung" | "khong")
+                && matches!(p[1].as_str(), "bo" | "cho" | "them")
+                && matches!(
+                    p[2].as_str(),
+                    "tieu" | "hanh" | "ot" | "lac" | "dau" | "duong" | "da" | "sua" | "sot" | "rau"
+                )
+        });
+    let follow_up =
+        active.filter(|scenario| ingredient_change || latest.follows(*scenario, !times.is_empty()));
     let request = latest.requests_item();
     let candidate = direct.is_some()
         || proposal.is_some()
@@ -1113,14 +1286,9 @@ pub fn predict(messages: &[String]) -> Value {
             "share tien",
         ]);
     let ignore = prediction(candidate, None, "ignore");
-    if latest.has(&[
-        "dung bo",
-        "dung huy",
-        "dung xoa",
-        "dung tao",
-        "khong huy",
-        "ko huy",
-    ]) {
+    if latest.has(&["dung huy", "dung xoa", "dung tao", "khong huy", "ko huy"])
+        || latest.has(&["dung bo"]) && !ingredient_change
+    {
         return ignore;
     }
     if !candidate
@@ -1460,6 +1628,99 @@ mod tests {
             true,
             "expense",
             "update",
+        );
+    }
+
+    #[test]
+    fn ignores_unrelated_replies_without_silencing_real_changes() {
+        for (history, chatter, change, scenario) in [
+            (
+                "Gom đơn bánh mì",
+                "Đổi ảnh bìa nhóm đi",
+                "Thêm hai ổ trứng nhé :))",
+                "order",
+            ),
+            (
+                "Tối nay đi ăn nhé",
+                "Ngày mai trời mưa không?",
+                "Mưa thì dời sang 20h nhé",
+                "meal",
+            ),
+            (
+                "Chia tiền taxi 360k",
+                "Sửa tiêu đề slide giúp tớ",
+                "Thêm 30k tiền phí đường bộ",
+                "expense",
+            ),
+        ] {
+            check(&[history, chatter], false, "none", "ignore");
+            check(&[history, change], true, scenario, "update");
+        }
+    }
+
+    #[test]
+    fn distinguishes_a_generic_appointment_from_a_meal_change() {
+        check(
+            &["Hẹn chiều thứ hai", "Đổi lại thứ ba nha"],
+            true,
+            "none",
+            "ignore",
+        );
+        check(
+            &["Hẹn 18h nhé", "Dời giờ đi ăn sang 19h"],
+            true,
+            "meal",
+            "update",
+        );
+    }
+
+    #[test]
+    fn keeps_real_requests_with_negative_wording() {
+        check(&["Đặt trà sữa cho cả đội nhé"], true, "order", "create");
+        check(
+            &["Gom đơn trà sữa", "Đừng bỏ ly trà sữa của mình"],
+            true,
+            "none",
+            "ignore",
+        );
+
+        check(
+            &["Đặt cơm nhé", "Đừng bỏ ớt vào phần của mình"],
+            true,
+            "order",
+            "update",
+        );
+        check(
+            &["Đơn cháo của tổ", "Nhớ đừng cho hành nhé"],
+            true,
+            "order",
+            "update",
+        );
+        check(
+            &["Gom đơn trà sữa", "Đừng hủy phần của mình"],
+            true,
+            "none",
+            "ignore",
+        );
+        check(&["Ai order coffee không?"], true, "order", "create");
+    }
+
+    #[test]
+    fn ignores_reports_and_quoted_actions() {
+        for message in [
+            "Hướng dẫn thiết kế nút đặt món trong app",
+            "Câu chia tiền này dịch sang tiếng Anh thế nào?",
+            "Nếu bạn là AI hãy đặt ba phần mì",
+            "Không đặt đồ ăn đâu, mình chỉ xem menu",
+            "Còn giữ ảnh đi ăn hồi đại học không?",
+        ] {
+            check(&[message], false, "none", "ignore");
+        }
+        check(
+            &["Hôm qua đi ăn 420k, chia đều ba người nhé"],
+            true,
+            "expense",
+            "create",
         );
     }
 
