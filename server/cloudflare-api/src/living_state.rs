@@ -77,6 +77,13 @@ impl Input {
             || last.has(CANCEL)
             || last.has(&[
                 "dat lai",
+                "cong vao",
+                "cong vo",
+                "cong phi",
+                "lui han",
+                "bo khoi",
+                "chinh lai",
+                "doi lai gio",
                 "chuyen dia diem",
                 "thay vi",
                 "lui bua",
@@ -172,6 +179,11 @@ impl Input {
                             "hai khoan",
                             "hai mon",
                             "hai ban",
+                            "hai hop",
+                            "2 hop",
+                            "hai coc",
+                            "hai dia",
+                            "nhieu mon",
                             "hai ly",
                             "2 ly",
                             "hai phan",
@@ -195,6 +207,33 @@ impl Input {
                             "cam",
                             "chi duoc",
                             "bat buoc",
+                            "it nhat",
+                            "nhieu nhat",
+                            "som nhat",
+                            "muon nhat",
+                            "khong qua",
+                            "toi han",
+                            "khong nhan",
+                            "ngung nhan",
+                            "khong the",
+                            "chi nhan",
+                            "chi co",
+                            "chi con",
+                            "khong con",
+                            "yeu cau",
+                            "khong an",
+                            "da het",
+                            "nghi ban",
+                            "dong cua",
+                            "da dong",
+                            "da chot",
+                            "khong doi",
+                            "khong sua",
+                            "khong du",
+                            "bi cam",
+                            "tran",
+                            "dieu kien",
+                            "truoc khi",
                             "di ung",
                             "toi da",
                             "toi thieu",
@@ -315,6 +354,38 @@ fn ambiguous(t: &Turn) -> bool {
         || t.has(super::AMBIGUOUS)
         || t.has(&[
             "giong",
+            "anh chup",
+            "trong anh",
+            "trong hinh",
+            "cai anh",
+            "nhu anh",
+            "trong link",
+            "tung ke",
+            "hom truoc",
+            "lan do",
+            "vua noi",
+            "moi noi",
+            "da noi",
+            "nhu hom",
+            "cho cu",
+            "quan cu",
+            "mon cu",
+            "cho ay",
+            "quan ay",
+            "ben do",
+            "cai ay",
+            "phan kia",
+            "nhu vay",
+            "kia kia",
+            "dai di",
+            "may cai",
+            "khong ro",
+            "chua tinh",
+            "dau nhi",
+            "khong biet",
+            "chua biet",
+            "quen ten",
+            "quen mat",
             "nhu cu",
             "cai do",
             "cai kia",
@@ -368,9 +439,28 @@ fn ambiguous(t: &Turn) -> bool {
         ])
 }
 
+fn quantity(t: &Turn, units: &[&str]) -> bool {
+    t.words.windows(2).enumerate().any(|(i, pair)| {
+        units.contains(&pair[1].as_str())
+            && (i == 0 || t.words[i - 1] != "thu")
+            && (pair[0].parse::<u32>().is_ok_and(|n| n > 0)
+                || matches!(
+                    pair[0].as_str(),
+                    "mot" | "hai" | "ba" | "bon" | "nam" | "sau" | "bay" | "tam" | "chin" | "muoi"
+                ))
+    })
+}
+
 fn definite_change(t: &Turn, scenario: Scenario, edit: bool) -> bool {
     if t.has(&[
         "chot",
+        "quyet toan",
+        "tra roi",
+        "ck roi",
+        "da dong",
+        "ghi da",
+        "chuyen roi",
+        "danh dau",
         "da tra",
         "da chuyen",
         "thanh toan",
@@ -382,37 +472,43 @@ fn definite_change(t: &Turn, scenario: Scenario, edit: bool) -> bool {
     if t.has(CANCEL) {
         return true;
     }
-    let count = t
-        .words
-        .iter()
-        .any(|w| w.parse::<u32>().is_ok_and(|n| n > 0));
+    let replacement = t.has(&["sang", "thanh", "doi qua", "chuyen qua", "thay bang"]);
+    let time = t.times(true).len() == 1;
     match scenario {
         Scenario::Meal => {
-            edit && (t.times(true).len() == 1
-                || t.date()
-                || t.has(&[
-                    "sang quan",
-                    "qua quan",
-                    "sang nha hang",
-                    "sang dia chi",
-                    "thanh quan",
-                ])
-                || count && t.has(&["nguoi", "cho", "suat", "khach"]))
+            edit && (time
+                || t.date() && t.has(&["doi", "lui", "chuyen", "rut", "thay"])
+                || quantity(t, &["nguoi", "cho", "khach"]) && !t.has(&["bo", "xoa", "rut", "giam"])
+                || replacement
+                    && !t.has(&["an sang", "bua sang"])
+                    && t.has(&["quan", "nha hang", "dia chi"])
+                    && !t.has(&["quan ma", "quan gi", "quan khac", "cho khac"]))
         }
         Scenario::Order => {
-            (edit || t.requests_item() && count)
-                && (count
-                    || t.has_quantity()
-                        && t.has(super::FOOD)
-                        && t.has(&["ly", "suat", "phan", "hop", "chai", "goi", "to", "coc"])
-                    || t.has(&["sang", "thanh"])
+            let items = quantity(
+                t,
+                &[
+                    "ly", "suat", "phan", "hop", "chai", "goi", "to", "coc", "dia", "o", "bat",
+                    "lon", "tui", "bich", "cai",
+                ],
+            );
+            let extra = t.has(&["them", "lay", "cho"])
+                && t.words
+                    .iter()
+                    .any(|w| w.parse::<u32>().is_ok_and(|n| n > 0))
+                && t.has(super::FOOD);
+            (edit || t.requests_item() && extra)
+                && (items
+                    || extra
+                    || replacement
                         && (t.has(super::FOOD)
-                            || t.has(&["size", "dia chi", "diem nhan", "cong", "topping"])))
+                            || t.has(&["size", "dia chi", "diem nhan", "cong", "topping"]))
+                    || time && t.has(&["giao", "nhan", "lay hang", "ship"]))
         }
         Scenario::Expense => {
             edit && (t.money
-                || t.has(&["nguoi ung", "nguoi tra"]) && t.has(&["thanh", "sang"])
-                || count && t.has(&["nguoi", "phan", "dua", "ban"]))
+                || t.has(&["nguoi ung", "nguoi tra"]) && replacement
+                || quantity(t, &["nguoi", "phan", "dua", "ban"]))
         }
     }
 }
@@ -490,6 +586,25 @@ mod tests {
             assert_eq!(result["reason"], reason);
             assert_eq!(result["target"].is_string(), reason == "verified_card");
         }
+    }
+
+    #[test]
+    fn no_update_without_a_specific_value() {
+        for text in [
+            "Đổi qua quán hôm trước nhé",
+            "Sửa địa chỉ hẹn ăn sáng giúp mình",
+            "Đổi giờ ăn theo ảnh trong hình",
+        ] {
+            let result = check(text, &[("a", "Cơm", "open")], Some("a"));
+            assert_ne!(result["action"], "update");
+        }
+        assert!(!quantity(&Turn::new("hình thứ hai ly trà"), &["ly"]));
+        assert!(quantity(&Turn::new("hai ly trà"), &["ly"]));
+        let input: Input=serde_json::from_value(json!({
+            "messages":["Quán yêu cầu đặt trước ít nhất 3 tiếng","Đổi giờ giao sang 8h"],
+            "state":{"objects":[{"id":"a","name":"Bánh","scenario":"order","status":"open"}],"replyTo":"a"}
+        })).unwrap();
+        assert_ne!(input.route().unwrap()["reason"], "verified_card");
     }
 
     #[test]
