@@ -2,6 +2,8 @@
 mod clarify;
 #[path = "living_conflict.rs"]
 mod conflict;
+#[path = "living_state.rs"]
+pub mod state;
 
 use crate::living_money::parse_vnd;
 use serde_json::{Value, json};
@@ -199,7 +201,8 @@ const ACKNOWLEDGE: &[&str] = &[
     "lay nhu cu",
 ];
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
 enum Scenario {
     Meal,
     Order,

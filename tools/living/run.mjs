@@ -41,10 +41,15 @@ async function run() {
     const examples = readFileSync(new URL("examples.ndjson",import.meta.url),"utf8").trim().split(/\r?\n/).map(line=>JSON.parse(line));
     validate([...rows, ...examples.map(row=>({...row,id:"internal-example-"+row.id}))],true);
   }
-  if (mode === "check") return {validated: rows.length};
+  const input = ({messages,state})=>state === undefined ? messages : {messages,state};
+  if (mode === "check") {
+    const snapshots = rows.filter(row=>row.state !== undefined);
+    if (snapshots.length) predict(snapshots.map(input));
+    return {validated: rows.length};
+  }
   const cases = rows.filter(row=>row.split === mode);
   validate(cases);
-  const predictions = predict(cases.map(row=>row.messages));
+  const predictions = predict(cases.map(input));
   const summary = {split:mode, rust:score(cases,predictions), filtered:predictions.filter(p=>!p.candidate).length};
   const exact = results => results.filter((p,i) => {
     const expected = cases[i].expected;

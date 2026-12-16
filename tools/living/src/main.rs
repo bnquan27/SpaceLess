@@ -8,7 +8,13 @@ use std::io::{self, BufRead};
 fn main() -> io::Result<()> {
     let mode = std::env::args().nth(1);
     for line in io::stdin().lock().lines() {
-        let messages: Vec<String> = serde_json::from_str(&line?)
+        let line = line?;
+        if mode.as_deref() == Some("route") && line.trim_start().starts_with('{') {
+            let input: living_rules::state::Input = serde_json::from_str(&line)?;
+            println!("{}", input.route()?);
+            continue;
+        }
+        let messages: Vec<String> = serde_json::from_str(&line)
             .map_err(|_| io::Error::from(io::ErrorKind::InvalidInput))?;
         if mode.as_deref() == Some("money") {
             let amount = messages
