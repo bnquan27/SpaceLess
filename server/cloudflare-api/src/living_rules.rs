@@ -1,3 +1,6 @@
+#[path = "living_conflict.rs"]
+mod conflict;
+
 use crate::living_money::parse_vnd;
 use serde_json::{Value, json};
 use unicode_normalization::{UnicodeNormalization, char::is_combining_mark};
@@ -1053,6 +1056,9 @@ pub fn predict(messages: &[String]) -> Value {
     }
 
     let prior: Vec<Turn> = history.iter().map(|message| Turn::new(message)).collect();
+    if let Some(scenario) = conflict::detect(&prior, &latest) {
+        return prediction(true, Some(scenario), "conflict");
+    }
     let active = prior.iter().rev().take(6).find_map(Turn::context);
     let direct = latest.direct();
     let proposal = latest.proposal();
