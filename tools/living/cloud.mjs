@@ -1,3 +1,4 @@
+import { wilsonInterval } from "./evaluate.mjs";
 import { DatabaseSync } from "node:sqlite";
 import { createHash } from "node:crypto";
 import { performance } from "node:perf_hooks";
@@ -63,11 +64,23 @@ export function reservation(body, model) {
 
 export function routing(rows, predictions) {
   const groups = {};
+  const updateEvidence = {};
+  let accepted = 0, correctUpdates = 0, expectedUpdates = 0;
   const reserveMilli = {gpt:0, gemma:0};
   let caught = 0, errors = 0, selected = 0, oversized = 0;
   for (const [i,p] of predictions.entries()) {
     const expected = rows[i].expected;
     const correct = ["scenario","action","source"].every(k=>p[k]===expected[k]);
+    if (expected.action === "update") expectedUpdates++;
+    if (p.action === "update") {
+      const bin = updateEvidence[p.reason] ??= {total:0, exact:0};
+      bin.total++;
+      bin.exact += Number(correct);
+      if (p.route === "local" && p.confidence === "high") {
+        accepted++;
+        correctUpdates += Number(correct);
+      }
+    }
     const group = groups[p.route] ??= {total:0, exact:0, reasons:{}};
     group.total++;
     group.exact += Number(correct);
@@ -80,7 +93,16 @@ export function routing(rows, predictions) {
     if (Buffer.byteLength(body)>8192) { oversized++; continue; }
     for (const model of models.keys()) reserveMilli[model] += reservation(body,model);
   }
-  return {groups, selected, oversized, errors, caught, coldReservations:{
+  for (const bin of Object.values(updateEvidence)) {
+    bin.precision95 = wilsonInterval(bin.exact,bin.total);
+  }
+  const highConfidenceUpdates = {
+    accepted, correct:correctUpdates, wrong:accepted-correctUpdates, expected:expectedUpdates,
+    precision:accepted ? 100*correctUpdates/accepted : null,
+    recall:expectedUpdates ? 100*correctUpdates/expectedUpdates : null,
+    precision95:accepted ? wilsonInterval(correctUpdates,accepted) : null,
+  };
+  return {groups, highConfidenceUpdates, updateEvidence, selected, oversized, errors, caught, coldReservations:{
     gpt:reserveMilli.gpt/1000, gemma:reserveMilli.gemma/1000,
   }};
 }

@@ -97,7 +97,7 @@ export function validate(rows, strict = false) {
   }
 }
 
-function wilsonInterval(count, total) {
+export function wilsonInterval(count, total) {
   const fraction = count / total;
   const z = 1.959963984540054;
   const scale = 1 + z ** 2 / total;

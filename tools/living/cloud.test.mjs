@@ -77,3 +77,17 @@ test("selection counts missed positives and distinguishes blocked rows",()=>{
   assert.equal(summary.errors,1);
   assert.ok(summary.coldReservations.gpt>summary.coldReservations.gemma);
 });
+
+test("high confidence update precision and recall count abstentions separately",()=>{
+  const p={...base[0],action:"update",route:"local",confidence:"high",reason:"supported_update"};
+  const row={messages:["x"],expected:p};
+  const low={...p,route:"cloud",confidence:"low",reason:"missing_state"};
+  const {highConfidenceUpdates:m,updateEvidence}=routing([row,rows[0],row],[p,p,low]);
+  assert.equal(m.accepted,2);
+  assert.equal(m.wrong,1);
+  assert.equal(m.precision,50);
+  assert.equal(m.recall,50);
+  assert.ok(m.precision95.lower<50 && m.precision95.upper>50);
+  assert.equal(updateEvidence.missing_state.exact,1);
+  assert.equal(routing([row],[low]).highConfidenceUpdates.precision,null);
+});

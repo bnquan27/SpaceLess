@@ -62,3 +62,11 @@ Chạy `node tools/living/run.mjs eval evaluation-600.jsonl` để đo ngoại t
 - `cloud` đánh dấu dự đoán yếu, kể cả một số tin Rust định bỏ qua. `caught / errors` đo tỷ lệ lỗi Rust được chuyển đi. `coldReservations` là tổng dự trù nếu chưa có cache. Chỉ `reportedNeurons` lấy trực tiếp từ usage của các lượt gọi mới khi có đủ số đo. Khi dịch vụ lỗi hoặc vượt ngân sách, lượt chạy dừng và không có điểm nghiệm thu.
 
 Khóa luật, prompt và tiêu chí trước khi đối chiếu nhãn. Báo riêng kết quả trên toàn bộ dữ liệu đã dùng phát triển và tập mới. Sau khi xem lỗi, dùng tập mới cho hồi quy và lấy một tập chưa xem cho vòng nghiệm thu tiếp theo.
+
+### Hiệu chỉnh độ tin cậy của update v2
+
+Chỉ đánh giá lại các dự đoán update từng đủ điều kiện tự xử lý. Kiểm tra tối đa sáu tin trước để tìm đối tượng cùng loại đã tồn tại và điều kiện có thể bị vi phạm. Tin cuối cần có thao tác sửa rõ. Câu hỏi, tham chiếu mơ hồ, thiếu đối tượng hoặc thiếu thao tác được chuyển sang nhóm cần AI. Các lệnh chặn gửi vẫn được xét trước.
+
+Hiệu chỉnh trên hai tập đã xem (668 và 600 v1). Chọn nhóm có ít nhất 30 mẫu và cận dưới Wilson 95% của precision trên 75% ở từng tập. Chỉ nhóm `supported_update` đạt cả hai, với 37/38 và 43/45. Đây là tiêu chí chọn luật ở bước phát triển. Không gán xác suất cho từng tin.
+
+Trong báo cáo `routing.highConfidenceUpdates`, precision đo tỷ lệ đúng trong số update Rust giữ lại, recall đo số giữ đúng trên toàn bộ update theo nhãn. `updateEvidence` tách số đúng và khoảng Wilson theo lý do. Khi so sánh hai bản, dùng cùng một tệp chưa xem, đo cả số sai, số đúng bị chuyển đi và tổng tỷ lệ cần AI. Điểm `rust` vẫn tính trên dự đoán gốc.

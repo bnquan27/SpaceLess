@@ -1282,6 +1282,114 @@ pub fn route(messages: &[String]) -> Value {
     result
 }
 
+fn update_evidence(prior: &[Turn], last: &Turn, scenario: Scenario) -> &'static str {
+    let recent = || prior.iter().rev().take(6);
+    if recent().any(|t| {
+        t.has(&[
+            "khong",
+            "ko",
+            "cam",
+            "tranh",
+            "phai",
+            "bat buoc",
+            "chi",
+            "toi da",
+            "toi thieu",
+            "het",
+            "di ung",
+            "gioi han",
+            "muon nhat",
+            "som nhat",
+            "dung",
+            "nhat dinh",
+        ])
+    }) {
+        return "possible_constraint";
+    }
+    if last.question
+        || last.has(&[
+            "cai do", "cai kia", "giong", "nhu cu", "hinh nhu", "chac la", "hay la", "bua do",
+            "nao do", "may cai", "may ly", "may suat", "may phan", "chua ro", "tam tinh",
+        ])
+    {
+        return "unclear_update";
+    }
+    let established = recent().any(|t| {
+        !t.question
+            && t.context() == Some(scenario)
+            && match scenario {
+                Scenario::Expense => t.has(&[
+                    "chia",
+                    "split",
+                    "moi nguoi",
+                    "moi dua",
+                    "moi ban",
+                    "moi suat",
+                    "dong quy",
+                    "no",
+                    "con thieu",
+                    "gop",
+                    "tra lai",
+                ]),
+                Scenario::Order => {
+                    t.has(ORDER)
+                        || t.requests_item()
+                        || t.has(&["don", "gom", "order", "dat", "goi", "size", "cua"])
+                            && (t.has(FOOD) || t.has_quantity())
+                }
+                Scenario::Meal => {
+                    t.has(MEAL)
+                        || t.has(&[
+                            "hen an",
+                            "keo an",
+                            "dat ban",
+                            "giu ban",
+                            "an chung",
+                            "lien hoan",
+                        ])
+                        || t.has(&["an", "quan", "lau"]) && (t.date() || !t.times(true).is_empty())
+                }
+            }
+    });
+    let edit = last.has(&[
+        "doi",
+        "dieu chinh",
+        "sua",
+        "thay",
+        "huy",
+        "them",
+        "bot",
+        "rut",
+        "giam",
+        "tang",
+        "cap nhat",
+        "chuyen sang",
+        "chuyen qua",
+        "chuyen thanh",
+        "lui",
+        "tre hon",
+        "som hon",
+        "bo mon",
+        "tinh lai",
+        "chia lai",
+        "bo ra",
+        "ra khoi",
+        "nham",
+        "tinh thieu",
+        "moi dung",
+        "dinh chinh",
+        "thoi khong",
+        "chuyen cho",
+        "chuyen gio",
+    ]);
+    match (established, edit) {
+        (true, true) => "supported_update",
+        (true, false) => "missing_edit",
+        (false, true) => "missing_state",
+        (false, false) => "weak_update",
+    }
+}
+
 fn reliability(messages: &[String], result: &Value) -> (&'static str, &'static str) {
     let turns: Vec<_> = messages.iter().map(|s| Turn::new(s)).collect();
     let Some((last, prior)) = turns.split_last() else {
@@ -1323,10 +1431,16 @@ fn reliability(messages: &[String], result: &Value) -> (&'static str, &'static s
         return ("local", "explicit_start");
     }
     if result["action"] == "update"
-        && active.is_some_and(matches)
         && (change || detail || last.requests_item())
+        && let Some(scenario) = active.filter(|s| matches(*s))
     {
-        return ("local", "supported_update");
+        let reason = update_evidence(prior, last, scenario);
+        let route = if reason == "supported_update" {
+            "local"
+        } else {
+            "cloud"
+        };
+        return (route, reason);
     }
     ("cloud", "weak_evidence")
 }
@@ -1510,6 +1624,50 @@ pub fn predict(messages: &[String]) -> Value {
 #[cfg(test)]
 mod tests {
     use super::{predict, route};
+
+    #[test]
+    fn update_requires_existing_state_and_a_clear_edit() {
+        for (context, change, reason) in [
+            (
+                "Chia tiền sân 4 người nhé",
+                "Sửa lại chia 5 người nha",
+                "supported_update",
+            ),
+            (
+                "Đặt trà sữa 2 ly nha",
+                "Thêm 1 ly trà đào",
+                "supported_update",
+            ),
+            (
+                "Tối nay đi ăn lúc 7h",
+                "Đổi giờ ăn sang 8h",
+                "supported_update",
+            ),
+            ("Tiền sân 240k", "Chia đều cho 4 người nha", "weak_update"),
+            (
+                "Cả nhóm đi ăn lúc 7h, phải về trước 9h",
+                "Đổi sang 8h nhé",
+                "possible_constraint",
+            ),
+            (
+                "Đặt cơm cho nhóm",
+                "Thêm một suất giống bạn ấy",
+                "unclear_update",
+            ),
+            (
+                "Cả nhóm đi ăn lúc 7h",
+                "Đổi sang 8h được không?",
+                "unclear_update",
+            ),
+        ] {
+            let p = route(&[context.into(), change.into()]);
+            assert_eq!(p["action"], "update");
+            assert_eq!(p["reason"], reason);
+            let high = reason == "supported_update";
+            assert_eq!(p["route"], if high { "local" } else { "cloud" });
+            assert_eq!(p["confidence"], if high { "high" } else { "low" });
+        }
+    }
 
     #[test]
     fn routing_keeps_the_baseline_and_checks_the_whole_context() {
