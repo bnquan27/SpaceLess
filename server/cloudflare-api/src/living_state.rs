@@ -32,6 +32,17 @@ enum Status {
     Closed,
 }
 
+const CANCEL: &[&str] = &[
+    "huy ban",
+    "huy mot ban",
+    "huy keo",
+    "huy don",
+    "huy bua",
+    "huy lich",
+    "huy het",
+    "huy toan bo",
+];
+
 impl Input {
     pub fn route(self) -> io::Result<Value> {
         let mut ids = HashSet::new();
@@ -47,7 +58,12 @@ impl Input {
         if p["route"] == "blocked" || p["action"] == "conflict" {
             return Ok(p);
         }
-        let last = Turn::new(self.messages.last().unwrap());
+        let text = self.messages.last().unwrap();
+        let last = Turn::new(text);
+        let plus = text
+            .trim_start_matches(['↪', ' '])
+            .strip_prefix('+')
+            .is_some_and(|tail| tail.starts_with(|ch: char| ch.is_ascii_digit()));
         let reply = self.state.reply_to.as_deref();
         let prior = || {
             self.messages
@@ -57,61 +73,59 @@ impl Input {
                 .take(6)
                 .map(|s| Turn::new(s))
         };
-        let edit = last.has(&[
-            "doi",
-            "sua",
-            "dieu chinh",
-            "thay the",
-            "chuyen sang",
-            "chuyen qua",
-            "lui gio",
-            "lui lich",
-            "lui ngay",
-            "huy ban",
-            "huy keo",
-            "huy don",
-            "huy mot ban",
-            "huy bua",
-            "huy lich",
-            "huy het",
-            "huy toan bo",
-            "them",
-            "bot",
-            "giam",
-            "tang",
-            "rut",
-            "cap nhat",
+        let edit = plus
+            || last.has(CANCEL)
+            || last.has(&[
+                "dat lai",
+                "chuyen dia diem",
+                "thay vi",
+                "lui bua",
+                "doi",
+                "sua",
+                "dieu chinh",
+                "thay the",
+                "chuyen sang",
+                "chuyen qua",
+                "lui gio",
+                "lui lich",
+                "lui ngay",
+                "them",
+                "bot",
+                "giam",
+                "tang",
+                "rut",
+                "cap nhat",
+                "chia lai",
+                "tinh lai",
+                "bo mon",
+                "bo suat",
+                "xoa",
+                "dinh chinh",
+            ]);
+        let financial = last.has(&[
+            "chia tien",
             "chia lai",
+            "chia deu",
+            "chia bill",
+            "tien ung",
+            "nguoi ung",
+            "khoan",
             "tinh lai",
-            "bo mon",
-            "bo suat",
-            "xoa",
-            "dinh chinh",
-        ]);
-        let hint = if last.has(&[
-            "huy ban",
-            "huy mot ban",
-            "huy keo",
-            "doi gio an",
-            "doi ban",
-            "doi ngay an",
-        ]) {
-            Some(Scenario::Meal)
-        } else if last.has(&["huy don", "doi mon", "sua don", "them mon"])
-            || last.has(super::FOOD) && last.has(&["ly", "suat", "phan", "to", "hop"])
-        {
-            Some(Scenario::Order)
-        } else if last.has(&[
-            "sua tien",
-            "chia lai",
-            "tinh lai",
-            "sua bill",
-            "sua so tien",
-        ]) {
-            Some(Scenario::Expense)
-        } else {
-            None
-        };
+            "tien no",
+            "cong no",
+            "hoa don",
+            "bill",
+        ]) || last.money
+            && last.has(&[
+                "cong them",
+                "sua",
+                "xoa",
+                "tien",
+                "tru",
+                "chia",
+                "them khoan",
+            ]);
+        let hint = scenario_hint(&last, financial);
         if p["action"] != "update"
             && !(edit
                 && !last.discard()
@@ -136,14 +150,38 @@ impl Input {
             Err(reason) => reason,
             Ok(card) => {
                 scenario = card.scenario.label().to_owned();
-                if hint.is_some_and(|s| s != card.scenario) {
+                if let Some(intended) = hint.filter(|s| *s != card.scenario) {
+                    scenario = intended.label().to_owned();
                     "conflicting_reference"
+                } else if reply.is_none()
+                    && financial
+                    && last.has(&["chia", "split"])
+                    && !last.has(&["chia lai", "sua", "dieu chinh", "doi", "cap nhat"])
+                    && !last.has(&[Turn::new(&card.name).line.trim()])
+                {
+                    local = false;
+                    "unlinked_split"
                 } else if card.status != Status::Open {
                     action = "conflict";
                     "immutable_card"
                 } else if ambiguous(&last)
                     || (prior().any(|t| {
-                        t.has(&["khac nhau", "hai loai", "hai khoan", "hai mon", "hai ban"])
+                        t.has(&[
+                            "khac nhau",
+                            "hai loai",
+                            "hai khoan",
+                            "hai mon",
+                            "hai ban",
+                            "hai ly",
+                            "2 ly",
+                            "hai phan",
+                            "2 phan",
+                            "hai suat",
+                            "2 suat",
+                            "hai to",
+                            "hai nguoi",
+                            "nhieu loai",
+                        ])
                     }) && last.has(&["mot", "1", "cua", "cai", "mon"])
                         && !last.has(&["them"]))
                 {
@@ -227,6 +265,51 @@ impl Snapshot {
     }
 }
 
+fn scenario_hint(last: &Turn, financial: bool) -> Option<Scenario> {
+    if financial {
+        Some(Scenario::Expense)
+    } else if last.has(&[
+        "doi quan",
+        "doi dia diem",
+        "lui bua",
+        "doi gio hen",
+        "doi cho hen",
+        "doi ngay",
+        "doi gio gap",
+        "huy ban",
+        "huy mot ban",
+        "huy keo",
+        "doi gio an",
+        "doi ban",
+        "doi ngay an",
+    ]) {
+        Some(Scenario::Meal)
+    } else if last.has(&[
+        "huy don",
+        "doi mon",
+        "sua don",
+        "them mon",
+        "doi diem nhan",
+        "doi dia chi giao",
+        "chuyen cho giao",
+        "doi size",
+        "doi topping",
+    ]) || last.has(super::FOOD) && last.has(&["ly", "suat", "phan", "to", "hop"])
+    {
+        Some(Scenario::Order)
+    } else if last.has(&[
+        "sua tien",
+        "chia lai",
+        "tinh lai",
+        "sua bill",
+        "sua so tien",
+    ]) {
+        Some(Scenario::Expense)
+    } else {
+        None
+    }
+}
+
 fn ambiguous(t: &Turn) -> bool {
     t.question
         || t.has(super::AMBIGUOUS)
@@ -244,7 +327,26 @@ fn ambiguous(t: &Turn) -> bool {
             "nao do",
             "may ly",
             "may suat",
-            "hay la",
+            "hay",
+            "hoac",
+            "gi do",
+            "hinh nhu",
+            "co le",
+            "khong nho",
+            "ko nho",
+            "khoang",
+            "tam tam",
+            "dau do",
+            "nguoi hom",
+            "ban hom",
+            "nguoi luc",
+            "ai do",
+            "nguoi kia",
+            "ban kia",
+            "khong chac",
+            "chua nho",
+            "bao nhieu",
+            "chua quyet",
             "chua ro",
             "tam tinh",
             "chut",
@@ -256,7 +358,6 @@ fn ambiguous(t: &Turn) -> bool {
             "bua do",
             "buoi do",
             "don kia",
-            "mot trong hai",
             "mon do",
             "khoan do",
             "nhu truoc",
@@ -278,16 +379,7 @@ fn definite_change(t: &Turn, scenario: Scenario, edit: bool) -> bool {
     ]) {
         return false;
     }
-    if t.has(&[
-        "huy ban",
-        "huy mot ban",
-        "huy keo",
-        "huy don",
-        "huy bua",
-        "huy lich",
-        "huy het",
-        "huy toan bo",
-    ]) {
+    if t.has(CANCEL) {
         return true;
     }
     let count = t
@@ -298,6 +390,13 @@ fn definite_change(t: &Turn, scenario: Scenario, edit: bool) -> bool {
         Scenario::Meal => {
             edit && (t.times(true).len() == 1
                 || t.date()
+                || t.has(&[
+                    "sang quan",
+                    "qua quan",
+                    "sang nha hang",
+                    "sang dia chi",
+                    "thanh quan",
+                ])
                 || count && t.has(&["nguoi", "cho", "suat", "khach"]))
         }
         Scenario::Order => {
@@ -306,9 +405,15 @@ fn definite_change(t: &Turn, scenario: Scenario, edit: bool) -> bool {
                     || t.has_quantity()
                         && t.has(super::FOOD)
                         && t.has(&["ly", "suat", "phan", "hop", "chai", "goi", "to", "coc"])
-                    || t.has(&["sang", "thanh"]) && t.has(super::FOOD))
+                    || t.has(&["sang", "thanh"])
+                        && (t.has(super::FOOD)
+                            || t.has(&["size", "dia chi", "diem nhan", "cong", "topping"])))
         }
-        Scenario::Expense => edit && (t.money || count && t.has(&["nguoi", "phan", "dua", "ban"])),
+        Scenario::Expense => {
+            edit && (t.money
+                || t.has(&["nguoi ung", "nguoi tra"]) && t.has(&["thanh", "sang"])
+                || count && t.has(&["nguoi", "phan", "dua", "ban"]))
+        }
     }
 }
 
@@ -359,6 +464,32 @@ mod tests {
         let p = input.route().unwrap();
         assert_eq!(p["action"], "clarify");
         assert!(p["target"].is_null());
+    }
+
+    #[test]
+    fn an_edit_needs_a_single_value_and_a_matching_domain() {
+        for (scenario, text, reason) in [
+            ("expense", "Sửa tiền ăn lên 300k hay 400k", "unclear_change"),
+            (
+                "order",
+                "Sửa phần chia tiền trà sữa thành 80k",
+                "conflicting_reference",
+            ),
+            (
+                "expense",
+                "Đổi người ứng thành bạn hôm qua đi",
+                "unclear_change",
+            ),
+            ("expense", "Sửa tiền sân thành 300k", "verified_card"),
+            ("order", "Thêm 1 ly trà đào", "verified_card"),
+        ] {
+            let input:Input=serde_json::from_value(json!({
+                "messages":[text], "state":{"objects":[{"id":"a","name":"Nhóm","scenario":scenario,"status":"open"}],"replyTo":"a"}
+            })).unwrap();
+            let result = input.route().unwrap();
+            assert_eq!(result["reason"], reason);
+            assert_eq!(result["target"].is_string(), reason == "verified_card");
+        }
     }
 
     #[test]
