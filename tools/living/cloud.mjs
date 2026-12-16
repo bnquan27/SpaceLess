@@ -50,21 +50,53 @@ export function parseDecision(result, source) {
   return { ...value, candidate: true };
 }
 
+export function payload(row) {
+  return JSON.stringify({
+    messages: [{role:"system",content:instruction},{role:"user",content:JSON.stringify(row.messages)}],
+    max_tokens:maxTokens, temperature:0.1,
+  });
+}
+
+export function reservation(body, model) {
+  return cost(Buffer.byteLength(body) + 512, maxTokens, models.get(model)[1]);
+}
+
+export function routing(rows, predictions) {
+  const groups = {};
+  const reserveMilli = {gpt:0, gemma:0};
+  let caught = 0, errors = 0, selected = 0, oversized = 0;
+  for (const [i,p] of predictions.entries()) {
+    const expected = rows[i].expected;
+    const correct = ["scenario","action","source"].every(k=>p[k]===expected[k]);
+    const group = groups[p.route] ??= {total:0, exact:0, reasons:{}};
+    group.total++;
+    group.exact += Number(correct);
+    group.reasons[p.reason] = (group.reasons[p.reason] ?? 0) + 1;
+    errors += Number(!correct);
+    if (p.route !== "cloud") continue;
+    selected++;
+    caught += Number(!correct);
+    const body = payload(rows[i]);
+    if (Buffer.byteLength(body)>8192) { oversized++; continue; }
+    for (const model of models.keys()) reserveMilli[model] += reservation(body,model);
+  }
+  return {groups, selected, oversized, errors, caught, coldReservations:{
+    gpt:reserveMilli.gpt/1000, gemma:reserveMilli.gemma/1000,
+  }};
+}
+
 export async function compare(rows, baseline, model, db, env, request = fetch) {
   const spec = models.get(model);
   if (!spec || env.LIVING_CONFIRMED_FREE !== "yes" || env.LIVING_SYNTHETIC_ONLY !== "yes" ||
     !/^[a-f0-9]{32}$/.test(env.CLOUDFLARE_ACCOUNT_ID ?? "") || !env.CLOUDFLARE_API_TOKEN)
     throw new Error("Cloud disabled. Check model, synthetic data, free tier and credentials.");
   const [name, rate] = spec;
-  const predictions = [...baseline];
+  const predictions = baseline.map(p=>p.route === 'cloud' ? null : p);
   const samples = [];
   let cached = 0;
   for (const [i, row] of rows.entries()) {
-    if (!baseline[i].candidate) continue;
-    const body = JSON.stringify({
-      messages: [{role:"system",content:instruction},{role:"user",content:JSON.stringify(row.messages)}],
-      max_tokens:maxTokens, temperature:0.1,
-    });
+    if (baseline[i].route !== 'cloud') continue;
+    const body = payload(row);
     if (Buffer.byteLength(body) > 8192) throw new Error("Oversized synthetic context at row " + (i + 1));
     const key = createHash("sha256").update(name + body).digest("hex");
     const previous = db.prepare("SELECT data FROM results WHERE key=?").get(key);
@@ -73,7 +105,7 @@ export async function compare(rows, baseline, model, db, env, request = fetch) {
       sample = JSON.parse(previous.data);
       cached++;
     } else {
-      const hold = cost(Buffer.byteLength(body) + 512, maxTokens, rate);
+      const hold = reservation(body, model);
       const id = reserve(db, i % 10, hold, new Date());
       const start = performance.now();
       const response = await request(`https://api.cloudflare.com/client/v4/accounts/${env.CLOUDFLARE_ACCOUNT_ID}/ai/run/${name}`, {
@@ -92,12 +124,12 @@ export async function compare(rows, baseline, model, db, env, request = fetch) {
       if (actual > hold) throw new Error("Unexpected token usage. Recheck model limits.");
       sample = {decision:parseDecision(result, row.messages.length-1), input, output, neurons:actual/1000, ms:Math.round(performance.now()-start)};
       db.prepare("INSERT OR IGNORE INTO results VALUES (?,?)").run(key, JSON.stringify(sample));
+      samples.push(sample);
     }
-    samples.push(sample);
     if (sample.decision) predictions[i] = sample.decision;
   }
   const sum = field => samples.reduce((n,s) => n+s[field],0);
   const times = samples.map(s=>s.ms).sort((a,b)=>a-b);
-  return {predictions, stats:{model:name, samples:samples.length, cached, invalid:samples.filter(s=>!s.decision).length,
+  return {predictions, stats:{model:name, calls:samples.length, cached, invalid:predictions.filter(p=>!p).length,
     input:sum("input"), output:sum("output"), estimatedNeurons:sum("neurons"), p95ms:times[Math.ceil(times.length*0.95)-1] ?? null}};
 }

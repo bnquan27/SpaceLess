@@ -5,7 +5,7 @@ import { validate, score } from "./evaluate.mjs";
 
 function predict(messages,money=false) {
   const proc = spawnSync("cargo", ["run","--offline","--quiet","--locked","--manifest-path",
-    fileURLToPath(new URL("Cargo.toml",import.meta.url)), ...(money ? ["--","money"] : [])], {
+    fileURLToPath(new URL("Cargo.toml",import.meta.url)), "--", money ? "money" : "route"], {
       input:messages.map(row=>JSON.stringify(row)).join("\n"), encoding:"utf8",
       stdio:["pipe","pipe","inherit"], maxBuffer:16*1024*1024,
     });
@@ -51,13 +51,15 @@ async function run() {
     return p.source === expected.source && p.action === expected.action && p.scenario === expected.scenario;
   }).length;
   summary.rust.exact = exact(predictions);
+  const {routing, openBudget, compare} = await import("./cloud.mjs");
+  summary.routing = routing(cases,predictions);
   if (cloud) {
-    const {openBudget, compare} = await import("./cloud.mjs");
     const db = openBudget(fileURLToPath(new URL("usage.sqlite",import.meta.url)));
     try {
       const result = await compare(cases,predictions,cloud,db,process.env);
-      summary.cloud = {...result.stats, exact:exact(result.predictions), ...score(cases,result.predictions)};
-      if (result.stats.invalid) summary.cloud.pass = false;
+      summary.cloud = result.stats.invalid
+        ? {...result.stats, pass:false}
+        : {...result.stats, exact:exact(result.predictions), ...score(cases,result.predictions)};
     } finally { db.close(); }
   }
   if (mode === "eval" && !(summary.cloud ?? summary.rust).pass) process.exitCode = 1;
