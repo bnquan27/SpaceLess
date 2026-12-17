@@ -99,15 +99,15 @@ def target(row, scenario):
     return None
 
 
-def train(rows, folds, x, folder):
+def train(rows, folds, x, folder, fit_model=fit, weights='mlp.pt'):
     y = labels(rows)
     logits = torch.empty((len(x), 9))
     with torch.no_grad():
         for fold in range(3):
             valid = folds == fold
             with torch.enable_grad():
-                net = fit(x[~valid], y[~valid])
-            logits[valid] = net(x[valid])
+                net = fit_model(x[~valid], y[~valid])
+            logits[valid] = net(x[valid])[:, :9]
     def nll(t):
         return float(nn.functional.cross_entropy(logits[:, :4]/t, y[:, 0]) +
                      nn.functional.cross_entropy(logits[:, 4:]/t, y[:, 1]))
@@ -124,23 +124,28 @@ def train(rows, folds, x, folder):
     threshold = next((t for t,n,c in candidates if c/n >= .95), 1.01)
     save(folder/"calibration.json", dict(temperature=temp, threshold=threshold, grid=candidates,
          correct=int(correct.sum()), count=len(rows), digest=digest(rows)))
-    fitted = fit(x, y)
-    torch.save(fitted.state_dict(), folder/"mlp.pt")
+    fitted = fit_model(x, y)
+    torch.save(fitted.state_dict(), folder/weights)
     print("OOF", len(rows), int(correct.sum()), temp, threshold, candidates[:1], candidates[-1:])
 
 
-def infer(rows, x, folder):
+def infer(rows, x, folder, net=None, weights="mlp.pt"):
     config = json.loads((folder/"calibration.json").read_text())
-    net = model(x.size(1))
-    net.load_state_dict(torch.load(folder/"mlp.pt", weights_only=True))
+    if net is None:
+        net = model(x.size(1))
+    net.load_state_dict(torch.load(folder/weights, weights_only=True))
     with torch.no_grad():
-        pred, conf = decisions(net.eval()(x), config["temperature"])
+        logits = net.eval()(x)
+        pred, conf = decisions(logits[:, :9], config["temperature"])
     results = []
     for r, (s,a), score in zip(rows,pred.tolist(),conf.tolist()):
         card = target(r, SCENARIOS[s]) if a == 2 else None
         high = bool(card and score >= config["threshold"])
         results.append(dict(id=r["id"], scenario=SCENARIOS[s], action=ACTIONS[a],
                             source=len(r["messages"])-1, target=card, score=score, acceptedUpdate=high))
+    if logits.size(1) == 10:
+        for obj, prob in zip(results, logits[:, 9].sigmoid().tolist()):
+            obj["needsClarification"] = prob
     save(folder/"predictions.json", results)
 
 
