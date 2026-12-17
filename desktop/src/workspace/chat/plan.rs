@@ -88,6 +88,14 @@ impl Chat {
             true => items.iter().rposition(|item| item.sender_id == me),
             false => None,
         };
+        let mut responses = std::collections::HashMap::<Id, Vec<u64>>::new();
+        for m in items {
+            if let Some(q) = &m.reply_context
+                && q.text.starts_with("Living Chat · ")
+            {
+                responses.entry(q.message_id).or_default().push(stamp((m.sender_id, &m.content)));
+            }
+        }
         let sent = items.iter().enumerate().map(|(at, item)| {
             let date = clock::day(item.time_created);
             let before = at.checked_sub(1).map(|at| &items[at]);
@@ -135,6 +143,7 @@ impl Chat {
                 status,
                 stamp: stamp((
                     (&item.content, item.time_edited, &item.reaction_counts),
+                    responses.get(&item.message_id),
                     (leads, day, fresh, status, preview, pictures),
                 )),
             }

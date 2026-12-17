@@ -2,6 +2,9 @@ mod about;
 mod composer;
 mod forward;
 mod link;
+mod living;
+#[cfg(feature = "qa")]
+pub(crate) use living::LivingFixture;
 mod outbox;
 mod plan;
 mod player;
@@ -96,6 +99,7 @@ pub struct Chat {
     marking: Option<Id>,
     heard: String,
     draft: Entity<TextareaState>,
+    suggestion: Option<living::Suggestion>,
     emoji_open: bool,
     emoji_page: usize,
     emoji_focus: [FocusHandle; composer::EMOJI.len()],
@@ -268,6 +272,7 @@ impl Chat {
             marking: None,
             heard: String::new(),
             draft,
+            suggestion: None,
             mode: Mode::Write,
             search: None,
             files: Vec::new(),
@@ -603,6 +608,13 @@ impl Chat {
         if event.stream != format!("room:{}", self.room) {
             return;
         }
+        if event.kind == "living_chat.suggestion" {
+            if event.revision > self.thread.revision {
+                self.thread.apply(event);
+                self.suggest(&event.data, cx);
+            }
+            return;
+        }
         let before = self.thread.last;
         self.thread.apply(event);
         if let Some((_, sequence)) = self.thread.partial(event) {
@@ -752,6 +764,13 @@ impl Chat {
             || !self.writable()
             || !matches!(self.stage, Stage::Ready)
         {
+            return;
+        }
+        if self.info().is_some_and(|r| r.kind == crate::model::RoomKind::Text)
+            && let Some(message) = living::validate_send(&content, &self.mode)
+        {
+            self.problem = Some(message.into());
+            cx.notify();
             return;
         }
         if let Mode::Edit { id, .. } = self.mode {

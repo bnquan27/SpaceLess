@@ -78,6 +78,12 @@ fn main() {
                 },
                 move |window, cx| {
                     window.set_window_title("SpaceLess");
+                    #[cfg(feature = "qa")]
+                    if std::env::var_os("SPACELESS_QA_LIVING").is_some() {
+                        let view = cx.new(|cx| workspace::LivingFixture::new(window, cx));
+                        qa::capture(window);
+                        return cx.new(|cx| Root::new(view, window, cx));
+                    }
                     let view = cx.new(|cx| account::Account::new(links, inbox, window, cx));
                     #[cfg(feature = "qa")]
                     qa::capture(window);

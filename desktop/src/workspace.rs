@@ -2,6 +2,8 @@ mod act;
 mod board;
 mod channel;
 mod chat;
+#[cfg(feature = "qa")]
+pub(crate) use chat::LivingFixture;
 mod contacts;
 mod find;
 mod home;

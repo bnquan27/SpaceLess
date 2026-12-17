@@ -127,7 +127,7 @@ fn divider(label: String, strong: bool) -> Div {
 }
 
 pub fn quote(title: String, quote: &Quote) -> Div {
-    let text = Rich::parse(&quote.text).text;
+    let text = super::living::excerpt(&quote.text).unwrap_or_else(|| Rich::parse(&quote.text).text);
     let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
     let text = match text.as_str() {
         "" if quote.has_attachments => "Tệp đính kèm".into(),
@@ -322,7 +322,7 @@ impl Chat {
                     .map(|source| quote(format!("Chuyển tiếp từ {}", source.sender_name), source)),
             )
             .children(
-                self.body(
+                self.living(&item, cx).or_else(|| self.body(
                     &place.key,
                     &item.content,
                     self.search
@@ -330,7 +330,7 @@ impl Chat {
                         .filter(|_| reader && self.reading.contains_focused(w, cx))
                         .and_then(|s| s.words(id)),
                     cx,
-                ),
+                )),
             )
             .children(preview)
             .children(item.attachments.iter().map(|file| {

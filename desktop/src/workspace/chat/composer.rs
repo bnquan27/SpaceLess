@@ -371,6 +371,7 @@ impl Chat {
             .pb(px(M))
             .gap(px(XS))
             .children(problem.map(alert))
+            .when(reading.is_none(), |d| d.children(self.hint_card(cx)))
             .when(reading.is_some(), |d| {
                 let pending=reading.is_some_and(|at|matches!(self.rows[at-1].source,super::Source::Waiting(_)));
                 let preview = if empty && pending {"Nội dung vẫn được giữ để gửi lại.".to_owned()} else if empty { "Chưa có bản nháp".to_owned() } else if markup::blank(&content) {format!("Bản nháp · {} tệp",self.files.len())} else { format!("Bản nháp · {}",content.lines().next().unwrap_or_default()) };
@@ -421,6 +422,12 @@ impl Chat {
                                         .on_click(cx.listener(|s, _, w, cx| s.choose_files(w, cx))),
                                 )
                             })
+                            .when(self.can_compose_card(), |d|d.child(
+                                Button::new("living-card").ghost().h(px(AIR)).px(px(M))
+                                    .label(if super::living::excerpt(&content).is_some() {"Sửa thẻ"} else {"Tạo thẻ"}).tooltip("Hẹn ăn, gom món hoặc chia tiền")
+                                    .accessibility_label("Thẻ Living Chat")
+                                    .on_click(cx.listener(|s,_,w,cx|s.open_card(w,cx))),
+                            ))
                             .child(self.emoji_button(cx))
                             .child(bold)
                             .child(italic)
