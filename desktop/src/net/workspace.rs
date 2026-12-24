@@ -22,9 +22,10 @@ use super::{
 };
 use crate::model::{Event, Id, Presence};
 
-const LIVING_HOST: &str = match option_env!("SPACELESS_LIVING_V108") {
-    Some(_) => "spaceless-staging-living-v108.whgaming200.workers.dev",
-    None => "spaceless-staging-living.whgaming200.workers.dev",
+const LIVING_HOST: &str = match (option_env!("SPACELESS_LIVING_V11"), option_env!("SPACELESS_LIVING_V108")) {
+    (Some(_), _) => "spaceless-staging-living-v11.whgaming200.workers.dev",
+    (_, Some(_)) => "spaceless-staging-living-v108.whgaming200.workers.dev",
+    _ => "spaceless-staging-living.whgaming200.workers.dev",
 };
 const MAX_FILE: usize = 25_000_000;
 

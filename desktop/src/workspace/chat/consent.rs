@@ -153,8 +153,8 @@ impl Chat {
         {
             self.consent.clear_question();
         }
-        if matches!(op, "predict" | "resolve")
-            && state["question"].is_object()
+        if state["question"].is_object()
+            && state["question"]["id"] != self.consent.question["id"]
             && state["question"]["revision"] == state["draft"]["revision"]
             && let Some(expires) = state["question"]["expires"].as_i64()
         {
@@ -592,6 +592,14 @@ impl Chat {
             .gap(px(S))
             .max_h(px(182.))
             .overflow_y_scroll();
+        if let Some(time) = d["proposedTime"]["time"].as_str() {
+            list = list.child(caption(format!("Đề xuất đổi giờ · {time}"), LABEL, INK));
+            if let Some(answers) = d["proposedTime"]["answers"].as_object() {
+                let yes = answers.values().filter(|v| **v == "yes").count();
+                let no = answers.len() - yes;
+                list = list.child(caption(format!("{yes} đi được · {no} không đi được"), LABEL, INK));
+            }
+        }
         if order {
             let items = d["items"].as_array()?;
             let mut people = 0;
@@ -917,9 +925,9 @@ fn selected_line(draft: &Value, question: &Value, answer: &str) -> Option<String
     }
     let choices = question["choices"].as_array()?;
     let ordinal = match name {
-        "cái đầu" | "đầu tiên" | "thứ nhất" | "cái thứ nhất" => Some(0),
+        "ly trước" | "ly đầu" | "cái đầu" | "đầu tiên" | "thứ nhất" | "cái thứ nhất" => Some(0),
         "thứ hai" | "cái thứ hai" | "ly thứ hai" => Some(1),
-        "cuối" | "cái cuối" | "cuối cùng" => choices.len().checked_sub(1),
+        "ly sau" | "ly cuối" | "cuối" | "cái cuối" | "cuối cùng" => choices.len().checked_sub(1),
         _ => name.parse::<usize>().ok().and_then(|n| n.checked_sub(1)),
     };
     if let Some(i) = ordinal {
@@ -939,6 +947,7 @@ fn selected_line(draft: &Value, question: &Value, answer: &str) -> Option<String
 fn private_answer_matches_only_one_offered_line() {
     let draft = serde_json::json!({"items":[{"id":"a","name":"Matcha Latte"},{"id":"b","name":"Trà đào"},{"id":"c","name":"Matcha"}]});
     let q = serde_json::json!({"choices":["a","b"]});
+    assert_eq!(selected_line(&draft, &q, "ly sau").as_deref(), Some("b"));
     assert_eq!(selected_line(&draft, &q, "cái thứ hai ấy").as_deref(), Some("b"));
     assert_eq!(selected_line(&draft, &q, "1").as_deref(), Some("a"));
     assert!(selected_line(&draft, &q, "3").is_none());
