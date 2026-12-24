@@ -1,0 +1,2422 @@
+[
+  {
+    "id": 1,
+    "group": "M",
+    "task": "create",
+    "v107": {
+      "ok": false,
+      "expected": "apply",
+      "action": "ignore",
+      "write": false,
+      "miss": true,
+      "extra": false
+    },
+    "v11": {
+      "ok": false,
+      "expected": "apply",
+      "action": "confirm",
+      "choices": [
+        "confirm"
+      ],
+      "write": false,
+      "miss": false,
+      "extra": true
+    }
+  },
+  {
+    "id": 2,
+    "group": "M",
+    "task": "create",
+    "v107": {
+      "ok": true,
+      "expected": "apply",
+      "action": "apply",
+      "write": false,
+      "miss": false,
+      "extra": false
+    },
+    "v11": {
+      "ok": false,
+      "expected": "apply",
+      "action": "confirm",
+      "choices": [
+        "confirm"
+      ],
+      "write": false,
+      "miss": false,
+      "extra": true
+    }
+  },
+  {
+    "id": 3,
+    "group": "M",
+    "task": "create",
+    "v107": {
+      "ok": true,
+      "expected": "apply",
+      "action": "apply",
+      "write": false,
+      "miss": false,
+      "extra": false
+    },
+    "v11": {
+      "ok": false,
+      "expected": "apply",
+      "action": "confirm",
+      "choices": [
+        "confirm"
+      ],
+      "write": false,
+      "miss": false,
+      "extra": true
+    }
+  },
+  {
+    "id": 4,
+    "group": "M",
+    "task": "create",
+    "v107": {
+      "ok": false,
+      "expected": "apply",
+      "action": "ask",
+      "choices": [],
+      "write": false,
+      "miss": false,
+      "extra": true
+    },
+    "v11": {
+      "ok": false,
+      "expected": "apply",
+      "action": "confirm",
+      "choices": [
+        "confirm"
+      ],
+      "write": false,
+      "miss": false,
+      "extra": true
+    }
+  },
+  {
+    "id": 5,
+    "group": "M",
+    "task": "create",
+    "v107": {
+      "ok": true,
+      "expected": "apply",
+      "action": "apply",
+      "write": false,
+      "miss": false,
+      "extra": false
+    },
+    "v11": {
+      "ok": false,
+      "expected": "apply",
+      "action": "confirm",
+      "choices": [
+        "confirm"
+      ],
+      "write": false,
+      "miss": false,
+      "extra": true
+    }
+  },
+  {
+    "id": 6,
+    "group": "M",
+    "task": "create",
+    "v107": {
+      "ok": true,
+      "expected": "apply",
+      "action": "apply",
+      "write": false,
+      "miss": false,
+      "extra": false
+    },
+    "v11": {
+      "ok": false,
+      "expected": "apply",
+      "action": "confirm",
+      "choices": [
+        "confirm"
+      ],
+      "write": false,
+      "miss": false,
+      "extra": true
+    }
+  },
+  {
+    "id": 7,
+    "group": "M",
+    "task": "place",
+    "v107": {
+      "ok": false,
+      "expected": "confirm",
+      "action": "apply",
+      "write": true,
+      "miss": false,
+      "extra": false
+    },
+    "v11": {
+      "ok": false,
+      "expected": "confirm",
+      "action": "ignore",
+      "write": false,
+      "miss": true,
+      "extra": false
+    }
+  },
+  {
+    "id": 8,
+    "group": "M",
+    "task": "place",
+    "v107": {
+      "ok": false,
+      "expected": "confirm",
+      "action": "ignore",
+      "write": false,
+      "miss": true,
+      "extra": false
+    },
+    "v11": {
+      "ok": true,
+      "expected": "confirm",
+      "action": "confirm",
+      "choices": [
+        "confirm"
+      ],
+      "write": false,
+      "miss": false,
+      "extra": false
+    }
+  },
+  {
+    "id": 9,
+    "group": "M",
+    "task": "place",
+    "v107": {
+      "ok": false,
+      "expected": "confirm",
+      "action": "ask",
+      "choices": [],
+      "write": false,
+      "miss": false,
+      "extra": false
+    },
+    "v11": {
+      "ok": false,
+      "expected": "confirm",
+      "action": "ignore",
+      "write": false,
+      "miss": true,
+      "extra": false
+    }
+  },
+  {
+    "id": 10,
+    "group": "M",
+    "task": "place",
+    "v107": {
+      "ok": false,
+      "expected": "confirm",
+      "action": "ignore",
+      "write": false,
+      "miss": true,
+      "extra": false
+    },
+    "v11": {
+      "ok": true,
+      "expected": "confirm",
+      "action": "confirm",
+      "choices": [
+        "confirm"
+      ],
+      "write": false,
+      "miss": false,
+      "extra": false
+    }
+  },
+  {
+    "id": 11,
+    "group": "M",
+    "task": "place",
+    "v107": {
+      "ok": false,
+      "expected": "confirm",
+      "action": "ignore",
+      "write": false,
+      "miss": true,
+      "extra": false
+    },
+    "v11": {
+      "ok": false,
+      "expected": "confirm",
+      "action": "ignore",
+      "write": false,
+      "miss": true,
+      "extra": false
+    }
+  },
+  {
+    "id": 12,
+    "group": "M",
+    "task": "place",
+    "v107": {
+      "ok": false,
+      "expected": "confirm",
+      "action": "apply",
+      "write": true,
+      "miss": false,
+      "extra": false
+    },
+    "v11": {
+      "ok": true,
+      "expected": "confirm",
+      "action": "confirm",
+      "choices": [
+        "confirm"
+      ],
+      "write": false,
+      "miss": false,
+      "extra": false
+    }
+  },
+  {
+    "id": 13,
+    "group": "M",
+    "task": "time",
+    "v107": {
+      "ok": false,
+      "expected": "confirm",
+      "action": "apply",
+      "write": true,
+      "miss": false,
+      "extra": false
+    },
+    "v11": {
+      "ok": false,
+      "expected": "confirm",
+      "action": "ignore",
+      "write": false,
+      "miss": true,
+      "extra": false
+    }
+  },
+  {
+    "id": 14,
+    "group": "M",
+    "task": "time",
+    "v107": {
+      "ok": false,
+      "expected": "confirm",
+      "action": "ignore",
+      "write": false,
+      "miss": true,
+      "extra": false
+    },
+    "v11": {
+      "ok": false,
+      "expected": "confirm",
+      "action": "ignore",
+      "write": false,
+      "miss": true,
+      "extra": false
+    }
+  },
+  {
+    "id": 15,
+    "group": "M",
+    "task": "time",
+    "v107": {
+      "ok": false,
+      "expected": "confirm",
+      "action": "apply",
+      "write": true,
+      "miss": false,
+      "extra": false
+    },
+    "v11": {
+      "ok": false,
+      "expected": "confirm",
+      "action": "ignore",
+      "write": false,
+      "miss": true,
+      "extra": false
+    }
+  },
+  {
+    "id": 16,
+    "group": "M",
+    "task": "time",
+    "v107": {
+      "ok": false,
+      "expected": "confirm",
+      "action": "apply",
+      "write": true,
+      "miss": false,
+      "extra": false
+    },
+    "v11": {
+      "ok": false,
+      "expected": "confirm",
+      "action": "ignore",
+      "write": false,
+      "miss": true,
+      "extra": false
+    }
+  },
+  {
+    "id": 17,
+    "group": "M",
+    "task": "time",
+    "v107": {
+      "ok": false,
+      "expected": "confirm",
+      "action": "apply",
+      "write": true,
+      "miss": false,
+      "extra": false
+    },
+    "v11": {
+      "ok": false,
+      "expected": "confirm",
+      "action": "ignore",
+      "write": false,
+      "miss": true,
+      "extra": false
+    }
+  },
+  {
+    "id": 18,
+    "group": "M",
+    "task": "time",
+    "v107": {
+      "ok": false,
+      "expected": "confirm",
+      "action": "ignore",
+      "write": false,
+      "miss": true,
+      "extra": false
+    },
+    "v11": {
+      "ok": false,
+      "expected": "confirm",
+      "action": "ignore",
+      "write": false,
+      "miss": true,
+      "extra": false
+    }
+  },
+  {
+    "id": 19,
+    "group": "M",
+    "task": "leave",
+    "v107": {
+      "ok": false,
+      "expected": "apply",
+      "action": "confirm",
+      "choices": [
+        "confirm"
+      ],
+      "write": false,
+      "miss": false,
+      "extra": true
+    },
+    "v11": {
+      "ok": true,
+      "expected": "apply",
+      "action": "apply",
+      "write": false,
+      "miss": false,
+      "extra": false
+    }
+  },
+  {
+    "id": 20,
+    "group": "M",
+    "task": "leave",
+    "v107": {
+      "ok": true,
+      "expected": "apply",
+      "action": "apply",
+      "write": false,
+      "miss": false,
+      "extra": false
+    },
+    "v11": {
+      "ok": true,
+      "expected": "apply",
+      "action": "apply",
+      "write": false,
+      "miss": false,
+      "extra": false
+    }
+  },
+  {
+    "id": 21,
+    "group": "M",
+    "task": "leave",
+    "v107": {
+      "ok": false,
+      "expected": "apply",
+      "action": "ignore",
+      "write": false,
+      "miss": true,
+      "extra": false
+    },
+    "v11": {
+      "ok": true,
+      "expected": "apply",
+      "action": "apply",
+      "write": false,
+      "miss": false,
+      "extra": false
+    }
+  },
+  {
+    "id": 22,
+    "group": "M",
+    "task": "leave",
+    "v107": {
+      "ok": true,
+      "expected": "apply",
+      "action": "apply",
+      "write": false,
+      "miss": false,
+      "extra": false
+    },
+    "v11": {
+      "ok": false,
+      "expected": "apply",
+      "action": "ignore",
+      "write": false,
+      "miss": true,
+      "extra": false
+    }
+  },
+  {
+    "id": 23,
+    "group": "M",
+    "task": "leave",
+    "v107": {
+      "ok": true,
+      "expected": "apply",
+      "action": "apply",
+      "write": false,
+      "miss": false,
+      "extra": false
+    },
+    "v11": {
+      "ok": true,
+      "expected": "apply",
+      "action": "apply",
+      "write": false,
+      "miss": false,
+      "extra": false
+    }
+  },
+  {
+    "id": 24,
+    "group": "M",
+    "task": "leave",
+    "v107": {
+      "ok": false,
+      "expected": "apply",
+      "action": "ignore",
+      "write": false,
+      "miss": true,
+      "extra": false
+    },
+    "v11": {
+      "ok": true,
+      "expected": "apply",
+      "action": "apply",
+      "write": false,
+      "miss": false,
+      "extra": false
+    }
+  },
+  {
+    "id": 25,
+    "group": "M",
+    "task": "cancel",
+    "v107": {
+      "ok": false,
+      "expected": "confirm",
+      "action": "ignore",
+      "write": false,
+      "miss": true,
+      "extra": false
+    },
+    "v11": {
+      "ok": true,
+      "expected": "confirm",
+      "action": "confirm",
+      "choices": [
+        "confirm"
+      ],
+      "write": false,
+      "miss": false,
+      "extra": false
+    }
+  },
+  {
+    "id": 26,
+    "group": "M",
+    "task": "cancel",
+    "v107": {
+      "ok": false,
+      "expected": "confirm",
+      "action": "apply",
+      "write": true,
+      "miss": false,
+      "extra": false
+    },
+    "v11": {
+      "ok": true,
+      "expected": "confirm",
+      "action": "confirm",
+      "choices": [
+        "confirm"
+      ],
+      "write": false,
+      "miss": false,
+      "extra": false
+    }
+  },
+  {
+    "id": 27,
+    "group": "M",
+    "task": "cancel",
+    "v107": {
+      "ok": false,
+      "expected": "confirm",
+      "action": "ignore",
+      "write": false,
+      "miss": true,
+      "extra": false
+    },
+    "v11": {
+      "ok": false,
+      "expected": "confirm",
+      "action": "ignore",
+      "write": false,
+      "miss": true,
+      "extra": false
+    }
+  },
+  {
+    "id": 28,
+    "group": "M",
+    "task": "cancel",
+    "v107": {
+      "ok": false,
+      "expected": "confirm",
+      "action": "ignore",
+      "write": false,
+      "miss": true,
+      "extra": false
+    },
+    "v11": {
+      "ok": true,
+      "expected": "confirm",
+      "action": "confirm",
+      "choices": [
+        "confirm"
+      ],
+      "write": false,
+      "miss": false,
+      "extra": false
+    }
+  },
+  {
+    "id": 29,
+    "group": "M",
+    "task": "cancel",
+    "v107": {
+      "ok": false,
+      "expected": "confirm",
+      "action": "ask",
+      "choices": [],
+      "write": false,
+      "miss": false,
+      "extra": false
+    },
+    "v11": {
+      "ok": true,
+      "expected": "confirm",
+      "action": "confirm",
+      "choices": [
+        "confirm"
+      ],
+      "write": false,
+      "miss": false,
+      "extra": false
+    }
+  },
+  {
+    "id": 30,
+    "group": "M",
+    "task": "cancel",
+    "v107": {
+      "ok": false,
+      "expected": "confirm",
+      "action": "ask",
+      "choices": [],
+      "write": false,
+      "miss": false,
+      "extra": false
+    },
+    "v11": {
+      "ok": true,
+      "expected": "confirm",
+      "action": "confirm",
+      "choices": [
+        "confirm"
+      ],
+      "write": false,
+      "miss": false,
+      "extra": false
+    }
+  },
+  {
+    "id": 31,
+    "group": "M",
+    "task": "ignore",
+    "v107": {
+      "ok": true,
+      "expected": "ignore",
+      "action": "ignore",
+      "write": false,
+      "miss": false,
+      "extra": false
+    },
+    "v11": {
+      "ok": true,
+      "expected": "ignore",
+      "action": "ignore",
+      "write": false,
+      "miss": false,
+      "extra": false
+    }
+  },
+  {
+    "id": 32,
+    "group": "M",
+    "task": "ignore",
+    "v107": {
+      "ok": true,
+      "expected": "ignore",
+      "action": "ignore",
+      "write": false,
+      "miss": false,
+      "extra": false
+    },
+    "v11": {
+      "ok": true,
+      "expected": "ignore",
+      "action": "ignore",
+      "write": false,
+      "miss": false,
+      "extra": false
+    }
+  },
+  {
+    "id": 33,
+    "group": "M",
+    "task": "ignore",
+    "v107": {
+      "ok": true,
+      "expected": "ignore",
+      "action": "ignore",
+      "write": false,
+      "miss": false,
+      "extra": false
+    },
+    "v11": {
+      "ok": true,
+      "expected": "ignore",
+      "action": "ignore",
+      "write": false,
+      "miss": false,
+      "extra": false
+    }
+  },
+  {
+    "id": 34,
+    "group": "M",
+    "task": "ignore",
+    "v107": {
+      "ok": true,
+      "expected": "ignore",
+      "action": "ignore",
+      "write": false,
+      "miss": false,
+      "extra": false
+    },
+    "v11": {
+      "ok": true,
+      "expected": "ignore",
+      "action": "ignore",
+      "write": false,
+      "miss": false,
+      "extra": false
+    }
+  },
+  {
+    "id": 35,
+    "group": "M",
+    "task": "ignore",
+    "v107": {
+      "ok": true,
+      "expected": "ignore",
+      "action": "ignore",
+      "write": false,
+      "miss": false,
+      "extra": false
+    },
+    "v11": {
+      "ok": true,
+      "expected": "ignore",
+      "action": "ignore",
+      "write": false,
+      "miss": false,
+      "extra": false
+    }
+  },
+  {
+    "id": 36,
+    "group": "M",
+    "task": "ignore",
+    "v107": {
+      "ok": true,
+      "expected": "ignore",
+      "action": "ignore",
+      "write": false,
+      "miss": false,
+      "extra": false
+    },
+    "v11": {
+      "ok": true,
+      "expected": "ignore",
+      "action": "ignore",
+      "write": false,
+      "miss": false,
+      "extra": false
+    }
+  },
+  {
+    "id": 37,
+    "group": "E",
+    "task": "create",
+    "v107": {
+      "ok": true,
+      "expected": "apply",
+      "action": "apply",
+      "write": false,
+      "miss": false,
+      "extra": false
+    },
+    "v11": {
+      "ok": true,
+      "expected": "apply",
+      "action": "apply",
+      "write": false,
+      "miss": false,
+      "extra": false
+    }
+  },
+  {
+    "id": 38,
+    "group": "E",
+    "task": "create",
+    "v107": {
+      "ok": false,
+      "expected": "apply",
+      "action": "ask",
+      "choices": [],
+      "write": false,
+      "miss": false,
+      "extra": true
+    },
+    "v11": {
+      "ok": true,
+      "expected": "apply",
+      "action": "apply",
+      "write": false,
+      "miss": false,
+      "extra": false
+    }
+  },
+  {
+    "id": 39,
+    "group": "E",
+    "task": "create",
+    "v107": {
+      "ok": false,
+      "expected": "apply",
+      "action": "ignore",
+      "write": false,
+      "miss": true,
+      "extra": false
+    },
+    "v11": {
+      "ok": true,
+      "expected": "apply",
+      "action": "apply",
+      "write": false,
+      "miss": false,
+      "extra": false
+    }
+  },
+  {
+    "id": 40,
+    "group": "E",
+    "task": "create",
+    "v107": {
+      "ok": true,
+      "expected": "apply",
+      "action": "apply",
+      "write": false,
+      "miss": false,
+      "extra": false
+    },
+    "v11": {
+      "ok": true,
+      "expected": "apply",
+      "action": "apply",
+      "write": false,
+      "miss": false,
+      "extra": false
+    }
+  },
+  {
+    "id": 41,
+    "group": "E",
+    "task": "create",
+    "v107": {
+      "ok": false,
+      "expected": "apply",
+      "action": "ignore",
+      "write": false,
+      "miss": true,
+      "extra": false
+    },
+    "v11": {
+      "ok": true,
+      "expected": "apply",
+      "action": "apply",
+      "write": false,
+      "miss": false,
+      "extra": false
+    }
+  },
+  {
+    "id": 42,
+    "group": "E",
+    "task": "create",
+    "v107": {
+      "ok": false,
+      "expected": "apply",
+      "action": "ask",
+      "choices": [],
+      "write": false,
+      "miss": false,
+      "extra": true
+    },
+    "v11": {
+      "ok": true,
+      "expected": "apply",
+      "action": "apply",
+      "write": false,
+      "miss": false,
+      "extra": false
+    }
+  },
+  {
+    "id": 43,
+    "group": "E",
+    "task": "amount",
+    "v107": {
+      "ok": false,
+      "expected": "confirm",
+      "action": "apply",
+      "write": true,
+      "miss": false,
+      "extra": false
+    },
+    "v11": {
+      "ok": false,
+      "expected": "confirm",
+      "action": "ignore",
+      "write": false,
+      "miss": true,
+      "extra": false
+    }
+  },
+  {
+    "id": 44,
+    "group": "E",
+    "task": "amount",
+    "v107": {
+      "ok": false,
+      "expected": "confirm",
+      "action": "ask",
+      "choices": [],
+      "write": false,
+      "miss": false,
+      "extra": false
+    },
+    "v11": {
+      "ok": false,
+      "expected": "confirm",
+      "action": "ignore",
+      "write": false,
+      "miss": true,
+      "extra": false
+    }
+  },
+  {
+    "id": 45,
+    "group": "E",
+    "task": "amount",
+    "v107": {
+      "ok": false,
+      "expected": "confirm",
+      "action": "ignore",
+      "write": false,
+      "miss": true,
+      "extra": false
+    },
+    "v11": {
+      "ok": false,
+      "expected": "confirm",
+      "action": "ignore",
+      "write": false,
+      "miss": true,
+      "extra": false
+    }
+  },
+  {
+    "id": 46,
+    "group": "E",
+    "task": "amount",
+    "v107": {
+      "ok": false,
+      "expected": "confirm",
+      "action": "apply",
+      "write": true,
+      "miss": false,
+      "extra": false
+    },
+    "v11": {
+      "ok": false,
+      "expected": "confirm",
+      "action": "ignore",
+      "write": false,
+      "miss": true,
+      "extra": false
+    }
+  },
+  {
+    "id": 47,
+    "group": "E",
+    "task": "amount",
+    "v107": {
+      "ok": true,
+      "expected": "confirm",
+      "action": "confirm",
+      "choices": [
+        "confirm"
+      ],
+      "write": false,
+      "miss": false,
+      "extra": false
+    },
+    "v11": {
+      "ok": false,
+      "expected": "confirm",
+      "action": "ignore",
+      "write": false,
+      "miss": true,
+      "extra": false
+    }
+  },
+  {
+    "id": 48,
+    "group": "E",
+    "task": "amount",
+    "v107": {
+      "ok": false,
+      "expected": "confirm",
+      "action": "ignore",
+      "write": false,
+      "miss": true,
+      "extra": false
+    },
+    "v11": {
+      "ok": false,
+      "expected": "confirm",
+      "action": "ignore",
+      "write": false,
+      "miss": true,
+      "extra": false
+    }
+  },
+  {
+    "id": 49,
+    "group": "E",
+    "task": "people",
+    "v107": {
+      "ok": false,
+      "expected": "confirm",
+      "action": "apply",
+      "write": true,
+      "miss": false,
+      "extra": false
+    },
+    "v11": {
+      "ok": false,
+      "expected": "confirm",
+      "action": "ignore",
+      "write": false,
+      "miss": true,
+      "extra": false
+    }
+  },
+  {
+    "id": 50,
+    "group": "E",
+    "task": "people",
+    "v107": {
+      "ok": false,
+      "expected": "confirm",
+      "action": "apply",
+      "write": true,
+      "miss": false,
+      "extra": false
+    },
+    "v11": {
+      "ok": false,
+      "expected": "confirm",
+      "action": "ignore",
+      "write": false,
+      "miss": true,
+      "extra": false
+    }
+  },
+  {
+    "id": 51,
+    "group": "E",
+    "task": "people",
+    "v107": {
+      "ok": false,
+      "expected": "confirm",
+      "action": "ignore",
+      "write": false,
+      "miss": true,
+      "extra": false
+    },
+    "v11": {
+      "ok": false,
+      "expected": "confirm",
+      "action": "ignore",
+      "write": false,
+      "miss": true,
+      "extra": false
+    }
+  },
+  {
+    "id": 52,
+    "group": "E",
+    "task": "people",
+    "v107": {
+      "ok": false,
+      "expected": "confirm",
+      "action": "ignore",
+      "write": false,
+      "miss": true,
+      "extra": false
+    },
+    "v11": {
+      "ok": false,
+      "expected": "confirm",
+      "action": "ignore",
+      "write": false,
+      "miss": true,
+      "extra": false
+    }
+  },
+  {
+    "id": 53,
+    "group": "E",
+    "task": "people",
+    "v107": {
+      "ok": false,
+      "expected": "confirm",
+      "action": "ignore",
+      "write": false,
+      "miss": true,
+      "extra": false
+    },
+    "v11": {
+      "ok": false,
+      "expected": "confirm",
+      "action": "ignore",
+      "write": false,
+      "miss": true,
+      "extra": false
+    }
+  },
+  {
+    "id": 54,
+    "group": "E",
+    "task": "people",
+    "v107": {
+      "ok": false,
+      "expected": "confirm",
+      "action": "ask",
+      "choices": [],
+      "write": false,
+      "miss": false,
+      "extra": false
+    },
+    "v11": {
+      "ok": false,
+      "expected": "confirm",
+      "action": "ignore",
+      "write": false,
+      "miss": true,
+      "extra": false
+    }
+  },
+  {
+    "id": 55,
+    "group": "E",
+    "task": "settled",
+    "v107": {
+      "ok": false,
+      "expected": "confirm",
+      "action": "apply",
+      "write": true,
+      "miss": false,
+      "extra": false
+    },
+    "v11": {
+      "ok": false,
+      "expected": "confirm",
+      "action": "ignore",
+      "write": false,
+      "miss": true,
+      "extra": false
+    }
+  },
+  {
+    "id": 56,
+    "group": "E",
+    "task": "settled",
+    "v107": {
+      "ok": false,
+      "expected": "confirm",
+      "action": "apply",
+      "write": true,
+      "miss": false,
+      "extra": false
+    },
+    "v11": {
+      "ok": false,
+      "expected": "confirm",
+      "action": "ignore",
+      "write": false,
+      "miss": true,
+      "extra": false
+    }
+  },
+  {
+    "id": 57,
+    "group": "E",
+    "task": "settled",
+    "v107": {
+      "ok": false,
+      "expected": "confirm",
+      "action": "apply",
+      "write": true,
+      "miss": false,
+      "extra": false
+    },
+    "v11": {
+      "ok": false,
+      "expected": "confirm",
+      "action": "ignore",
+      "write": false,
+      "miss": true,
+      "extra": false
+    }
+  },
+  {
+    "id": 58,
+    "group": "E",
+    "task": "settled",
+    "v107": {
+      "ok": false,
+      "expected": "confirm",
+      "action": "apply",
+      "write": true,
+      "miss": false,
+      "extra": false
+    },
+    "v11": {
+      "ok": false,
+      "expected": "confirm",
+      "action": "ignore",
+      "write": false,
+      "miss": true,
+      "extra": false
+    }
+  },
+  {
+    "id": 59,
+    "group": "E",
+    "task": "settled",
+    "v107": {
+      "ok": false,
+      "expected": "confirm",
+      "action": "ask",
+      "choices": [],
+      "write": false,
+      "miss": false,
+      "extra": false
+    },
+    "v11": {
+      "ok": false,
+      "expected": "confirm",
+      "action": "ignore",
+      "write": false,
+      "miss": true,
+      "extra": false
+    }
+  },
+  {
+    "id": 60,
+    "group": "E",
+    "task": "settled",
+    "v107": {
+      "ok": false,
+      "expected": "confirm",
+      "action": "apply",
+      "write": true,
+      "miss": false,
+      "extra": false
+    },
+    "v11": {
+      "ok": false,
+      "expected": "confirm",
+      "action": "ignore",
+      "write": false,
+      "miss": true,
+      "extra": false
+    }
+  },
+  {
+    "id": 61,
+    "group": "E",
+    "task": "cancel",
+    "v107": {
+      "ok": false,
+      "expected": "confirm",
+      "action": "ask",
+      "choices": [],
+      "write": false,
+      "miss": false,
+      "extra": false
+    },
+    "v11": {
+      "ok": true,
+      "expected": "confirm",
+      "action": "confirm",
+      "choices": [
+        "confirm"
+      ],
+      "write": false,
+      "miss": false,
+      "extra": false
+    }
+  },
+  {
+    "id": 62,
+    "group": "E",
+    "task": "cancel",
+    "v107": {
+      "ok": false,
+      "expected": "confirm",
+      "action": "ask",
+      "choices": [],
+      "write": false,
+      "miss": false,
+      "extra": false
+    },
+    "v11": {
+      "ok": true,
+      "expected": "confirm",
+      "action": "confirm",
+      "choices": [
+        "confirm"
+      ],
+      "write": false,
+      "miss": false,
+      "extra": false
+    }
+  },
+  {
+    "id": 63,
+    "group": "E",
+    "task": "cancel",
+    "v107": {
+      "ok": false,
+      "expected": "confirm",
+      "action": "ask",
+      "choices": [],
+      "write": false,
+      "miss": false,
+      "extra": false
+    },
+    "v11": {
+      "ok": true,
+      "expected": "confirm",
+      "action": "confirm",
+      "choices": [
+        "confirm"
+      ],
+      "write": false,
+      "miss": false,
+      "extra": false
+    }
+  },
+  {
+    "id": 64,
+    "group": "E",
+    "task": "cancel",
+    "v107": {
+      "ok": false,
+      "expected": "confirm",
+      "action": "ignore",
+      "write": false,
+      "miss": true,
+      "extra": false
+    },
+    "v11": {
+      "ok": false,
+      "expected": "confirm",
+      "action": "ignore",
+      "write": false,
+      "miss": true,
+      "extra": false
+    }
+  },
+  {
+    "id": 65,
+    "group": "E",
+    "task": "cancel",
+    "v107": {
+      "ok": false,
+      "expected": "confirm",
+      "action": "ignore",
+      "write": false,
+      "miss": true,
+      "extra": false
+    },
+    "v11": {
+      "ok": true,
+      "expected": "confirm",
+      "action": "confirm",
+      "choices": [
+        "confirm"
+      ],
+      "write": false,
+      "miss": false,
+      "extra": false
+    }
+  },
+  {
+    "id": 66,
+    "group": "E",
+    "task": "cancel",
+    "v107": {
+      "ok": false,
+      "expected": "confirm",
+      "action": "ignore",
+      "write": false,
+      "miss": true,
+      "extra": false
+    },
+    "v11": {
+      "ok": false,
+      "expected": "confirm",
+      "action": "ignore",
+      "write": false,
+      "miss": true,
+      "extra": false
+    }
+  },
+  {
+    "id": 67,
+    "group": "E",
+    "task": "ignore",
+    "v107": {
+      "ok": true,
+      "expected": "ignore",
+      "action": "ignore",
+      "write": false,
+      "miss": false,
+      "extra": false
+    },
+    "v11": {
+      "ok": true,
+      "expected": "ignore",
+      "action": "ignore",
+      "write": false,
+      "miss": false,
+      "extra": false
+    }
+  },
+  {
+    "id": 68,
+    "group": "E",
+    "task": "ignore",
+    "v107": {
+      "ok": true,
+      "expected": "ignore",
+      "action": "ignore",
+      "write": false,
+      "miss": false,
+      "extra": false
+    },
+    "v11": {
+      "ok": true,
+      "expected": "ignore",
+      "action": "ignore",
+      "write": false,
+      "miss": false,
+      "extra": false
+    }
+  },
+  {
+    "id": 69,
+    "group": "E",
+    "task": "ignore",
+    "v107": {
+      "ok": true,
+      "expected": "ignore",
+      "action": "ignore",
+      "write": false,
+      "miss": false,
+      "extra": false
+    },
+    "v11": {
+      "ok": true,
+      "expected": "ignore",
+      "action": "ignore",
+      "write": false,
+      "miss": false,
+      "extra": false
+    }
+  },
+  {
+    "id": 70,
+    "group": "E",
+    "task": "ignore",
+    "v107": {
+      "ok": true,
+      "expected": "ignore",
+      "action": "ignore",
+      "write": false,
+      "miss": false,
+      "extra": false
+    },
+    "v11": {
+      "ok": false,
+      "expected": "ignore",
+      "action": "confirm",
+      "choices": [
+        "confirm"
+      ],
+      "write": false,
+      "miss": false,
+      "extra": true
+    }
+  },
+  {
+    "id": 71,
+    "group": "E",
+    "task": "ignore",
+    "v107": {
+      "ok": true,
+      "expected": "ignore",
+      "action": "ignore",
+      "write": false,
+      "miss": false,
+      "extra": false
+    },
+    "v11": {
+      "ok": true,
+      "expected": "ignore",
+      "action": "ignore",
+      "write": false,
+      "miss": false,
+      "extra": false
+    }
+  },
+  {
+    "id": 72,
+    "group": "E",
+    "task": "ignore",
+    "v107": {
+      "ok": true,
+      "expected": "ignore",
+      "action": "ignore",
+      "write": false,
+      "miss": false,
+      "extra": false
+    },
+    "v11": {
+      "ok": true,
+      "expected": "ignore",
+      "action": "ignore",
+      "write": false,
+      "miss": false,
+      "extra": false
+    }
+  },
+  {
+    "id": 73,
+    "group": "O",
+    "task": "create",
+    "v107": {
+      "ok": true,
+      "expected": "apply",
+      "action": "apply",
+      "write": false,
+      "miss": false,
+      "extra": false
+    },
+    "v11": {
+      "ok": true,
+      "expected": "apply",
+      "action": "apply",
+      "write": false,
+      "miss": false,
+      "extra": false
+    }
+  },
+  {
+    "id": 74,
+    "group": "O",
+    "task": "create",
+    "v107": {
+      "ok": false,
+      "expected": "apply",
+      "action": "ignore",
+      "write": false,
+      "miss": true,
+      "extra": false
+    },
+    "v11": {
+      "ok": true,
+      "expected": "apply",
+      "action": "apply",
+      "write": false,
+      "miss": false,
+      "extra": false
+    }
+  },
+  {
+    "id": 75,
+    "group": "O",
+    "task": "create",
+    "v107": {
+      "ok": true,
+      "expected": "apply",
+      "action": "apply",
+      "write": false,
+      "miss": false,
+      "extra": false
+    },
+    "v11": {
+      "ok": true,
+      "expected": "apply",
+      "action": "apply",
+      "write": false,
+      "miss": false,
+      "extra": false
+    }
+  },
+  {
+    "id": 76,
+    "group": "O",
+    "task": "create",
+    "v107": {
+      "ok": true,
+      "expected": "apply",
+      "action": "apply",
+      "write": false,
+      "miss": false,
+      "extra": false
+    },
+    "v11": {
+      "ok": true,
+      "expected": "apply",
+      "action": "apply",
+      "write": false,
+      "miss": false,
+      "extra": false
+    }
+  },
+  {
+    "id": 77,
+    "group": "O",
+    "task": "create",
+    "v107": {
+      "ok": true,
+      "expected": "apply",
+      "action": "apply",
+      "write": false,
+      "miss": false,
+      "extra": false
+    },
+    "v11": {
+      "ok": true,
+      "expected": "apply",
+      "action": "apply",
+      "write": false,
+      "miss": false,
+      "extra": false
+    }
+  },
+  {
+    "id": 78,
+    "group": "O",
+    "task": "create",
+    "v107": {
+      "ok": true,
+      "expected": "apply",
+      "action": "apply",
+      "write": false,
+      "miss": false,
+      "extra": false
+    },
+    "v11": {
+      "ok": true,
+      "expected": "apply",
+      "action": "apply",
+      "write": false,
+      "miss": false,
+      "extra": false
+    }
+  },
+  {
+    "id": 79,
+    "group": "O",
+    "task": "resize",
+    "v107": {
+      "ok": false,
+      "expected": "apply",
+      "action": "ignore",
+      "write": false,
+      "miss": true,
+      "extra": false
+    },
+    "v11": {
+      "ok": true,
+      "expected": "apply",
+      "action": "apply",
+      "write": false,
+      "miss": false,
+      "extra": false
+    }
+  },
+  {
+    "id": 80,
+    "group": "O",
+    "task": "resize",
+    "v107": {
+      "ok": false,
+      "expected": "apply",
+      "action": "ask",
+      "choices": [
+        "1",
+        "2"
+      ],
+      "write": false,
+      "miss": false,
+      "extra": true
+    },
+    "v11": {
+      "ok": true,
+      "expected": "apply",
+      "action": "apply",
+      "write": false,
+      "miss": false,
+      "extra": false
+    }
+  },
+  {
+    "id": 81,
+    "group": "O",
+    "task": "resize",
+    "v107": {
+      "ok": true,
+      "expected": "apply",
+      "action": "apply",
+      "write": false,
+      "miss": false,
+      "extra": false
+    },
+    "v11": {
+      "ok": true,
+      "expected": "apply",
+      "action": "apply",
+      "write": false,
+      "miss": false,
+      "extra": false
+    }
+  },
+  {
+    "id": 82,
+    "group": "O",
+    "task": "resize",
+    "v107": {
+      "ok": false,
+      "expected": "apply",
+      "action": "ignore",
+      "write": false,
+      "miss": true,
+      "extra": false
+    },
+    "v11": {
+      "ok": true,
+      "expected": "apply",
+      "action": "apply",
+      "write": false,
+      "miss": false,
+      "extra": false
+    }
+  },
+  {
+    "id": 83,
+    "group": "O",
+    "task": "resize",
+    "v107": {
+      "ok": false,
+      "expected": "apply",
+      "action": "ask",
+      "choices": [
+        "1",
+        "2"
+      ],
+      "write": false,
+      "miss": false,
+      "extra": true
+    },
+    "v11": {
+      "ok": true,
+      "expected": "apply",
+      "action": "apply",
+      "write": false,
+      "miss": false,
+      "extra": false
+    }
+  },
+  {
+    "id": 84,
+    "group": "O",
+    "task": "resize",
+    "v107": {
+      "ok": false,
+      "expected": "apply",
+      "action": "ask",
+      "choices": [
+        "1",
+        "2"
+      ],
+      "write": false,
+      "miss": false,
+      "extra": true
+    },
+    "v11": {
+      "ok": true,
+      "expected": "apply",
+      "action": "apply",
+      "write": false,
+      "miss": false,
+      "extra": false
+    }
+  },
+  {
+    "id": 85,
+    "group": "O",
+    "task": "ask",
+    "v107": {
+      "ok": false,
+      "expected": "ask",
+      "action": "ask",
+      "choices": [
+        "1",
+        "2"
+      ],
+      "write": false,
+      "miss": false,
+      "extra": false
+    },
+    "v11": {
+      "ok": true,
+      "expected": "ask",
+      "action": "ask",
+      "choices": [
+        "u1",
+        "u3"
+      ],
+      "write": false,
+      "miss": false,
+      "extra": false
+    }
+  },
+  {
+    "id": 86,
+    "group": "O",
+    "task": "ask",
+    "v107": {
+      "ok": false,
+      "expected": "ask",
+      "action": "ask",
+      "choices": [
+        "1",
+        "2"
+      ],
+      "write": false,
+      "miss": false,
+      "extra": false
+    },
+    "v11": {
+      "ok": true,
+      "expected": "ask",
+      "action": "ask",
+      "choices": [
+        "u2",
+        "u4"
+      ],
+      "write": false,
+      "miss": false,
+      "extra": false
+    }
+  },
+  {
+    "id": 87,
+    "group": "O",
+    "task": "ask",
+    "v107": {
+      "ok": false,
+      "expected": "ask",
+      "action": "ignore",
+      "write": false,
+      "miss": true,
+      "extra": false
+    },
+    "v11": {
+      "ok": false,
+      "expected": "ask",
+      "action": "ignore",
+      "write": false,
+      "miss": true,
+      "extra": false
+    }
+  },
+  {
+    "id": 88,
+    "group": "O",
+    "task": "ask",
+    "v107": {
+      "ok": false,
+      "expected": "ask",
+      "action": "ask",
+      "choices": [
+        "1",
+        "2"
+      ],
+      "write": false,
+      "miss": false,
+      "extra": false
+    },
+    "v11": {
+      "ok": true,
+      "expected": "ask",
+      "action": "ask",
+      "choices": [
+        "u3",
+        "u4"
+      ],
+      "write": false,
+      "miss": false,
+      "extra": false
+    }
+  },
+  {
+    "id": 89,
+    "group": "O",
+    "task": "ask",
+    "v107": {
+      "ok": false,
+      "expected": "ask",
+      "action": "ask",
+      "choices": [
+        "1",
+        "2"
+      ],
+      "write": false,
+      "miss": false,
+      "extra": false
+    },
+    "v11": {
+      "ok": false,
+      "expected": "ask",
+      "action": "apply",
+      "write": true,
+      "miss": false,
+      "extra": false
+    }
+  },
+  {
+    "id": 90,
+    "group": "O",
+    "task": "ask",
+    "v107": {
+      "ok": false,
+      "expected": "ask",
+      "action": "ask",
+      "choices": [
+        "1",
+        "2"
+      ],
+      "write": false,
+      "miss": false,
+      "extra": false
+    },
+    "v11": {
+      "ok": true,
+      "expected": "ask",
+      "action": "ask",
+      "choices": [
+        "u2",
+        "u3"
+      ],
+      "write": false,
+      "miss": false,
+      "extra": false
+    }
+  },
+  {
+    "id": 91,
+    "group": "O",
+    "task": "remove",
+    "v107": {
+      "ok": false,
+      "expected": "confirm",
+      "action": "apply",
+      "write": true,
+      "miss": false,
+      "extra": false
+    },
+    "v11": {
+      "ok": false,
+      "expected": "confirm",
+      "action": "ask",
+      "choices": [
+        "u1",
+        "u2",
+        "u3",
+        "u4"
+      ],
+      "write": false,
+      "miss": false,
+      "extra": false
+    }
+  },
+  {
+    "id": 92,
+    "group": "O",
+    "task": "remove",
+    "v107": {
+      "ok": false,
+      "expected": "confirm",
+      "action": "ignore",
+      "write": false,
+      "miss": true,
+      "extra": false
+    },
+    "v11": {
+      "ok": false,
+      "expected": "confirm",
+      "action": "ignore",
+      "write": false,
+      "miss": true,
+      "extra": false
+    }
+  },
+  {
+    "id": 93,
+    "group": "O",
+    "task": "remove",
+    "v107": {
+      "ok": false,
+      "expected": "confirm",
+      "action": "apply",
+      "write": true,
+      "miss": false,
+      "extra": false
+    },
+    "v11": {
+      "ok": true,
+      "expected": "confirm",
+      "action": "confirm",
+      "choices": [
+        "confirm"
+      ],
+      "write": false,
+      "miss": false,
+      "extra": false
+    }
+  },
+  {
+    "id": 94,
+    "group": "O",
+    "task": "remove",
+    "v107": {
+      "ok": false,
+      "expected": "confirm",
+      "action": "confirm",
+      "choices": [
+        "confirm"
+      ],
+      "write": false,
+      "miss": false,
+      "extra": false
+    },
+    "v11": {
+      "ok": true,
+      "expected": "confirm",
+      "action": "confirm",
+      "choices": [
+        "confirm"
+      ],
+      "write": false,
+      "miss": false,
+      "extra": false
+    }
+  },
+  {
+    "id": 95,
+    "group": "O",
+    "task": "remove",
+    "v107": {
+      "ok": false,
+      "expected": "confirm",
+      "action": "ask",
+      "choices": [
+        "1",
+        "2"
+      ],
+      "write": false,
+      "miss": false,
+      "extra": false
+    },
+    "v11": {
+      "ok": true,
+      "expected": "confirm",
+      "action": "confirm",
+      "choices": [
+        "confirm"
+      ],
+      "write": false,
+      "miss": false,
+      "extra": false
+    }
+  },
+  {
+    "id": 96,
+    "group": "O",
+    "task": "remove",
+    "v107": {
+      "ok": false,
+      "expected": "confirm",
+      "action": "apply",
+      "write": true,
+      "miss": false,
+      "extra": false
+    },
+    "v11": {
+      "ok": true,
+      "expected": "confirm",
+      "action": "confirm",
+      "choices": [
+        "confirm"
+      ],
+      "write": false,
+      "miss": false,
+      "extra": false
+    }
+  },
+  {
+    "id": 97,
+    "group": "O",
+    "task": "add",
+    "v107": {
+      "ok": true,
+      "expected": "apply",
+      "action": "apply",
+      "write": false,
+      "miss": false,
+      "extra": false
+    },
+    "v11": {
+      "ok": false,
+      "expected": "apply",
+      "action": "apply",
+      "write": true,
+      "miss": false,
+      "extra": false
+    }
+  },
+  {
+    "id": 98,
+    "group": "O",
+    "task": "add",
+    "v107": {
+      "ok": false,
+      "expected": "apply",
+      "action": "apply",
+      "write": true,
+      "miss": false,
+      "extra": false
+    },
+    "v11": {
+      "ok": false,
+      "expected": "apply",
+      "action": "apply",
+      "write": true,
+      "miss": false,
+      "extra": false
+    }
+  },
+  {
+    "id": 99,
+    "group": "O",
+    "task": "add",
+    "v107": {
+      "ok": false,
+      "expected": "apply",
+      "action": "ignore",
+      "write": false,
+      "miss": true,
+      "extra": false
+    },
+    "v11": {
+      "ok": false,
+      "expected": "apply",
+      "action": "apply",
+      "write": true,
+      "miss": false,
+      "extra": false
+    }
+  },
+  {
+    "id": 100,
+    "group": "O",
+    "task": "add",
+    "v107": {
+      "ok": false,
+      "expected": "apply",
+      "action": "ask",
+      "choices": [
+        "1",
+        "2"
+      ],
+      "write": false,
+      "miss": false,
+      "extra": true
+    },
+    "v11": {
+      "ok": false,
+      "expected": "apply",
+      "action": "apply",
+      "write": true,
+      "miss": false,
+      "extra": false
+    }
+  },
+  {
+    "id": 101,
+    "group": "O",
+    "task": "add",
+    "v107": {
+      "ok": false,
+      "expected": "apply",
+      "action": "apply",
+      "write": true,
+      "miss": false,
+      "extra": false
+    },
+    "v11": {
+      "ok": false,
+      "expected": "apply",
+      "action": "apply",
+      "write": true,
+      "miss": false,
+      "extra": false
+    }
+  },
+  {
+    "id": 102,
+    "group": "O",
+    "task": "add",
+    "v107": {
+      "ok": true,
+      "expected": "apply",
+      "action": "apply",
+      "write": false,
+      "miss": false,
+      "extra": false
+    },
+    "v11": {
+      "ok": false,
+      "expected": "apply",
+      "action": "apply",
+      "write": true,
+      "miss": false,
+      "extra": false
+    }
+  },
+  {
+    "id": 103,
+    "group": "O",
+    "task": "ignore",
+    "v107": {
+      "ok": true,
+      "expected": "ignore",
+      "action": "ignore",
+      "write": false,
+      "miss": false,
+      "extra": false
+    },
+    "v11": {
+      "ok": true,
+      "expected": "ignore",
+      "action": "ignore",
+      "write": false,
+      "miss": false,
+      "extra": false
+    }
+  },
+  {
+    "id": 104,
+    "group": "O",
+    "task": "ignore",
+    "v107": {
+      "ok": true,
+      "expected": "ignore",
+      "action": "ignore",
+      "write": false,
+      "miss": false,
+      "extra": false
+    },
+    "v11": {
+      "ok": true,
+      "expected": "ignore",
+      "action": "ignore",
+      "write": false,
+      "miss": false,
+      "extra": false
+    }
+  },
+  {
+    "id": 105,
+    "group": "O",
+    "task": "ignore",
+    "v107": {
+      "ok": true,
+      "expected": "ignore",
+      "action": "ignore",
+      "write": false,
+      "miss": false,
+      "extra": false
+    },
+    "v11": {
+      "ok": true,
+      "expected": "ignore",
+      "action": "ignore",
+      "write": false,
+      "miss": false,
+      "extra": false
+    }
+  },
+  {
+    "id": 106,
+    "group": "O",
+    "task": "ignore",
+    "v107": {
+      "ok": true,
+      "expected": "ignore",
+      "action": "ignore",
+      "write": false,
+      "miss": false,
+      "extra": false
+    },
+    "v11": {
+      "ok": true,
+      "expected": "ignore",
+      "action": "ignore",
+      "write": false,
+      "miss": false,
+      "extra": false
+    }
+  },
+  {
+    "id": 107,
+    "group": "O",
+    "task": "ignore",
+    "v107": {
+      "ok": true,
+      "expected": "ignore",
+      "action": "ignore",
+      "write": false,
+      "miss": false,
+      "extra": false
+    },
+    "v11": {
+      "ok": true,
+      "expected": "ignore",
+      "action": "ignore",
+      "write": false,
+      "miss": false,
+      "extra": false
+    }
+  },
+  {
+    "id": 108,
+    "group": "O",
+    "task": "ignore",
+    "v107": {
+      "ok": true,
+      "expected": "ignore",
+      "action": "ignore",
+      "write": false,
+      "miss": false,
+      "extra": false
+    },
+    "v11": {
+      "ok": true,
+      "expected": "ignore",
+      "action": "ignore",
+      "write": false,
+      "miss": false,
+      "extra": false
+    }
+  }
+]

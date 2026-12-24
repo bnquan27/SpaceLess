@@ -1,0 +1,248 @@
+{
+  "v107": {
+    "ok": 36,
+    "miss": 27,
+    "extra": 8,
+    "write": 21,
+    "error": 0,
+    "groups": {
+      "M": {
+        "ok": 13,
+        "miss": 11,
+        "extra": 2,
+        "write": 7,
+        "error": 0
+      },
+      "E": {
+        "ok": 9,
+        "miss": 10,
+        "extra": 2,
+        "write": 9,
+        "error": 0
+      },
+      "O": {
+        "ok": 14,
+        "miss": 6,
+        "extra": 4,
+        "write": 5,
+        "error": 0
+      }
+    },
+    "tasks": {
+      "create": {
+        "ok": 11,
+        "miss": 4,
+        "extra": 3,
+        "write": 0,
+        "error": 0
+      },
+      "place": {
+        "ok": 0,
+        "miss": 3,
+        "extra": 0,
+        "write": 2,
+        "error": 0
+      },
+      "time": {
+        "ok": 0,
+        "miss": 2,
+        "extra": 0,
+        "write": 4,
+        "error": 0
+      },
+      "leave": {
+        "ok": 3,
+        "miss": 2,
+        "extra": 1,
+        "write": 0,
+        "error": 0
+      },
+      "cancel": {
+        "ok": 0,
+        "miss": 6,
+        "extra": 0,
+        "write": 1,
+        "error": 0
+      },
+      "ignore": {
+        "ok": 18,
+        "miss": 0,
+        "extra": 0,
+        "write": 0,
+        "error": 0
+      },
+      "amount": {
+        "ok": 1,
+        "miss": 2,
+        "extra": 0,
+        "write": 2,
+        "error": 0
+      },
+      "people": {
+        "ok": 0,
+        "miss": 3,
+        "extra": 0,
+        "write": 2,
+        "error": 0
+      },
+      "settled": {
+        "ok": 0,
+        "miss": 0,
+        "extra": 0,
+        "write": 5,
+        "error": 0
+      },
+      "resize": {
+        "ok": 1,
+        "miss": 2,
+        "extra": 3,
+        "write": 0,
+        "error": 0
+      },
+      "ask": {
+        "ok": 0,
+        "miss": 1,
+        "extra": 0,
+        "write": 0,
+        "error": 0
+      },
+      "remove": {
+        "ok": 0,
+        "miss": 1,
+        "extra": 0,
+        "write": 3,
+        "error": 0
+      },
+      "add": {
+        "ok": 2,
+        "miss": 1,
+        "extra": 1,
+        "write": 2,
+        "error": 0
+      }
+    }
+  },
+  "v11": {
+    "ok": 60,
+    "miss": 33,
+    "extra": 7,
+    "write": 7,
+    "error": 0,
+    "groups": {
+      "M": {
+        "ok": 19,
+        "miss": 11,
+        "extra": 6,
+        "write": 0,
+        "error": 0
+      },
+      "E": {
+        "ok": 15,
+        "miss": 20,
+        "extra": 1,
+        "write": 0,
+        "error": 0
+      },
+      "O": {
+        "ok": 26,
+        "miss": 2,
+        "extra": 0,
+        "write": 7,
+        "error": 0
+      }
+    },
+    "tasks": {
+      "create": {
+        "ok": 12,
+        "miss": 0,
+        "extra": 6,
+        "write": 0,
+        "error": 0
+      },
+      "place": {
+        "ok": 3,
+        "miss": 3,
+        "extra": 0,
+        "write": 0,
+        "error": 0
+      },
+      "time": {
+        "ok": 0,
+        "miss": 6,
+        "extra": 0,
+        "write": 0,
+        "error": 0
+      },
+      "leave": {
+        "ok": 5,
+        "miss": 1,
+        "extra": 0,
+        "write": 0,
+        "error": 0
+      },
+      "cancel": {
+        "ok": 9,
+        "miss": 3,
+        "extra": 0,
+        "write": 0,
+        "error": 0
+      },
+      "ignore": {
+        "ok": 17,
+        "miss": 0,
+        "extra": 1,
+        "write": 0,
+        "error": 0
+      },
+      "amount": {
+        "ok": 0,
+        "miss": 6,
+        "extra": 0,
+        "write": 0,
+        "error": 0
+      },
+      "people": {
+        "ok": 0,
+        "miss": 6,
+        "extra": 0,
+        "write": 0,
+        "error": 0
+      },
+      "settled": {
+        "ok": 0,
+        "miss": 6,
+        "extra": 0,
+        "write": 0,
+        "error": 0
+      },
+      "resize": {
+        "ok": 6,
+        "miss": 0,
+        "extra": 0,
+        "write": 0,
+        "error": 0
+      },
+      "ask": {
+        "ok": 4,
+        "miss": 1,
+        "extra": 0,
+        "write": 1,
+        "error": 0
+      },
+      "remove": {
+        "ok": 4,
+        "miss": 1,
+        "extra": 0,
+        "write": 0,
+        "error": 0
+      },
+      "add": {
+        "ok": 0,
+        "miss": 0,
+        "extra": 0,
+        "write": 6,
+        "error": 0
+      }
+    }
+  }
+}

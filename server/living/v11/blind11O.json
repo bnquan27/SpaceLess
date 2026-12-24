@@ -1,0 +1,740 @@
+[
+  {
+    "turns": [
+      "Trưa nay có ai ra ngoài không",
+      "Mưa quá trời luôn",
+      "Tớ ở lại làm báo cáo",
+      "Định mua gì à",
+      "Nước uống hả",
+      "Ừ để tớ mở đơn trà sữa chung cho cả phòng nha"
+    ],
+    "speakers": [
+      "2",
+      "1",
+      "3",
+      "2",
+      "3",
+      "1"
+    ],
+    "task": "create",
+    "value": null
+  },
+  {
+    "turns": [
+      "Đá xong khát khô",
+      "Sân còn bán nước ko",
+      "Nay cô nghỉ",
+      "Quán đối diện giao á",
+      "Có ai gom không",
+      "Tui gom cho",
+      "Mở đơn nước mới luôn nha"
+    ],
+    "speakers": [
+      "3",
+      "1",
+      "2",
+      "3",
+      "2",
+      "1",
+      "1"
+    ],
+    "task": "create",
+    "value": null
+  },
+  {
+    "turns": [
+      "Mai họp từ mấy giờ",
+      "Tám rưỡi",
+      "Đông đủ chứ",
+      "Chắc thiếu bên sale",
+      "Cà phê tính sao mấy ông",
+      "Tạo đơn cà phê cho nhóm mình đặt trước đi"
+    ],
+    "speakers": [
+      "1",
+      "2",
+      "1",
+      "2",
+      "3",
+      "1"
+    ],
+    "task": "create",
+    "value": null
+  },
+  {
+    "turns": [
+      "Đợt rồi ăn quán đó ngon",
+      "Món nào",
+      "Bánh tráng cuốn",
+      "Chiều ăn nữa hông",
+      "Có chứ",
+      "Vậy mình mở kèo đặt đồ ăn vặt chung nha"
+    ],
+    "speakers": [
+      "2",
+      "3",
+      "2",
+      "1",
+      "3",
+      "1"
+    ],
+    "task": "create",
+    "value": null
+  },
+  {
+    "turns": [
+      "Có mã freeship nè",
+      "Hạn bao giờ",
+      "Còn nửa tiếng",
+      "Dùng mua sinh tố được k",
+      "Được đó",
+      "Cả nhà uống gì",
+      "Cho xin cái đơn để điền",
+      "Ok tạo đơn sinh tố chung cho mình với"
+    ],
+    "speakers": [
+      "3",
+      "2",
+      "3",
+      "1",
+      "2",
+      "1",
+      "3",
+      "1"
+    ],
+    "task": "create",
+    "value": null
+  },
+  {
+    "turns": [
+      "Ê nay sinh nhật ai ta",
+      "Của bé An",
+      "Có bánh chưa",
+      "Có rồi còn thiếu đồ uống",
+      "Ai đứng ra làm chủ đơn đi",
+      "Để chị làm chủ đơn nhé mở đơn nước cho team nào"
+    ],
+    "speakers": [
+      "2",
+      "1",
+      "2",
+      "1",
+      "3",
+      "1"
+    ],
+    "task": "create",
+    "value": null
+  },
+  {
+    "turns": [
+      "Đặt xong hết chưa",
+      "Khoan tui coi lại",
+      "Sắp tới giờ học rồi",
+      "Còn 5p mà",
+      "Vậy nhanh lên",
+      "Ly ô long thứ hai của tui lên L với"
+    ],
+    "speakers": [
+      "2",
+      "1",
+      "3",
+      "2",
+      "3",
+      "1"
+    ],
+    "task": "resize",
+    "value": "2:L"
+  },
+  {
+    "turns": [
+      "Ai có tiền mặt ko",
+      "Có nè",
+      "Tổng bên em bốn ly đúng ko",
+      "Ừ chị ơi",
+      "Ly cuối em lấy cỡ gì",
+      "Cho em xuống S nha"
+    ],
+    "speakers": [
+      "3",
+      "1",
+      "2",
+      "1",
+      "2",
+      "1"
+    ],
+    "task": "resize",
+    "value": "4:S"
+  },
+  {
+    "turns": [
+      "Tui với Linh uống chung một ly",
+      "Vậy chắc phải lấy to",
+      "Nhớ xin hai ống hút",
+      "Chuẩn rồi",
+      "Định uống chung ly nào",
+      "Chuyển ly đầu của tui sang size L đi"
+    ],
+    "speakers": [
+      "1",
+      "2",
+      "3",
+      "1",
+      "2",
+      "1"
+    ],
+    "task": "resize",
+    "value": "1:L"
+  },
+  {
+    "turns": [
+      "Còn ai sửa gì không",
+      "Đang coi menu",
+      "Cho hỏi xíu",
+      "Sao em",
+      "Ca cao đầu tiên của em đang là M hả",
+      "Ừ ly số ba đó",
+      "Nâng nó lên L giùm em"
+    ],
+    "speakers": [
+      "2",
+      "3",
+      "1",
+      "2",
+      "1",
+      "2",
+      "1"
+    ],
+    "task": "resize",
+    "value": "3:L"
+  },
+  {
+    "turns": [
+      "Mai ai đi hội sách",
+      "Tui đi nè",
+      "Đi lúc 9h nha",
+      "Oke",
+      "À ly số 2 bên bà vẫn để vừa chứ",
+      "Đổi qua S đi bà"
+    ],
+    "speakers": [
+      "1",
+      "3",
+      "2",
+      "3",
+      "2",
+      "1"
+    ],
+    "task": "resize",
+    "value": "2:S"
+  },
+  {
+    "turns": [
+      "Shipper tới chưa",
+      "Chưa gửi đơn luôn",
+      "May ghê",
+      "Sao á",
+      "Muốn đổi cỡ ly",
+      "Ly cacao thứ hai bên ông hả",
+      "Đúng rồi cho ly đó lên L"
+    ],
+    "speakers": [
+      "3",
+      "2",
+      "1",
+      "3",
+      "1",
+      "2",
+      "1"
+    ],
+    "task": "resize",
+    "value": "4:L"
+  },
+  {
+    "turns": [
+      "Em lấy túi riêng nha",
+      "Phần chị có hai ly mang về cho mấy đứa",
+      "Đánh dấu rồi á",
+      "Có một đứa muốn uống nhiều hơn",
+      "Chị tính đổi ly số 1 hay ly số 3 của chị",
+      "Cho một ly lên L nha"
+    ],
+    "speakers": [
+      "3",
+      "1",
+      "2",
+      "1",
+      "2",
+      "1"
+    ],
+    "task": "ask",
+    "value": "1,3:L"
+  },
+  {
+    "turns": [
+      "Có ai cần chỉnh trước khi chốt ko",
+      "Phần tui ổn",
+      "Tui muốn giảm cỡ một ly",
+      "Ngán hả",
+      "Bên bạn đổi ly thứ hai hay thứ tư",
+      "Ừ xuống S giúp mình"
+    ],
+    "speakers": [
+      "2",
+      "3",
+      "1",
+      "3",
+      "2",
+      "1"
+    ],
+    "task": "ask",
+    "value": "2,4:S"
+  },
+  {
+    "turns": [
+      "Ô long quán này thơm ghê",
+      "Hôm nay có loại rang nữa",
+      "Tui mê loại thường hơn",
+      "Để nguyên vị đi đổi size thôi",
+      "Hai ly ô long của ông thì sửa ly đầu hay ly thứ hai",
+      "L nha ông"
+    ],
+    "speakers": [
+      "1",
+      "2",
+      "3",
+      "1",
+      "2",
+      "1"
+    ],
+    "task": "ask",
+    "value": "1,2:L"
+  },
+  {
+    "turns": [
+      "Mai học ca mấy",
+      "Ca hai nha",
+      "Cảm ơn em",
+      "Ê coi lại cacao đi hình như nhiều quá",
+      "Em định chỉnh ly số 3 hay số 4 của em",
+      "Sửa một ly thành S ạ"
+    ],
+    "speakers": [
+      "2",
+      "1",
+      "2",
+      "3",
+      "2",
+      "1"
+    ],
+    "task": "ask",
+    "value": "3,4:S"
+  },
+  {
+    "turns": [
+      "Có chỗ đậu xe nè",
+      "Gửi vị trí đi",
+      "Qua liền",
+      "Ok mà đơn nước sao rồi",
+      "Đang cần sửa xíu",
+      "Em muốn sửa ly đầu hay ly cuối trong bốn ly của em",
+      "Cho cỡ L đi anh"
+    ],
+    "speakers": [
+      "3",
+      "2",
+      "1",
+      "2",
+      "1",
+      "2",
+      "1"
+    ],
+    "task": "ask",
+    "value": "1,4:L"
+  },
+  {
+    "turns": [
+      "Đơn của tớ có hai ly để biếu",
+      "Gói túi giấy đẹp hơn",
+      "Đã dặn quán rồi",
+      "Có một ly cần tăng cỡ nữa",
+      "Thế cậu chọn ly số 2 hay số 3 bên cậu",
+      "Lấy một ly lớn size L nhé"
+    ],
+    "speakers": [
+      "1",
+      "3",
+      "2",
+      "1",
+      "2",
+      "1"
+    ],
+    "task": "ask",
+    "value": "2,3:L"
+  },
+  {
+    "turns": [
+      "Dư mấy cái ghế vậy",
+      "Hai cái",
+      "Hà bận đột xuất rồi",
+      "Vậy cất ghế vô",
+      "Có bỏ phần nước luôn không",
+      "Có bỏ ly cuối của mình ra nha"
+    ],
+    "speakers": [
+      "2",
+      "3",
+      "1",
+      "2",
+      "3",
+      "1"
+    ],
+    "task": "remove",
+    "value": "4"
+  },
+  {
+    "turns": [
+      "Ly thứ hai của em có trà không",
+      "Có em ơi ô long mà",
+      "Tối em cần ngủ sớm",
+      "Uống sữa được đó",
+      "Hay em muốn hủy ly này",
+      "Ừ hủy nó luôn anh"
+    ],
+    "speakers": [
+      "1",
+      "2",
+      "1",
+      "3",
+      "2",
+      "1"
+    ],
+    "task": "remove",
+    "value": "2"
+  },
+  {
+    "turns": [
+      "Đi ăn xong về hả",
+      "Chắc vậy",
+      "Tui phải ghé đón em",
+      "Vậy đi trước đi",
+      "Nhớ check đơn nghen",
+      "Xoá giùm tui mỗi ly số 3 thôi"
+    ],
+    "speakers": [
+      "3",
+      "2",
+      "1",
+      "2",
+      "3",
+      "1"
+    ],
+    "task": "remove",
+    "value": "3"
+  },
+  {
+    "turns": [
+      "Tối nay mấy người coi phim",
+      "Ba đứa",
+      "Minh vừa báo nghỉ luôn",
+      "Để tui sửa lại phần nước",
+      "Ok sửa đi",
+      "Minh uống ô long",
+      "Bỏ ly ô long đầu tiên của tui nhé"
+    ],
+    "speakers": [
+      "2",
+      "1",
+      "3",
+      "1",
+      "2",
+      "1",
+      "1"
+    ],
+    "task": "remove",
+    "value": "1"
+  },
+  {
+    "turns": [
+      "Nãy chị bấm dư",
+      "Dư món nào chị",
+      "Đừng nói dư bánh nha",
+      "Dư cacao á",
+      "Cái cacao thứ hai của chị phải không",
+      "Ừ xóa cái đó cho chị"
+    ],
+    "speakers": [
+      "1",
+      "2",
+      "3",
+      "1",
+      "2",
+      "1"
+    ],
+    "task": "remove",
+    "value": "4"
+  },
+  {
+    "turns": [
+      "Kẹt xe kinh khủng",
+      "Tới trễ tí nha",
+      "Ừ từ từ",
+      "Quán nhận đơn chưa",
+      "Chưa ai cần chỉnh gì nữa k",
+      "Cho mình rút ly số hai bên mình ra với"
+    ],
+    "speakers": [
+      "3",
+      "1",
+      "2",
+      "3",
+      "2",
+      "1"
+    ],
+    "task": "remove",
+    "value": "2"
+  },
+  {
+    "turns": [
+      "Sắp đủ mã giảm rồi",
+      "Còn thiếu nhiêu",
+      "Tui thấy thiếu hai chục",
+      "Ừ đúng đó",
+      "Có ai mua thêm ko",
+      "Thêm cho tui một ly Matcha"
+    ],
+    "speakers": [
+      "2",
+      "3",
+      "1",
+      "2",
+      "3",
+      "1"
+    ],
+    "task": "add",
+    "value": "Matcha"
+  },
+  {
+    "turns": [
+      "Bên mình còn nhận nước ko",
+      "Còn nhé",
+      "Có đứa em mới tới",
+      "Nó thích uống gì",
+      "Quán còn Cacao đó",
+      "Cho mình thêm một Cacao luôn"
+    ],
+    "speakers": [
+      "1",
+      "2",
+      "1",
+      "3",
+      "2",
+      "1"
+    ],
+    "task": "add",
+    "value": "Cacao"
+  },
+  {
+    "turns": [
+      "Nóng muốn xỉu",
+      "Để tớ mua giúp cậu",
+      "Cậu đang có bốn ly rồi đó",
+      "Biết mà",
+      "Đặt thêm món gì",
+      "Một ly Ô long nữa nha"
+    ],
+    "speakers": [
+      "3",
+      "1",
+      "2",
+      "1",
+      "2",
+      "1"
+    ],
+    "task": "add",
+    "value": "Ô long"
+  },
+  {
+    "turns": [
+      "Chiều có ca trực mới",
+      "Ai trực cùng tui",
+      "Bên kho qua phụ",
+      "Để chị mua nước mời",
+      "Vậy hay quá",
+      "Thêm một Bạc xỉu vào phần chị nhé"
+    ],
+    "speakers": [
+      "2",
+      "3",
+      "2",
+      "1",
+      "3",
+      "1"
+    ],
+    "task": "add",
+    "value": "Bạc xỉu"
+  },
+  {
+    "turns": [
+      "Đã đặt xe về rồi nha",
+      "Mấy phút nữa tới",
+      "Chắc kịp lấy nước",
+      "Còn lâu mới tới mà",
+      "Tớ muốn mua thêm mang về",
+      "Lấy gì để tớ ghi",
+      "Cho tớ một ly Trà đào nữa"
+    ],
+    "speakers": [
+      "1",
+      "2",
+      "3",
+      "2",
+      "1",
+      "2",
+      "1"
+    ],
+    "task": "add",
+    "value": "Trà đào"
+  },
+  {
+    "turns": [
+      "Quán mới mở thêm tầng",
+      "Có ổ điện ko",
+      "Có ngay góc cửa",
+      "Lát qua làm bài tiếp",
+      "Có gọi thêm gì không em",
+      "Em đặt thêm một Cà phê sữa ạ"
+    ],
+    "speakers": [
+      "2",
+      "1",
+      "3",
+      "1",
+      "2",
+      "1"
+    ],
+    "task": "add",
+    "value": "Cà phê sữa"
+  },
+  {
+    "turns": [
+      "Tui đang ở thang máy",
+      "Xuống tầng một đi",
+      "Cầm giùm tui cái áo",
+      "Áo nào",
+      "Áo thun size L hả",
+      "Ừ cái thứ hai từ trái qua á"
+    ],
+    "speakers": [
+      "3",
+      "2",
+      "1",
+      "2",
+      "3",
+      "1"
+    ],
+    "task": "ignore",
+    "value": null
+  },
+  {
+    "turns": [
+      "Chờ tớ năm phút",
+      "Oke",
+      "Tui sửa phần tui tí",
+      "Sửa sao",
+      "Ly Matcha đầu của tui lên L nhé",
+      "Tớ đang gửi xe"
+    ],
+    "speakers": [
+      "1",
+      "3",
+      "2",
+      "3",
+      "2",
+      "1"
+    ],
+    "task": "ignore",
+    "value": null
+  },
+  {
+    "turns": [
+      "Hôm qua đi mua bình nước",
+      "Bình giữ nhiệt á",
+      "Dung tích nhiêu",
+      "Một lít",
+      "To ghê",
+      "Tui dùng loại nửa lít thôi"
+    ],
+    "speakers": [
+      "2",
+      "3",
+      "1",
+      "2",
+      "3",
+      "1"
+    ],
+    "task": "ignore",
+    "value": null
+  },
+  {
+    "turns": [
+      "Có ai nhớ lịch tập không",
+      "Tối thứ năm",
+      "Thầy mới đổi rồi",
+      "Sao nữa",
+      "Bỏ buổi thứ hai đó",
+      "Vậy tuần này tập một buổi ha"
+    ],
+    "speakers": [
+      "1",
+      "2",
+      "3",
+      "1",
+      "2",
+      "1"
+    ],
+    "task": "ignore",
+    "value": null
+  },
+  {
+    "turns": [
+      "Mọi người kiểm lại đơn nhé",
+      "Để em nhìn cái",
+      "Bên anh dư một Matcha",
+      "Thế bỏ đi",
+      "Xóa ly thứ hai của anh nhé",
+      "Em coi xong rồi",
+      "Phần em giữ nguyên nha"
+    ],
+    "speakers": [
+      "3",
+      "1",
+      "2",
+      "3",
+      "2",
+      "1",
+      "1"
+    ],
+    "task": "ignore",
+    "value": null
+  },
+  {
+    "turns": [
+      "Cacao quán này đắng không",
+      "Hơi đắng",
+      "Thêm sữa ngon hơn",
+      "Hôm trước tớ uống rồi",
+      "Cỡ L uống hết nổi ko",
+      "Hôm đó tớ chia đôi với bạn"
+    ],
+    "speakers": [
+      "2",
+      "1",
+      "3",
+      "1",
+      "2",
+      "1"
+    ],
+    "task": "ignore",
+    "value": null
+  }
+]

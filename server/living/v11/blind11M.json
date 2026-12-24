@@ -1,0 +1,768 @@
+[
+  {
+    "turns": [
+      "Ảnh lớp có chưa",
+      "Tớ vừa gửi đó",
+      "Thiếu tấm nhảy lên",
+      "Tấm đó mờ hết rồi",
+      "Bao giờ mới đông đủ thế nữa",
+      "Cuối tuần cả lớp đi ăn lẩu với nhau không?"
+    ],
+    "speakers": [
+      "2",
+      "1",
+      "3",
+      "2",
+      "3",
+      "1"
+    ],
+    "task": "create",
+    "value": null
+  },
+  {
+    "turns": [
+      "Cuối cùng cũng đỗ",
+      "Khao đi ông",
+      "Lương chưa về :))",
+      "Đùa thôi",
+      "Chia đều cho vui",
+      "Ừ tôi góp",
+      "Thế trưa nay anh em mình đi ăn cơm gà nhé"
+    ],
+    "speakers": [
+      "3",
+      "2",
+      "1",
+      "2",
+      "3",
+      "2",
+      "1"
+    ],
+    "task": "create",
+    "value": null
+  },
+  {
+    "turns": [
+      "Mấy giờ dọn kho xong",
+      "Chắc tầm trưa",
+      "Còn mấy thùng",
+      "Hai thôi",
+      "Thế nhanh mà",
+      "Xong việc cả đội ra ngoài ăn trưa luôn nha"
+    ],
+    "speakers": [
+      "2",
+      "1",
+      "2",
+      "3",
+      "2",
+      "1"
+    ],
+    "task": "create",
+    "value": null
+  },
+  {
+    "turns": [
+      "Mai tớ về quê",
+      "Đi lâu ko",
+      "Có mang quà không",
+      "Thứ hai lên lại rồi",
+      "Vậy à",
+      "Tối nay rảnh chứ",
+      "Rảnh nè, tụi mình làm bữa nướng chia tay đi"
+    ],
+    "speakers": [
+      "1",
+      "3",
+      "2",
+      "1",
+      "3",
+      "2",
+      "1"
+    ],
+    "task": "create",
+    "value": null
+  },
+  {
+    "turns": [
+      "Mưa từ sáng",
+      "Lạnh ghê",
+      "Ở đây còn gió nữa",
+      "Thèm cái gì nóng nóng",
+      "Tui cũng thế",
+      "Có ai đi ăn cháo sườn với tui chiều nay hông"
+    ],
+    "speakers": [
+      "3",
+      "2",
+      "3",
+      "1",
+      "2",
+      "1"
+    ],
+    "task": "create",
+    "value": null
+  },
+  {
+    "turns": [
+      "Tập xong chưa",
+      "Mới khởi động",
+      "Tớ đang gửi xe",
+      "Sân số hai nha",
+      "Nhớ mang nước",
+      "Có sẵn rùi",
+      "Nay không về ăn nhà",
+      "Đánh xong cả nhóm đi ăn tối chung đi"
+    ],
+    "speakers": [
+      "2",
+      "3",
+      "1",
+      "2",
+      "3",
+      "2",
+      "1",
+      "1"
+    ],
+    "task": "create",
+    "value": null
+  },
+  {
+    "turns": [
+      "Mai ăn đâu ta",
+      "Đừng xa quá",
+      "Ừ gần bến xe nha",
+      "Ở đó có quán cá",
+      "Cá hơi tanh",
+      "Chốt ăn ở Bếp Trúc nhé"
+    ],
+    "speakers": [
+      "2",
+      "3",
+      "1",
+      "2",
+      "3",
+      "1"
+    ],
+    "task": "place",
+    "value": "Bếp Trúc"
+  },
+  {
+    "turns": [
+      "Có cần giữ bàn ko",
+      "Chưa biết quán nữa",
+      "Tôi kiếm thử",
+      "Tìm chỗ có sân đi",
+      "Có quán Mận Đỏ nè",
+      "Để xem đã",
+      "Lấy Mận Đỏ làm điểm ăn tối mai luôn nha"
+    ],
+    "speakers": [
+      "3",
+      "1",
+      "2",
+      "3",
+      "2",
+      "1",
+      "1"
+    ],
+    "task": "place",
+    "value": "Mận Đỏ"
+  },
+  {
+    "turns": [
+      "Quán cũ nghỉ rồi",
+      "Ủa thật hả",
+      "Treo biển sang nhượng",
+      "Tiếc món chả ghê",
+      "Vậy chọn đâu",
+      "Không ăn chỗ cũ nữa, mai qua Cơm Niêu Bờ Tre"
+    ],
+    "speakers": [
+      "2",
+      "1",
+      "2",
+      "3",
+      "2",
+      "1"
+    ],
+    "task": "place",
+    "value": "Cơm Niêu Bờ Tre"
+  },
+  {
+    "turns": [
+      "Mai muốn ăn gì",
+      "Bún bò đi",
+      "Có người không ăn bò mà",
+      "Ơ quên mất",
+      "Ăn món cuốn ổn hơn nhỉ",
+      "Ổn, ở đâu vậy",
+      "Ở Cuốn Nhà Mơ nha"
+    ],
+    "speakers": [
+      "1",
+      "2",
+      "3",
+      "2",
+      "1",
+      "2",
+      "1"
+    ],
+    "task": "place",
+    "value": "Cuốn Nhà Mơ"
+  },
+  {
+    "turns": [
+      "Ai chạy xe hơi thế",
+      "Tớ chở hai người",
+      "Để tìm chỗ có bãi",
+      "Ngay cầu có á",
+      "Tên gì nhỉ",
+      "Mai mình ăn ở Nhà Hàng Gió Sông nhé"
+    ],
+    "speakers": [
+      "3",
+      "2",
+      "1",
+      "2",
+      "3",
+      "1"
+    ],
+    "task": "place",
+    "value": "Nhà Hàng Gió Sông"
+  },
+  {
+    "turns": [
+      "Tớ gửi mấy quán rồi",
+      "Nhiều dữ",
+      "Chọn chỗ nào yên yên",
+      "Quán đầu có nhạc sống",
+      "Thôi bỏ",
+      "Còn cái cuối thì sao",
+      "Có phòng riêng luôn",
+      "Vậy chốt địa điểm là Lẩu Nấm Cành Thông"
+    ],
+    "speakers": [
+      "2",
+      "1",
+      "3",
+      "2",
+      "1",
+      "3",
+      "2",
+      "1"
+    ],
+    "task": "place",
+    "value": "Lẩu Nấm Cành Thông"
+  },
+  {
+    "turns": [
+      "Mai tui tan muộn",
+      "Mấy giờ mới ra được",
+      "Sáu rưỡi",
+      "Còn đi đường nữa",
+      "Ừ mất nửa tiếng",
+      "Dời bữa tối mai sang 19h nhé"
+    ],
+    "speakers": [
+      "2",
+      "1",
+      "2",
+      "3",
+      "2",
+      "1"
+    ],
+    "task": "time",
+    "value": "19:00"
+  },
+  {
+    "turns": [
+      "Đường đang sửa",
+      "Đi vòng xa lắm",
+      "Mai còn sửa à",
+      "Đến hết tuần",
+      "Ăn sớm tránh kẹt đi",
+      "Sớm chút được",
+      "Vậy mai ăn lúc 5 rưỡi chiều nha"
+    ],
+    "speakers": [
+      "3",
+      "2",
+      "1",
+      "2",
+      "3",
+      "2",
+      "1"
+    ],
+    "task": "time",
+    "value": "17:30"
+  },
+  {
+    "turns": [
+      "Mai nhà hàng có hai lượt",
+      "Giờ nào đấy",
+      "Chắc cách nhau hai tiếng",
+      "Lấy lượt sau cho thong thả",
+      "Mấy giờ ăn thế",
+      "Chốt 20:15 mai nhé"
+    ],
+    "speakers": [
+      "1",
+      "2",
+      "3",
+      "2",
+      "3",
+      "1"
+    ],
+    "task": "time",
+    "value": "20:15"
+  },
+  {
+    "turns": [
+      "Tối mai tớ có lớp",
+      "Học lúc mấy giờ",
+      "Có cần đổi giờ ăn không",
+      "Học online lúc tám",
+      "Ăn nhanh vẫn kịp",
+      "Hay sớm hơn chút",
+      "Đổi giờ ăn thành 17 giờ 45 đi"
+    ],
+    "speakers": [
+      "2",
+      "3",
+      "1",
+      "2",
+      "1",
+      "3",
+      "1"
+    ],
+    "task": "time",
+    "value": "17:45"
+  },
+  {
+    "turns": [
+      "Mai trận bóng đá lúc nào",
+      "Bảy rưỡi",
+      "Ăn xong xem luôn",
+      "Quán có màn hình mà",
+      "Vậy mấy giờ ăn",
+      "Không ăn lúc sáu nữa, đổi sang 18h45 nha"
+    ],
+    "speakers": [
+      "3",
+      "1",
+      "2",
+      "2",
+      "3",
+      "1"
+    ],
+    "task": "time",
+    "value": "18:45"
+  },
+  {
+    "turns": [
+      "Đón em nhỏ xong mới đi được",
+      "Có lâu ko",
+      "Tầm sáu giờ xong",
+      "Từ trường qua gần mà",
+      "Ừ sát bên",
+      "Chờ tui xíu nghen",
+      "Dời chút cho chắc",
+      "Lùi giờ ăn mai 15 phút nhé"
+    ],
+    "speakers": [
+      "2",
+      "1",
+      "2",
+      "3",
+      "1",
+      "2",
+      "3",
+      "1"
+    ],
+    "task": "time",
+    "value": "18:15"
+  },
+  {
+    "turns": [
+      "Có ai ăn chay không",
+      "Hình như không",
+      "Tớ vừa nhận lịch trực",
+      "Mai luôn á",
+      "Có đổi ca được ko",
+      "Không rồi, bỏ suất tớ nhé mọi người cứ ăn"
+    ],
+    "speakers": [
+      "3",
+      "2",
+      "1",
+      "2",
+      "3",
+      "1"
+    ],
+    "task": "leave",
+    "value": null
+  },
+  {
+    "turns": [
+      "Xe mình hỏng rồi",
+      "Tui qua đón",
+      "Hay đi cùng xe tớ",
+      "Ở gần mà",
+      "Mình phải chờ thợ tới nhà",
+      "Vậy tính sao",
+      "Mai mình xin rút khỏi bữa tối nha"
+    ],
+    "speakers": [
+      "1",
+      "2",
+      "3",
+      "2",
+      "1",
+      "2",
+      "1"
+    ],
+    "task": "leave",
+    "value": null
+  },
+  {
+    "turns": [
+      "Cần mua thêm bánh ko",
+      "Khoan để xem",
+      "Bánh nhỏ thôi nhỉ",
+      "Có mấy người ăn",
+      "Tính cả ông nữa đó",
+      "Đừng tính tôi, mai tôi không đi ăn được"
+    ],
+    "speakers": [
+      "2",
+      "1",
+      "2",
+      "3",
+      "2",
+      "1"
+    ],
+    "task": "leave",
+    "value": null
+  },
+  {
+    "turns": [
+      "Mai nhớ mang sách cho em",
+      "Chị quên báo",
+      "Sao thế chị",
+      "Sách mất à",
+      "Không, chị phải về quê",
+      "Vậy gửi hôm khác đi",
+      "Ừ bữa mai chị xin phép vắng, hai đứa cứ đi"
+    ],
+    "speakers": [
+      "3",
+      "1",
+      "2",
+      "3",
+      "1",
+      "2",
+      "1"
+    ],
+    "task": "leave",
+    "value": null
+  },
+  {
+    "turns": [
+      "Mai còn đau răng ko ta",
+      "Vừa khám xong nè",
+      "Bác sĩ nói sao",
+      "Ăn cháo thôi hả",
+      "Nghỉ ngơi đi bà",
+      "Cho tui rút tên khỏi kèo ăn mai với"
+    ],
+    "speakers": [
+      "2",
+      "1",
+      "3",
+      "2",
+      "3",
+      "1"
+    ],
+    "task": "leave",
+    "value": null
+  },
+  {
+    "turns": [
+      "Lịch bay thay đổi rồi",
+      "Bay sớm à",
+      "Mai còn gặp được không",
+      "Chắc đang ở sân bay giờ đó",
+      "Tiếc ghê",
+      "Có cần dời cả nhóm ko",
+      "Khỏi dời, riêng tớ không tham gia bữa này nữa"
+    ],
+    "speakers": [
+      "1",
+      "3",
+      "2",
+      "1",
+      "3",
+      "2",
+      "1"
+    ],
+    "task": "leave",
+    "value": null
+  },
+  {
+    "turns": [
+      "Mai bão đó",
+      "Vừa đọc tin xong",
+      "Đường vào ngập rồi",
+      "Đi lại khó ghê",
+      "Đừng liều nha",
+      "Hủy buổi ăn ngày mai cho cả nhóm nhé"
+    ],
+    "speakers": [
+      "2",
+      "1",
+      "3",
+      "2",
+      "3",
+      "1"
+    ],
+    "task": "cancel",
+    "value": null
+  },
+  {
+    "turns": [
+      "Bếp báo mất điện",
+      "Tìm chỗ khác kịp không",
+      "Khó đấy",
+      "Tôi cũng đang kẹt việc",
+      "Hay để dịp khác",
+      "Tùy ông quyết",
+      "Thôi hủy luôn kèo ăn mai nha anh em"
+    ],
+    "speakers": [
+      "3",
+      "2",
+      "1",
+      "2",
+      "3",
+      "2",
+      "1"
+    ],
+    "task": "cancel",
+    "value": null
+  },
+  {
+    "turns": [
+      "Có ai chắc chắn tới được ko",
+      "Tớ mới bị gọi trực",
+      "Tớ còn ở quê",
+      "Dời giờ cũng khó",
+      "Ừ không kịp về",
+      "Vậy bỏ bữa hẹn ngày mai đi, cả nhóm khỏi tới nhé"
+    ],
+    "speakers": [
+      "1",
+      "2",
+      "3",
+      "2",
+      "3",
+      "1"
+    ],
+    "task": "cancel",
+    "value": null
+  },
+  {
+    "turns": [
+      "Mai bên khách xuống",
+      "Thật à",
+      "Ở lại làm báo cáo hết",
+      "Lại tăng ca",
+      "Tưởng chỉ nhóm mình",
+      "Cả phòng luôn",
+      "Vậy mình hủy bữa tối chung ngày mai nhé"
+    ],
+    "speakers": [
+      "2",
+      "1",
+      "2",
+      "3",
+      "1",
+      "2",
+      "1"
+    ],
+    "task": "cancel",
+    "value": null
+  },
+  {
+    "turns": [
+      "Ai cầm tiền quỹ",
+      "Tớ giữ đây",
+      "Đủ cho bữa mai ko",
+      "Vừa chi mua đồ rồi",
+      "Hay bù thêm",
+      "Không thu nữa, hủy hẹn ăn mai luôn cả nhà ơi"
+    ],
+    "speakers": [
+      "3",
+      "1",
+      "2",
+      "3",
+      "2",
+      "1"
+    ],
+    "task": "cancel",
+    "value": null
+  },
+  {
+    "turns": [
+      "Cả nhà có việc gấp",
+      "Vừa nghe mẹ gọi",
+      "Mai mọi người phải về hết nhỉ",
+      "Ừ đi từ trưa",
+      "Thế thì muộn",
+      "Bữa ăn tính sao",
+      "Đổi hôm khác hả",
+      "Hủy bữa mai đã, hôm khác tính sau"
+    ],
+    "speakers": [
+      "2",
+      "3",
+      "1",
+      "2",
+      "1",
+      "3",
+      "2",
+      "1"
+    ],
+    "task": "cancel",
+    "value": null
+  },
+  {
+    "turns": [
+      "Mai ăn gì nhỉ",
+      "Tùy khẩu vị thôi",
+      "Có thích cay ko",
+      "Tớ ăn ít cay",
+      "Còn ông",
+      "Tôi không ăn được ớt đâu nha"
+    ],
+    "speakers": [
+      "2",
+      "1",
+      "3",
+      "2",
+      "3",
+      "1"
+    ],
+    "task": "ignore",
+    "value": null
+  },
+  {
+    "turns": [
+      "Lịch chiếu đổi rồi",
+      "Suất nào vậy",
+      "Phim tối mai à",
+      "Đúng rồi",
+      "Tớ mua vé chưa nhỉ",
+      "Chưa mua đâu",
+      "Đổi suất phim sang 21h đi, giờ ăn giữ nguyên"
+    ],
+    "speakers": [
+      "3",
+      "2",
+      "1",
+      "2",
+      "3",
+      "2",
+      "1"
+    ],
+    "task": "ignore",
+    "value": null
+  },
+  {
+    "turns": [
+      "Trưa nay gặp ai biết ko",
+      "Ai thế",
+      "Bạn cấp ba à",
+      "Đừng bảo gặp thầy chủ nhiệm",
+      "Gặp ở đâu vậy",
+      "Tớ gặp thầy ở Bún Cá Hạ hôm nay"
+    ],
+    "speakers": [
+      "1",
+      "2",
+      "3",
+      "2",
+      "3",
+      "1"
+    ],
+    "task": "ignore",
+    "value": null
+  },
+  {
+    "turns": [
+      "Nghe bảo cậu nghỉ",
+      "Nghỉ gì cơ",
+      "Không đi ăn mai ấy",
+      "Ai nói thế",
+      "Tớ vẫn đi mà",
+      "Vậy không cần sửa gì nhỉ",
+      "Ừ đừng bỏ tên tớ nha"
+    ],
+    "speakers": [
+      "2",
+      "1",
+      "2",
+      "3",
+      "1",
+      "2",
+      "1"
+    ],
+    "task": "ignore",
+    "value": null
+  },
+  {
+    "turns": [
+      "Có ai mang máy ảnh ko",
+      "Tui có máy nè",
+      "Sạc pin chưa",
+      "Cần cả chân máy đấy",
+      "Mang nổi không",
+      "Chắc tui để chân máy ở nhà thôi"
+    ],
+    "speakers": [
+      "3",
+      "1",
+      "2",
+      "3",
+      "2",
+      "1"
+    ],
+    "task": "ignore",
+    "value": null
+  },
+  {
+    "turns": [
+      "Mai lạnh lắm",
+      "Có mưa nữa",
+      "Để tớ kiểm tra",
+      "Hay hủy bữa tối",
+      "Mưa nhỏ mà",
+      "Đi taxi cũng được",
+      "Thế giữ lịch à",
+      "Ừ không hủy đâu, mai vẫn ăn như cũ"
+    ],
+    "speakers": [
+      "2",
+      "3",
+      "1",
+      "2",
+      "1",
+      "3",
+      "2",
+      "1"
+    ],
+    "task": "ignore",
+    "value": null
+  }
+]
