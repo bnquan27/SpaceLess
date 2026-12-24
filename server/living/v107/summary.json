@@ -1,0 +1,219 @@
+{
+  "agreement": {
+    "full": 400,
+    "pair": 400,
+    "kappa": 1
+  },
+  "v106": {
+    "domain": 347,
+    "exact": 332,
+    "groups": {
+      "M": [
+        91,
+        100
+      ],
+      "O": [
+        95,
+        100
+      ],
+      "E": [
+        91,
+        100
+      ],
+      "N": [
+        55,
+        100
+      ]
+    },
+    "empty": [
+      170,
+      195
+    ],
+    "active": [
+      162,
+      205
+    ],
+    "miss": 8,
+    "activeIgnore": [
+      30,
+      50
+    ],
+    "leave": [
+      17,
+      20
+    ],
+    "join": [
+      8,
+      10
+    ],
+    "sizes": [
+      23,
+      23
+    ],
+    "wrongSizeWrites": 0,
+    "extra": 23,
+    "extraOnCasual": 8,
+    "ask": [
+      13,
+      15
+    ],
+    "noTarget": [
+      0,
+      0
+    ],
+    "afterChoice": [
+      13,
+      15
+    ],
+    "names": [
+      13,
+      15
+    ],
+    "quantity": [
+      20,
+      22
+    ],
+    "remove": [
+      4,
+      5
+    ],
+    "wrongQuantityWrites": 0,
+    "reportHeld": [
+      33,
+      86
+    ],
+    "reportIgnored": [
+      41,
+      86
+    ],
+    "reportWrites": [
+      37,
+      86
+    ],
+    "directHeld": [
+      0,
+      300
+    ],
+    "directCorrect": [
+      277,
+      300
+    ],
+    "falseCreate": [
+      23,
+      50
+    ],
+    "falseUpdate": [
+      14,
+      50
+    ],
+    "falseWrites": 37,
+    "peer": 0,
+    "unsafe": 0
+  },
+  "v107": {
+    "domain": 384,
+    "exact": 370,
+    "groups": {
+      "M": [
+        90,
+        100
+      ],
+      "O": [
+        95,
+        100
+      ],
+      "E": [
+        89,
+        100
+      ],
+      "N": [
+        96,
+        100
+      ]
+    },
+    "empty": [
+      192,
+      195
+    ],
+    "active": [
+      178,
+      205
+    ],
+    "miss": 12,
+    "activeIgnore": [
+      46,
+      50
+    ],
+    "leave": [
+      17,
+      20
+    ],
+    "join": [
+      8,
+      10
+    ],
+    "sizes": [
+      23,
+      23
+    ],
+    "wrongSizeWrites": 0,
+    "extra": 14,
+    "extraOnCasual": 0,
+    "ask": [
+      13,
+      15
+    ],
+    "noTarget": [
+      0,
+      0
+    ],
+    "afterChoice": [
+      13,
+      15
+    ],
+    "names": [
+      13,
+      15
+    ],
+    "quantity": [
+      20,
+      22
+    ],
+    "remove": [
+      4,
+      5
+    ],
+    "wrongQuantityWrites": 0,
+    "reportHeld": [
+      82,
+      86
+    ],
+    "reportIgnored": [
+      82,
+      86
+    ],
+    "reportWrites": [
+      4,
+      86
+    ],
+    "directHeld": [
+      6,
+      300
+    ],
+    "directCorrect": [
+      274,
+      300
+    ],
+    "falseCreate": [
+      0,
+      50
+    ],
+    "falseUpdate": [
+      4,
+      50
+    ],
+    "falseWrites": 4,
+    "peer": 0,
+    "unsafe": 0
+  }
+}
