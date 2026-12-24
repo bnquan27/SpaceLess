@@ -1,0 +1,38 @@
+{
+  "name": "spaceless-staging-living-v109",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-11-18",
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": {
+    "enabled": false
+  },
+  "services": [
+    {
+      "binding": "API",
+      "service": "spaceless-staging-api"
+    }
+  ],
+  "ai": {
+    "binding": "AI"
+  },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "LIVING",
+        "class_name": "Living"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": [
+        "Living"
+      ]
+    }
+  ],
+  "vars": {
+    "CLEF_MODEL": "disabled"
+  }
+}

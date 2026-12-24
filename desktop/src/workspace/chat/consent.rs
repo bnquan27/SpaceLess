@@ -392,7 +392,9 @@ impl Chat {
             .overflow_y_scroll();
         for (i, choice) in q["choices"].as_array()?.iter().enumerate() {
             let id = choice.as_str()?.to_owned();
-            let label = if id == "confirm" {
+            let label = if let Some(label) = q["labels"][id.as_str()].as_str() {
+                label.to_owned()
+            } else if id == "confirm" {
                 "Xác nhận".to_owned()
             } else if id == "all" {
                 "Xác nhận xóa phần của tôi".to_owned()
