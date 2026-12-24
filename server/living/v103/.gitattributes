@@ -1,0 +1,4 @@
+*.json -text
+*.gz -text
+*.txt -text
+*.jsonl -text
