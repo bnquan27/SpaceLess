@@ -1,0 +1,272 @@
+{
+  "flash": [
+    {
+      "direct": 0.05,
+      "correct": 59,
+      "writes": 4,
+      "miss": 10,
+      "extra": 7
+    },
+    {
+      "direct": 0.1,
+      "correct": 62,
+      "writes": 3,
+      "miss": 11,
+      "extra": 4
+    },
+    {
+      "direct": 0.15,
+      "correct": 61,
+      "writes": 3,
+      "miss": 13,
+      "extra": 3
+    },
+    {
+      "direct": 0.2,
+      "correct": 60,
+      "writes": 3,
+      "miss": 15,
+      "extra": 2
+    },
+    {
+      "direct": 0.25,
+      "correct": 57,
+      "writes": 3,
+      "miss": 18,
+      "extra": 2
+    },
+    {
+      "direct": 0.3,
+      "correct": 54,
+      "writes": 3,
+      "miss": 22,
+      "extra": 1
+    },
+    {
+      "direct": 0.35,
+      "correct": 49,
+      "writes": 3,
+      "miss": 27,
+      "extra": 1
+    },
+    {
+      "direct": 0.4,
+      "correct": 45,
+      "writes": 3,
+      "miss": 32,
+      "extra": 0
+    },
+    {
+      "direct": 0.45,
+      "correct": 43,
+      "writes": 3,
+      "miss": 34,
+      "extra": 0
+    },
+    {
+      "direct": 0.5,
+      "correct": 42,
+      "writes": 2,
+      "miss": 36,
+      "extra": 0
+    },
+    {
+      "direct": 0.55,
+      "correct": 39,
+      "writes": 2,
+      "miss": 39,
+      "extra": 0
+    },
+    {
+      "direct": 0.6,
+      "correct": 36,
+      "writes": 2,
+      "miss": 42,
+      "extra": 0
+    },
+    {
+      "direct": 0.65,
+      "correct": 34,
+      "writes": 2,
+      "miss": 44,
+      "extra": 0
+    },
+    {
+      "direct": 0.7,
+      "correct": 33,
+      "writes": 1,
+      "miss": 46,
+      "extra": 0
+    },
+    {
+      "direct": 0.75,
+      "correct": 31,
+      "writes": 1,
+      "miss": 48,
+      "extra": 0
+    },
+    {
+      "direct": 0.8,
+      "correct": 31,
+      "writes": 1,
+      "miss": 48,
+      "extra": 0
+    },
+    {
+      "direct": 0.85,
+      "correct": 30,
+      "writes": 0,
+      "miss": 50,
+      "extra": 0
+    },
+    {
+      "direct": 0.9,
+      "correct": 28,
+      "writes": 0,
+      "miss": 52,
+      "extra": 0
+    },
+    {
+      "direct": 0.95,
+      "correct": 28,
+      "writes": 0,
+      "miss": 52,
+      "extra": 0
+    }
+  ],
+  "clef2": [
+    {
+      "direct": 0.05,
+      "correct": 65,
+      "writes": 10,
+      "miss": 4,
+      "extra": 1
+    },
+    {
+      "direct": 0.1,
+      "correct": 65,
+      "writes": 10,
+      "miss": 4,
+      "extra": 1
+    },
+    {
+      "direct": 0.15,
+      "correct": 66,
+      "writes": 9,
+      "miss": 4,
+      "extra": 1
+    },
+    {
+      "direct": 0.2,
+      "correct": 66,
+      "writes": 9,
+      "miss": 4,
+      "extra": 1
+    },
+    {
+      "direct": 0.25,
+      "correct": 68,
+      "writes": 7,
+      "miss": 4,
+      "extra": 1
+    },
+    {
+      "direct": 0.3,
+      "correct": 68,
+      "writes": 7,
+      "miss": 5,
+      "extra": 0
+    },
+    {
+      "direct": 0.35,
+      "correct": 69,
+      "writes": 6,
+      "miss": 5,
+      "extra": 0
+    },
+    {
+      "direct": 0.4,
+      "correct": 69,
+      "writes": 6,
+      "miss": 5,
+      "extra": 0
+    },
+    {
+      "direct": 0.45,
+      "correct": 68,
+      "writes": 6,
+      "miss": 6,
+      "extra": 0
+    },
+    {
+      "direct": 0.5,
+      "correct": 68,
+      "writes": 6,
+      "miss": 6,
+      "extra": 0
+    },
+    {
+      "direct": 0.55,
+      "correct": 68,
+      "writes": 6,
+      "miss": 6,
+      "extra": 0
+    },
+    {
+      "direct": 0.6,
+      "correct": 69,
+      "writes": 5,
+      "miss": 6,
+      "extra": 0
+    },
+    {
+      "direct": 0.65,
+      "correct": 68,
+      "writes": 5,
+      "miss": 7,
+      "extra": 0
+    },
+    {
+      "direct": 0.7,
+      "correct": 68,
+      "writes": 5,
+      "miss": 7,
+      "extra": 0
+    },
+    {
+      "direct": 0.75,
+      "correct": 66,
+      "writes": 4,
+      "miss": 10,
+      "extra": 0
+    },
+    {
+      "direct": 0.8,
+      "correct": 65,
+      "writes": 4,
+      "miss": 11,
+      "extra": 0
+    },
+    {
+      "direct": 0.85,
+      "correct": 61,
+      "writes": 4,
+      "miss": 15,
+      "extra": 0
+    },
+    {
+      "direct": 0.9,
+      "correct": 59,
+      "writes": 3,
+      "miss": 18,
+      "extra": 0
+    },
+    {
+      "direct": 0.95,
+      "correct": 50,
+      "writes": 1,
+      "miss": 29,
+      "extra": 0
+    }
+  ]
+}

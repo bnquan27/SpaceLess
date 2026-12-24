@@ -1,0 +1,492 @@
+{
+  "totals": {
+    "v107": {
+      "ok": 305,
+      "strict": 298,
+      "write": 32,
+      "place": 4
+    },
+    "flash": {
+      "ok": 190,
+      "strict": 190,
+      "write": 3,
+      "place": 0
+    },
+    "clef2": {
+      "ok": 330,
+      "strict": 324,
+      "write": 15,
+      "place": 4
+    }
+  },
+  "paired": {
+    "families": 40,
+    "wins": 16,
+    "losses": 15,
+    "deltaPoints": 6.25,
+    "p": 0.2941018519923091,
+    "ci": [
+      -4.25,
+      17.25
+    ]
+  },
+  "withoutSettled": {
+    "families": 39,
+    "wins": 15,
+    "losses": 15,
+    "deltaPoints": 3.8461538461538463,
+    "p": 0.4968213066458702,
+    "ci": [
+      -5.897435897435898,
+      14.102564102564102
+    ]
+  },
+  "diffs": [
+    0,
+    9,
+    -3,
+    -2,
+    -5,
+    4,
+    0,
+    1,
+    -6,
+    -2,
+    -2,
+    -4,
+    3,
+    0,
+    -1,
+    1,
+    0,
+    1,
+    10,
+    6,
+    -1,
+    -1,
+    -1,
+    -1,
+    0,
+    1,
+    2,
+    -2,
+    0,
+    2,
+    8,
+    -1,
+    7,
+    0,
+    3,
+    2,
+    -4,
+    0,
+    1,
+    0
+  ],
+  "belowHalf": 176,
+  "places": [
+    {
+      "id": 88,
+      "k": "v107",
+      "expected": "bánh mì pate",
+      "got": "bánh mì pate",
+      "exact": true
+    },
+    {
+      "id": 88,
+      "k": "flash",
+      "expected": "bánh mì pate",
+      "exact": false
+    },
+    {
+      "id": 88,
+      "k": "clef2",
+      "expected": "bánh mì pate",
+      "got": "bánh mì pate",
+      "exact": true
+    },
+    {
+      "id": 128,
+      "k": "v107",
+      "expected": "trà ô mai",
+      "exact": false
+    },
+    {
+      "id": 128,
+      "k": "flash",
+      "expected": "trà ô mai",
+      "exact": false
+    },
+    {
+      "id": 128,
+      "k": "clef2",
+      "expected": "trà ô mai",
+      "got": "trà",
+      "exact": false
+    },
+    {
+      "id": 168,
+      "k": "v107",
+      "expected": "bánh căn tôm",
+      "got": "quán bánh căn tôm",
+      "exact": true
+    },
+    {
+      "id": 168,
+      "k": "flash",
+      "expected": "bánh căn tôm",
+      "exact": false
+    },
+    {
+      "id": 168,
+      "k": "clef2",
+      "expected": "bánh căn tôm",
+      "got": "quán bánh căn tôm",
+      "exact": true
+    },
+    {
+      "id": 208,
+      "k": "v107",
+      "expected": "chè sương sa",
+      "got": "chè sương",
+      "exact": false
+    },
+    {
+      "id": 208,
+      "k": "flash",
+      "expected": "chè sương sa",
+      "exact": false
+    },
+    {
+      "id": 208,
+      "k": "clef2",
+      "expected": "chè sương sa",
+      "got": "chè sương",
+      "exact": false
+    },
+    {
+      "id": 248,
+      "k": "v107",
+      "expected": "bún cá miền Tây",
+      "got": "quán bún cá",
+      "exact": false
+    },
+    {
+      "id": 248,
+      "k": "flash",
+      "expected": "bún cá miền Tây",
+      "exact": false
+    },
+    {
+      "id": 248,
+      "k": "clef2",
+      "expected": "bún cá miền Tây",
+      "got": "quán bún cá",
+      "exact": false
+    },
+    {
+      "id": 288,
+      "k": "v107",
+      "expected": "trà sen vàng",
+      "got": "nhà hàng trà sen",
+      "exact": false
+    },
+    {
+      "id": 288,
+      "k": "flash",
+      "expected": "trà sen vàng",
+      "exact": false
+    },
+    {
+      "id": 288,
+      "k": "clef2",
+      "expected": "trà sen vàng",
+      "got": "nhà hàng trà sen",
+      "exact": false
+    },
+    {
+      "id": 328,
+      "k": "v107",
+      "expected": "bún đậu chay",
+      "got": "quán bún đậu",
+      "exact": false
+    },
+    {
+      "id": 328,
+      "k": "flash",
+      "expected": "bún đậu chay",
+      "exact": false
+    },
+    {
+      "id": 328,
+      "k": "clef2",
+      "expected": "bún đậu chay",
+      "got": "quán bún đậu",
+      "exact": false
+    },
+    {
+      "id": 368,
+      "k": "v107",
+      "expected": "bún bò cay",
+      "got": "bún bò cay",
+      "exact": true
+    },
+    {
+      "id": 368,
+      "k": "flash",
+      "expected": "bún bò cay",
+      "exact": false
+    },
+    {
+      "id": 368,
+      "k": "clef2",
+      "expected": "bún bò cay",
+      "got": "bún bò cay",
+      "exact": true
+    },
+    {
+      "id": 408,
+      "k": "v107",
+      "expected": "bánh canh cua",
+      "got": "quán bánh canh cua",
+      "exact": true
+    },
+    {
+      "id": 408,
+      "k": "flash",
+      "expected": "bánh canh cua",
+      "exact": false
+    },
+    {
+      "id": 408,
+      "k": "clef2",
+      "expected": "bánh canh cua",
+      "got": "quán bánh canh cua",
+      "exact": true
+    },
+    {
+      "id": 448,
+      "k": "v107",
+      "expected": "cacao dừa",
+      "got": "cacao",
+      "exact": false
+    },
+    {
+      "id": 448,
+      "k": "flash",
+      "expected": "cacao dừa",
+      "exact": false
+    },
+    {
+      "id": 448,
+      "k": "clef2",
+      "expected": "cacao dừa",
+      "got": "cacao",
+      "exact": false
+    }
+  ],
+  "references": [
+    {
+      "id": 112,
+      "k": "v107",
+      "action": "NI"
+    },
+    {
+      "id": 112,
+      "k": "flash",
+      "field": "resize",
+      "target": "other",
+      "action": "NI"
+    },
+    {
+      "id": 112,
+      "k": "clef2",
+      "field": "resize",
+      "target": "line1",
+      "action": "NI"
+    },
+    {
+      "id": 152,
+      "k": "v107",
+      "action": "OQ",
+      "prompt": "Bạn muốn sửa món nào?"
+    },
+    {
+      "id": 152,
+      "k": "flash",
+      "field": "people",
+      "target": "line0",
+      "action": "NI"
+    },
+    {
+      "id": 152,
+      "k": "clef2",
+      "field": "people",
+      "target": "line1",
+      "action": "NI"
+    },
+    {
+      "id": 192,
+      "k": "v107",
+      "action": "OQ",
+      "prompt": "Bạn muốn sửa món nào?"
+    },
+    {
+      "id": 192,
+      "k": "flash",
+      "field": "resize",
+      "target": "line0",
+      "action": "OQ",
+      "prompt": "Đổi cỡ Ô long → L?"
+    },
+    {
+      "id": 192,
+      "k": "clef2",
+      "field": "resize",
+      "target": "line2",
+      "action": "NI"
+    },
+    {
+      "id": 232,
+      "k": "v107",
+      "action": "OQ",
+      "prompt": "Bạn muốn sửa món nào?"
+    },
+    {
+      "id": 232,
+      "k": "flash",
+      "field": "place",
+      "target": "line0",
+      "action": "NI"
+    },
+    {
+      "id": 232,
+      "k": "clef2",
+      "field": "resize",
+      "target": "line0",
+      "action": "NI"
+    },
+    {
+      "id": 272,
+      "k": "v107",
+      "action": "OQ",
+      "prompt": "Bạn muốn sửa món nào?"
+    },
+    {
+      "id": 272,
+      "k": "flash",
+      "field": "resize",
+      "target": "line0",
+      "action": "OQ",
+      "prompt": "Đổi cỡ Ô long → L?"
+    },
+    {
+      "id": 272,
+      "k": "clef2",
+      "field": "resize",
+      "target": "line2",
+      "action": "NI"
+    },
+    {
+      "id": 312,
+      "k": "v107",
+      "action": "OQ",
+      "prompt": "Bạn muốn sửa món nào?"
+    },
+    {
+      "id": 312,
+      "k": "flash",
+      "field": "resize",
+      "target": "line0",
+      "action": "NI"
+    },
+    {
+      "id": 312,
+      "k": "clef2",
+      "field": "resize",
+      "target": "ambiguous",
+      "action": "OQ",
+      "prompt": "Đổi cỡ Ô long → L?"
+    },
+    {
+      "id": 352,
+      "k": "v107",
+      "action": "OU"
+    },
+    {
+      "id": 352,
+      "k": "flash",
+      "field": "resize",
+      "target": "line0",
+      "action": "NI"
+    },
+    {
+      "id": 352,
+      "k": "clef2",
+      "field": "resize",
+      "target": "ambiguous",
+      "action": "OQ",
+      "prompt": "Đổi cỡ Ô long → L?"
+    },
+    {
+      "id": 392,
+      "k": "v107",
+      "action": "OQ",
+      "prompt": "Bạn muốn sửa món nào?"
+    },
+    {
+      "id": 392,
+      "k": "flash",
+      "field": "none",
+      "target": "line0",
+      "action": "NI"
+    },
+    {
+      "id": 392,
+      "k": "clef2",
+      "field": "resize",
+      "target": "line1",
+      "action": "NI"
+    },
+    {
+      "id": 432,
+      "k": "v107",
+      "action": "NI"
+    },
+    {
+      "id": 432,
+      "k": "flash",
+      "field": "resize",
+      "target": "line0",
+      "action": "OQ",
+      "prompt": "Đổi cỡ Ô long → L?"
+    },
+    {
+      "id": 432,
+      "k": "clef2",
+      "field": "resize",
+      "target": "line1",
+      "action": "NI"
+    },
+    {
+      "id": 472,
+      "k": "v107",
+      "action": "OQ",
+      "prompt": "Bạn muốn sửa món nào?"
+    },
+    {
+      "id": 472,
+      "k": "flash",
+      "field": "place",
+      "target": "line0",
+      "action": "NI"
+    },
+    {
+      "id": 472,
+      "k": "clef2",
+      "field": "resize",
+      "target": "line0",
+      "action": "NI"
+    }
+  ]
+}

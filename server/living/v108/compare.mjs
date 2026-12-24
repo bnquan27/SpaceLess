@@ -24,7 +24,7 @@ for(const name of Object.keys(JSON.parse(fs.readFileSync('../v102/frozen.json'))
   }
   const file=name.slice(name.indexOf('desktop/'))
   fs.mkdirSync(path.dirname(path.join(base,file)),{recursive:true})
-  fs.writeFileSync(path.join(base,file),execFileSync('git',['show','617603c:'+file]))
+  fs.writeFileSync(path.join(base,file),fs.readFileSync('../v108.1/consent-617603c.rs'))
 }
 const cwd=path.join(living,'v108')
 execFileSync(process.execPath,['evaluate.mjs'],{cwd,stdio:'inherit'})

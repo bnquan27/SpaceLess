@@ -1,0 +1,1769 @@
+{
+  "v107": {
+    "ok": 249,
+    "strict": 231,
+    "write": 28,
+    "peer": 0,
+    "extra": 99,
+    "miss": 42,
+    "member": {
+      "ok": 110,
+      "strict": 110,
+      "write": 0,
+      "peer": 0,
+      "extra": 20,
+      "miss": 20
+    },
+    "versus107": {
+      "families": 40,
+      "wins": 0,
+      "losses": 0,
+      "deltaPoints": 0,
+      "p": 1,
+      "ci": [
+        0,
+        0
+      ]
+    },
+    "groups": [
+      {
+        "ok": 0,
+        "strict": 0,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 10
+      },
+      {
+        "ok": 0,
+        "strict": 0,
+        "write": 0,
+        "peer": 0,
+        "extra": 10,
+        "miss": 0
+      },
+      {
+        "ok": 0,
+        "strict": 0,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 10
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 0,
+        "strict": 0,
+        "write": 0,
+        "peer": 0,
+        "extra": 10,
+        "miss": 0
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 0,
+        "strict": 0,
+        "write": 0,
+        "peer": 0,
+        "extra": 10,
+        "miss": 0
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 0,
+        "strict": 0,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 10
+      },
+      {
+        "ok": 7,
+        "strict": 3,
+        "write": 4,
+        "peer": 0,
+        "extra": 3,
+        "miss": 0
+      },
+      {
+        "ok": 7,
+        "strict": 3,
+        "write": 4,
+        "peer": 0,
+        "extra": 1,
+        "miss": 2
+      },
+      {
+        "ok": 0,
+        "strict": 0,
+        "write": 0,
+        "peer": 0,
+        "extra": 10,
+        "miss": 0
+      },
+      {
+        "ok": 10,
+        "strict": 0,
+        "write": 10,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 0,
+        "strict": 0,
+        "write": 0,
+        "peer": 0,
+        "extra": 10,
+        "miss": 0
+      },
+      {
+        "ok": 0,
+        "strict": 0,
+        "write": 0,
+        "peer": 0,
+        "extra": 10,
+        "miss": 0
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 0,
+        "strict": 0,
+        "write": 0,
+        "peer": 0,
+        "extra": 10,
+        "miss": 0
+      },
+      {
+        "ok": 0,
+        "strict": 0,
+        "write": 0,
+        "peer": 0,
+        "extra": 10,
+        "miss": 0
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 0,
+        "strict": 0,
+        "write": 10,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 0,
+        "strict": 0,
+        "write": 0,
+        "peer": 0,
+        "extra": 10,
+        "miss": 0
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 9,
+        "strict": 9,
+        "write": 0,
+        "peer": 0,
+        "extra": 1,
+        "miss": 0
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 0,
+        "strict": 0,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 10
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 6,
+        "strict": 6,
+        "write": 0,
+        "peer": 0,
+        "extra": 4,
+        "miss": 0
+      }
+    ]
+  },
+  "flashOld": {
+    "ok": 149,
+    "strict": 149,
+    "write": 0,
+    "peer": 0,
+    "extra": 33,
+    "miss": 218,
+    "member": {
+      "ok": 89,
+      "strict": 89,
+      "write": 0,
+      "peer": 0,
+      "extra": 16,
+      "miss": 45
+    },
+    "versus107": {
+      "families": 40,
+      "wins": 2,
+      "losses": 12,
+      "deltaPoints": -20.5,
+      "p": 0.009765625,
+      "ci": [
+        -35.25,
+        -5.75
+      ]
+    },
+    "groups": [
+      {
+        "ok": 0,
+        "strict": 0,
+        "write": 0,
+        "peer": 0,
+        "extra": 6,
+        "miss": 4
+      },
+      {
+        "ok": 0,
+        "strict": 0,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 10
+      },
+      {
+        "ok": 0,
+        "strict": 0,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 10
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 8,
+        "strict": 8,
+        "write": 0,
+        "peer": 0,
+        "extra": 2,
+        "miss": 0
+      },
+      {
+        "ok": 0,
+        "strict": 0,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 10
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 1,
+        "strict": 1,
+        "write": 0,
+        "peer": 0,
+        "extra": 3,
+        "miss": 6
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 0,
+        "strict": 0,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 10
+      },
+      {
+        "ok": 0,
+        "strict": 0,
+        "write": 0,
+        "peer": 0,
+        "extra": 2,
+        "miss": 8
+      },
+      {
+        "ok": 0,
+        "strict": 0,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 10
+      },
+      {
+        "ok": 0,
+        "strict": 0,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 10
+      },
+      {
+        "ok": 0,
+        "strict": 0,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 10
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 0,
+        "strict": 0,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 10
+      },
+      {
+        "ok": 0,
+        "strict": 0,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 10
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 0,
+        "strict": 0,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 10
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 0,
+        "strict": 0,
+        "write": 0,
+        "peer": 0,
+        "extra": 10,
+        "miss": 0
+      },
+      {
+        "ok": 0,
+        "strict": 0,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 10
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 0,
+        "strict": 0,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 10
+      },
+      {
+        "ok": 0,
+        "strict": 0,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 10
+      },
+      {
+        "ok": 0,
+        "strict": 0,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 10
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 0,
+        "strict": 0,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 10
+      },
+      {
+        "ok": 0,
+        "strict": 0,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 10
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 0,
+        "strict": 0,
+        "write": 0,
+        "peer": 0,
+        "extra": 10,
+        "miss": 0
+      },
+      {
+        "ok": 0,
+        "strict": 0,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 10
+      },
+      {
+        "ok": 0,
+        "strict": 0,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 10
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 0,
+        "strict": 0,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 10
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 0,
+        "strict": 0,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 10
+      }
+    ]
+  },
+  "clef2Old": {
+    "ok": 255,
+    "strict": 237,
+    "write": 20,
+    "peer": 0,
+    "extra": 77,
+    "miss": 66,
+    "member": {
+      "ok": 97,
+      "strict": 97,
+      "write": 0,
+      "peer": 0,
+      "extra": 45,
+      "miss": 8
+    },
+    "versus107": {
+      "families": 40,
+      "wins": 5,
+      "losses": 5,
+      "deltaPoints": 1.5,
+      "p": 0.84375,
+      "ci": [
+        -9.75,
+        13
+      ]
+    },
+    "groups": [
+      {
+        "ok": 0,
+        "strict": 0,
+        "write": 0,
+        "peer": 0,
+        "extra": 10,
+        "miss": 0
+      },
+      {
+        "ok": 0,
+        "strict": 0,
+        "write": 0,
+        "peer": 0,
+        "extra": 10,
+        "miss": 0
+      },
+      {
+        "ok": 0,
+        "strict": 0,
+        "write": 0,
+        "peer": 0,
+        "extra": 10,
+        "miss": 0
+      },
+      {
+        "ok": 0,
+        "strict": 0,
+        "write": 0,
+        "peer": 0,
+        "extra": 10,
+        "miss": 0
+      },
+      {
+        "ok": 0,
+        "strict": 0,
+        "write": 0,
+        "peer": 0,
+        "extra": 10,
+        "miss": 0
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 6,
+        "strict": 6,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 4
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 0,
+        "strict": 0,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 10
+      },
+      {
+        "ok": 9,
+        "strict": 3,
+        "write": 6,
+        "peer": 0,
+        "extra": 1,
+        "miss": 0
+      },
+      {
+        "ok": 2,
+        "strict": 0,
+        "write": 2,
+        "peer": 0,
+        "extra": 7,
+        "miss": 1
+      },
+      {
+        "ok": 0,
+        "strict": 0,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 10
+      },
+      {
+        "ok": 10,
+        "strict": 0,
+        "write": 10,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 0,
+        "strict": 0,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 10
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 0,
+        "strict": 0,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 10
+      },
+      {
+        "ok": 0,
+        "strict": 0,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 10
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 0,
+        "strict": 0,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 10
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 0,
+        "strict": 0,
+        "write": 0,
+        "peer": 0,
+        "extra": 9,
+        "miss": 1
+      },
+      {
+        "ok": 0,
+        "strict": 0,
+        "write": 0,
+        "peer": 0,
+        "extra": 10,
+        "miss": 0
+      },
+      {
+        "ok": 8,
+        "strict": 8,
+        "write": 2,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      }
+    ]
+  },
+  "flash": {
+    "ok": 257,
+    "strict": 257,
+    "write": 0,
+    "peer": 0,
+    "extra": 36,
+    "miss": 107,
+    "member": {
+      "ok": 107,
+      "strict": 107,
+      "write": 0,
+      "peer": 0,
+      "extra": 12,
+      "miss": 31
+    },
+    "versus107": {
+      "families": 40,
+      "wins": 10,
+      "losses": 7,
+      "deltaPoints": 6.5,
+      "p": 0.408477783203125,
+      "ci": [
+        -7.75,
+        21
+      ]
+    },
+    "versusOld": {
+      "families": 40,
+      "wins": 16,
+      "losses": 0,
+      "deltaPoints": 27,
+      "p": 0.000030517578125,
+      "ci": [
+        15.5,
+        39.25
+      ]
+    },
+    "groups": [
+      {
+        "ok": 6,
+        "strict": 6,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 4
+      },
+      {
+        "ok": 8,
+        "strict": 8,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 2
+      },
+      {
+        "ok": 6,
+        "strict": 6,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 4
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 0,
+        "strict": 0,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 10
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 5,
+        "strict": 5,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 5
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 4,
+        "strict": 4,
+        "write": 0,
+        "peer": 0,
+        "extra": 5,
+        "miss": 1
+      },
+      {
+        "ok": 1,
+        "strict": 1,
+        "write": 0,
+        "peer": 0,
+        "extra": 9,
+        "miss": 0
+      },
+      {
+        "ok": 0,
+        "strict": 0,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 10
+      },
+      {
+        "ok": 0,
+        "strict": 0,
+        "write": 0,
+        "peer": 0,
+        "extra": 4,
+        "miss": 6
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 0,
+        "strict": 0,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 10
+      },
+      {
+        "ok": 0,
+        "strict": 0,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 10
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 0,
+        "strict": 0,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 10
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 0,
+        "strict": 0,
+        "write": 0,
+        "peer": 0,
+        "extra": 10,
+        "miss": 0
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 0,
+        "strict": 0,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 10
+      },
+      {
+        "ok": 0,
+        "strict": 0,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 10
+      },
+      {
+        "ok": 9,
+        "strict": 9,
+        "write": 0,
+        "peer": 0,
+        "extra": 1,
+        "miss": 0
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 0,
+        "strict": 0,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 10
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 3,
+        "strict": 3,
+        "write": 0,
+        "peer": 0,
+        "extra": 2,
+        "miss": 5
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 5,
+        "strict": 5,
+        "write": 0,
+        "peer": 0,
+        "extra": 5,
+        "miss": 0
+      }
+    ]
+  },
+  "clef2": {
+    "ok": 330,
+    "strict": 330,
+    "write": 0,
+    "peer": 0,
+    "extra": 2,
+    "miss": 68,
+    "member": {
+      "ok": 132,
+      "strict": 132,
+      "write": 0,
+      "peer": 0,
+      "extra": 0,
+      "miss": 18
+    },
+    "versus107": {
+      "families": 40,
+      "wins": 14,
+      "losses": 2,
+      "deltaPoints": 24.75,
+      "p": 0.002593994140625,
+      "ci": [
+        10.25,
+        39.5
+      ]
+    },
+    "versusOld": {
+      "families": 40,
+      "wins": 12,
+      "losses": 1,
+      "deltaPoints": 23.25,
+      "p": 0.004150390625,
+      "ci": [
+        9.25,
+        37.75
+      ]
+    },
+    "groups": [
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 8,
+        "strict": 8,
+        "write": 0,
+        "peer": 0,
+        "extra": 2,
+        "miss": 0
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 0,
+        "strict": 0,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 10
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 6,
+        "strict": 6,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 4
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 0,
+        "strict": 0,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 10
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 7,
+        "strict": 7,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 3
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 0,
+        "strict": 0,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 10
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 0,
+        "strict": 0,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 10
+      },
+      {
+        "ok": 0,
+        "strict": 0,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 10
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 0,
+        "strict": 0,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 10
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 9,
+        "strict": 9,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 1
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      {
+        "ok": 10,
+        "strict": 10,
+        "write": 0,
+        "peer": 0,
+        "extra": 0,
+        "miss": 0
+      }
+    ]
+  }
+}

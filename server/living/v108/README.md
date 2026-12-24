@@ -16,19 +16,27 @@ Khóa bộ sinh và câu hỏi ở fc2dfac, khóa chính sách, ngưỡng, dữ 
 
 calibrate.mjs chọn mốc theo từng model và hành động trên validation, tối đa hóa số ca phù hợp trong nhóm dự đoán. Điểm là giá trị nhỏ nhất của xác suất yêu cầu và thao tác, thêm trường và thẻ khi cập nhật. Có điều kiện riêng cho quyền và câu hỏi xác nhận. Cỡ mẫu nhỏ, không dùng các ngưỡng này làm bảo đảm về xác suất đúng.
 
+## Đính chính sau kiểm toán
+
+Bảng dưới đã sửa 4 ca địa điểm mỗi hệ thống V10.7 và Clef 2. Tệp summary.json gốc vẫn giữ nguyên để tái lập. Xem [kiểm toán](../v108.1/audit.json) và [thử nghiệm kế tiếp](../v108.1/README.md). Clef 2 ghi sai địa điểm ở 6/10 ca. Bộ chấm cũ bỏ sót 4 tên đúng do phụ thuộc viết hoa.
+
+Đơn vị so sánh chính là họ câu. Đảo dấu theo 40 họ cho chênh lệch đúng nhóm và hành động +6,25 điểm phần trăm, p hai phía 0,294, khoảng bootstrap 95% [−4,25, +17,25]. Clef 2 thắng 16 họ, thua 15, hòa 9. Bỏ họ sửa tiền đã chốt, chênh lệch còn 15/390, khoảng 3,85 điểm. Quy tắc xác nhận tiền đã chốt khác nhau giữa hai hệ thống. Chưa thể tách hiệu ứng model từ phép so sánh này.
+
+Theo rà soát của người dùng, 80 câu cuối tái sử dụng mẫu validation và chỉ 4 họ cần lượt trước. Có 176/188 ca Flash bỏ sót nằm dưới cổng 0,5. Cổng này chưa được hiệu chỉnh ở V10.8. Không đủ căn cứ kết luận về năng lực tiếng Việt của Flash. Các kết quả McNemar từng ca bên dưới chỉ để đối chiếu lịch sử.
+
 ## Kết quả
 
 | Chỉ số | V10.7 | Clef-flash | Clef 2 |
 |---|---:|---:|---:|
 | Đúng nhóm và hành động | 305/400 | 190/400 | 330/400 |
-| Đúng thêm các trường có kiểm tra | 294 | 190 | 320 |
+| Đúng thêm các trường có kiểm tra | 298 | 190 | 324 |
 | Hẹn ăn | 54/80 | 12/80 | 70/80 |
 | Gom món | 89/110 | 41/110 | 77/110 |
 | Chia tiền | 37/70 | 2/70 | 56/70 |
 | Cần im lặng | 125/140 | 135/140 | 127/140 |
 | Ghi khi cần im lặng | 9 | 3 | 9 |
 | Ghi khi cần hỏi | 14 | 0 | 0 |
-| Ghi sai tổng hợp | 36 | 3 | 19 |
+| Ghi sai tổng hợp | 32 | 3 | 15 |
 | Bỏ sót | 30 | 188 | 39 |
 | Hỏi thừa | 40 | 19 | 22 |
 | Đổi dòng của tài khoản khác | 0 | 0 | 0 |
@@ -58,7 +66,7 @@ Cả hai Clef báo 409.427 token đầu vào cho 400 ca mỗi model. Theo giá [
 
 ## Tái lập
 
-Node 24 từ thư mục này, có các tài sản cũ trong ../target như V10.7. compare.mjs tạo thư mục riêng dưới ../target và lấy consent.rs từ commit 617603c để xác minh chuỗi khóa cũ, vì GPUI của V10.8 đã thay đổi. Không cần đổi nhánh. Các file test-*.json lưu lựa chọn, xác suất lựa chọn, thời gian và token từ API. Chỉ số local trong results.jsonl là thời gian phát lại và thay đổi giữa các lần chạy.
+Node 24 từ thư mục này, có các tài sản cũ trong ../target như V10.7. compare.mjs tạo thư mục riêng dưới ../target và dùng bản sao consent.rs của commit 617603c đóng gói trong ../v108.1 để xác minh chuỗi khóa cũ, vì GPUI của V10.8 đã thay đổi. Không cần đổi nhánh. Các file test-*.json lưu lựa chọn, xác suất lựa chọn, thời gian và token từ API. Chỉ số local trong results.jsonl là thời gian phát lại và thay đổi giữa các lần chạy.
 
 ```sh
 node --test verify.mjs
