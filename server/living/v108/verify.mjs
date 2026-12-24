@@ -70,3 +70,40 @@ test('limit context, pseudonymize and reject malformed probabilities',()=>{
   assert.doesNotMatch(JSON.stringify(state),/91111/)
   assert.throws(()=>decode(questions,{}))
 })
+test('suggestion is private, bound to revision and expires',async()=>{
+  for(const stale of ['revision','expiry','epoch']){
+    const s=sample(0,'create_meal','none','none',.55)
+    const {draft,question:q}=await state(s)
+    assert.ok(!draft&&q)
+    const room=s.kv.get('room:3')
+    if(stale==='revision')room.draft={id:'changed',revision:'new'}
+    if(stale==='expiry')room.questions['1'].expires=0
+    if(stale==='epoch')room.epoch='reset'
+    assert.equal((await s.send('1','resolve',answer(q))).status,409)
+  }
+})
+test('undo rejected after next manual edit',async()=>{
+  const s=sample(13,'update','decrease','line0')
+  const {draft}=await state(s)
+  const revision=draft.revision
+  assert.equal((await s.send('2','add',{revision,name:'Trà',qty:1})).status,200)
+  assert.equal((await s.send('1','undo',{revision})).status,409)
+})
+test('ambiguous target does not permit a peer choice',async()=>{
+  const s=sample(14,'update','decrease','ambiguous')
+  const {question:q}=await state(s)
+  assert.equal((await s.send('1','resolve',answer(q,'3'))).status,409)
+  assert.equal(s.kv.get('room:3').draft.revision,'v')
+})
+test('ignore and unsupported model never write a draft',async()=>{
+  assert.ok(!(await state(sample(0,'none'))).draft)
+  const s=session(cases[0],'disabled')
+  assert.equal((await s.send()).status,503)
+  assert.ok(!s.kv.get('room:3').draft)
+})
+test('undo hidden from other members',async()=>{
+  const s=sample(13,'update','decrease','line0')
+  const {canUndo}=await state(s)
+  assert.ok(canUndo)
+  assert.equal((await (await s.send('2','status')).json()).canUndo,false)
+})

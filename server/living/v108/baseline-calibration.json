@@ -1,0 +1,62 @@
+{
+  "create-meal": [
+    {
+      "upper": 1,
+      "n": 2,
+      "hits": 2,
+      "probability": 1
+    }
+  ],
+  "create-order": [
+    {
+      "upper": 1,
+      "n": 4,
+      "hits": 4,
+      "probability": 1
+    }
+  ],
+  "create-expense": [
+    {
+      "upper": 1,
+      "n": 4,
+      "hits": 4,
+      "probability": 1
+    }
+  ],
+  "update-meal": [
+    {
+      "upper": 0.9603229378753442,
+      "n": 2,
+      "hits": 1,
+      "probability": 0.5
+    },
+    {
+      "upper": 1,
+      "n": 6,
+      "hits": 6,
+      "probability": 1
+    }
+  ],
+  "update-order": [
+    {
+      "upper": 1,
+      "n": 9,
+      "hits": 9,
+      "probability": 1
+    }
+  ],
+  "update-expense": [
+    {
+      "upper": 0.9857306356607989,
+      "n": 4,
+      "hits": 2,
+      "probability": 0.5
+    },
+    {
+      "upper": 1,
+      "n": 1,
+      "hits": 1,
+      "probability": 1
+    }
+  ]
+}

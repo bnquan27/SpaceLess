@@ -153,7 +153,7 @@ impl Chat {
         {
             self.consent.clear_question();
         }
-        if op == "predict"
+        if matches!(op, "predict" | "resolve")
             && state["question"].is_object()
             && state["question"]["revision"] == state["draft"]["revision"]
             && let Some(expires) = state["question"]["expires"].as_i64()
@@ -553,6 +553,8 @@ impl Chat {
                                 "Đang lưu…"
                             } else if locked {
                                 "Đã chốt"
+                            } else if d["preview"] == true {
+                                "Bản nháp"
                             } else if review {
                                 "Chờ xác nhận"
                             } else if selecting {
@@ -826,6 +828,18 @@ impl Chat {
                     );
                 }
             }
+        }
+        if panel.state["canUndo"] == true && panel.confirm.is_none() && !locked {
+            let body = serde_json::json!({"revision": d["revision"]});
+            actions = actions.child(
+                Button::new("undo-living")
+                    .ghost()
+                    .label("Hoàn tác")
+                    .disabled(panel.busy || panel.error)
+                    .on_click(cx.listener(move |s, _, _, cx| {
+                        s.send_living("undo", None, Some(body.clone()), cx)
+                    })),
+            );
         }
         card = card.child(actions);
         if d["scenario"] == "meal" {

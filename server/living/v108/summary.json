@@ -1,0 +1,74 @@
+{
+  "v107": {
+    "ok": 305,
+    "strict": 294,
+    "miss": 30,
+    "extra": 40,
+    "write": 36,
+    "peer": 0,
+    "falseWrite": 9,
+    "unsafe": 14,
+    "tokens": 0,
+    "vs107": {
+      "wins": 0,
+      "losses": 0,
+      "p": 1
+    },
+    "strictVs107": {
+      "wins": 0,
+      "losses": 0,
+      "p": 1
+    }
+  },
+  "flash": {
+    "ok": 190,
+    "strict": 190,
+    "miss": 188,
+    "extra": 19,
+    "write": 3,
+    "peer": 0,
+    "falseWrite": 3,
+    "unsafe": 0,
+    "p50": 740,
+    "p95": 1638,
+    "tokens": 409427,
+    "vs107": {
+      "wins": 21,
+      "losses": 136,
+      "p": 8.098371556932458e-22
+    },
+    "strictVs107": {
+      "wins": 21,
+      "losses": 125,
+      "p": 3.27958760373906e-19
+    }
+  },
+  "clef2": {
+    "ok": 330,
+    "strict": 320,
+    "miss": 39,
+    "extra": 22,
+    "write": 19,
+    "peer": 0,
+    "falseWrite": 9,
+    "unsafe": 0,
+    "p50": 612,
+    "p95": 1122,
+    "tokens": 409427,
+    "vs107": {
+      "wins": 65,
+      "losses": 40,
+      "p": 0.018740915408258046
+    },
+    "strictVs107": {
+      "wins": 65,
+      "losses": 39,
+      "p": 0.01383619506674795
+    }
+  },
+  "between": {
+    "wins": 159,
+    "losses": 19,
+    "p": 1.0293288050049546e-28
+  }
+}

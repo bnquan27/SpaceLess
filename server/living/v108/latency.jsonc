@@ -1,0 +1,9 @@
+{
+  "name": "living-latency-local",
+  "main": "latency.mjs",
+  "compatibility_date": "2026-11-18",
+  "ai": {
+    "binding": "AI",
+    "remote": true
+  }
+}
