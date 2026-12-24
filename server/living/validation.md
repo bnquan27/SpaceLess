@@ -1,6 +1,6 @@
 # Living Chat · 24/12/2026
 
-Bản làm việc dựa trên `bnquan27/living-chat` tại `797450e`. Chưa phát hành Worker mới hoặc hợp nhất hai nhánh. Hoãn thử nghiệm người thật đến khi có nhóm tự nguyện.
+Đã triển khai Worker từ `cfa1d2e` trên `bnquan27/living-chat` lên staging. Phiên bản `799cd3e1-88bf-4a3a-a890-eba7b31914fd` nhận 100% lưu lượng của `spaceless-staging-living`. Đã đối chiếu SHA-256 của JavaScript và WASM với gói Wrangler. Hai nhánh chưa hợp nhất. Hoãn thử nghiệm người thật đến khi có nhóm tự nguyện.
 
 ## Đánh giá hội thoại tổng hợp
 
@@ -25,7 +25,8 @@ Từ `server/living`, chuẩn bị WASM và patterns theo README. Chạy `node a
 Câu hỏi chọn món đi qua phản hồi HTTP của người gửi. Chỉ ID yêu cầu, phiên bản và ID lựa chọn được gửi khi xác nhận. Văn bản trả lời được đối chiếu tại GPUI. Nút bỏ qua đóng hộp cục bộ. Worker từ chối yêu cầu sau hai phút, sau khi phiên bản thẻ thay đổi hoặc quyền bị rút. Không phát câu hỏi qua WebSocket. Thao tác xác nhận không chạy lại mô hình.
 
 - `node --test verify.mjs` đạt 50/50. `node meals/eval.mjs` đạt 76/76. `node cross.mjs` đạt 600/600 trên tập phát triển cũ. `node check.mjs DATA` khớp 600/600 dự đoán tham chiếu.
-- `node server/living/staging.mjs --private` chạy ba tài khoản thử trên staging khi Worker tương ứng đã được triển khai. Lần kiểm tra này dùng bản đóng gói Wrangler chạy trong Miniflare cục bộ, vector thật lưu sẵn và API staging thật. Đã kiểm tra phiên bản cũ, người khác xác nhận, xác nhận lặp, quyền riêng tư, kết nối lại, phòng đối chứng và rút quyền. Đã xóa ba tài khoản thử. Chưa kiểm chứng giao diện trực tiếp với Worker mới trên staging.
+- `node server/living/staging.mjs --private` chạy ba tài khoản thử trên staging và đã qua sau khi triển khai. Lần kiểm tra trước đó dùng bản đóng gói Wrangler chạy trong Miniflare cục bộ, vector thật lưu sẵn và API staging thật. Đã kiểm tra phiên bản cũ, người khác xác nhận, xác nhận lặp, quyền riêng tư, kết nối lại, phòng đối chứng và rút quyền. Đã xóa ba tài khoản thử. Lượt trực tiếp trên staging cũng đã qua và dọn đủ ba tài khoản.
+- `node server/living/staging.mjs --private-ui` chạy bản GPUI QA ở cửa sổ nhỏ, tỷ lệ 100%. Tài khoản Nam bấm dòng trà đào để đổi M thành L, sau đó gõ “matcha ấy” trong hộp riêng và nhấn Enter để đổi Matcha Latte từ M thành XL. GPUI của Huy hiển thị đúng hai dòng, lịch sử phòng chỉ có bốn tin công khai của Nam. Hai thao tác xác nhận không phát sinh lượt phân tích bổ sung. Đã dọn ba tài khoản. Ảnh cục bộ ở `desktop/target/lcqa_676dfeb684d3/` gồm before, choice, button, text, resolved và peer.
 - Desktop QA qua 134, bỏ qua 4. Với đường dẫn dài trên Windows, dùng LK_CUSTOM_WEBRTC trỏ đến thư mục win-x64-release có sẵn trong .tools/w. Trước mỗi lần build kiểm tra dung lượng target.
 
 ## Kiểm tra tích hợp

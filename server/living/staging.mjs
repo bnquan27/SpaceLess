@@ -426,7 +426,8 @@ try{
   const cancel=process.argv.includes('--cancel')
   const attendance=process.argv.includes('--attendance')
   const meal=attendance||cancel||closing||venue||decisions||places||process.argv.includes('--meal')
-  const privateTest=process.argv.includes('--private')
+  const privateUi=process.argv.includes('--private-ui')
+  const privateTest=privateUi||process.argv.includes('--private')
   const accounts=await registerAccounts(mark,privateTest?3:meal?2:4,i=>({full_name:['Quân','Nam','Huy','Minh'][i]}))
   ;[owner,member,huy,minh]=accounts
   const fixture=await channelWithRooms(mark,accounts,{chat:'TEXT',other:'TEXT'})
@@ -446,7 +447,27 @@ try{
     const m=await send(text,actor)
     return call('predict/'+m.message_id,actor)
   }
-  if(privateTest){
+  if(privateUi){
+    await say(sample)
+    await say('Matcha Latte size M',member)
+    const initial=await say('Thêm trà đào size M',member)
+    assert.equal(initial.draft.items.length,2)
+    const compose=text=>'click:218,598 type:'+encodeURIComponent(text)+' enter sleep:6000'
+    const reply='matcha ấy'
+    const steps=[
+      'sleep:4500 shot:before',compose('Đổi sang L'),'shot:choice click:550,171 sleep:3500 shot:button',
+      compose('Đổi sang XL'),'click:490,206 type:'+encodeURIComponent(reply)+' sleep:500 shot:text enter sleep:4000',
+    ]
+    await gui(steps.join(' '),'resolved',member)
+    const done=await call('status',huy)
+    assert.equal(done.question,undefined)
+    assert.equal(done.used,initial.used+2)
+    assert.deepEqual(done.draft.items.map(t=>[t.id,t.size]),[[initial.draft.items[0].id,'XL'],[initial.draft.items[1].id,'L']])
+    const history=await json('/rooms/'+room+'/messages?limit=32',{token:huy.token})
+    assert.deepEqual(history.items.filter(m=>m.sender_id===member.id).map(m=>m.content).sort(),
+      ['Matcha Latte size M','Thêm trà đào size M','Đổi sang L','Đổi sang XL'].sort())
+    await gui('sleep:4500','peer',huy)
+  }else if(privateTest){
     await say(sample)
     await say('Matcha Latte size M',member)
     await say('Thêm trà đào size M',member)
