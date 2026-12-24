@@ -1,0 +1,65 @@
+{
+  "create-meal": {
+    "n": 55,
+    "t": 0.82,
+    "hits": 49,
+    "errors": 3,
+    "utility": 34
+  },
+  "create-order": {
+    "n": 52,
+    "t": 0.82,
+    "hits": 48,
+    "errors": 0,
+    "utility": 48
+  },
+  "create-expense": {
+    "n": 51,
+    "t": 0.95,
+    "hits": 48,
+    "errors": 0,
+    "utility": 48
+  },
+  "attendance": {
+    "n": 19,
+    "t": 0.72,
+    "hits": 19,
+    "errors": 0,
+    "utility": 19
+  },
+  "schedule": {
+    "n": 30,
+    "t": 0.78,
+    "hits": 27,
+    "errors": 0,
+    "utility": 27
+  },
+  "money": {
+    "n": 51,
+    "t": 0.93,
+    "hits": 42,
+    "errors": 0,
+    "utility": 42
+  },
+  "add": {
+    "n": 19,
+    "t": 0.8,
+    "hits": 19,
+    "errors": 0,
+    "utility": 19
+  },
+  "edit": {
+    "n": 18,
+    "t": 0.93,
+    "hits": 13,
+    "errors": 0,
+    "utility": 13
+  },
+  "remove": {
+    "n": 1,
+    "t": 0.95,
+    "hits": 1,
+    "errors": 0,
+    "utility": 1
+  }
+}

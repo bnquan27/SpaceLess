@@ -31,7 +31,7 @@ function calendar(text,today){
   return today+2
 }
 
-function schedule(d,text,at){
+export function schedule(d,text,at){
   const today=Math.floor((at+vietnam)/dayMs)
   const dateHint=calendar(text,today)
   if(Number.isNaN(dateHint))return

@@ -343,6 +343,17 @@ impl Chat {
             return;
         };
         let answer = input.read(cx).value().to_string();
+        let q = &self.consent.question;
+        if q["input"].is_string() {
+            if !answer.trim().is_empty() && answer.chars().count() <= 60 {
+                let body = serde_json::json!({
+                    "request": q["id"], "revision": q["revision"],
+                    "choice": "input", "answer": answer.trim()
+                });
+                self.send_living("resolve", None, Some(body), cx);
+            }
+            return;
+        }
         if let Some(id) = selected_line(
             &self.consent.state["draft"],
             &self.consent.question,
@@ -361,7 +372,7 @@ impl Chat {
             let input = cx.new(|cx| {
                 crate::password_form::limited(80, false, w, cx)
                     .submit_on_enter(true)
-                    .placeholder("Trả lời riêng, ví dụ: matcha ấy")
+                    .placeholder("Nhập câu trả lời riêng")
             });
             cx.subscribe(&input, |s, _, e: &InputEvent, cx| match e {
                 InputEvent::PressEnter { shift: false, .. } => s.answer_line(cx),
@@ -381,7 +392,9 @@ impl Chat {
             .overflow_y_scroll();
         for (i, choice) in q["choices"].as_array()?.iter().enumerate() {
             let id = choice.as_str()?.to_owned();
-            let label = if id == "all" {
+            let label = if id == "confirm" {
+                "Xác nhận".to_owned()
+            } else if id == "all" {
                 "Xác nhận xóa phần của tôi".to_owned()
             } else if id == "replace" {
                 "Xác nhận thay thẻ".to_owned()
@@ -424,15 +437,24 @@ impl Chat {
             .child(caption("Chỉ bạn thấy", LABEL, INK))
             .child(caption(q["prompt"].as_str()?.to_owned(), TITLE, INK))
             .child(list);
-        if q["choices"][0] != "replace" && q["choices"][0] != "all" {
+        if !matches!(q["choices"][0].as_str(), Some("replace" | "all" | "confirm")) {
             let input = panel.answer.as_ref()?;
             let value = input.read(cx).value();
-            let valid = selected_line(draft, q, &value).is_some();
+            let valid = if q["input"].is_string() {
+                card = card.child(caption(
+                    "Giá trị bạn xác nhận sẽ hiện trên thẻ chung.",
+                    SMALL,
+                    DIM,
+                ));
+                !value.trim().is_empty() && value.chars().count() <= 60
+            } else {
+                selected_line(draft, q, &value).is_some()
+            };
             card = card.child(gpui_component::input::Input::new(input)).child(
                 Button::new("private-send")
                     .primary()
                     .label(if !value.is_empty() && !valid {
-                        "Hãy chọn một món cụ thể"
+                        "Kiểm tra câu trả lời"
                     } else {
                         "Xác nhận"
                     })
@@ -460,11 +482,14 @@ impl Chat {
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
         let d = &self.consent.state["draft"];
-        if !self.available() || self.consent.state["active"] != true || !d.is_object() {
+        if !self.available() || self.consent.state["active"] != true {
             return None;
         }
         if self.consent.question.is_object() {
             return self.private_question(w, cx);
+        }
+        if !d.is_object() {
+            return None;
         }
         let channel = self.data.channel(self.info()?.channel_id?)?;
         let order = d["scenario"] == "order";

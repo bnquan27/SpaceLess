@@ -49,7 +49,7 @@ export async function handle(req,env,kv,predict,events) {
   if(edit){
     if(!req.headers.get('content-type')?.startsWith('application/json')||!(Number(req.headers.get('content-length'))<=1024)||!req.headers.has('content-length'))return json({},400)
     body=await req.json().catch(()=>null)
-    if(!body?.revision)return json({},400)
+    if(!body?.revision&&!(predict?.resolve&&op==='resolve'&&body?.revision===null))return json({},400)
   }
   const get=async endpoint=>{
     const res=await env.API.fetch('https://spaceless-staging-api.whgaming200.workers.dev/api/v1/'+endpoint,
@@ -116,7 +116,15 @@ export async function handle(req,env,kv,predict,events) {
   if(op==='resolve'){
     const pending=room.questions?.[user]
     const d=room.draft
-    if(!pending||pending.id!==body.request||pending.epoch!==room.epoch||pending.expires<=Date.now()
+    if(predict?.resolve&&pending?.proposal){
+      if(pending.id!==body.request||pending.epoch!==room.epoch||pending.expires<=Date.now()
+        ||(pending.revision??null)!==body.revision||d?.revision!==pending.revision||pending.card!==d?.id||d?.locked
+        ||!predict.resolve(room,user,manager,pending,body))return json({},409)
+      delete room.questions[user]
+      save()
+      return status()
+    }
+    if(!pending||pending.proposal||pending.id!==body.request||pending.epoch!==room.epoch||pending.expires<=Date.now()
       ||pending.revision!==body.revision||d?.revision!==body.revision||pending.card!==d?.id||d.locked
       ||!pending.choices.includes(body.choice))return json({},409)
     if(pending.batch){
@@ -203,19 +211,21 @@ export async function handle(req,env,kv,predict,events) {
     const at=Date.parse(message.time_created)
     if(room.questions)delete room.questions[user]
     if(!room.draft || at>=(room.draft.startedAt||0)){
-      const edit=advance(room,user,manager,raw,result,span,at,row.messages.slice(0,-1))
+      const edit=predict.applyDecision?predict.applyDecision(room,user,manager,raw,result,at)
+        :advance(room,user,manager,raw,result,span,at,row.messages.slice(0,-1))
       if(edit){
         const d=room.draft
-        question={id:crypto.randomUUID(),source,revision:d.revision,choices:edit.choices,
-          expires:Date.now()+120000,prompt:edit.batch?'Xóa tất cả món của bạn?':edit.replace?'Thay thẻ hiện tại bằng '+edit.replace.title+'?':'Bạn muốn sửa món nào?'}
+        question={id:crypto.randomUUID(),source,revision:d?.revision,choices:edit.choices,input:edit.input,
+          expires:Date.now()+120000,prompt:edit.prompt||(edit.batch?'Xóa tất cả món của bạn?':edit.replace?'Thay thẻ hiện tại bằng '+edit.replace.title+'?':'Bạn muốn sửa món nào?')}
         room.questions??={}
-        room.questions[user]={...question,...edit,epoch,card:d.id}
+        room.questions[user]={...question,...edit,epoch,card:d?.id}
       }
     }
     if(room.draft?.expiresAt<=Date.now())delete room.draft
     if(room.draft)room.draft.id??=crypto.randomUUID()
     save()
   }
+  if(predict.applyDecision)return status({question})
   const ask=predict.attach
     ? !room.draft&&result.scenario!=='none'&&result.confidence>=.7
       &&(result.action==='clarify'||result.action==='create'&&result.confidence<(result.scenario==='expense' ? .97 : .95))
