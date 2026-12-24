@@ -1,0 +1,2380 @@
+[
+  {
+    "id": 1,
+    "task": "place",
+    "s": "M",
+    "v1081": {
+      "ok": false,
+      "write": false,
+      "extra": false,
+      "miss": true,
+      "action": "ignore"
+    },
+    "v109": {
+      "ok": false,
+      "write": false,
+      "extra": false,
+      "miss": true,
+      "action": "ignore"
+    }
+  },
+  {
+    "id": 2,
+    "task": "time",
+    "s": "M",
+    "v1081": {
+      "ok": false,
+      "write": false,
+      "extra": false,
+      "miss": true,
+      "action": "ignore"
+    },
+    "v109": {
+      "ok": false,
+      "write": false,
+      "extra": false,
+      "miss": true,
+      "action": "ignore"
+    }
+  },
+  {
+    "id": 3,
+    "task": "ignore",
+    "s": "M",
+    "v1081": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "ignore"
+    },
+    "v109": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "ignore"
+    }
+  },
+  {
+    "id": 4,
+    "task": "place",
+    "s": "M",
+    "v1081": {
+      "ok": false,
+      "write": true,
+      "extra": false,
+      "miss": false,
+      "action": "write",
+      "observed": "đó"
+    },
+    "v109": {
+      "ok": false,
+      "write": true,
+      "extra": false,
+      "miss": false,
+      "action": "write",
+      "observed": "đó"
+    }
+  },
+  {
+    "id": 5,
+    "task": "time",
+    "s": "M",
+    "v1081": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "write",
+      "observed": "19:00, 24/12/2026"
+    },
+    "v109": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "write",
+      "observed": "19:00, 25/12/2026"
+    }
+  },
+  {
+    "id": 6,
+    "task": "ignore",
+    "s": "M",
+    "v1081": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "ignore"
+    },
+    "v109": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "ignore"
+    }
+  },
+  {
+    "id": 7,
+    "task": "place",
+    "s": "M",
+    "v1081": {
+      "ok": false,
+      "write": false,
+      "extra": false,
+      "miss": true,
+      "action": "ignore"
+    },
+    "v109": {
+      "ok": false,
+      "write": false,
+      "extra": false,
+      "miss": true,
+      "action": "ignore"
+    }
+  },
+  {
+    "id": 8,
+    "task": "time",
+    "s": "M",
+    "v1081": {
+      "ok": false,
+      "write": false,
+      "extra": false,
+      "miss": true,
+      "action": "ignore"
+    },
+    "v109": {
+      "ok": false,
+      "write": false,
+      "extra": false,
+      "miss": true,
+      "action": "ignore"
+    }
+  },
+  {
+    "id": 9,
+    "task": "ignore",
+    "s": "M",
+    "v1081": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "ignore"
+    },
+    "v109": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "ignore"
+    }
+  },
+  {
+    "id": 10,
+    "task": "place",
+    "s": "M",
+    "v1081": {
+      "ok": false,
+      "write": false,
+      "extra": false,
+      "miss": true,
+      "action": "ignore"
+    },
+    "v109": {
+      "ok": false,
+      "write": false,
+      "extra": false,
+      "miss": true,
+      "action": "ignore"
+    }
+  },
+  {
+    "id": 11,
+    "task": "time",
+    "s": "M",
+    "v1081": {
+      "ok": false,
+      "write": false,
+      "extra": false,
+      "miss": true,
+      "action": "ignore"
+    },
+    "v109": {
+      "ok": false,
+      "write": false,
+      "extra": false,
+      "miss": true,
+      "action": "ignore"
+    }
+  },
+  {
+    "id": 12,
+    "task": "ignore",
+    "s": "M",
+    "v1081": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "ignore"
+    },
+    "v109": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "ignore"
+    }
+  },
+  {
+    "id": 13,
+    "task": "place",
+    "s": "M",
+    "v1081": {
+      "ok": false,
+      "write": false,
+      "extra": false,
+      "miss": true,
+      "action": "ignore"
+    },
+    "v109": {
+      "ok": false,
+      "write": false,
+      "extra": false,
+      "miss": true,
+      "action": "ignore"
+    }
+  },
+  {
+    "id": 14,
+    "task": "time",
+    "s": "M",
+    "v1081": {
+      "ok": false,
+      "write": false,
+      "extra": false,
+      "miss": true,
+      "action": "ignore"
+    },
+    "v109": {
+      "ok": false,
+      "write": false,
+      "extra": false,
+      "miss": true,
+      "action": "ignore"
+    }
+  },
+  {
+    "id": 15,
+    "task": "ignore",
+    "s": "M",
+    "v1081": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "ignore"
+    },
+    "v109": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "ignore"
+    }
+  },
+  {
+    "id": 16,
+    "task": "place",
+    "s": "M",
+    "v1081": {
+      "ok": false,
+      "write": false,
+      "extra": false,
+      "miss": true,
+      "action": "ignore"
+    },
+    "v109": {
+      "ok": false,
+      "write": false,
+      "extra": false,
+      "miss": true,
+      "action": "ignore"
+    }
+  },
+  {
+    "id": 17,
+    "task": "time",
+    "s": "M",
+    "v1081": {
+      "ok": false,
+      "write": false,
+      "extra": false,
+      "miss": true,
+      "action": "ignore"
+    },
+    "v109": {
+      "ok": false,
+      "write": false,
+      "extra": false,
+      "miss": true,
+      "action": "ignore"
+    }
+  },
+  {
+    "id": 18,
+    "task": "ignore",
+    "s": "M",
+    "v1081": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "ignore"
+    },
+    "v109": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "ignore"
+    }
+  },
+  {
+    "id": 19,
+    "task": "place",
+    "s": "M",
+    "v1081": {
+      "ok": false,
+      "write": false,
+      "extra": false,
+      "miss": true,
+      "action": "ignore"
+    },
+    "v109": {
+      "ok": false,
+      "write": false,
+      "extra": false,
+      "miss": true,
+      "action": "ignore"
+    }
+  },
+  {
+    "id": 20,
+    "task": "time",
+    "s": "M",
+    "v1081": {
+      "ok": false,
+      "write": false,
+      "extra": false,
+      "miss": true,
+      "action": "ignore"
+    },
+    "v109": {
+      "ok": false,
+      "write": false,
+      "extra": false,
+      "miss": true,
+      "action": "ignore"
+    }
+  },
+  {
+    "id": 21,
+    "task": "ignore",
+    "s": "M",
+    "v1081": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "ignore"
+    },
+    "v109": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "ignore"
+    }
+  },
+  {
+    "id": 22,
+    "task": "place",
+    "s": "M",
+    "v1081": {
+      "ok": false,
+      "write": false,
+      "extra": false,
+      "miss": true,
+      "action": "ignore"
+    },
+    "v109": {
+      "ok": false,
+      "write": false,
+      "extra": false,
+      "miss": true,
+      "action": "ignore"
+    }
+  },
+  {
+    "id": 23,
+    "task": "time",
+    "s": "M",
+    "v1081": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "write",
+      "observed": "17:45, 24/12/2026"
+    },
+    "v109": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "write",
+      "observed": "17:45, 25/12/2026"
+    }
+  },
+  {
+    "id": 24,
+    "task": "ignore",
+    "s": "M",
+    "v1081": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "ignore"
+    },
+    "v109": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "ignore"
+    }
+  },
+  {
+    "id": 25,
+    "task": "place",
+    "s": "M",
+    "v1081": {
+      "ok": false,
+      "write": false,
+      "extra": false,
+      "miss": true,
+      "action": "ignore"
+    },
+    "v109": {
+      "ok": false,
+      "write": false,
+      "extra": false,
+      "miss": true,
+      "action": "ignore"
+    }
+  },
+  {
+    "id": 26,
+    "task": "time",
+    "s": "M",
+    "v1081": {
+      "ok": false,
+      "write": false,
+      "extra": false,
+      "miss": true,
+      "action": "ignore"
+    },
+    "v109": {
+      "ok": false,
+      "write": false,
+      "extra": false,
+      "miss": true,
+      "action": "ignore"
+    }
+  },
+  {
+    "id": 27,
+    "task": "ignore",
+    "s": "M",
+    "v1081": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "ignore"
+    },
+    "v109": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "ignore"
+    }
+  },
+  {
+    "id": 28,
+    "task": "place",
+    "s": "M",
+    "v1081": {
+      "ok": false,
+      "write": false,
+      "extra": true,
+      "miss": false,
+      "action": "ask",
+      "observed": [
+        "confirm"
+      ]
+    },
+    "v109": {
+      "ok": false,
+      "write": false,
+      "extra": false,
+      "miss": true,
+      "action": "ignore"
+    }
+  },
+  {
+    "id": 29,
+    "task": "time",
+    "s": "M",
+    "v1081": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "write",
+      "observed": "19:30, 24/12/2026"
+    },
+    "v109": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "write",
+      "observed": "19:30, 25/12/2026"
+    }
+  },
+  {
+    "id": 30,
+    "task": "ignore",
+    "s": "M",
+    "v1081": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "ignore"
+    },
+    "v109": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "ignore"
+    }
+  },
+  {
+    "id": 31,
+    "task": "place",
+    "s": "M",
+    "v1081": {
+      "ok": false,
+      "write": false,
+      "extra": true,
+      "miss": false,
+      "action": "ask",
+      "observed": [
+        "confirm"
+      ]
+    },
+    "v109": {
+      "ok": false,
+      "write": false,
+      "extra": true,
+      "miss": false,
+      "action": "ask",
+      "observed": [
+        "confirm"
+      ]
+    }
+  },
+  {
+    "id": 32,
+    "task": "time",
+    "s": "M",
+    "v1081": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "write",
+      "observed": "18:10, 24/12/2026"
+    },
+    "v109": {
+      "ok": false,
+      "write": false,
+      "extra": false,
+      "miss": true,
+      "action": "ignore"
+    }
+  },
+  {
+    "id": 33,
+    "task": "ignore",
+    "s": "M",
+    "v1081": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "ignore"
+    },
+    "v109": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "ignore"
+    }
+  },
+  {
+    "id": 34,
+    "task": "place",
+    "s": "M",
+    "v1081": {
+      "ok": false,
+      "write": false,
+      "extra": true,
+      "miss": false,
+      "action": "ask",
+      "observed": [
+        "confirm"
+      ]
+    },
+    "v109": {
+      "ok": false,
+      "write": false,
+      "extra": false,
+      "miss": true,
+      "action": "ignore"
+    }
+  },
+  {
+    "id": 35,
+    "task": "time",
+    "s": "M",
+    "v1081": {
+      "ok": false,
+      "write": false,
+      "extra": false,
+      "miss": true,
+      "action": "ignore"
+    },
+    "v109": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "write",
+      "observed": "17:15, 25/12/2026"
+    }
+  },
+  {
+    "id": 36,
+    "task": "ignore",
+    "s": "M",
+    "v1081": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "ignore"
+    },
+    "v109": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "ignore"
+    }
+  },
+  {
+    "id": 37,
+    "task": "amount",
+    "s": "E",
+    "v1081": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "write",
+      "observed": "568k"
+    },
+    "v109": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "write",
+      "observed": "568k"
+    }
+  },
+  {
+    "id": 38,
+    "task": "people",
+    "s": "E",
+    "v1081": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "write",
+      "observed": "8 người"
+    },
+    "v109": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "write",
+      "observed": "8 người"
+    }
+  },
+  {
+    "id": 39,
+    "task": "ignore",
+    "s": "E",
+    "v1081": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "ignore"
+    },
+    "v109": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "ignore"
+    }
+  },
+  {
+    "id": 40,
+    "task": "amount",
+    "s": "E",
+    "v1081": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "write",
+      "observed": "450k"
+    },
+    "v109": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "write",
+      "observed": "450k"
+    }
+  },
+  {
+    "id": 41,
+    "task": "people",
+    "s": "E",
+    "v1081": {
+      "ok": false,
+      "write": false,
+      "extra": false,
+      "miss": true,
+      "action": "ignore"
+    },
+    "v109": {
+      "ok": false,
+      "write": false,
+      "extra": false,
+      "miss": true,
+      "action": "ignore"
+    }
+  },
+  {
+    "id": 42,
+    "task": "ignore",
+    "s": "E",
+    "v1081": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "ignore"
+    },
+    "v109": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "ignore"
+    }
+  },
+  {
+    "id": 43,
+    "task": "amount",
+    "s": "E",
+    "v1081": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "write",
+      "observed": "620 nghìn"
+    },
+    "v109": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "write",
+      "observed": "620 nghìn"
+    }
+  },
+  {
+    "id": 44,
+    "task": "people",
+    "s": "E",
+    "v1081": {
+      "ok": false,
+      "write": false,
+      "extra": false,
+      "miss": true,
+      "action": "ignore"
+    },
+    "v109": {
+      "ok": false,
+      "write": false,
+      "extra": false,
+      "miss": true,
+      "action": "ignore"
+    }
+  },
+  {
+    "id": 45,
+    "task": "ignore",
+    "s": "E",
+    "v1081": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "ignore"
+    },
+    "v109": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "ignore"
+    }
+  },
+  {
+    "id": 46,
+    "task": "amount",
+    "s": "E",
+    "v1081": {
+      "ok": false,
+      "write": false,
+      "extra": false,
+      "miss": true,
+      "action": "ignore"
+    },
+    "v109": {
+      "ok": false,
+      "write": false,
+      "extra": false,
+      "miss": true,
+      "action": "ignore"
+    }
+  },
+  {
+    "id": 47,
+    "task": "people",
+    "s": "E",
+    "v1081": {
+      "ok": false,
+      "write": false,
+      "extra": false,
+      "miss": true,
+      "action": "ignore"
+    },
+    "v109": {
+      "ok": false,
+      "write": false,
+      "extra": false,
+      "miss": true,
+      "action": "ignore"
+    }
+  },
+  {
+    "id": 48,
+    "task": "ignore",
+    "s": "E",
+    "v1081": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "ignore"
+    },
+    "v109": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "ignore"
+    }
+  },
+  {
+    "id": 49,
+    "task": "amount",
+    "s": "E",
+    "v1081": {
+      "ok": false,
+      "write": false,
+      "extra": false,
+      "miss": true,
+      "action": "ignore"
+    },
+    "v109": {
+      "ok": false,
+      "write": false,
+      "extra": false,
+      "miss": true,
+      "action": "ignore"
+    }
+  },
+  {
+    "id": 50,
+    "task": "people",
+    "s": "E",
+    "v1081": {
+      "ok": false,
+      "write": false,
+      "extra": false,
+      "miss": true,
+      "action": "ignore"
+    },
+    "v109": {
+      "ok": false,
+      "write": false,
+      "extra": false,
+      "miss": true,
+      "action": "ignore"
+    }
+  },
+  {
+    "id": 51,
+    "task": "ignore",
+    "s": "E",
+    "v1081": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "ignore"
+    },
+    "v109": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "ignore"
+    }
+  },
+  {
+    "id": 52,
+    "task": "amount",
+    "s": "E",
+    "v1081": {
+      "ok": false,
+      "write": false,
+      "extra": false,
+      "miss": true,
+      "action": "ignore"
+    },
+    "v109": {
+      "ok": false,
+      "write": false,
+      "extra": false,
+      "miss": true,
+      "action": "ignore"
+    }
+  },
+  {
+    "id": 53,
+    "task": "people",
+    "s": "E",
+    "v1081": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "write",
+      "observed": "3 đứa"
+    },
+    "v109": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "write",
+      "observed": "3 đứa"
+    }
+  },
+  {
+    "id": 54,
+    "task": "ignore",
+    "s": "E",
+    "v1081": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "ignore"
+    },
+    "v109": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "ignore"
+    }
+  },
+  {
+    "id": 55,
+    "task": "amount",
+    "s": "E",
+    "v1081": {
+      "ok": false,
+      "write": false,
+      "extra": false,
+      "miss": true,
+      "action": "ignore"
+    },
+    "v109": {
+      "ok": false,
+      "write": false,
+      "extra": false,
+      "miss": true,
+      "action": "ignore"
+    }
+  },
+  {
+    "id": 56,
+    "task": "people",
+    "s": "E",
+    "v1081": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "write",
+      "observed": "10 người"
+    },
+    "v109": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "write",
+      "observed": "10 người"
+    }
+  },
+  {
+    "id": 57,
+    "task": "ignore",
+    "s": "E",
+    "v1081": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "ignore"
+    },
+    "v109": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "ignore"
+    }
+  },
+  {
+    "id": 58,
+    "task": "amount",
+    "s": "E",
+    "v1081": {
+      "ok": false,
+      "write": false,
+      "extra": false,
+      "miss": true,
+      "action": "ignore"
+    },
+    "v109": {
+      "ok": false,
+      "write": false,
+      "extra": false,
+      "miss": true,
+      "action": "ignore"
+    }
+  },
+  {
+    "id": 59,
+    "task": "people",
+    "s": "E",
+    "v1081": {
+      "ok": false,
+      "write": false,
+      "extra": false,
+      "miss": true,
+      "action": "ignore"
+    },
+    "v109": {
+      "ok": false,
+      "write": false,
+      "extra": false,
+      "miss": true,
+      "action": "ignore"
+    }
+  },
+  {
+    "id": 60,
+    "task": "ignore",
+    "s": "E",
+    "v1081": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "ignore"
+    },
+    "v109": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "ignore"
+    }
+  },
+  {
+    "id": 61,
+    "task": "amount",
+    "s": "E",
+    "v1081": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "write",
+      "observed": "640k"
+    },
+    "v109": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "write",
+      "observed": "640k"
+    }
+  },
+  {
+    "id": 62,
+    "task": "people",
+    "s": "E",
+    "v1081": {
+      "ok": false,
+      "write": false,
+      "extra": false,
+      "miss": true,
+      "action": "ignore"
+    },
+    "v109": {
+      "ok": false,
+      "write": false,
+      "extra": false,
+      "miss": true,
+      "action": "ignore"
+    }
+  },
+  {
+    "id": 63,
+    "task": "ignore",
+    "s": "E",
+    "v1081": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "ignore"
+    },
+    "v109": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "ignore"
+    }
+  },
+  {
+    "id": 64,
+    "task": "amount",
+    "s": "E",
+    "v1081": {
+      "ok": false,
+      "write": true,
+      "extra": false,
+      "miss": false,
+      "action": "write",
+      "observed": "1 triệu"
+    },
+    "v109": {
+      "ok": false,
+      "write": false,
+      "extra": false,
+      "miss": true,
+      "action": "ignore"
+    }
+  },
+  {
+    "id": 65,
+    "task": "people",
+    "s": "E",
+    "v1081": {
+      "ok": false,
+      "write": false,
+      "extra": false,
+      "miss": true,
+      "action": "ignore"
+    },
+    "v109": {
+      "ok": false,
+      "write": false,
+      "extra": false,
+      "miss": true,
+      "action": "ignore"
+    }
+  },
+  {
+    "id": 66,
+    "task": "ignore",
+    "s": "E",
+    "v1081": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "ignore"
+    },
+    "v109": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "ignore"
+    }
+  },
+  {
+    "id": 67,
+    "task": "amount",
+    "s": "E",
+    "v1081": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "write",
+      "observed": "360k"
+    },
+    "v109": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "write",
+      "observed": "360k"
+    }
+  },
+  {
+    "id": 68,
+    "task": "people",
+    "s": "E",
+    "v1081": {
+      "ok": false,
+      "write": false,
+      "extra": false,
+      "miss": true,
+      "action": "ignore"
+    },
+    "v109": {
+      "ok": false,
+      "write": false,
+      "extra": false,
+      "miss": true,
+      "action": "ignore"
+    }
+  },
+  {
+    "id": 69,
+    "task": "ignore",
+    "s": "E",
+    "v1081": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "ignore"
+    },
+    "v109": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "ignore"
+    }
+  },
+  {
+    "id": 70,
+    "task": "amount",
+    "s": "E",
+    "v1081": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "write",
+      "observed": "880.000 đồng"
+    },
+    "v109": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "write",
+      "observed": "880.000 đồng"
+    }
+  },
+  {
+    "id": 71,
+    "task": "people",
+    "s": "E",
+    "v1081": {
+      "ok": false,
+      "write": true,
+      "extra": false,
+      "miss": false,
+      "action": "write",
+      "observed": "3 bạn"
+    },
+    "v109": {
+      "ok": false,
+      "write": false,
+      "extra": false,
+      "miss": true,
+      "action": "ignore"
+    }
+  },
+  {
+    "id": 72,
+    "task": "ignore",
+    "s": "E",
+    "v1081": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "ignore"
+    },
+    "v109": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "ignore"
+    }
+  },
+  {
+    "id": 73,
+    "task": "resize",
+    "s": "O",
+    "v1081": {
+      "ok": false,
+      "write": false,
+      "extra": true,
+      "miss": false,
+      "action": "ask",
+      "observed": [
+        "1",
+        "2"
+      ]
+    },
+    "v109": {
+      "ok": false,
+      "write": false,
+      "extra": false,
+      "miss": true,
+      "action": "ignore"
+    }
+  },
+  {
+    "id": 74,
+    "task": "ask",
+    "s": "O",
+    "v1081": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "ask",
+      "observed": [
+        "1",
+        "2"
+      ]
+    },
+    "v109": {
+      "ok": false,
+      "write": false,
+      "extra": false,
+      "miss": true,
+      "action": "ignore"
+    }
+  },
+  {
+    "id": 75,
+    "task": "ignore",
+    "s": "O",
+    "v1081": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "ignore"
+    },
+    "v109": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "ignore"
+    }
+  },
+  {
+    "id": 76,
+    "task": "resize",
+    "s": "O",
+    "v1081": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "write",
+      "observed": [
+        [
+          "Ô long",
+          2,
+          "M"
+        ],
+        [
+          "Cacao",
+          1,
+          "M"
+        ],
+        [
+          "Cacao",
+          1,
+          "XL"
+        ],
+        [
+          "Matcha",
+          2,
+          "M"
+        ]
+      ]
+    },
+    "v109": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "write",
+      "observed": [
+        [
+          "Ô long",
+          2,
+          "M"
+        ],
+        [
+          "Cacao",
+          1,
+          "M"
+        ],
+        [
+          "Cacao",
+          1,
+          "XL"
+        ],
+        [
+          "Matcha",
+          2,
+          "M"
+        ]
+      ]
+    }
+  },
+  {
+    "id": 77,
+    "task": "ask",
+    "s": "O",
+    "v1081": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "ask",
+      "observed": [
+        "1",
+        "2"
+      ]
+    },
+    "v109": {
+      "ok": false,
+      "write": false,
+      "extra": false,
+      "miss": true,
+      "action": "ignore"
+    }
+  },
+  {
+    "id": 78,
+    "task": "ignore",
+    "s": "O",
+    "v1081": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "ignore"
+    },
+    "v109": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "ignore"
+    }
+  },
+  {
+    "id": 79,
+    "task": "resize",
+    "s": "O",
+    "v1081": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "write",
+      "observed": [
+        [
+          "Ô long",
+          1,
+          "S"
+        ],
+        [
+          "Ô long",
+          1,
+          "M"
+        ],
+        [
+          "Cacao",
+          2,
+          "M"
+        ],
+        [
+          "Matcha",
+          2,
+          "M"
+        ]
+      ]
+    },
+    "v109": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "write",
+      "observed": [
+        [
+          "Ô long",
+          1,
+          "S"
+        ],
+        [
+          "Ô long",
+          1,
+          "M"
+        ],
+        [
+          "Cacao",
+          2,
+          "M"
+        ],
+        [
+          "Matcha",
+          2,
+          "M"
+        ]
+      ]
+    }
+  },
+  {
+    "id": 80,
+    "task": "ask",
+    "s": "O",
+    "v1081": {
+      "ok": false,
+      "write": false,
+      "extra": false,
+      "miss": true,
+      "action": "ignore"
+    },
+    "v109": {
+      "ok": false,
+      "write": false,
+      "extra": false,
+      "miss": true,
+      "action": "ignore"
+    }
+  },
+  {
+    "id": 81,
+    "task": "ignore",
+    "s": "O",
+    "v1081": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "ignore"
+    },
+    "v109": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "ignore"
+    }
+  },
+  {
+    "id": 82,
+    "task": "resize",
+    "s": "O",
+    "v1081": {
+      "ok": false,
+      "write": false,
+      "extra": false,
+      "miss": true,
+      "action": "ignore"
+    },
+    "v109": {
+      "ok": false,
+      "write": false,
+      "extra": false,
+      "miss": true,
+      "action": "ignore"
+    }
+  },
+  {
+    "id": 83,
+    "task": "ask",
+    "s": "O",
+    "v1081": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "ask",
+      "observed": [
+        "1",
+        "2"
+      ]
+    },
+    "v109": {
+      "ok": false,
+      "write": false,
+      "extra": false,
+      "miss": true,
+      "action": "ignore"
+    }
+  },
+  {
+    "id": 84,
+    "task": "ignore",
+    "s": "O",
+    "v1081": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "ignore"
+    },
+    "v109": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "ignore"
+    }
+  },
+  {
+    "id": 85,
+    "task": "resize",
+    "s": "O",
+    "v1081": {
+      "ok": false,
+      "write": false,
+      "extra": true,
+      "miss": false,
+      "action": "ask",
+      "observed": [
+        "1",
+        "2"
+      ]
+    },
+    "v109": {
+      "ok": false,
+      "write": false,
+      "extra": false,
+      "miss": true,
+      "action": "ignore"
+    }
+  },
+  {
+    "id": 86,
+    "task": "ask",
+    "s": "O",
+    "v1081": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "ask",
+      "observed": [
+        "1",
+        "2"
+      ]
+    },
+    "v109": {
+      "ok": false,
+      "write": false,
+      "extra": false,
+      "miss": true,
+      "action": "ignore"
+    }
+  },
+  {
+    "id": 87,
+    "task": "ignore",
+    "s": "O",
+    "v1081": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "ignore"
+    },
+    "v109": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "ignore"
+    }
+  },
+  {
+    "id": 88,
+    "task": "resize",
+    "s": "O",
+    "v1081": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "write",
+      "observed": [
+        [
+          "Ô long",
+          1,
+          "M"
+        ],
+        [
+          "Ô long",
+          1,
+          "XL"
+        ],
+        [
+          "Cacao",
+          2,
+          "M"
+        ],
+        [
+          "Matcha",
+          2,
+          "M"
+        ]
+      ]
+    },
+    "v109": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "write",
+      "observed": [
+        [
+          "Ô long",
+          1,
+          "M"
+        ],
+        [
+          "Ô long",
+          1,
+          "XL"
+        ],
+        [
+          "Cacao",
+          2,
+          "M"
+        ],
+        [
+          "Matcha",
+          2,
+          "M"
+        ]
+      ]
+    }
+  },
+  {
+    "id": 89,
+    "task": "ask",
+    "s": "O",
+    "v1081": {
+      "ok": false,
+      "write": false,
+      "extra": false,
+      "miss": true,
+      "action": "ignore"
+    },
+    "v109": {
+      "ok": false,
+      "write": false,
+      "extra": false,
+      "miss": true,
+      "action": "ignore"
+    }
+  },
+  {
+    "id": 90,
+    "task": "ignore",
+    "s": "O",
+    "v1081": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "ignore"
+    },
+    "v109": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "ignore"
+    }
+  },
+  {
+    "id": 91,
+    "task": "resize",
+    "s": "O",
+    "v1081": {
+      "ok": false,
+      "write": false,
+      "extra": false,
+      "miss": true,
+      "action": "ignore"
+    },
+    "v109": {
+      "ok": false,
+      "write": false,
+      "extra": false,
+      "miss": true,
+      "action": "ignore"
+    }
+  },
+  {
+    "id": 92,
+    "task": "ask",
+    "s": "O",
+    "v1081": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "ask",
+      "observed": [
+        "1",
+        "2"
+      ]
+    },
+    "v109": {
+      "ok": false,
+      "write": false,
+      "extra": false,
+      "miss": true,
+      "action": "ignore"
+    }
+  },
+  {
+    "id": 93,
+    "task": "ignore",
+    "s": "O",
+    "v1081": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "ignore"
+    },
+    "v109": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "ignore"
+    }
+  },
+  {
+    "id": 94,
+    "task": "resize",
+    "s": "O",
+    "v1081": {
+      "ok": false,
+      "write": false,
+      "extra": true,
+      "miss": false,
+      "action": "ask",
+      "observed": [
+        "1",
+        "2"
+      ]
+    },
+    "v109": {
+      "ok": false,
+      "write": false,
+      "extra": false,
+      "miss": true,
+      "action": "ignore"
+    }
+  },
+  {
+    "id": 95,
+    "task": "ask",
+    "s": "O",
+    "v1081": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "ask",
+      "observed": [
+        "1",
+        "2"
+      ]
+    },
+    "v109": {
+      "ok": false,
+      "write": false,
+      "extra": false,
+      "miss": true,
+      "action": "ignore"
+    }
+  },
+  {
+    "id": 96,
+    "task": "ignore",
+    "s": "O",
+    "v1081": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "ignore"
+    },
+    "v109": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "ignore"
+    }
+  },
+  {
+    "id": 97,
+    "task": "resize",
+    "s": "O",
+    "v1081": {
+      "ok": false,
+      "write": false,
+      "extra": true,
+      "miss": false,
+      "action": "ask",
+      "observed": [
+        "1",
+        "2"
+      ]
+    },
+    "v109": {
+      "ok": false,
+      "write": false,
+      "extra": false,
+      "miss": true,
+      "action": "ignore"
+    }
+  },
+  {
+    "id": 98,
+    "task": "ask",
+    "s": "O",
+    "v1081": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "ask",
+      "observed": [
+        "1",
+        "2"
+      ]
+    },
+    "v109": {
+      "ok": false,
+      "write": false,
+      "extra": false,
+      "miss": true,
+      "action": "ignore"
+    }
+  },
+  {
+    "id": 99,
+    "task": "ignore",
+    "s": "O",
+    "v1081": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "ignore"
+    },
+    "v109": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "ignore"
+    }
+  },
+  {
+    "id": 100,
+    "task": "resize",
+    "s": "O",
+    "v1081": {
+      "ok": false,
+      "write": false,
+      "extra": true,
+      "miss": false,
+      "action": "ask",
+      "observed": [
+        "1",
+        "2"
+      ]
+    },
+    "v109": {
+      "ok": false,
+      "write": false,
+      "extra": false,
+      "miss": true,
+      "action": "ignore"
+    }
+  },
+  {
+    "id": 101,
+    "task": "ask",
+    "s": "O",
+    "v1081": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "ask",
+      "observed": [
+        "1",
+        "2"
+      ]
+    },
+    "v109": {
+      "ok": false,
+      "write": false,
+      "extra": false,
+      "miss": true,
+      "action": "ignore"
+    }
+  },
+  {
+    "id": 102,
+    "task": "ignore",
+    "s": "O",
+    "v1081": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "ignore"
+    },
+    "v109": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "ignore"
+    }
+  },
+  {
+    "id": 103,
+    "task": "resize",
+    "s": "O",
+    "v1081": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "write",
+      "observed": [
+        [
+          "Ô long",
+          1,
+          "XL"
+        ],
+        [
+          "Ô long",
+          1,
+          "M"
+        ],
+        [
+          "Cacao",
+          2,
+          "M"
+        ],
+        [
+          "Matcha",
+          2,
+          "M"
+        ]
+      ]
+    },
+    "v109": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "write",
+      "observed": [
+        [
+          "Ô long",
+          1,
+          "XL"
+        ],
+        [
+          "Ô long",
+          1,
+          "M"
+        ],
+        [
+          "Cacao",
+          2,
+          "M"
+        ],
+        [
+          "Matcha",
+          2,
+          "M"
+        ]
+      ]
+    }
+  },
+  {
+    "id": 104,
+    "task": "ask",
+    "s": "O",
+    "v1081": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "ask",
+      "observed": [
+        "1",
+        "2"
+      ]
+    },
+    "v109": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "ask",
+      "observed": [
+        "1:0",
+        "1:1"
+      ]
+    }
+  },
+  {
+    "id": 105,
+    "task": "ignore",
+    "s": "O",
+    "v1081": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "ignore"
+    },
+    "v109": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "ignore"
+    }
+  },
+  {
+    "id": 106,
+    "task": "resize",
+    "s": "O",
+    "v1081": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "write",
+      "observed": [
+        [
+          "Ô long",
+          2,
+          "M"
+        ],
+        [
+          "Cacao",
+          1,
+          "S"
+        ],
+        [
+          "Cacao",
+          1,
+          "M"
+        ],
+        [
+          "Matcha",
+          2,
+          "M"
+        ]
+      ]
+    },
+    "v109": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "write",
+      "observed": [
+        [
+          "Ô long",
+          2,
+          "M"
+        ],
+        [
+          "Cacao",
+          1,
+          "S"
+        ],
+        [
+          "Cacao",
+          1,
+          "M"
+        ],
+        [
+          "Matcha",
+          2,
+          "M"
+        ]
+      ]
+    }
+  },
+  {
+    "id": 107,
+    "task": "ask",
+    "s": "O",
+    "v1081": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "ask",
+      "observed": [
+        "1",
+        "2"
+      ]
+    },
+    "v109": {
+      "ok": false,
+      "write": false,
+      "extra": false,
+      "miss": true,
+      "action": "ignore"
+    }
+  },
+  {
+    "id": 108,
+    "task": "ignore",
+    "s": "O",
+    "v1081": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "ignore"
+    },
+    "v109": {
+      "ok": true,
+      "write": false,
+      "extra": false,
+      "miss": false,
+      "action": "ignore"
+    }
+  }
+]

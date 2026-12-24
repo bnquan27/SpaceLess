@@ -1,0 +1,103 @@
+{
+  "distinct": 108,
+  "v1081": {
+    "ok": 64,
+    "write": 3,
+    "miss": 33,
+    "extra": 8,
+    "byTask": {
+      "place": {
+        "ok": 0,
+        "write": 1,
+        "miss": 8,
+        "extra": 3
+      },
+      "time": {
+        "ok": 4,
+        "write": 0,
+        "miss": 8,
+        "extra": 0
+      },
+      "ignore": {
+        "ok": 36,
+        "write": 0,
+        "miss": 0,
+        "extra": 0
+      },
+      "amount": {
+        "ok": 6,
+        "write": 1,
+        "miss": 5,
+        "extra": 0
+      },
+      "people": {
+        "ok": 3,
+        "write": 1,
+        "miss": 8,
+        "extra": 0
+      },
+      "resize": {
+        "ok": 5,
+        "write": 0,
+        "miss": 2,
+        "extra": 5
+      },
+      "ask": {
+        "ok": 10,
+        "write": 0,
+        "miss": 2,
+        "extra": 0
+      }
+    }
+  },
+  "v109": {
+    "ok": 55,
+    "write": 1,
+    "miss": 51,
+    "extra": 1,
+    "byTask": {
+      "place": {
+        "ok": 0,
+        "write": 1,
+        "miss": 10,
+        "extra": 1
+      },
+      "time": {
+        "ok": 4,
+        "write": 0,
+        "miss": 8,
+        "extra": 0
+      },
+      "ignore": {
+        "ok": 36,
+        "write": 0,
+        "miss": 0,
+        "extra": 0
+      },
+      "amount": {
+        "ok": 6,
+        "write": 0,
+        "miss": 6,
+        "extra": 0
+      },
+      "people": {
+        "ok": 3,
+        "write": 0,
+        "miss": 9,
+        "extra": 0
+      },
+      "resize": {
+        "ok": 5,
+        "write": 0,
+        "miss": 7,
+        "extra": 0
+      },
+      "ask": {
+        "ok": 1,
+        "write": 0,
+        "miss": 11,
+        "extra": 0
+      }
+    }
+  }
+}
