@@ -1,5 +1,5 @@
 import {expire,saveRoom} from './deadlines.mjs'
-import {advance,manual,dish,extract,confirmsClose,mealCancellation,attendance} from './draft.mjs'
+import {applyLine,advance,manual,dish,extract,confirmsClose,mealCancellation,attendance} from './draft.mjs'
 const roomLimit = 100
 const globalLimit = 4000
 const id = /^[1-9]\d{0,18}$/
@@ -36,14 +36,14 @@ export function context(items,room,source,user) {
 
 export async function handle(req,env,kv,predict,events) {
   const path=new URL(req.url).pathname
-  const match=/^\/rooms\/([1-9]\d{0,18})\/(status|stream|enable|disable|accept|withdraw|predict|add|close|remove|keep-place|change-place|set-place|join|leave)(?:\/([1-9]\d{0,18}))?$/.exec(path)
+  const match=/^\/rooms\/([1-9]\d{0,18})\/(status|stream|enable|disable|accept|withdraw|predict|resolve|add|close|remove|keep-place|change-place|set-place|join|leave)(?:\/([1-9]\d{0,18}))?$/.exec(path)
   const token=req.headers.get('authorization')
   const stream=match?.[2]==='stream'
   if(!match || req.method!==(stream?'GET':'POST') || !!match[3] !== (match[2]==='predict')) return json({},404)
   if(stream&&(!events?.open||req.headers.get('upgrade')?.toLowerCase()!=='websocket'))return json({},426)
   if(!token?.startsWith('Bearer ')) return json({},401)
   const [,roomId,op,source]=match
-  const edit=['add','close','remove','keep-place','change-place','set-place','join','leave'].includes(op)
+  const edit=['resolve','add','close','remove','keep-place','change-place','set-place','join','leave'].includes(op)
   let body
   if(edit){
     if(!req.headers.get('content-type')?.startsWith('application/json')||!(Number(req.headers.get('content-length'))<=1024)||!req.headers.has('content-length'))return json({},400)
@@ -112,6 +112,22 @@ export async function handle(req,env,kv,predict,events) {
     return status()
   }
   if(!room.since || !room.votes.includes(user)) return status()
+  if(op==='resolve'){
+    const pending=room.questions?.[user]
+    const d=room.draft
+    if(!pending||pending.id!==body.request||pending.epoch!==room.epoch||pending.expires<=Date.now()
+      ||pending.revision!==body.revision||d?.revision!==body.revision||pending.card!==d?.id||d.locked
+      ||!pending.choices.includes(body.choice))return json({},409)
+    if(pending.replace){
+      if(d.owner!==user&&!manager)return json({},403)
+      room.draft={...pending.replace,id:crypto.randomUUID(),revision:crypto.randomUUID()}
+    }else{
+      const item=d.items.find(t=>t.owner===user&&t.id===body.choice)
+      if(!item||!applyLine(d,item,pending.change))return json({},409)
+    }
+    save()
+    return status()
+  }
   if(edit){
     const code=manual(room,user,manager,op,body.revision,body)
     if(code!==200)return json({},code)
@@ -172,14 +188,27 @@ export async function handle(req,env,kv,predict,events) {
   if(!current()) return json({},409)
   const result=predict(row,new Map(texts.map((t,i)=>[t,data[i]])))
   room=expire(kv,roomId,events)
-  if((!prior&&!room.draft||prior&&prior.id===room.draft?.id||!prior&&room.draft&&!room.draft.locked)
-    && BigInt(room.last?.[user]||0)<BigInt(seq)){
+  if(room.draft?.id!==draftId||room.draft?.revision!==revision)return json({},409)
+  let question
+  if(BigInt(room.last?.[user]||0)<BigInt(seq)){
     room.last={...room.last,[user]:seq}
     const at=Date.parse(message.time_created)
-    if(!room.draft || at>=(room.draft.startedAt||0))advance(room,user,manager,raw,result,span,at,row.messages.slice(0,-1))
+    if(room.questions)delete room.questions[user]
+    if(!room.draft || at>=(room.draft.startedAt||0)){
+      const edit=advance(room,user,manager,raw,result,span,at,row.messages.slice(0,-1))
+      if(edit){
+        const d=room.draft
+        question={id:crypto.randomUUID(),source,revision:d.revision,choices:edit.choices,
+          expires:Date.now()+120000,prompt:edit.replace?'Thay thẻ hiện tại bằng '+edit.replace.title+'?':'Bạn muốn sửa món nào?'}
+        room.questions??={}
+        room.questions[user]={...question,...edit,epoch,card:d.id}
+      }
+    }
     if(room.draft?.expiresAt<=Date.now())delete room.draft
     if(room.draft)room.draft.id??=crypto.randomUUID()
     save()
   }
-  return status({suggestion:result.action==='ignore'?null:{source_id:source,...result}})
+  const ask=result.action==='clarify'&&!room.draft&&!/(?:hôm qua|hôm trước|đừng|không cần|chưa cần|đã |nhớ )/iu.test(raw)
+    && /(?:^| )(?:chia tiền|chia đều|đặt món|gom đơn|hẹn ăn|đi ăn|mở đơn)(?: |$)/iu.test(raw)
+  return status({question,suggestion:ask?{source_id:source,...result}:null})
 }

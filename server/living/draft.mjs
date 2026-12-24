@@ -108,7 +108,7 @@ export function manual(room,user,manager,op,revision,value){
     const name=typeof value?.name==='string'?value.name.trim():''
     if(typeof name!=='string'||!name||name.length>80||/[\r\n]/.test(name)||!Number.isInteger(value.qty)||value.qty<1||value.qty>50)return 400
     if(d.items.length>=50)return 409
-    d.items.push({owner:user,name,qty:value.qty,size:'',notes:''})
+    d.items.push({id:crypto.randomUUID(),owner:user,name,qty:value.qty,size:'',notes:''})
   }
   d.pending=null
   d.revision=crypto.randomUUID()
@@ -133,6 +133,8 @@ function opening(text,result){
   const order=orderStart.test(text)||/(?:gom|mở|lên|tạo|đặt) (?:đơn|chung)|(?:gom|nhận order|đặt).*(?:suất|phần|ship|giao|giá)|(?:gọi ship|đăng ký suất|báo số lượng)/iu.test(text)
   if(expense)return 'expense'
   if(past||/xem clip|quảng cáo|(?:nhớ|kể lại) (?:lần|hôm|bữa) /iu.test(text))return
+  if(!noMeal&&/(?:^| )(?:đi ăn|hẹn ăn)(?: |$)/iu.test(text)&&!/(?:không đi|chưa đi|đừng đi|khỏi đi|nhớ|đã đi|bao giờ|đi ăn ở đâu|có ai biết|vừa đi|từng đi)/iu.test(text)
+    && /^(?:đi ăn|hẹn ăn)|(?:nhé|nha|rủ |cùng |ai đi|mai |nay |cuối tuần|thứ |lúc )/iu.test(text)&&!order)return 'meal'
   if(order&&!noOrder&&(!question||/ai (?:đặt|lấy|uống)/iu.test(text)))return 'order'
   if(question&&!/ai (?:đi ăn|đặt)|rủ|đi ăn.*(?:nhé|không)|chia tiền/iu.test(text))return
   if(plan&&!noMeal)return 'meal'
@@ -140,10 +142,45 @@ function opening(text,result){
   if(priced&&/(?:đắt|rẻ|mắc|chát) (?:thật|quá|ghê|vậy)$/iu.test(text))return
   if(result.action==='create'){
     if(result.scenario==='order'&&!dish(text)&&!/đặt|gom|đơn|order|lấy/iu.test(text))return
+    if(result.scenario==='meal'&&!/(?:^| )(?:ăn|hẹn|gặp|bữa|tiệc)(?: |$)/iu.test(text))return
+    if(result.scenario==='expense'&&!priced)return
     return result.scenario
   }
   if(invite)return 'meal'
-  if(result.action==='clarify'&&/đi ăn|đặt|chia tiền/iu.test(text))return result.scenario
+
+}
+
+export function applyLine(d,item,change){
+  if(change.remove||change.delta===-item.qty)d.items=d.items.filter(t=>t!==item)
+  else if(change.delta){
+    const qty=item.qty+change.delta
+    if(qty<1||qty>50)return false
+    item.qty=qty
+  }else Object.assign(item,change)
+  d.pending=null
+  d.revision=crypto.randomUUID()
+  return true
+}
+
+function lineEdit(d,mine,text){
+  const target=text.toLowerCase().normalize().replace(/^(?:(?:mình|tớ|em|cho mình) )?(?:lấy )?(?:đổi|sửa|thêm|giảm|bỏ|hủy|tăng|lấy thêm|đặt thêm) /u,'')
+  const variant=target.match(size)?.[1].toUpperCase()
+  const qty=target.match(/^(một|hai|\d{1,2})(?: |$)/u)?.[1]
+  const name=target.replace(/^(?:một|hai|\d{1,2}) /u,'').replace(/^(?:ly|cốc|phần|suất|món)(?: |$)/u,'')
+    .replace(/(?:^| )(?:sang|thành|lên|xuống|size) .*$/u,'').replace(size,'').replace(modifiers,'')
+    .replace(/(?:^| )(?:nữa|nhé|nha|ạ|đi|với|giúp mình|cho mình)$/u,'').trim()
+  const matches=mine.filter(t=>!name||(' '+t.name.toLowerCase().normalize()+' ').includes(' '+name+' '))
+  if(!matches.length)return
+  const n=Number(({một:1,hai:2})[qty]||qty||1)
+  const notes=target.match(modifiers)
+  let change
+  if(/(?:^| )(?:bỏ|hủy|giảm) /iu.test(text))change=qty||/giảm /iu.test(text)?{delta:-n}:{remove:true}
+  else if(/(?:^| )(?:thêm|tăng) /iu.test(text)&&!variant&&!notes)change={delta:n}
+  else if(variant||notes)change={...(variant&&{size:variant}),...(notes&&{notes:notes.join(', ')})}
+  if(!change)return
+  if(matches.length===1){applyLine(d,matches[0],change);return true}
+  for(const t of matches)t.id??=crypto.randomUUID()
+  return {change,choices:matches.map(t=>t.id)}
 }
 
 export function advance(room,user,manager,raw,result,span='',at=Date.now(),history=[]){
@@ -185,7 +222,19 @@ export function advance(room,user,manager,raw,result,span='',at=Date.now(),histo
   }
   if(!current&&/ở đâu|mấy giờ|quán nào|chỗ nào|ăn đâu|lúc nào/iu.test(text))return
   if(current&&current.scenario!=='meal'&&/[?]/.test(text)&&!/rủ|đi ăn|gom|đặt|chia tiền/iu.test(text))return
+  if(/(?:hôm qua|hôm trước|tối qua|bữa trước).*(?:ngon|vui|đắt|rẻ|hết)|ăn gì mà hết|(?:đắt|rẻ|mắc|chát) (?:thật|quá|ghê|vậy)$/iu.test(text)&&!/(?:chia|hoàn|trả|chuyển) /iu.test(text))return
   const candidate=opening(text,result)
+  if(current?.scenario==='order'&&/(?:ngon|đẹp|trông|thích|đáng|nhìn|hơi|giá|hôm qua|hôm trước|giá bao nhiêu)/iu.test(text)&&!/(?:lấy|cho mình|đặt|thêm|đổi) /iu.test(text))return
+  if(current?.scenario==='expense'&&!/(?:^|\s)(?:chia|bill|tổng|tính tiền|thanh toán|trả hộ|chuyển khoản|ứng)(?: |$)/iu.test(text)
+    && !/^(?:đổi|sửa|cập nhật|(?:\d+(?:k|đ| người))$)/iu.test(text))return
+  if(current?.scenario==='meal'&&/(?:^| )(?:lịch họp|họp|thi|làm bài|chuyến bay|lương|hôm qua|hôm trước|tối qua)(?: |$)/iu.test(text)&&!/(?:đổi|chốt|hẹn|dời) /iu.test(text))return
+  if(current&&candidate&&current.scenario!==candidate&&/^(?:chia |mở đơn |gom đơn |hẹn ăn |đi ăn )/iu.test(text)){
+    if(!canEdit(current,user,manager))return
+    const next={}
+    advance(next,user,manager,raw,result,span,at,history)
+    if(next.draft)return {replace:next.draft,choices:['replace']}
+    return
+  }
   if(current&&candidate==='expense'&&current.scenario!=='expense'&&amount.test(text))return
   const scenario=current?.scenario||candidate
   if(!['order','meal','expense'].includes(scenario))return
@@ -194,21 +243,22 @@ export function advance(room,user,manager,raw,result,span='',at=Date.now(),histo
   if(scenario==='order'){
     const startOrder=orderStart.test(text)
     const mine=d.items.filter(t=>t.owner===user)
-    const own=mine.at(-1)
-    if(/^(?:mình |tớ |em )?(?:hủy món|bỏ món|rút khỏi danh sách|không lấy nữa|hủy phần mình|bỏ phần mình)(?: nhé| nha)?$/iu.test(text)){
+    const own=mine.length===1?mine[0]:null
+    if(/^(?:mình |tớ |em )?(?:rút khỏi danh sách|không lấy nữa|hủy (?:hết )?phần mình|bỏ phần mình)(?: nhé| nha)?$/iu.test(text)){
       d.items=d.items.filter(t=>t.owner!==user)
     }else{
-      const rawItem=startOrder?text.split(/[,;:!]|(?:mình|tớ|em) lấy/iu).slice(1).at(-1):text
-      const more=text.match(/^(?:mình |em |tớ )?(?:lấy |cho mình )?thêm (một|hai|\d{1,2}) (?:ly|phần|suất)(?: nữa| nhé| nha)*$/iu)
-      if(more&&own&&mine.length===1){
-        const delta=Number(({một:1,hai:2})[more[1]]||more[1])
-        if(own.qty+delta<=50)own.qty+=delta
+      const editing=/^(?:(?:mình|tớ|em|cho mình) )?(?:lấy |đặt )?(?:đổi|sửa|thêm|giảm|bỏ|hủy|tăng) /iu.test(text)
+      if(editing&&mine.length){
+        const edit=lineEdit(d,mine,text)
+        if(edit)return edit===true?undefined:edit
+        if(!/thêm /iu.test(text)&&(!own||!/^đổi (?:sang|thành) /iu.test(text)))return
       }
-      const item=!more&&rawItem&&dish(rawItem.trim(),own,span)
+      const rawItem=startOrder?text.split(/[,;:!]|(?:mình|tớ|em) lấy/iu).slice(1).at(-1):text
+      const item=rawItem&&dish(rawItem.trim(),own,span)
       if(item&&(!startOrder||rawItem.trim())){
-        if(own&&mine.length>1&&!products.test(rawItem)&&!span&&!/cuối|vừa thêm/iu.test(rawItem))return
-        if(own&&!/^(?:mình |em |tớ )?(?:thêm|lấy thêm|cho mình thêm|đặt thêm) /iu.test(text))Object.assign(own,item)
-        else if(d.items.length<50)d.items.push({owner:user,...item})
+        if(editing&&!/thêm /iu.test(text)){
+          if(own)Object.assign(own,item)
+        }else if(d.items.length<50)d.items.push({id:crypto.randomUUID(),owner:user,...item})
       }
     }
   }else if(canEdit(d,user,manager)){

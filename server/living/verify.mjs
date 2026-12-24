@@ -158,12 +158,14 @@ test('size corrections retain product and notes without an extraction request',a
   msg.room_sequence=page.last_message_sequence='7'
   msg.content='Matcha Latte size M ít đá'
   await run('predict/8')
+  const lineId=kv.get('room:3').draft.items[0].id
+  assert.ok(lineId)
   msg.message_id='9'
   msg.room_sequence=page.last_message_sequence='8'
   msg.content='Đổi sang L'
   await run('predict/9')
   assert.equal(calls.length,3)
-  assert.deepEqual(kv.get('room:3').draft.items,[{owner:'1',name:'Matcha Latte',size:'L',notes:'ít đá',qty:1}])
+  assert.deepEqual(kv.get('room:3').draft.items,[{id:lineId,owner:'1',name:'Matcha Latte',size:'L',notes:'ít đá',qty:1}])
 })
 
 const at=Date.parse('2026-12-18T16:40:00+07:00')
@@ -730,4 +732,101 @@ test('a weak meal cue yields to an explicit V10 expense decision',()=>{
   const room={}
   advance(room,'1',false,'Phần ăn lẩu 350k nha',{action:'create',scenario:'expense'})
   assert.equal(room.draft?.scenario,'expense')
+})
+
+test('named edits preserve siblings and ambiguous requests wait for a private choice',()=>{
+  const room={draft:{scenario:'order',items:[{owner:'1',name:'Matcha Latte',size:'M',qty:1},{owner:'1',name:'Trà đào',size:'M',qty:2}],revision:'v'}}
+  const say=text=>advance(room,'1',false,text,{action:'update',scenario:'order'})
+  say('đổi matcha sang L')
+  assert.deepEqual(room.draft.items.map(t=>[t.name,t.size]),[['Matcha Latte','L'],['Trà đào','M']])
+  const old=room.draft.revision
+  assert.equal(say('Bỏ một ly').choices.length,2)
+  assert.equal(room.draft.revision,old)
+  say('thêm một trà đào')
+  assert.equal(room.draft.items[1].qty,3)
+  say('Hôm qua trà đào ngon thật')
+  assert.equal(room.draft.items.length,2)
+})
+
+async function privateOrder(){
+  const f=fixture()
+  await f.active()
+  let n=10
+  const say=async content=>{
+    Object.assign(f.msg,{content,message_id:String(++n),room_sequence:String(n)})
+    return (await f.run('predict/'+n)).json()
+  }
+  await say('Mở đơn trà sữa')
+  await say('Matcha Latte size M')
+  await say('Thêm trà đào size M')
+  const state=await say('Đổi sang L')
+  const q=state.question
+  assert.equal(q.choices.length,2)
+  const resolve=async (choice=q.choices[0])=>{
+    const body=JSON.stringify({request:q.id,revision:q.revision,choice})
+    return handle(new Request('https://test/rooms/3/resolve',{method:'POST',headers:{authorization:'Bearer mock','content-type':'application/json','content-length':String(body.length)},body}),f.env,f.kv)
+  }
+  return {...f,state,resolve,say}
+}
+test('private selection belongs to the sender and applies once without inference',async()=>{
+  const {state,snapshot,resolve,run,calls}=await privateOrder()
+  const count=calls.length
+  snapshot.profile.user_id='2'
+  assert.ok(!JSON.stringify(await (await run('status')).json()).includes(state.question.id))
+  assert.equal((await resolve()).status,409)
+  snapshot.profile.user_id='1'
+  assert.equal((await resolve('other')).status,409)
+  const result=await (await resolve()).json()
+  assert.deepEqual(result.draft.items.map(t=>t.size),['L','M'])
+  assert.equal((await resolve()).status,409)
+  assert.equal(result.used,state.used)
+  assert.equal(calls.length,count)
+})
+test('stale, expired and withdrawn questions cannot apply',async()=>{
+  for(const cause of ['withdraw','expired','changed']){
+    const {run,kv,resolve,snapshot}=await privateOrder()
+    if(cause==='withdraw')await run('withdraw')
+    if(cause==='expired')kv.get('room:3').questions['1'].expires=1
+    if(cause==='changed'){
+      const room=kv.get('room:3')
+      assert.equal(manual(room,'2',false,'add',room.draft.revision,{name:'Cacao',qty:1}),200)
+      saveRoom(kv,'3',room)
+    }
+    assert.equal((await resolve()).status,cause==='withdraw'?403:409)
+  }
+})
+
+test('clear invitations can name an occasion instead of a dish',()=>{
+  for(const text of ['Đi ăn sau buổi workshop nhé','Hẹn ăn mừng cột mốc mới','Cùng đi ăn nhân dịp cuối quý nha']){
+    const room={}
+    advance(room,'1',false,text,{scenario:'meal',action:'clarify'})
+    assert.equal(room.draft?.scenario,'meal')
+  }
+})
+test('unrelated numbers do not overwrite a current bill or reservation',()=>{
+  for(const [scenario,text] of [['expense','Máy ảnh của anh mua 20 triệu'],['expense','Đội tuyển có 11 người'],['meal','Thứ năm họp 14h30']]){
+    const room={draft:{scenario,owner:'1',revision:'old',items:[],title:'test'}}
+    advance(room,'1',true,text,{scenario,action:'create'})
+    assert.equal(room.draft.revision,'old')
+  }
+})
+
+test('two identical drinks require selection, never alter another user',()=>{
+  const items=['1','2','1'].map((owner,i)=>({owner,id:String(i),name:'Trà sữa',size:'M',qty:2,notes:i?'ít đá':''}))
+  const room={draft:{scenario:'order',items,revision:'first'}}
+  const q=advance(room,'1',true,'Bỏ một ly trà sữa',{action:'update',scenario:'order'})
+  assert.deepEqual(q.choices,['0','2'])
+  assert.equal(room.draft.revision,'first')
+  advance(room,'1',true,'Hủy hết phần mình',{action:'update',scenario:'order'})
+  assert.deepEqual(room.draft.items,[items[1]])
+})
+test('explicit scenario change requires confirmation and authority',async()=>{
+  const {state,say,snapshot,msg,run}=await privateOrder()
+  const other=await say('Chia 960k cho 4 người')
+  assert.equal(other.draft.revision,state.draft.revision)
+  assert.deepEqual(other.question.choices,['replace'])
+  snapshot.profile.user_id=msg.sender_id='2'
+  snapshot.channels[0].role='MEMBER'
+  assert.equal((await say('Chia 720k cho 3 người')).question,undefined)
+  assert.equal((await (await run('status')).json()).draft.scenario,'order')
 })

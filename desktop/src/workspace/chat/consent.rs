@@ -20,6 +20,9 @@ pub(super) struct Panel {
     confirm: Option<&'static str>,
     dismissed: bool,
     input: Option<gpui::Entity<gpui_component::input::InputState>>,
+    question: Value,
+    answer: Option<gpui::Entity<gpui_component::input::InputState>>,
+    question_timer: Option<gpui::Task<()>>,
     qty: u32,
     stream: Option<gpui::Task<()>>,
     expiry: Option<gpui::Task<()>>,
@@ -34,7 +37,14 @@ impl Panel {
 }
 
 impl Panel {
+    fn clear_question(&mut self) {
+        self.question = Value::Null;
+        self.answer = None;
+        self.question_timer = None;
+    }
+
     pub(super) fn pause(&mut self) {
+        self.clear_question();
         self.stream = None;
         self.expiry = None;
         self.serial += 1;
@@ -138,6 +148,30 @@ impl Chat {
                 }));
             }
         }
+        if state["active"] != true
+            || state["draft"]["revision"] != self.consent.question["revision"]
+        {
+            self.consent.clear_question();
+        }
+        if op == "predict"
+            && state["question"].is_object()
+            && state["question"]["revision"] == state["draft"]["revision"]
+            && let Some(expires) = state["question"]["expires"].as_i64()
+        {
+            self.consent.clear_question();
+            self.consent.question = state["question"].take();
+            let delay = (expires - chrono::Utc::now().timestamp_millis()).max(0);
+            self.consent.question_timer = Some(cx.spawn(async move |this, cx| {
+                cx.background_executor()
+                    .timer(std::time::Duration::from_millis(delay as u64))
+                    .await;
+                this.update(cx, |s, cx| {
+                    s.consent.clear_question();
+                    cx.notify()
+                })
+                .ok();
+            }));
+        }
         if state["active"] != true || state["draft"].is_object() {
             self.suggestion = None;
         } else if let Some(id) = source
@@ -175,6 +209,9 @@ impl Chat {
         self.consent.serial += 1;
         let serial = self.consent.serial;
         self.consent.busy = !matches!(op, "predict" | "status");
+        if matches!(op, "predict" | "resolve" | "withdraw" | "disable") {
+            self.consent.clear_question();
+        }
         if op != "status" {
             self.suggestion = None;
         }
@@ -294,6 +331,127 @@ impl Chat {
         self.send_living(op, None, Some(body), cx)
     }
 
+    fn resolve_line(&mut self, choice: &str, cx: &mut Context<Self>) {
+        let q = &self.consent.question;
+        let body =
+            serde_json::json!({"request":q["id"], "revision":q["revision"], "choice":choice});
+        self.send_living("resolve", None, Some(body), cx)
+    }
+
+    fn answer_line(&mut self, cx: &mut Context<Self>) {
+        let Some(input) = &self.consent.answer else {
+            return;
+        };
+        let answer = input.read(cx).value().to_string();
+        if let Some(id) = selected_line(
+            &self.consent.state["draft"],
+            &self.consent.question,
+            &answer,
+        ) {
+            self.resolve_line(&id, cx);
+        }
+    }
+
+    fn private_question(
+        &mut self,
+        w: &mut gpui::Window,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        if self.consent.answer.is_none() {
+            let input = cx.new(|cx| {
+                crate::password_form::limited(80, false, w, cx)
+                    .submit_on_enter(true)
+                    .placeholder("Trả lời riêng, ví dụ: matcha ấy")
+            });
+            cx.subscribe(&input, |s, _, e: &InputEvent, cx| match e {
+                InputEvent::PressEnter { shift: false, .. } => s.answer_line(cx),
+                InputEvent::Change => cx.notify(),
+                _ => {}
+            })
+            .detach();
+            self.consent.answer = Some(input);
+        }
+        let panel = &self.consent;
+        let q = &panel.question;
+        let draft = &panel.state["draft"];
+        let mut list = col()
+            .id("private-choices")
+            .max_h(px(170.))
+            .gap(px(S))
+            .overflow_y_scroll();
+        for (i, choice) in q["choices"].as_array()?.iter().enumerate() {
+            let id = choice.as_str()?.to_owned();
+            let label = if id == "replace" {
+                "Xác nhận thay thẻ".to_owned()
+            } else {
+                let item = draft["items"]
+                    .as_array()?
+                    .iter()
+                    .find(|t| &t["id"] == choice)?;
+                format!(
+                    "{}. {} {} × {} {}",
+                    i + 1,
+                    item["name"].as_str()?,
+                    item["size"].as_str().unwrap_or(""),
+                    item["qty"],
+                    item["notes"].as_str().unwrap_or("")
+                )
+            };
+            list = list.child(
+                Button::new(("private-choice", i))
+                    .label(label)
+                    .disabled(panel.busy)
+                    .on_click(cx.listener(move |s, _, _, cx| s.resolve_line(&id, cx))),
+            );
+        }
+        let mut card = col()
+            .id("living-private")
+            .absolute()
+            .top(px(M))
+            .right(px(L))
+            .w(px(382.))
+            .max_w(gpui::relative(0.94))
+            .bg(rgb(PAPER))
+            .border_1()
+            .border_color(rgb(LINE))
+            .shadow_md()
+            .rounded(px(BOX))
+            .p(px(M))
+            .gap(px(S))
+            .occlude()
+            .child(caption("Chỉ bạn thấy", LABEL, INK))
+            .child(caption(q["prompt"].as_str()?.to_owned(), TITLE, INK))
+            .child(list);
+        if q["choices"][0] != "replace" {
+            let input = panel.answer.as_ref()?;
+            let value = input.read(cx).value();
+            let valid = selected_line(draft, q, &value).is_some();
+            card = card.child(gpui_component::input::Input::new(input)).child(
+                Button::new("private-send")
+                    .primary()
+                    .label(if !value.is_empty() && !valid {
+                        "Hãy chọn một món cụ thể"
+                    } else {
+                        "Xác nhận"
+                    })
+                    .disabled(panel.busy || !valid)
+                    .on_click(cx.listener(|s, _, _, cx| s.answer_line(cx))),
+            );
+        }
+        Some(
+            card.child(
+                Button::new("private-skip")
+                    .ghost()
+                    .label("Bỏ qua")
+                    .on_click(cx.listener(|s, _, _, cx| {
+                        s.consent.clear_question();
+                        cx.notify()
+                    })),
+            )
+            .into_any_element(),
+        )
+    }
+
     pub(super) fn live_card(
         &mut self,
         w: &mut gpui::Window,
@@ -302,6 +460,9 @@ impl Chat {
         let d = &self.consent.state["draft"];
         if !self.available() || self.consent.state["active"] != true || !d.is_object() {
             return None;
+        }
+        if self.consent.question.is_object() {
+            return self.private_question(w, cx);
         }
         let channel = self.data.channel(self.info()?.channel_id?)?;
         let order = d["scenario"] == "order";
@@ -697,4 +858,43 @@ impl Chat {
         }
         Some(card.into_any_element())
     }
+}
+
+fn selected_line(draft: &Value, question: &Value, answer: &str) -> Option<String> {
+    let text = answer
+        .trim_matches(|c: char| !c.is_alphanumeric())
+        .to_lowercase();
+    let mut name = text.as_str();
+    for suffix in [" nhé", " nha", " ấy", " đó", " đi"] {
+        name = name.strip_suffix(suffix).unwrap_or(name).trim_end();
+    }
+    let name = name.strip_prefix("món ").unwrap_or(name);
+    if name.is_empty() {
+        return None;
+    }
+    let choices = question["choices"].as_array()?;
+    let mut matches = draft["items"].as_array()?.iter().filter(|item| {
+        choices.contains(&item["id"])
+            && item["name"]
+                .as_str()
+                .is_some_and(|n| format!(" {} ", n.to_lowercase()).contains(&format!(" {name} ")))
+    });
+    let id = matches.next()?["id"].as_str()?.to_owned();
+    matches.next().is_none().then_some(id)
+}
+
+#[test]
+fn private_answer_matches_only_one_offered_line() {
+    let draft = serde_json::json!({"items":[{"id":"a","name":"Matcha Latte"},{"id":"b","name":"Trà đào"},{"id":"c","name":"Matcha"}]});
+    let q = serde_json::json!({"choices":["a","b"]});
+    assert_eq!(
+        selected_line(&draft, &q, "matcha ấy!").as_deref(),
+        Some("a")
+    );
+    assert_eq!(
+        selected_line(&draft, &q, "trà đào nhé").as_deref(),
+        Some("b")
+    );
+    assert!(selected_line(&draft, &q, "không phải matcha").is_none());
+    assert!(selected_line(&draft, &serde_json::json!({"choices":["a","c"]}), "matcha").is_none());
 }

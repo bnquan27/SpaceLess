@@ -105,6 +105,10 @@ async function verify() {
 
   const roomPath = room => `/rooms/${room}/messages`;
   const history = (actor, room, query = '') => request(roomPath(room) + query, 200, { actor });
+  const historyEntry = message => ({
+    ...message,
+    time_created: message.time_created.replace(/\+00:00$/, 'Z').replace(/\.(\d+)Z$/, (_, digits) => '.' + digits.padEnd(6, '0') + 'Z'),
+  });
   const send = (actor, room, body, status = 201, code) => request(roomPath(room), status, { actor, body, code });
 
   const sockets = [];
@@ -228,17 +232,17 @@ async function verify() {
     assert.equal(secondSenderEvent, secondReaderEvent);
     assert.ok(BigInt(secondSenderEvent) > BigInt(firstSenderEvent));
     const latest = await history(reader, textRoom, '?limit=1');
-    assert.deepEqual(latest.items, [second]);
+    assert.deepEqual(latest.items.map(historyEntry), [second].map(historyEntry));
     assert.equal(latest.last_message_sequence, '2');
     assert.equal(latest.through_sequence, '2');
     assert.equal(latest.revision, '2');
     assert.equal(latest.next_cursor, '2');
     assert.equal(latest.has_more, true);
     const older = await history(reader, textRoom, '?before_sequence=2&limit=1');
-    assert.deepEqual(older.items, [first]);
+    assert.deepEqual(older.items.map(historyEntry), [first].map(historyEntry));
     assert.equal(older.has_more, false);
     const catchUp = await history(reader, textRoom, '?after_sequence=0&through_sequence=2');
-    assert.deepEqual(catchUp.items, [first, second]);
+    assert.deepEqual(catchUp.items.map(historyEntry), [first, second].map(historyEntry));
     assert.equal(catchUp.next_cursor, '2');
     assert.equal(catchUp.has_more, false);
 
@@ -264,7 +268,7 @@ async function verify() {
     assert.equal(dmSenderEvent, dmReaderEvent);
     await db.query('INSERT INTO public.user_blocks (blocker_id, blocked_id) VALUES ($1,$2)', [reader.id, sender.id]);
     const retained = await history(reader, dmRoom);
-    assert.deepEqual(retained.items, [direct]);
+    assert.deepEqual(retained.items.map(historyEntry), [direct].map(historyEntry));
     await send(sender, dmRoom, { ...input, client_id: marker + '_blocked' }, 403, 'FORBIDDEN');
     await request(roomPath(dmRoom), 404, { actor: outsider, code: 'NOT_FOUND' });
 

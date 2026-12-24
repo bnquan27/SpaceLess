@@ -12,6 +12,9 @@ export function saveRoom(kv,id,room,events){
     if(previous)kv.delete(dueKey(id,previous))
     if(next)kv.put(dueKey(id,next),next)
   }
+  for(const [user,q] of Object.entries(room?.questions||{})){
+    if(!room.since||room.epoch!==q.epoch||q.expires<=Date.now()||room.draft?.revision!==q.revision)delete room.questions[user]
+  }
   if(room)kv.put(key,room)
   else kv.delete(key)
   const revision=(kv.get('revision:'+id)||0)+1
