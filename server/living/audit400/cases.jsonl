@@ -1,0 +1,400 @@
+{"id":1,"state":"","turns":["Nhận được mail trúng tuyển chưa?","Ba đứa cùng đậu luôn rồi","Bill mừng đậu 603k chia 3 đứa, tui thu"]}
+{"id":2,"state":"","turns":["Ca trực nay thiếu người","Không ai ra ngoài được đâu","Mai hết ca mình ở lại ăn sáng với nhau nha"]}
+{"id":3,"state":"Chia tiền 990k cho 33 người","turns":["Thẻ tiền quà ngày 20 tháng 11 đang thiếu số","Lớp phó nhắn có mấy bạn miễn đóng","Cô giáo có 30 năm đứng lớp rồi đó"]}
+{"id":4,"state":"","turns":["Chợ phiên chỉ mở sáng cuối tuần","Lần này mình có gian gốm","Tớ gom đơn nước sấu, ai muốn bỏ thêm quất nhắn nhé"]}
+{"id":5,"state":"","turns":["Vòng bảng kết thúc lúc 16h","Team mình chưa chắc đi tiếp","Tổng quỹ âm 165k, chia đều cho 11 cầu thủ đi"]}
+{"id":6,"state":"","turns":["Còn hai tiếng nữa mới mở cổng sân vận động","Ngồi chờ cũng chán","Đặt chung nước điện giải đi, mỗi đứa ghi vị với số chai"]}
+{"id":7,"state":"","turns":["Tối khách qua nhà mình chơi cờ","Chắc được sáu người","Bảy giờ qua ăn tối nhà tớ rồi hẵng bày cờ nha"]}
+{"id":8,"state":"Chia tiền 1600k cho 18 người","turns":["Bảng thu quỹ dã ngoại đang hiện số cũ","Thống nhất dùng quỹ lớp bù một phần","Bớt 320k khỏi tiền cần chia đi"]}
+{"id":9,"state":"","turns":["Lịch chạy giải có chưa","Chủ nhật 5 giờ xuất phát","Về đích gặp nhau ăn sáng ở chợ Xóm Chiếu nha"]}
+{"id":10,"state":"","turns":["Nhận được mail trúng tuyển chưa?","Ba đứa cùng đậu luôn rồi","Hồi phỏng vấn bị hỏi chia tiền team building ra sao luôn"]}
+{"id":11,"state":"","turns":["Mai có lớp yoga ngoài công viên","Bảy giờ mười lăm xong lớp","Chia 245k thuê thảm cho bảy bạn quên mang theo"]}
+{"id":12,"state":"","turns":["Nhạc hội đổi điểm đón về trường","Xe cuối rời bãi lúc 22h","Hẹn ăn tối 18h ở khu ẩm thực sân khấu B nha"]}
+{"id":13,"state":"Hẹn ăn, 18h ngày mai, đã tham gia","turns":["Đã có lịch ăn bánh tráng nướng bên hồ","Đổi lịch thì nhớ báo tụi mình","Hồ này cấm câu cá sau 5h thật hả"]}
+{"id":14,"state":"","turns":["Tháng này lớp mình trực nhật tuần cuối","Sáng chủ nhật có tám người","Mọi người ơi trước lúc quét sân đi ăn bánh đúc nhé"]}
+{"id":15,"state":"Chia tiền 750k cho 25 người","turns":["Bảng tiền mua hoa chung cư đang để tạm","Ban quản lý gửi lại số căn đóng góp","Chia lại cho 27 hộ đi"]}
+{"id":16,"state":"Gom món, phần mình: trống","turns":["Ai muốn ăn bánh cuốn đăng ký trên đơn đang mở","Nhà bếp đang đợi tổng số đĩa","Cho chị ba suất bánh cuốn chay nhé"]}
+{"id":17,"state":"Chia tiền 810k cho 8 người","turns":["Bảng tiền thuê sân tuần này đã lên","Chủ sân mới nhắn giảm tiền","Sửa tổng còn 675 nghìn nhé"]}
+{"id":18,"state":"Gom món, phần mình: trống","turns":["Bếp chốt phần cơm trong ít phút nữa","Danh sách còn thiếu lựa chọn của cậu","Suất của mình là cơm đậu sốt cà nha"]}
+{"id":19,"state":"","turns":["Dì vừa hái nguyên rổ xoài","Đem qua phòng mình đi","Chia đều 47k mua hộp đựng cho hai phòng"]}
+{"id":20,"state":"","turns":["Lịch quay sáng mai 5h30 tập trung","Đạo diễn muốn mọi người ăn trước","Chia 1.750.000 đồng thuê đèn cho năm ekip"]}
+{"id":21,"state":"","turns":["Xong mẻ bánh thử rồi","Cần người ăn thử đây","Mẻ đầu ăn hơi bột mà sao mẻ này xốp hay vậy"]}
+{"id":22,"state":"Hẹn ăn, 18h ngày mai, đã tham gia","turns":["Mai mình ăn bún thang nhé, tầm chiều","Chủ thẻ chốt giờ cụ thể giùm với","Dời bữa này qua trưa ngày mốt giúp mình"]}
+{"id":23,"state":"Hẹn ăn, 18h ngày mai, đã tham gia","turns":["Tụi mình đang hẹn ăn canh cá ngày mai","Bác chủ bảo ngày mai nghỉ bán canh cá","Đổi món sang ăn bò nhúng giấm vậy"]}
+{"id":24,"state":"","turns":["Bọn mình đi hiến máu sáng thứ bảy hen","Đăng ký khung đầu ngày cho đỡ đông","Tám rưỡi xong rồi đi ăn cháo vịt chung nghen"]}
+{"id":25,"state":"","turns":["Đội cầu lông sắp đón bạn mới","Mình mời bạn ấy tham gia buổi đầu rồi","Đánh xong đi ăn mì vịt tiềm giao lưu nhé"]}
+{"id":26,"state":"Chia tiền 330k cho 4 người","turns":["Nhóm mình đang chia chi phí đồ thủ công","Tớ vừa trả lại mấy cuộn len dư","Len loại này 45k một cuộn là đắt hay rẻ"]}
+{"id":27,"state":"Gom món, phần mình: Mì cay,Mì gà","turns":["Đơn mì trộn vừa nhận đặt thêm","Cậu coi hai món của mình đủ chưa","Bỏ phần mì cay, giữ lại mì gà cho tớ"]}
+{"id":28,"state":"Gom món, phần mình: Sinh tố xoài M,Sinh tố bơ L","turns":["Hai ly sinh tố của cậu có trong đơn rồi","Trước khi ship có cần chỉnh gì hông","Cho ly bơ ít đường lại"]}
+{"id":29,"state":"Hẹn ăn, 18h ngày mai, chưa tham gia","turns":["Mình đã lên thẻ ăn vặt chiều mai","Còn đủ ghế cho hai bạn đó","Tính luôn một suất tham gia cho tớ"]}
+{"id":30,"state":"Gom món, phần mình: Ca cao M,Matcha L","turns":["Đơn hiện tại có hai loại đồ uống của bạn","Xem lại size trước khi trả tiền nha","Mình muốn đổi sang size S nhé"]}
+{"id":31,"state":"","turns":["Cả nhóm đã về đủ tiền công tháng này","Đúng dịp sinh nhật anh Tâm","Mở đơn đồ uống mừng sinh nhật, chốt mười phút nữa"]}
+{"id":32,"state":"","turns":["Rạp còn suất phụ đề lúc chín rưỡi","Kịp mà tụi mình xong việc lúc sáu","Tối nay mình hẹn nhau ăn ở khu foodcourt trước giờ chiếu nhen"]}
+{"id":33,"state":"","turns":["Làm demo xong mình lên tầng thượng","Tối nay trên đó gió mát","Nhớ hồi bọn mình ăn mì gói trên đó suốt mùa deadline"]}
+{"id":34,"state":"","turns":["Bọn mình xuống bến xe miền Đông mới","Chờ nối chuyến tới chiều","12h đi ăn cơm ở dãy đối diện nhé mọi người"]}
+{"id":35,"state":"Chia tiền 330k cho 4 người","turns":["Nhóm mình đang chia chi phí đồ thủ công","Tớ vừa trả lại mấy cuộn len dư","Sửa bill về 285 nghìn hộ tớ"]}
+{"id":36,"state":"","turns":["Team Hải Phòng ra Hà Nội cuối tuần","Đặt được khách sạn gần hồ","Đi ăn với khách có cần sơ mi không mọi người"]}
+{"id":37,"state":"Hẹn ăn, 18h ngày mai, đã tham gia","turns":["Nhóm leo núi đã có hẹn ăn sau chuyến đi","Ai đăng ký rồi mà bận báo luôn nhé","Mình xin rút khỏi kèo ăn hôm đó"]}
+{"id":38,"state":"Gom món, phần mình: Chè bưởi 2,Chè đậu đỏ 2","turns":["Có đơn mua chè của mấy phòng rồi","Món đang có là chè bưởi và đậu đỏ","Đậu đỏ với đậu đen nấu chung được luôn à"]}
+{"id":39,"state":"","turns":["Cả nhóm đã về đủ tiền công tháng này","Đúng dịp sinh nhật anh Tâm","Bữa sinh nhật 2.450.000đ chia 7 người, miễn chủ tiệc"]}
+{"id":40,"state":"Gom món, phần mình: trống","turns":["Tớ đã tạo đơn gom nước cam","Mới có vài bạn ghi số chai thôi","Em uống cam buổi tối là khó ngủ lắm"]}
+{"id":41,"state":"Chia tiền 1450k cho 4 người","turns":["Đang tính tiền viện phí cho mèo cứu hộ","Bên phòng khám vừa báo giá chính xác","Thêm 160 nghìn tiền thuốc vào khoản chung nhé"]}
+{"id":42,"state":"","turns":["Khách sạn cho check in từ 14h","Trưa đã tới nơi rồi ấy","Phụ thu phòng sớm 600k chia cho nhóm 5 người đến trước nhé"]}
+{"id":43,"state":"","turns":["Bọn mình xuống bến xe miền Đông mới","Chờ nối chuyến tới chiều","Chia phí gửi đồ ở bến 84k cho bảy bạn"]}
+{"id":44,"state":"","turns":["Vừa đổi ca được với chị Ly","Vậy mai tụi mình trống từ trưa tới ba giờ","Đồng hồ trong phòng nghỉ chạy chậm mười phút"]}
+{"id":45,"state":"","turns":["Chọn được xưởng làm đồng phục rồi nè","Mai ghé thử áo luôn","Gom đơn áo lớp, thả size với số cái ở đây"]}
+{"id":46,"state":"","turns":["Cả nhà gọi video tối nay nha","Ông ngoại cần bàn chuyện giỗ","Ngoại hỏi ăn cơm chưa chứ chưa rủ ai đâu"]}
+{"id":47,"state":"","turns":["Vừa test xong bản mobile trên Android","Còn iOS tầm nửa tiếng","Gom năm phần cơm tối cho QA, ai muốn đổi món nhắn vào đây"]}
+{"id":48,"state":"","turns":["Làm demo xong mình lên tầng thượng","Tối nay trên đó gió mát","Bill hôm qua demo khách 1.560k chia cho team sáu người"]}
+{"id":49,"state":"Chia tiền 1500k cho 7 người","turns":["Thẻ chia tiền xe đi Tam Đảo vẫn đang mở","Có bạn mang xe cá nhân đi riêng","Tách bạn ấy ra, chia lại cho 6 người nha"]}
+{"id":50,"state":"","turns":["Mai có lớp yoga ngoài công viên","Bảy giờ mười lăm xong lớp","Cô dặn không ăn sát buổi tập kẻo khó chịu"]}
+{"id":51,"state":"Gom món, phần mình: trống","turns":["Đơn cơm hộp trưa mai chốt trong năm phút","Bạn còn chưa chọn món đó","Cơm sườn bì cho tớ một hộp nha"]}
+{"id":52,"state":"","turns":["Nhận được mail trúng tuyển chưa?","Ba đứa cùng đậu luôn rồi","Làm bữa khao ở gánh bánh bèo 5h chiều nay đi tụi bây"]}
+{"id":53,"state":"Gom món, phần mình: trống","turns":["Anh đang ghi đơn nước cho xe du lịch","Em nhắn lại phần em để anh nhập nha","Cho em 2 chai nước suối lạnh"]}
+{"id":54,"state":"Hẹn ăn, 18h ngày mai, đã tham gia","turns":["Đang lên lịch ăn mừng hoàn thành đồ án","Địa điểm thì tùy chủ trì chốt","Cập nhật giờ ăn mừng sang 20 giờ 15 tối mai"]}
+{"id":55,"state":"Hẹn ăn, 18h ngày mai, đã tham gia","turns":["Mai mình ăn bún thang nhé, tầm chiều","Chủ thẻ chốt giờ cụ thể giùm với","Tờ menu ở quầy có ghi mở từ 6h sáng"]}
+{"id":56,"state":"Gom món, phần mình: Chè bưởi 2,Chè đậu đỏ 2","turns":["Có đơn mua chè của mấy phòng rồi","Món đang có là chè bưởi và đậu đỏ","Mình bớt một phần nha"]}
+{"id":57,"state":"Hẹn ăn, 18h ngày mai, đã tham gia","turns":["Bữa ăn nhóm có hai bạn đề xuất quán","Một bên chọn Bếp Đỏ, bên kia chọn Góc Phố","Cái tên Bếp Đỏ nghe như chương trình truyền hình"]}
+{"id":58,"state":"Chia tiền 320k cho 4 người","turns":["Mình đang giữ thẻ chia tiền taxi","Chuyến về tài xế mới gửi biên nhận","Tài xế kể hôm nay chạy được 35 cuốc"]}
+{"id":59,"state":"","turns":["Quán cũ sửa nhà tới tuần sau","Hẻm bên có tiệm mới","Ra hẻm 39 lúc trưa mai làm tô hủ tíu chung đi"]}
+{"id":60,"state":"","turns":["Ca trực nay thiếu người","Không ai ra ngoài được đâu","Gom đơn cháo sườn cho kíp đêm, book một cuốc thôi"]}
+{"id":61,"state":"","turns":["Họp nhóm đọc sách dời qua online","Vẫn rảnh trưa Chủ nhật này","Phí phòng đọc lần trước 525k chia đều 15 thành viên"]}
+{"id":62,"state":"","turns":["Mai có lớp yoga ngoài công viên","Bảy giờ mười lăm xong lớp","Mình gom sinh tố giao sau giờ yoga, báo loại hạt với số cốc"]}
+{"id":63,"state":"Gom món, phần mình: trống","turns":["Đơn bánh mì trứng đang nhận người mua","Cậu ghi luôn số ổ vào đây","Tớ đặt ba ổ thêm pate"]}
+{"id":64,"state":"Gom món, phần mình: trống","turns":["Anh đang ghi đơn nước cho xe du lịch","Em nhắn lại phần em để anh nhập nha","Em đặt một hộp sữa đậu nành nữa anh ơi"]}
+{"id":65,"state":"Gom món, phần mình: trống","turns":["Đang gom bữa xế từ quầy bánh cạnh trường","Nhắn xuống đây để chị đặt nốt lượt này","Quầy này đổi logo rồi mà bánh vẫn giống trước"]}
+{"id":66,"state":"Hẹn ăn, 18h ngày mai, chưa tham gia","turns":["Lịch gặp mặt ăn tối để trên thẻ nha","Ai chắc đi được thì lên tiếng","Bữa trước tụi nó bảo mình ăn khỏe nhất nhóm"]}
+{"id":67,"state":"","turns":["Team Hải Phòng ra Hà Nội cuối tuần","Đặt được khách sạn gần hồ","CN 11h mời mọi người dùng bữa ở Bếp Phố nha"]}
+{"id":68,"state":"Chia tiền 1600k cho 18 người","turns":["Bảng thu quỹ dã ngoại đang hiện số cũ","Thống nhất dùng quỹ lớp bù một phần","Đổi tổng 1280k cho 16 người"]}
+{"id":69,"state":"Hẹn ăn, 18h ngày mai, đã tham gia","turns":["Tối mai cả nhóm ăn mừng nhận việc","Hồi nãy chị chủ hỏi muốn mấy giờ vào bàn","Em được nhận việc nhờ phỏng vấn vòng hai á"]}
+{"id":70,"state":"Chia tiền 990k cho 33 người","turns":["Thẻ tiền quà ngày 20 tháng 11 đang thiếu số","Lớp phó nhắn có mấy bạn miễn đóng","Chỉnh còn 29 người góp tiền thôi"]}
+{"id":71,"state":"","turns":["Mình đang ở hội chợ quê","Tụi em còn cách hai cây","Cái bảng ghi nem 60k là một hộp hay một chục"]}
+{"id":72,"state":"Chia tiền 990k cho 33 người","turns":["Thẻ tiền quà ngày 20 tháng 11 đang thiếu số","Lớp phó nhắn có mấy bạn miễn đóng","Cập nhật số tiền cần thu xuống 870k"]}
+{"id":73,"state":"","turns":["Muộn nhất 9h phải có ở sân bay","Đi từ nhà lúc 6h là kịp","Chia 380k taxi ra sân bay cho bốn khách"]}
+{"id":74,"state":"Gom món, phần mình: trống","turns":["Bếp chốt phần cơm trong ít phút nữa","Danh sách còn thiếu lựa chọn của cậu","Nhà bếp tuyển thêm người giao cơm kìa"]}
+{"id":75,"state":"","turns":["Tập văn nghệ xong trễ lắm á","Được cái mai không phải lên trường","Hay tan tập mình kéo nhau ra phố làm bát miến ngan đi"]}
+{"id":76,"state":"","turns":["Chỗ thi cách nhà 40 phút xe máy","Mình chạy ngang chỗ bạn đó","Sáng thứ năm hẹn nhau ăn xôi trước cổng trường 6h40 nha"]}
+{"id":77,"state":"Chia tiền 480k cho 4 người","turns":["Bảng chia tiền mạng quý này có đủ rồi","Chủ nhà nhắn đổi gói giữa kỳ","Chốt bảng tiền mạng luôn nha"]}
+{"id":78,"state":"Hẹn ăn, 18h ngày mai, đã tham gia","turns":["Lần hẹn này mình đi quán mới phải không","Có hai cơ sở, phải ghi rõ mới tới đúng","Chọn chi nhánh quận 7 làm điểm hẹn ăn đi"]}
+{"id":79,"state":"","turns":["Tàu cập bến tầm năm rưỡi","Bên đó có nguyên khu chợ hải sản","Hồi bé tui toàn say tàu, ngửi cháo hàu là xanh mặt"]}
+{"id":80,"state":"Hẹn ăn, 18h ngày mai, đã tham gia","turns":["Lần hẹn này mình đi quán mới phải không","Có hai cơ sở, phải ghi rõ mới tới đúng","Tuyến xe số 7 đi ngang cả hai cơ sở"]}
+{"id":81,"state":"Hẹn ăn, 18h ngày mai, đã tham gia","turns":["Hẹn ăn với ban nhạc hôm tới vẫn còn mở","Đội mình có thêm ai bận không","Mình rút tên nhé mọi người"]}
+{"id":82,"state":"","turns":["Đội cầu lông sắp đón bạn mới","Mình mời bạn ấy tham gia buổi đầu rồi","Tiền cầu 185k với sân 315k cộng lại chia cho mười người đi"]}
+{"id":83,"state":"Hẹn ăn, 18h ngày mai, chưa tham gia","turns":["Lớp mình gặp ăn bánh đa cuối tuần","Tớ đang tổng hợp số bạn đi được","Cho em tham gia cùng ạ"]}
+{"id":84,"state":"Chia tiền 1500k cho 7 người","turns":["Thẻ chia tiền xe đi Tam Đảo vẫn đang mở","Có bạn mang xe cá nhân đi riêng","Con đường lên dốc có đến 6 đoạn cua tay áo"]}
+{"id":85,"state":"","turns":["Tối nay có concert online của ban mình thích","Mấy bạn qua phòng trọ xem chung được nè","Trước show 18h cả bọn tập trung ăn mì trộn ở phòng tớ nhé"]}
+{"id":86,"state":"Chia tiền 378k cho 14 người","turns":["Bảng tiền photo cho khóa học mở từ sáng","Phát hiện số bản in thực tế ít hơn","Hủy bảng chia tiền photo hiện tại đi"]}
+{"id":87,"state":"","turns":["Tối nay có concert online của ban mình thích","Mấy bạn qua phòng trọ xem chung được nè","Split 258k tiền đồ ăn coi show cho 3 đứa với"]}
+{"id":88,"state":"","turns":["Làm demo xong mình lên tầng thượng","Tối nay trên đó gió mát","19h rủ nhau ăn tối trên sân thượng nha"]}
+{"id":89,"state":"Gom món, phần mình: trống","turns":["Tớ đã tạo đơn gom nước cam","Mới có vài bạn ghi số chai thôi","Đặt giùm hai chai cam nguyên chất cho mình"]}
+{"id":90,"state":"","turns":["Chỗ thi cách nhà 40 phút xe máy","Mình chạy ngang chỗ bạn đó","Có được mang đồ ăn vào phòng thi đâu"]}
+{"id":91,"state":"Gom món, phần mình: trống","turns":["Đang gom bữa xế từ quầy bánh cạnh trường","Nhắn xuống đây để chị đặt nốt lượt này","Em muốn một hộp bánh su thôi ạ"]}
+{"id":92,"state":"Hẹn ăn, 18h ngày mai, chưa tham gia","turns":["Lịch gặp mặt ăn tối để trên thẻ nha","Ai chắc đi được thì lên tiếng","Thêm mình vô danh sách đi ăn luôn nha"]}
+{"id":93,"state":"Gom món, phần mình: Trà dâu L,Trà vải L","turns":["Vừa gom thêm mấy ly trà cho bên kho","Hai món của bạn đều size L đó nha","Trà dâu tươi có bị đắng không"]}
+{"id":94,"state":"Gom món, phần mình: trống","turns":["Bếp chốt phần cơm trong ít phút nữa","Danh sách còn thiếu lựa chọn của cậu","Mình lấy 1 hộp cơm thịt rang"]}
+{"id":95,"state":"","turns":["Chuyến cắm trại có cả trẻ con","Chỗ đó cho thuê bếp","Thứ bảy 5 giờ chiều hẹn ăn BBQ ở lều đỏ nhé"]}
+{"id":96,"state":"Gom món, phần mình: Mì cay,Mì gà","turns":["Đơn mì trộn vừa nhận đặt thêm","Cậu coi hai món của mình đủ chưa","Đừng gom thêm, mở hẹn đi ăn tại quán tối mai thay cho đơn này đi"]}
+{"id":97,"state":"Chia tiền 500k cho 6 người","turns":["Chi phí thuê phòng thu đang chia cho cả nhóm","Có thêm bạn thu bè tham gia rồi","Có 7 bài vẫn chưa thu xong cơ"]}
+{"id":98,"state":"Chia tiền 405k cho 9 người","turns":["Đã có thẻ tiền đi phà chiều về","Giờ thêm hai người lớn đi cùng đoàn","Tăng số người chia lên 11 nha"]}
+{"id":99,"state":"","turns":["Trời này chỉ muốn nằm nhà","Thế mà đám kia đang kéo tới","Lẩu lần trước 862k cho bốn đứa, tính đều đi mày"]}
+{"id":100,"state":"Chia tiền 855k cho 9 người","turns":["Tớ thấy bảng tiền thuê đồng phục múa","Nhóm có bạn tự chuẩn bị đồ rồi đó","Sửa tiền thuê còn 760 nghìn"]}
+{"id":101,"state":"","turns":["Cả nhóm đã về đủ tiền công tháng này","Đúng dịp sinh nhật anh Tâm","Tối thứ 3 đặt lịch đi ăn dê với anh Tâm nha"]}
+{"id":102,"state":"","turns":["Dì vừa hái nguyên rổ xoài","Đem qua phòng mình đi","Xoài năm nay mắc hơn tận 15k một ký"]}
+{"id":103,"state":"Gom món, phần mình: trống","turns":["Đang gom bữa xế từ quầy bánh cạnh trường","Nhắn xuống đây để chị đặt nốt lượt này","Ghi mình 3 cái bánh tart trứng nhé"]}
+{"id":104,"state":"","turns":["Lịch chạy giải có chưa","Chủ nhật 5 giờ xuất phát","Chia 252k thuê tủ gửi đồ cho chín runner giúp mình"]}
+{"id":105,"state":"","turns":["Tụi nhỏ tập bơi tối thứ sáu","Phụ huynh đợi tới tám giờ","Mấy bố mẹ đi ăn chay ở chùa bên cạnh lúc 6h nha"]}
+{"id":106,"state":"","turns":["Mọi người ở lại văn phòng làm hàng mẫu nhé","Tầm mấy giờ thì nghỉ","Đặt chung cơm rang tối tăng ca, ghi món vào nhóm nha"]}
+{"id":107,"state":"","turns":["Mình đang ở hội chợ quê","Tụi em còn cách hai cây","Chị gom lượt mua nem chua đem về, nhắn số chục giúp chị"]}
+{"id":108,"state":"","turns":["Tàu cập bến tầm năm rưỡi","Bên đó có nguyên khu chợ hải sản","Vé tàu cả lượt về 1tr6, chia bốn nhà bằng nhau cho tiện"]}
+{"id":109,"state":"Chia tiền 1960k cho 10 người","turns":["Thẻ chia tiền tiệc đang thiếu phí phục vụ","Tin mới nhất từ nhà hàng là có VAT","Đổi phần chia sang 12 khách mời"]}
+{"id":110,"state":"Hẹn ăn, 18h ngày mai, đã tham gia","turns":["Nhóm leo núi đã có hẹn ăn sau chuyến đi","Ai đăng ký rồi mà bận báo luôn nhé","Đừng quên mang đèn pin khi leo đoạn cuối"]}
+{"id":111,"state":"","turns":["Cả nhà gọi video tối nay nha","Ông ngoại cần bàn chuyện giỗ","Tiền xe đưa ông về quê 1tr5 chia cho năm anh em"]}
+{"id":112,"state":"Gom món, phần mình: Mì cay,Mì gà","turns":["Đơn mì trộn vừa nhận đặt thêm","Cậu coi hai món của mình đủ chưa","Sốt trộn này mua riêng ngoài chợ được không"]}
+{"id":113,"state":"","turns":["Tụi mình họp mặt mười năm ra trường","Có người bay từ Huế vào luôn","Tấm hình đi ăn hôm chia tay còn lưu đâu không"]}
+{"id":114,"state":"","turns":["Kết thúc khóa học có bài thi cuối","Còn một tuần để ôn","Mở đơn sữa chua nếp cẩm cho ca ôn tối"]}
+{"id":115,"state":"Gom món, phần mình: Bạc xỉu S,Cà phê muối S","turns":["Đã mở đơn cà phê cho phòng dự án","Bạn vừa báo hai món đều cỡ nhỏ","Đổi size lớn nhất cho mình đi"]}
+{"id":116,"state":"","turns":["Còn hai tiếng nữa mới mở cổng sân vận động","Ngồi chờ cũng chán","Mình đoán đội khách ăn 3 bàn cách biệt"]}
+{"id":117,"state":"","turns":["Tàu cập bến tầm năm rưỡi","Bên đó có nguyên khu chợ hải sản","Chốt danh sách đặt mực khô mang về, ghi số ký dưới này nè"]}
+{"id":118,"state":"Chia tiền 1500k cho 7 người","turns":["Thẻ chia tiền xe đi Tam Đảo vẫn đang mở","Có bạn mang xe cá nhân đi riêng","Bỏ bảng chia tiền xe này dùm mình"]}
+{"id":119,"state":"","turns":["Chuyến cắm trại có cả trẻ con","Chỗ đó cho thuê bếp","Đặt chung đồ ướp cho buổi trại, chọn số khay mỗi nhà nào"]}
+{"id":120,"state":"","turns":["Lịch quay sáng mai 5h30 tập trung","Đạo diễn muốn mọi người ăn trước","5 giờ gặp nhau ngay cổng hãng phim ăn bánh mì đi"]}
+{"id":121,"state":"Gom món, phần mình: trống","turns":["Đang gom bữa xế từ quầy bánh cạnh trường","Nhắn xuống đây để chị đặt nốt lượt này","Thêm cho em bánh flan cà phê hai cái"]}
+{"id":122,"state":"","turns":["Vừa test xong bản mobile trên Android","Còn iOS tầm nửa tiếng","Test xong đi ăn mừng bản beta ngay quán sườn nhé các dev"]}
+{"id":123,"state":"","turns":["Nhận được mail trúng tuyển chưa?","Ba đứa cùng đậu luôn rồi","Trà tắc ăn mừng nè ai uống rep số ly để t đặt"]}
+{"id":124,"state":"","turns":["Bọn mình đi hiến máu sáng thứ bảy hen","Đăng ký khung đầu ngày cho đỡ đông","Xe công nghệ hết 126k, ba đứa cưa đều nha"]}
+{"id":125,"state":"","turns":["Tối khách qua nhà mình chơi cờ","Chắc được sáu người","Mở giùm t đơn snack tối nay, cho cả hội chọn vị"]}
+{"id":126,"state":"","turns":["Mọi người ở lại văn phòng làm hàng mẫu nhé","Tầm mấy giờ thì nghỉ","Bên khách vừa hỏi giá mẫu size XL"]}
+{"id":127,"state":"Gom món, phần mình: trống","turns":["Ai muốn ăn bánh cuốn đăng ký trên đơn đang mở","Nhà bếp đang đợi tổng số đĩa","Có phải bánh cuốn nóng làm bằng gạo tẻ không"]}
+{"id":128,"state":"","turns":["Chợ phiên chỉ mở sáng cuối tuần","Lần này mình có gian gốm","Chia 320k tiền gian giữa hai nhãn hàng giúp em"]}
+{"id":129,"state":"","turns":["Thay lốp xong tầm 4h","Ở xưởng có cả cà phê miễn phí","Gom cà phê mang về cho mấy anh thợ, ai uống gì báo em"]}
+{"id":130,"state":"","turns":["Bên khu B vừa khai trương quán Thổ","Thấy có ưu đãi nhóm","Gom đơn kebab mang qua khu A, ai muốn phần lớn thì nhắn"]}
+{"id":131,"state":"","turns":["ê được nghỉ bù 1 ngày kìa","tính làm gì z","mai off thì ae đi ăn ốc lun k"]}
+{"id":132,"state":"Chia tiền 810k cho 8 người","turns":["Bảng tiền thuê sân tuần này đã lên","Chủ sân mới nhắn giảm tiền","Chia lại cho 9 người do có bạn vào trễ"]}
+{"id":133,"state":"Hẹn ăn, 18h ngày mai, đã tham gia","turns":["Đã có lịch ăn bánh tráng nướng bên hồ","Đổi lịch thì nhớ báo tụi mình","Sửa giờ gặp từ 18h sang 17h45 nhé"]}
+{"id":134,"state":"","turns":["Khách sạn cho check in từ 14h","Trưa đã tới nơi rồi ấy","Vậy 12h hẹn ăn mì Quảng bên hông khách sạn nha"]}
+{"id":135,"state":"","turns":["Tối khách qua nhà mình chơi cờ","Chắc được sáu người","Đang chơi mà nhắc ăn tốt là mình mất tập trung"]}
+{"id":136,"state":"Gom món, phần mình: Bạc xỉu S,Cà phê muối S","turns":["Đã mở đơn cà phê cho phòng dự án","Bạn vừa báo hai món đều cỡ nhỏ","Cà phê muối ở nhà tớ tự pha đỡ mặn hơn"]}
+{"id":137,"state":"Hẹn ăn, 18h ngày mai, đã tham gia","turns":["Tối mai cả nhóm ăn mừng nhận việc","Hồi nãy chị chủ hỏi muốn mấy giờ vào bàn","Chọn 7 giờ tối cho bữa đó đi"]}
+{"id":138,"state":"Hẹn ăn, 18h ngày mai, đã tham gia","turns":["Còn bữa tiệc cuối khóa trên thẻ","Nhóm trưởng có thể chốt được rồi đó","Chốt luôn đi, đủ người rồi"]}
+{"id":139,"state":"Chia tiền 750k cho 25 người","turns":["Bảng tiền mua hoa chung cư đang để tạm","Ban quản lý gửi lại số căn đóng góp","Cập nhật tổng tiền hoa thành 810k nha"]}
+{"id":140,"state":"","turns":["Chọn được xưởng làm đồng phục rồi nè","Mai ghé thử áo luôn","Bảng size trên web sao thấy thiếu XXL"]}
+{"id":141,"state":"","turns":["Còn hai tiếng nữa mới mở cổng sân vận động","Ngồi chờ cũng chán","Ra làm kèo bún mọc gần cổng số 4 đi cả lũ"]}
+{"id":142,"state":"Hẹn ăn, 18h ngày mai, đã tham gia","turns":["Nhóm leo núi đã có hẹn ăn sau chuyến đi","Ai đăng ký rồi mà bận báo luôn nhé","Bỏ tên mình khỏi danh sách dự ăn đi"]}
+{"id":143,"state":"Chia tiền 1600k cho 18 người","turns":["Bảng thu quỹ dã ngoại đang hiện số cũ","Thống nhất dùng quỹ lớp bù một phần","Chia phần còn thiếu cho hai mươi bạn hộ mình"]}
+{"id":144,"state":"Chia tiền 855k cho 9 người","turns":["Tớ thấy bảng tiền thuê đồng phục múa","Nhóm có bạn tự chuẩn bị đồ rồi đó","Chia lại bill 800k cho 10 bạn còn thuê nhé"]}
+{"id":145,"state":"Hẹn ăn, 18h ngày mai, đã tham gia","turns":["Tụi mình đang hẹn ăn canh cá ngày mai","Bác chủ bảo ngày mai nghỉ bán canh cá","Sửa thành ăn bún ốc thay canh cá nha"]}
+{"id":146,"state":"","turns":["Tụi mình họp mặt mười năm ra trường","Có người bay từ Huế vào luôn","Cho mở đơn hoa cài áo để từng tổ ghi số bông"]}
+{"id":147,"state":"Gom món, phần mình: trống","turns":["Tớ đã tạo đơn gom nước cam","Mới có vài bạn ghi số chai thôi","Mình một chai cam cà rốt nữa với"]}
+{"id":148,"state":"Gom món, phần mình: Ca cao M,Matcha L","turns":["Đơn hiện tại có hai loại đồ uống của bạn","Xem lại size trước khi trả tiền nha","Đổi ly ca cao sang XL"]}
+{"id":149,"state":"Chia tiền 1650k cho 10 người","turns":["Có bảng chia tiền bữa mừng nhà mới","Mình tính sót món salad","Trong menu ghi 80k mà sao họ bán mắc vậy ta"]}
+{"id":150,"state":"","turns":["Nhạc hội đổi điểm đón về trường","Xe cuối rời bãi lúc 22h","Ai lấy bánh gạo lắc ghi tên, tớ gom đơn trước giờ vào"]}
+{"id":151,"state":"","turns":["Thay lốp xong tầm 4h","Ở xưởng có cả cà phê miễn phí","Cái lốp to đùng mà họ thay có 10 phút"]}
+{"id":152,"state":"","turns":["Thay lốp xong tầm 4h","Ở xưởng có cả cà phê miễn phí","Hai xe dùng chung dịch vụ cứu hộ 950k, chia đôi giúp anh"]}
+{"id":153,"state":"Chia tiền 320k cho 4 người","turns":["Mình đang giữ thẻ chia tiền taxi","Chuyến về tài xế mới gửi biên nhận","Đổi tổng hai chiều thành 478k"]}
+{"id":154,"state":"","turns":["ê được nghỉ bù 1 ngày kìa","tính làm gì z","chia dùm 207k tiền net cho 3 đứa coi"]}
+{"id":155,"state":"","turns":["Ngày mai khai trương chi nhánh thứ hai","Mấy giờ cắt băng vậy","Tiền xe chở hoa là 425k chia cho 5 cửa hàng"]}
+{"id":156,"state":"","turns":["Bên xóm tổ chức dọn rác bãi biển","Có xe bus đón lúc sáu","Phí xe 2 triệu cho 25 người, chia ra giùm cô"]}
+{"id":157,"state":"","turns":["Lịch chạy giải có chưa","Chủ nhật 5 giờ xuất phát","Mình đặt chung gel năng lượng trước ngày chạy, ai lấy bao gói?"]}
+{"id":158,"state":"","turns":["Quán cũ sửa nhà tới tuần sau","Hẻm bên có tiệm mới","Hủ tíu ship tận cổng, lấy thì ghi mấy tô để mình đặt luôn cả nhóm"]}
+{"id":159,"state":"Chia tiền 1210k cho 9 người","turns":["Bảng góp tiền liên hoan tổ đang mở","Anh Tuấn bảo sẽ bao phần nước","Giảm tổng tiền phải chia 230k đi"]}
+{"id":160,"state":"Gom món, phần mình: Trà nhài M trân châu 2,Ô long M","turns":["Bên giao trà báo còn nhiều topping","Tụi mình được đổi trước khi khóa đơn","Đổi trà nhài sang M cho tớ"]}
+{"id":161,"state":"","turns":["Chợ phiên chỉ mở sáng cuối tuần","Lần này mình có gian gốm","Bộ chén ăn cơm này bán theo cặp à"]}
+{"id":162,"state":"","turns":["Đồ chuyển trọ còn khá nhiều","Bốn đứa qua phụ buổi chiều được","Tớ gọi đồ ăn tới nhà mới, ai lấy món gì ghi ra để gom một đơn"]}
+{"id":163,"state":"Chia tiền 320k cho 4 người","turns":["Mình đang giữ thẻ chia tiền taxi","Chuyến về tài xế mới gửi biên nhận","Phí cầu đường thêm 35k, cộng vào bảng đi"]}
+{"id":164,"state":"","turns":["Vòng bảng kết thúc lúc 16h","Team mình chưa chắc đi tiếp","Đằng nào 20h cũng tụ họp ăn nướng cạnh sân nha"]}
+{"id":165,"state":"","turns":["Mọi người ở lại văn phòng làm hàng mẫu nhé","Tầm mấy giờ thì nghỉ","Tiền ship hàng mẫu 89k chia cho hai bên"]}
+{"id":166,"state":"","turns":["Còn hàng nào nhận giao sau mười giờ không","Có tiệm xôi đầu đường đó","Hình như tiệm xôi đó đổi chủ tháng trước"]}
+{"id":167,"state":"Gom món, phần mình: Trà nhài M trân châu 2,Ô long M","turns":["Bên giao trà báo còn nhiều topping","Tụi mình được đổi trước khi khóa đơn","Bỏ trân châu khỏi ly trà nhài giùm"]}
+{"id":168,"state":"","turns":["Tháng này lớp mình trực nhật tuần cuối","Sáng chủ nhật có tám người","Lên đơn bánh mì que giao phòng bảo vệ, ai cần mấy cái"]}
+{"id":169,"state":"Hẹn ăn, 18h ngày mai, đã tham gia","turns":["Tụi mình đang hẹn ăn canh cá ngày mai","Bác chủ bảo ngày mai nghỉ bán canh cá","Bỏ hẹn ăn này luôn đi, để khi khác tính"]}
+{"id":170,"state":"","turns":["Tập văn nghệ xong trễ lắm á","Được cái mai không phải lên trường","Cô dạy múa bảo đoạn hai mình vào trễ nửa nhịp"]}
+{"id":171,"state":"","turns":["Vòng bảng kết thúc lúc 16h","Team mình chưa chắc đi tiếp","Lên đơn cơm cổ vũ, chọn phần sườn hoặc đùi gà ở đây"]}
+{"id":172,"state":"Chia tiền 1650k cho 10 người","turns":["Có bảng chia tiền bữa mừng nhà mới","Mình tính sót món salad","Cập nhật bill thành 1tr9 nha"]}
+{"id":173,"state":"Gom món, phần mình: trống","turns":["Ai muốn ăn bánh cuốn đăng ký trên đơn đang mở","Nhà bếp đang đợi tổng số đĩa","Một đĩa nhiều hành phi cho tui nha"]}
+{"id":174,"state":"Chia tiền 750k cho 25 người","turns":["Bảng tiền mua hoa chung cư đang để tạm","Ban quản lý gửi lại số căn đóng góp","Căn 27 chuyển nhà từ hôm kia"]}
+{"id":175,"state":"","turns":["Bọn mình đi hiến máu sáng thứ bảy hen","Đăng ký khung đầu ngày cho đỡ đông","Tớ gom bánh bao mang theo, báo nhân gì trước 6h"]}
+{"id":176,"state":"","turns":["Bọn mình xuống bến xe miền Đông mới","Chờ nối chuyến tới chiều","Đi xe xa ăn no dễ buồn nôn ghê"]}
+{"id":177,"state":"","turns":["Mình đang ở hội chợ quê","Tụi em còn cách hai cây","Tới đây gặp chị ăn bánh hỏi ở gian 18 nhé"]}
+{"id":178,"state":"Chia tiền 1960k cho 10 người","turns":["Thẻ chia tiền tiệc đang thiếu phí phục vụ","Tin mới nhất từ nhà hàng là có VAT","Nghe bảo nhà hàng này có 12 tầng à"]}
+{"id":179,"state":"","turns":["Sếp duyệt ngân sách workshop rồi","Chiều thứ tư cả team có mặt ở quận 3","In bảng tên hết 315.000 đồng chia cho 21 gian hàng"]}
+{"id":180,"state":"","turns":["Tối khách qua nhà mình chơi cờ","Chắc được sáu người","Tiền mua bộ cờ chung 420 nghìn cưa sáu nha anh em"]}
+{"id":181,"state":"Gom món, phần mình: Sinh tố xoài M,Sinh tố bơ L","turns":["Hai ly sinh tố của cậu có trong đơn rồi","Trước khi ship có cần chỉnh gì hông","Tăng số lượng thêm một ly nhe"]}
+{"id":182,"state":"Gom món, phần mình: trống","turns":["Tớ đã tạo đơn gom nước cam","Mới có vài bạn ghi số chai thôi","Em lấy một chai không đường nhen"]}
+{"id":183,"state":"","turns":["Mọi người ở lại văn phòng làm hàng mẫu nhé","Tầm mấy giờ thì nghỉ","8 giờ tối cùng ăn cháo ếch ở phố sau công ty đi"]}
+{"id":184,"state":"Hẹn ăn, 18h ngày mai, chưa tham gia","turns":["Mình đã lên thẻ ăn vặt chiều mai","Còn đủ ghế cho hai bạn đó","+1 đi ăn vặt nè"]}
+{"id":185,"state":"Chia tiền 810k cho 8 người","turns":["Bảng tiền thuê sân tuần này đã lên","Chủ sân mới nhắn giảm tiền","Sân số 9 mới làm lại lưới đẹp hơn"]}
+{"id":186,"state":"Hẹn ăn, 18h ngày mai, đã tham gia","turns":["Quán giữ bàn ăn trưa cho tụi mình rồi","Mấy bạn còn đổi lịch không để mình báo","Lùi lại nửa tiếng so với hẹn cũ giùm"]}
+{"id":187,"state":"","turns":["Nhạc hội đổi điểm đón về trường","Xe cuối rời bãi lúc 22h","Tính tiền sáu vé 1tr8 chia đều tụi mình"]}
+{"id":188,"state":"Gom món, phần mình: Trà nhài M trân châu 2,Ô long M","turns":["Bên giao trà báo còn nhiều topping","Tụi mình được đổi trước khi khóa đơn","Hồi nãy có ai làm đổ nước lên bàn phím không"]}
+{"id":189,"state":"Chia tiền 1500k cho 7 người","turns":["Thẻ chia tiền xe đi Tam Đảo vẫn đang mở","Có bạn mang xe cá nhân đi riêng","Cập nhật tiền xe còn 1.290.000đ"]}
+{"id":190,"state":"","turns":["Vừa đổi ca được với chị Ly","Vậy mai tụi mình trống từ trưa tới ba giờ","Chia tiền mua trái cây 333 nghìn cho ba chị em"]}
+{"id":191,"state":"Chia tiền 1210k cho 9 người","turns":["Bảng góp tiền liên hoan tổ đang mở","Anh Tuấn bảo sẽ bao phần nước","Cập nhật tổng 980k sau khi trừ nước nha"]}
+{"id":192,"state":"","turns":["Kết thúc khóa học có bài thi cuối","Còn một tuần để ôn","Thi xong hẹn ăn bún hải sản ở đường số 8 nha lớp mình"]}
+{"id":193,"state":"","turns":["Bên xóm tổ chức dọn rác bãi biển","Có xe bus đón lúc sáu","Mai dọn xong đi ăn bánh căn cùng nhóm ở bãi sau nha"]}
+{"id":194,"state":"","turns":["Bên xóm tổ chức dọn rác bãi biển","Có xe bus đón lúc sáu","Bãi đó ngày xưa có hàng ăn giờ dẹp hết rồi"]}
+{"id":195,"state":"","turns":["Mưa là hủy buổi chụp ngoại cảnh đó","Dự báo sáng mai nắng đẹp","Chụp xong 10h hẹn ăn bánh khọt nha mẫu ơi"]}
+{"id":196,"state":"Chia tiền 1210k cho 9 người","turns":["Bảng góp tiền liên hoan tổ đang mở","Anh Tuấn bảo sẽ bao phần nước","Quán đó có tới 8 loại nước trái cây luôn"]}
+{"id":197,"state":"Hẹn ăn, 18h ngày mai, đã tham gia","turns":["Hẹn ăn bánh canh cá chiều thứ năm","Đang tính bỏ vì bếp nghỉ đột xuất","Chuyển sang ăn bánh canh cua thay cá đi"]}
+{"id":198,"state":"Hẹn ăn, 18h ngày mai, chưa tham gia","turns":["Lịch gặp mặt ăn tối để trên thẻ nha","Ai chắc đi được thì lên tiếng","Tui đi cùng nhen"]}
+{"id":199,"state":"Hẹn ăn, 18h ngày mai, đã tham gia","turns":["Mai mình ăn bún thang nhé, tầm chiều","Chủ thẻ chốt giờ cụ thể giùm với","Lấy mốc 18h45 mai nha"]}
+{"id":200,"state":"Hẹn ăn, 18h ngày mai, đã tham gia","turns":["Đã có lịch ăn bánh tráng nướng bên hồ","Đổi lịch thì nhớ báo tụi mình","Thôi hủy cuộc hẹn ăn này đi nha"]}
+{"id":201,"state":"","turns":["Rạp còn suất phụ đề lúc chín rưỡi","Kịp mà tụi mình xong việc lúc sáu","Suất trước anh ngồi cạnh ăn bắp to quá nghe không rõ"]}
+{"id":202,"state":"Hẹn ăn, 18h ngày mai, đã tham gia","turns":["Hẹn ăn bánh canh cá chiều thứ năm","Đang tính bỏ vì bếp nghỉ đột xuất","Bà ngoại tớ nấu món này với bột gạo"]}
+{"id":203,"state":"Hẹn ăn, 18h ngày mai, đã tham gia","turns":["Còn bữa tiệc cuối khóa trên thẻ","Nhóm trưởng có thể chốt được rồi đó","Khóa lịch bữa tiệc giúp tớ"]}
+{"id":204,"state":"Gom món, phần mình: Ca cao M,Matcha L","turns":["Đơn hiện tại có hai loại đồ uống của bạn","Xem lại size trước khi trả tiền nha","Size S của quán này hình như bằng M chỗ cũ"]}
+{"id":205,"state":"","turns":["Rạp còn suất phụ đề lúc chín rưỡi","Kịp mà tụi mình xong việc lúc sáu","Gom đơn combo rạp phim, đứa nào bắp ngọt đứa nào mặn?"]}
+{"id":206,"state":"","turns":["Tụi nhỏ tập bơi tối thứ sáu","Phụ huynh đợi tới tám giờ","Em gom đơn khăn bơi cho lớp, đăng ký màu và số chiếc"]}
+{"id":207,"state":"","turns":["Vừa đổi ca được với chị Ly","Vậy mai tụi mình trống từ trưa tới ba giờ","12h30 ghé quán Mộc ăn với mình nha hai bạn"]}
+{"id":208,"state":"Chia tiền 378k cho 14 người","turns":["Bảng tiền photo cho khóa học mở từ sáng","Phát hiện số bản in thực tế ít hơn","Sửa lại tổng là 234k cho đúng biên lai"]}
+{"id":209,"state":"Gom món, phần mình: Trà dâu L,Trà vải L","turns":["Vừa gom thêm mấy ly trà cho bên kho","Hai món của bạn đều size L đó nha","Bỏ món giùm tớ nha"]}
+{"id":210,"state":"","turns":["Bên khu B vừa khai trương quán Thổ","Thấy có ưu đãi nhóm","Trừ khuyến mại còn 390 nghìn, chia 5 phần bằng nhau"]}
+{"id":211,"state":"","turns":["Nhà sách xả kho tới chủ nhật","Mình định ghé chiều nay","Phí bọc sách tổng 63k share đều 7 người nha"]}
+{"id":212,"state":"","turns":["Ngày mai khai trương chi nhánh thứ hai","Mấy giờ cắt băng vậy","Gom đơn hoa chúc mừng, ai muốn giỏ nào đăng ký riêng từng dòng"]}
+{"id":213,"state":"","turns":["Lần đầu trực lễ tân cơ sở mới nè","Ở đó không có căn tin đâu","Cơm phần trưa nay ai ăn rep giúp để mình gom ship một lần"]}
+{"id":214,"state":"","turns":["Vừa test xong bản mobile trên Android","Còn iOS tầm nửa tiếng","Màn hình chia tiền đang sai dấu phân cách hàng nghìn"]}
+{"id":215,"state":"","turns":["Tàu cập bến tầm năm rưỡi","Bên đó có nguyên khu chợ hải sản","Xuống tàu hẹn nhau ở hàng cháo hàu, sáu giờ ăn sáng luôn ha"]}
+{"id":216,"state":"","turns":["Khách sạn cho check in từ 14h","Trưa đã tới nơi rồi ấy","Năm ngoái đi Đà Nẵng tớ ăn mì Quảng liền năm ngày"]}
+{"id":217,"state":"","turns":["Lần đầu trực lễ tân cơ sở mới nè","Ở đó không có căn tin đâu","Vậy 12h10 mấy chị em đi ăn quanh khu công nghiệp ha"]}
+{"id":218,"state":"Chia tiền 1540k cho 15 người","turns":["Đã lập bảng thanh toán đồng phục cho đội rồi","Phí in số áo vừa được báo thêm","Cộng 210k tiền in vào tổng nhé"]}
+{"id":219,"state":"Chia tiền 480k cho 4 người","turns":["Bảng chia tiền mạng quý này có đủ rồi","Chủ nhà nhắn đổi gói giữa kỳ","Wifi tự dưng chỉ còn 3 vạch"]}
+{"id":220,"state":"Hẹn ăn, 18h ngày mai, đã tham gia","turns":["Bữa tối của phòng mình chưa thống nhất quán","Chọn quán nào tiện đỗ ô tô ấy","Chốt quán Vườn Cau cạnh nhà văn hóa đi"]}
+{"id":221,"state":"","turns":["ê được nghỉ bù 1 ngày kìa","tính làm gì z","ai ké bánh flan hông tui gom rùi gọi ship 1 thể"]}
+{"id":222,"state":"","turns":["Bên khu B vừa khai trương quán Thổ","Thấy có ưu đãi nhóm","Trưa thứ hai qua đó ăn thử cùng mình hông"]}
+{"id":223,"state":"","turns":["Chọn được xưởng làm đồng phục rồi nè","Mai ghé thử áo luôn","Thử xong hẹn ăn trưa ở tiệm bánh căn đối diện xưởng nhé"]}
+{"id":224,"state":"Hẹn ăn, 18h ngày mai, đã tham gia","turns":["Nhóm leo núi đã có hẹn ăn sau chuyến đi","Ai đăng ký rồi mà bận báo luôn nhé","Cho tớ rút suất ăn sau chuyến nha"]}
+{"id":225,"state":"","turns":["Sếp duyệt ngân sách workshop rồi","Chiều thứ tư cả team có mặt ở quận 3","Mở đơn bánh ngọt cho giờ giải lao, ai ăn gì điền vào đây"]}
+{"id":226,"state":"","turns":["Trời này chỉ muốn nằm nhà","Thế mà đám kia đang kéo tới","Có khi trời này ăn mì cay mới hợp"]}
+{"id":227,"state":"","turns":["Thay lốp xong tầm 4h","Ở xưởng có cả cà phê miễn phí","4h15 qua nhà hàng Gỗ ăn cùng gia đình mình nhé"]}
+{"id":228,"state":"","turns":["Quán cũ sửa nhà tới tuần sau","Hẻm bên có tiệm mới","Tiền bữa ở quán cũ tổng 475k, chia năm người"]}
+{"id":229,"state":"Gom món, phần mình: trống","turns":["Tớ đang nhận suất bún sáng của cả hội","Cậu chưa ghi món vào đơn nha","Tui một tô bún bò ít cay nhá"]}
+{"id":230,"state":"","turns":["Làm demo xong mình lên tầng thượng","Tối nay trên đó gió mát","Tui đặt pizza ship lên, thả loại đế và món muốn gọi để gom đơn"]}
+{"id":231,"state":"","turns":["Nhà sách xả kho tới chủ nhật","Mình định ghé chiều nay","Cuốn dạy nấu ăn bìa xanh có bản điện tử chưa"]}
+{"id":232,"state":"","turns":["Mai có lớp yoga ngoài công viên","Bảy giờ mười lăm xong lớp","7h30 đi ăn sáng ở bếp thực dưỡng với hội mình nha"]}
+{"id":233,"state":"Chia tiền 1960k cho 10 người","turns":["Thẻ chia tiền tiệc đang thiếu phí phục vụ","Tin mới nhất từ nhà hàng là có VAT","Cộng thêm 10 phần trăm vào tiền phải chia đi"]}
+{"id":234,"state":"","turns":["Họp nhóm đọc sách dời qua online","Vẫn rảnh trưa Chủ nhật này","Chương mới kể về một cuộc hẹn ăn tối bị hoãn"]}
+{"id":235,"state":"Chia tiền 1650k cho 10 người","turns":["Có bảng chia tiền bữa mừng nhà mới","Mình tính sót món salad","Sửa lại thành 1.925.000đ cho đủ món"]}
+{"id":236,"state":"","turns":["Trời này chỉ muốn nằm nhà","Thế mà đám kia đang kéo tới","Mình gom món giao tận cửa, mỗi người chọn một món nhắn vô nhé"]}
+{"id":237,"state":"Hẹn ăn, 18h ngày mai, đã tham gia","turns":["Hẹn ăn với ban nhạc hôm tới vẫn còn mở","Đội mình có thêm ai bận không","Xin phép hủy cả buổi hẹn ăn lần này"]}
+{"id":238,"state":"","turns":["Team Hải Phòng ra Hà Nội cuối tuần","Đặt được khách sạn gần hồ","Ai lấy chả mực để mình gom đặt chung mang từ Hải Phòng lên?"]}
+{"id":239,"state":"","turns":["Tháng này lớp mình trực nhật tuần cuối","Sáng chủ nhật có tám người","Tám bạn chia nhau 104k mua chổi với túi rác nha"]}
+{"id":240,"state":"","turns":["Chợ phiên chỉ mở sáng cuối tuần","Lần này mình có gian gốm","Dọn hàng xong ăn trưa chung ở bờ hồ nghen mấy bà"]}
+{"id":241,"state":"Chia tiền 1540k cho 15 người","turns":["Đã lập bảng thanh toán đồng phục cho đội rồi","Phí in số áo vừa được báo thêm","Đổi bill áo thành 1750k"]}
+{"id":242,"state":"Chia tiền 378k cho 14 người","turns":["Bảng tiền photo cho khóa học mở từ sáng","Phát hiện số bản in thực tế ít hơn","Chia lại cho 13 học viên thôi nhé"]}
+{"id":243,"state":"","turns":["Mưa là hủy buổi chụp ngoại cảnh đó","Dự báo sáng mai nắng đẹp","Chia tiền thuê ống kính 780k giữa ba nhiếp ảnh gia"]}
+{"id":244,"state":"","turns":["Nhà sách xả kho tới chủ nhật","Mình định ghé chiều nay","Đi cùng rồi 17h ăn bún cá ở ngã tư nhé"]}
+{"id":245,"state":"Gom món, phần mình: Bánh mì bơ tỏi 2,Bánh sữa 2","turns":["Tụi mình gom bánh cho đêm văn nghệ","Tớ thấy cậu đã đặt hai loại","Cái hộp đựng bánh có quai xách xịn thế"]}
+{"id":246,"state":"Hẹn ăn, 18h ngày mai, chưa tham gia","turns":["Mình đã lên thẻ ăn vặt chiều mai","Còn đủ ghế cho hai bạn đó","Cho mình đi cùng với mọi người nha"]}
+{"id":247,"state":"","turns":["Lần đầu trực lễ tân cơ sở mới nè","Ở đó không có căn tin đâu","Ở đây nghỉ trưa được bao nhiêu phút nhỉ"]}
+{"id":248,"state":"Hẹn ăn, 18h ngày mai, đã tham gia","turns":["Hẹn ăn với ban nhạc hôm tới vẫn còn mở","Đội mình có thêm ai bận không","Tớ vừa đặt dây đàn mới, mai mới giao"]}
+{"id":249,"state":"","turns":["Tháng này lớp mình trực nhật tuần cuối","Sáng chủ nhật có tám người","Nước lau sàn có mùi trà đào hơi nồng"]}
+{"id":250,"state":"Hẹn ăn, 18h ngày mai, đã tham gia","turns":["Mai mình ăn bún thang nhé, tầm chiều","Chủ thẻ chốt giờ cụ thể giùm với","Chốt ở quán Thủy Tiên phố Lãn Ông"]}
+{"id":251,"state":"","turns":["Dì vừa hái nguyên rổ xoài","Đem qua phòng mình đi","Tối nay ra sân ăn xoài lắc với nhau lúc 8 giờ nhé"]}
+{"id":252,"state":"Chia tiền 750k cho 25 người","turns":["Bảng tiền mua hoa chung cư đang để tạm","Ban quản lý gửi lại số căn đóng góp","Chốt bảng luôn khỏi sửa nữa"]}
+{"id":253,"state":"Gom món, phần mình: Ca cao M,Matcha L","turns":["Đơn hiện tại có hai loại đồ uống của bạn","Xem lại size trước khi trả tiền nha","Mình thôi không lấy cả hai món nữa"]}
+{"id":254,"state":"Hẹn ăn, 18h ngày mai, đã tham gia","turns":["Đang lên lịch ăn mừng hoàn thành đồ án","Địa điểm thì tùy chủ trì chốt","Chốt ở quán Mực Một Nắng đường Lê Lợi nha"]}
+{"id":255,"state":"","turns":["Lịch quay sáng mai 5h30 tập trung","Đạo diễn muốn mọi người ăn trước","Gom suất ăn đoàn phim, báo chay mặn với trợ lý nhé"]}
+{"id":256,"state":"Hẹn ăn, 18h ngày mai, đã tham gia","turns":["Hẹn ăn với ban nhạc hôm tới vẫn còn mở","Đội mình có thêm ai bận không","Mình không tham gia bữa này nữa nha"]}
+{"id":257,"state":"Chia tiền 1960k cho 10 người","turns":["Thẻ chia tiền tiệc đang thiếu phí phục vụ","Tin mới nhất từ nhà hàng là có VAT","Cập nhật tổng sau thuế 2.160.000đ"]}
+{"id":258,"state":"Hẹn ăn, 18h ngày mai, đã tham gia","turns":["Tối mai cả nhóm ăn mừng nhận việc","Hồi nãy chị chủ hỏi muốn mấy giờ vào bàn","Cập nhật lịch sang thứ tư tuần sau cùng giờ"]}
+{"id":259,"state":"","turns":["Mình đang ở hội chợ quê","Tụi em còn cách hai cây","Chia tiền vé vào chợ 72 nghìn cho nhóm sáu người"]}
+{"id":260,"state":"Chia tiền 378k cho 14 người","turns":["Bảng tiền photo cho khóa học mở từ sáng","Phát hiện số bản in thực tế ít hơn","Học tới bài 13 là được nghỉ rồi hả"]}
+{"id":261,"state":"Gom món, phần mình: Ô long L,Trà sen L","turns":["Quán xác nhận nhận đơn trà chiều","Nói rõ từng món nếu muốn thêm đá nha","Ly ô long cho mình nhiều đá"]}
+{"id":262,"state":"","turns":["Ca trực nay thiếu người","Không ai ra ngoài được đâu","Tối qua quên ăn nên giờ hơi đau bao tử"]}
+{"id":263,"state":"Gom món, phần mình: Trà nhài M trân châu 2,Ô long M","turns":["Bên giao trà báo còn nhiều topping","Tụi mình được đổi trước khi khóa đơn","Bỏ một cốc giúp em với ạ"]}
+{"id":264,"state":"","turns":["Còn hàng nào nhận giao sau mười giờ không","Có tiệm xôi đầu đường đó","Gom xôi đêm nào, ai bao nhiêu gói báo liền"]}
+{"id":265,"state":"Gom món, phần mình: Bạc xỉu S,Cà phê muối S","turns":["Đã mở đơn cà phê cho phòng dự án","Bạn vừa báo hai món đều cỡ nhỏ","Cho phần bạc xỉu lên XL nha"]}
+{"id":266,"state":"Chia tiền 320k cho 4 người","turns":["Mình đang giữ thẻ chia tiền taxi","Chuyến về tài xế mới gửi biên nhận","Chia lại cho ba đứa ngồi xe thôi"]}
+{"id":267,"state":"Chia tiền 810k cho 8 người","turns":["Bảng tiền thuê sân tuần này đã lên","Chủ sân mới nhắn giảm tiền","Thôi bỏ bảng chia này, thay bằng hẹn ăn tối ở bún Mộc 19h nha"]}
+{"id":268,"state":"Hẹn ăn, 18h ngày mai, chưa tham gia","turns":["Lớp mình gặp ăn bánh đa cuối tuần","Tớ đang tổng hợp số bạn đi được","Tớ đăng ký đi ăn với lớp nha"]}
+{"id":269,"state":"","turns":["Tụi mình họp mặt mười năm ra trường","Có người bay từ Huế vào luôn","Chốt lịch ăn tối ngày 28 ở nhà hàng Cát Tường nha cả lớp"]}
+{"id":270,"state":"Chia tiền 480k cho 4 người","turns":["Bảng chia tiền mạng quý này có đủ rồi","Chủ nhà nhắn đổi gói giữa kỳ","Đổi tổng cộng thành 615k cho quý mới"]}
+{"id":271,"state":"","turns":["Cả nhà gọi video tối nay nha","Ông ngoại cần bàn chuyện giỗ","Đăng ký số đòn bánh tét nhé, con đặt chung cho cả nhà"]}
+{"id":272,"state":"Chia tiền 855k cho 9 người","turns":["Tớ thấy bảng tiền thuê đồng phục múa","Nhóm có bạn tự chuẩn bị đồ rồi đó","Đổi số người góp xuống 8 đi cậu"]}
+{"id":273,"state":"","turns":["Vừa test xong bản mobile trên Android","Còn iOS tầm nửa tiếng","Chia chi phí tài khoản test 99k cho ba dev nha"]}
+{"id":274,"state":"Hẹn ăn, 18h ngày mai, đã tham gia","turns":["Tối mai cả nhóm ăn mừng nhận việc","Hồi nãy chị chủ hỏi muốn mấy giờ vào bàn","20h10 tối mai nhé chị"]}
+{"id":275,"state":"","turns":["Họp nhóm đọc sách dời qua online","Vẫn rảnh trưa Chủ nhật này","Mình gặp trực tiếp ăn trưa lúc 11h ở quán Mận nha"]}
+{"id":276,"state":"Hẹn ăn, 18h ngày mai, đã tham gia","turns":["Bữa ăn nhóm có hai bạn đề xuất quán","Một bên chọn Bếp Đỏ, bên kia chọn Góc Phố","Chốt ở Góc Phố vậy nha"]}
+{"id":277,"state":"Chia tiền 1210k cho 9 người","turns":["Bảng góp tiền liên hoan tổ đang mở","Anh Tuấn bảo sẽ bao phần nước","Tính lại phần đồ ăn 1tr2 cho 8 bạn thôi"]}
+{"id":278,"state":"Hẹn ăn, 18h ngày mai, chưa tham gia","turns":["Lớp mình gặp ăn bánh đa cuối tuần","Tớ đang tổng hợp số bạn đi được","Thứ hai cô chủ nhiệm mới đi công tác về"]}
+{"id":279,"state":"","turns":["Bọn mình đi hiến máu sáng thứ bảy hen","Đăng ký khung đầu ngày cho đỡ đông","Trước khi hiến có được ăn bánh ngọt không nhỉ"]}
+{"id":280,"state":"","turns":["Kết thúc khóa học có bài thi cuối","Còn một tuần để ôn","Bài thi có phần chia số thập phân chứ"]}
+{"id":281,"state":"","turns":["Rạp còn suất phụ đề lúc chín rưỡi","Kịp mà tụi mình xong việc lúc sáu","Mỗi đứa chịu bằng nhau nha, chia 488k vé phim cho 4"]}
+{"id":282,"state":"","turns":["Tập văn nghệ xong trễ lắm á","Được cái mai không phải lên trường","Ai muốn bánh giò thì nhắn số cái, tớ đặt một lượt giao hậu trường"]}
+{"id":283,"state":"Hẹn ăn, 18h ngày mai, chưa tham gia","turns":["Lịch gặp mặt ăn tối để trên thẻ nha","Ai chắc đi được thì lên tiếng","Mình cũng tham gia với nhé"]}
+{"id":284,"state":"Gom món, phần mình: trống","turns":["Tớ đang nhận suất bún sáng của cả hội","Cậu chưa ghi món vào đơn nha","Quán bún cạnh nhà bị đóng cửa tuần trước"]}
+{"id":285,"state":"","turns":["Sếp duyệt ngân sách workshop rồi","Chiều thứ tư cả team có mặt ở quận 3","Bảng ngân sách có ô ăn trưa bị sai công thức"]}
+{"id":286,"state":"","turns":["Bên khu B vừa khai trương quán Thổ","Thấy có ưu đãi nhóm","Giá niêm yết 98k mà hình trông bé quá"]}
+{"id":287,"state":"Gom món, phần mình: Ô long L,Trà sen L","turns":["Quán xác nhận nhận đơn trà chiều","Nói rõ từng món nếu muốn thêm đá nha","Mình hay dùng đá viên để làm dịu mắt"]}
+{"id":288,"state":"","turns":["Cả nhóm đã về đủ tiền công tháng này","Đúng dịp sinh nhật anh Tâm","Ăn mừng vừa thôi chứ ví mình còn có 40k"]}
+{"id":289,"state":"","turns":["Tụi mình họp mặt mười năm ra trường","Có người bay từ Huế vào luôn","Chia 4.800.000đ tiền đặt tiệc cho 24 cựu học sinh"]}
+{"id":290,"state":"Chia tiền 1450k cho 4 người","turns":["Đang tính tiền viện phí cho mèo cứu hộ","Bên phòng khám vừa báo giá chính xác","Đổi sang chia 5 người nuôi tạm"]}
+{"id":291,"state":"","turns":["Bên xóm tổ chức dọn rác bãi biển","Có xe bus đón lúc sáu","Gom đơn bánh mì phát trên xe, ai muốn pate ghi tên"]}
+{"id":292,"state":"Hẹn ăn, 18h ngày mai, chưa tham gia","turns":["Lớp mình gặp ăn bánh đa cuối tuần","Tớ đang tổng hợp số bạn đi được","Tôi cũng đi nhé cả nhà"]}
+{"id":293,"state":"","turns":["Tập văn nghệ xong trễ lắm á","Được cái mai không phải lên trường","Tiền thuê đồ diễn 840 nghìn, bổ đều cho 12 bạn diễn nha"]}
+{"id":294,"state":"","turns":["Bọn mình xuống bến xe miền Đông mới","Chờ nối chuyến tới chiều","Mình nhận order nước mát cho cả xe, ai lấy gì báo tài xế"]}
+{"id":295,"state":"Hẹn ăn, 18h ngày mai, đã tham gia","turns":["Lần hẹn này mình đi quán mới phải không","Có hai cơ sở, phải ghi rõ mới tới đúng","Cập nhật chỗ ăn thành nhà hàng Lá Mơ tầng 2"]}
+{"id":296,"state":"","turns":["Chuyến cắm trại có cả trẻ con","Chỗ đó cho thuê bếp","Con gái mình năm nay ăn được đồ nướng rồi"]}
+{"id":297,"state":"Chia tiền 405k cho 9 người","turns":["Đã có thẻ tiền đi phà chiều về","Giờ thêm hai người lớn đi cùng đoàn","Phà chuyến cuối ngày khởi hành 17h20"]}
+{"id":298,"state":"Gom món, phần mình: trống","turns":["Đơn cơm hộp trưa mai chốt trong năm phút","Bạn còn chưa chọn món đó","Em lấy cơm gà xối mỡ phần lớn"]}
+{"id":299,"state":"Hẹn ăn, 18h ngày mai, đã tham gia","turns":["Bữa tối của phòng mình chưa thống nhất quán","Chọn quán nào tiện đỗ ô tô ấy","Chỗ mình ở có tận hai tầng hầm gửi xe"]}
+{"id":300,"state":"","turns":["Nhà sách xả kho tới chủ nhật","Mình định ghé chiều nay","Tui nhận gom sách giảm giá, gửi mã quyển và số lượng để đặt chung"]}
+{"id":301,"state":"Gom món, phần mình: Mì cay,Mì gà","turns":["Đơn mì trộn vừa nhận đặt thêm","Cậu coi hai món của mình đủ chưa","Cho cả phần mình rút khỏi danh sách đặt nhé"]}
+{"id":302,"state":"","turns":["Vòng bảng kết thúc lúc 16h","Team mình chưa chắc đi tiếp","Chia bảng kiểu gì mà gặp toàn đội mạnh thế"]}
+{"id":303,"state":"","turns":["Tối nay có concert online của ban mình thích","Mấy bạn qua phòng trọ xem chung được nè","Có người rao vé offline tận 4 triệu"]}
+{"id":304,"state":"Chia tiền 500k cho 6 người","turns":["Chi phí thuê phòng thu đang chia cho cả nhóm","Có thêm bạn thu bè tham gia rồi","Cập nhật thành 630k chia bảy đi"]}
+{"id":305,"state":"","turns":["Team Hải Phòng ra Hà Nội cuối tuần","Đặt được khách sạn gần hồ","Cước gửi quà 132 nghìn, chia làm ba suất nhen"]}
+{"id":306,"state":"","turns":["Ngày mai khai trương chi nhánh thứ hai","Mấy giờ cắt băng vậy","11h mời các bạn ăn trưa tại bàn số 6 sau lễ nha"]}
+{"id":307,"state":"","turns":["Muộn nhất 9h phải có ở sân bay","Đi từ nhà lúc 6h là kịp","Ai mua đồ ăn mang lên máy bay thì nhắn, mình đặt chung suất nguội"]}
+{"id":308,"state":"","turns":["Chỗ thi cách nhà 40 phút xe máy","Mình chạy ngang chỗ bạn đó","Nhận đặt chung bánh ngọt trước buổi thi, báo số phần ở đây"]}
+{"id":309,"state":"","turns":["Tụi nhỏ tập bơi tối thứ sáu","Phụ huynh đợi tới tám giờ","Hồi trước học bơi xong mình ăn được cả nồi cơm"]}
+{"id":310,"state":"Gom món, phần mình: Sinh tố xoài M,Sinh tố bơ L","turns":["Hai ly sinh tố của cậu có trong đơn rồi","Trước khi ship có cần chỉnh gì hông","Nhìn trái bơ này chắc còn sống"]}
+{"id":311,"state":"Hẹn ăn, 18h ngày mai, đã tham gia","turns":["Đang lên lịch ăn mừng hoàn thành đồ án","Địa điểm thì tùy chủ trì chốt","Chốt kèo ăn mừng này luôn nhé"]}
+{"id":312,"state":"Chia tiền 405k cho 9 người","turns":["Đã có thẻ tiền đi phà chiều về","Giờ thêm hai người lớn đi cùng đoàn","Cập nhật thành 540k chia đều 12 người"]}
+{"id":313,"state":"","turns":["Chỗ thi cách nhà 40 phút xe máy","Mình chạy ngang chỗ bạn đó","Ứng hộ 168k tiền xe đi thi cho ba người rồi, chia ra hộ tớ"]}
+{"id":314,"state":"Hẹn ăn, 18h ngày mai, đã tham gia","turns":["Hẹn ăn bánh canh cá chiều thứ năm","Đang tính bỏ vì bếp nghỉ đột xuất","Hủy kèo ăn chiều thứ năm này nha"]}
+{"id":315,"state":"","turns":["Kết thúc khóa học có bài thi cuối","Còn một tuần để ôn","Tài liệu photo 198k chia cho 18 bạn đã nhận"]}
+{"id":316,"state":"Chia tiền 1450k cho 4 người","turns":["Đang tính tiền viện phí cho mèo cứu hộ","Bên phòng khám vừa báo giá chính xác","Bác sĩ dặn cho ăn lúc 5h chiều"]}
+{"id":317,"state":"Chia tiền 990k cho 33 người","turns":["Thẻ tiền quà ngày 20 tháng 11 đang thiếu số","Lớp phó nhắn có mấy bạn miễn đóng","Chia bill 900 nghìn cho 30 người thay số cũ"]}
+{"id":318,"state":"Hẹn ăn, 18h ngày mai, đã tham gia","turns":["Quán giữ bàn ăn trưa cho tụi mình rồi","Mấy bạn còn đổi lịch không để mình báo","Bàn được giữ tối đa trong 15 phút thôi đó"]}
+{"id":319,"state":"Chia tiền 480k cho 4 người","turns":["Bảng chia tiền mạng quý này có đủ rồi","Chủ nhà nhắn đổi gói giữa kỳ","Sửa số phòng chịu phí còn 3 người đại diện"]}
+{"id":320,"state":"Chia tiền 1540k cho 15 người","turns":["Đã lập bảng thanh toán đồng phục cho đội rồi","Phí in số áo vừa được báo thêm","Áo số 14 của mình là size L chứ gì"]}
+{"id":321,"state":"","turns":["Xong mẻ bánh thử rồi","Cần người ăn thử đây","Nguyên liệu 529k chia giữa hai đứa làm chung mẻ này"]}
+{"id":322,"state":"Gom món, phần mình: trống","turns":["Anh đang ghi đơn nước cho xe du lịch","Em nhắn lại phần em để anh nhập nha","Em lấy cà phê lon ít ngọt ạ"]}
+{"id":323,"state":"","turns":["Xong mẻ bánh thử rồi","Cần người ăn thử đây","4h qua bếp studio ăn thử bánh với mình nhen"]}
+{"id":324,"state":"","turns":["Xong mẻ bánh thử rồi","Cần người ăn thử đây","Mở đơn bánh quy đợt đầu cho nhóm bạn chọn loại nha"]}
+{"id":325,"state":"Hẹn ăn, 18h ngày mai, đã tham gia","turns":["Tụi mình đang hẹn ăn canh cá ngày mai","Bác chủ bảo ngày mai nghỉ bán canh cá","Hồi nhỏ mình hóc xương cá một lần sợ tới giờ"]}
+{"id":326,"state":"","turns":["Cả nhà gọi video tối nay nha","Ông ngoại cần bàn chuyện giỗ","Chủ nhật hẹn ăn cơm họ ở nhà cậu Hai lúc mười một giờ"]}
+{"id":327,"state":"","turns":["Còn hàng nào nhận giao sau mười giờ không","Có tiệm xôi đầu đường đó","Tiền xôi nãy 144k chia cho sáu đứa trực cùng nhé"]}
+{"id":328,"state":"Gom món, phần mình: trống","turns":["Đơn cơm hộp trưa mai chốt trong năm phút","Bạn còn chưa chọn món đó","Tớ đăng ký hai suất cơm cá kho nhen"]}
+{"id":329,"state":"Gom món, phần mình: Bạc xỉu S,Cà phê muối S","turns":["Đã mở đơn cà phê cho phòng dự án","Bạn vừa báo hai món đều cỡ nhỏ","Thêm một cốc cà phê muối vào phần mình"]}
+{"id":330,"state":"Gom món, phần mình: Chè bưởi 2,Chè đậu đỏ 2","turns":["Có đơn mua chè của mấy phòng rồi","Món đang có là chè bưởi và đậu đỏ","Thôi bỏ chè bưởi của mình đi"]}
+{"id":331,"state":"","turns":["Sếp duyệt ngân sách workshop rồi","Chiều thứ tư cả team có mặt ở quận 3","Hẹn cả nhà dùng bữa tối sau workshop bên quán Cối Xay nhé"]}
+{"id":332,"state":"Chia tiền 500k cho 6 người","turns":["Chi phí thuê phòng thu đang chia cho cả nhóm","Có thêm bạn thu bè tham gia rồi","Tính lại với 8 người, gồm cả nhạc công nhé"]}
+{"id":333,"state":"","turns":["Quán cũ sửa nhà tới tuần sau","Hẻm bên có tiệm mới","Cô chủ quán cũ có nhớ tụi mình ăn gì không ta"]}
+{"id":334,"state":"Gom món, phần mình: Chè bưởi 2,Chè đậu đỏ 2","turns":["Có đơn mua chè của mấy phòng rồi","Món đang có là chè bưởi và đậu đỏ","Đậu đỏ thêm một cốc nữa cho mình nhé"]}
+{"id":335,"state":"","turns":["Đội cầu lông sắp đón bạn mới","Mình mời bạn ấy tham gia buổi đầu rồi","Gom đơn sữa hạt cho cả sân, chốt vị trong chat nha"]}
+{"id":336,"state":"Gom món, phần mình: trống","turns":["Đơn bánh mì trứng đang nhận người mua","Cậu ghi luôn số ổ vào đây","Mỗi ổ ở đây có tầm bao nhiêu calo"]}
+{"id":337,"state":"Hẹn ăn, 18h ngày mai, chưa tham gia","turns":["Mình đã lên thẻ ăn vặt chiều mai","Còn đủ ghế cho hai bạn đó","Tôi có sẵn hai cái ghế xếp ở nhà"]}
+{"id":338,"state":"","turns":["Đồ chuyển trọ còn khá nhiều","Bốn đứa qua phụ buổi chiều được","Cái tủ này đặt ở góc nào thì đỡ chiếm chỗ"]}
+{"id":339,"state":"","turns":["Tối nay có concert online của ban mình thích","Mấy bạn qua phòng trọ xem chung được nè","Lập đơn xiên que, điền loại với số xiên để đặt về phòng"]}
+{"id":340,"state":"Hẹn ăn, 18h ngày mai, đã tham gia","turns":["Lần hẹn này mình đi quán mới phải không","Có hai cơ sở, phải ghi rõ mới tới đúng","Chốt ở quán Nắng cơ sở Bình Thạnh"]}
+{"id":341,"state":"","turns":["Chuyến cắm trại có cả trẻ con","Chỗ đó cho thuê bếp","Chia 1 triệu 2 tiền lều cho ba gia đình"]}
+{"id":342,"state":"Hẹn ăn, 18h ngày mai, đã tham gia","turns":["Đã có lịch ăn bánh tráng nướng bên hồ","Đổi lịch thì nhớ báo tụi mình","Dời sang tối thứ bảy 19h30"]}
+{"id":343,"state":"Gom món, phần mình: trống","turns":["Đơn bánh mì trứng đang nhận người mua","Cậu ghi luôn số ổ vào đây","Cho mình 1 bánh mì xíu mại bớt cay nhé"]}
+{"id":344,"state":"Gom món, phần mình: Sinh tố xoài M,Sinh tố bơ L","turns":["Hai ly sinh tố của cậu có trong đơn rồi","Trước khi ship có cần chỉnh gì hông","Xoài đổi thành size S dùm nha"]}
+{"id":345,"state":"Chia tiền 1600k cho 18 người","turns":["Bảng thu quỹ dã ngoại đang hiện số cũ","Thống nhất dùng quỹ lớp bù một phần","Tám giờ sáng thứ hai mới có xe đón"]}
+{"id":346,"state":"Gom món, phần mình: trống","turns":["Ai muốn ăn bánh cuốn đăng ký trên đơn đang mở","Nhà bếp đang đợi tổng số đĩa","Mình thêm 2 phần bánh cuốn trứng"]}
+{"id":347,"state":"Chia tiền 1540k cho 15 người","turns":["Đã lập bảng thanh toán đồng phục cho đội rồi","Phí in số áo vừa được báo thêm","Sửa thành chia 14 người trong đội bóng thôi"]}
+{"id":348,"state":"","turns":["Tụi nhỏ tập bơi tối thứ sáu","Phụ huynh đợi tới tám giờ","Tính tiền thuê phao 150k chia 6 bé giúp em"]}
+{"id":349,"state":"","turns":["Họp nhóm đọc sách dời qua online","Vẫn rảnh trưa Chủ nhật này","Gom đơn cà phê đóng chai, nhắn loại cho mình chốt nhé"]}
+{"id":350,"state":"","turns":["Còn hàng nào nhận giao sau mười giờ không","Có tiệm xôi đầu đường đó","Thôi đi ăn xôi tại chỗ luôn lúc 10h15 tối đi"]}
+{"id":351,"state":"Gom món, phần mình: Bánh mì bơ tỏi 2,Bánh sữa 2","turns":["Tụi mình gom bánh cho đêm văn nghệ","Tớ thấy cậu đã đặt hai loại","Bỏ hết phần bánh của mình khỏi đơn nha"]}
+{"id":352,"state":"","turns":["Còn hai tiếng nữa mới mở cổng sân vận động","Ngồi chờ cũng chán","Chia hộ 96k tiền gửi ba xe nãy giờ"]}
+{"id":353,"state":"Hẹn ăn, 18h ngày mai, đã tham gia","turns":["Quán giữ bàn ăn trưa cho tụi mình rồi","Mấy bạn còn đổi lịch không để mình báo","Chốt lịch ăn luôn nha cả phòng"]}
+{"id":354,"state":"Hẹn ăn, 18h ngày mai, đã tham gia","turns":["Bữa tối của phòng mình chưa thống nhất quán","Chọn quán nào tiện đỗ ô tô ấy","Tớ quyết định ăn ở Bếp Nhà Lài"]}
+{"id":355,"state":"Gom món, phần mình: trống","turns":["Bếp chốt phần cơm trong ít phút nữa","Danh sách còn thiếu lựa chọn của cậu","Đăng ký hộ anh hai phần cơm trứng"]}
+{"id":356,"state":"","turns":["Chọn được xưởng làm đồng phục rồi nè","Mai ghé thử áo luôn","Tiền cọc áo lớp 3tr6 chia cho 30 bạn nha"]}
+{"id":357,"state":"","turns":["Ca trực nay thiếu người","Không ai ra ngoài được đâu","Chia 275k tiền ăn đợt trực trước cho năm đứa mình"]}
+{"id":358,"state":"Gom món, phần mình: Bánh mì bơ tỏi 2,Bánh sữa 2","turns":["Tụi mình gom bánh cho đêm văn nghệ","Tớ thấy cậu đã đặt hai loại","Giảm số lượng xuống một cái cho mình"]}
+{"id":359,"state":"","turns":["Đồ chuyển trọ còn khá nhiều","Bốn đứa qua phụ buổi chiều được","Dọn xong ở lại ăn cơm với mình lúc 7 giờ tối nhé"]}
+{"id":360,"state":"Chia tiền 500k cho 6 người","turns":["Chi phí thuê phòng thu đang chia cho cả nhóm","Có thêm bạn thu bè tham gia rồi","Sửa số người chia thành 7 thành viên"]}
+{"id":361,"state":"","turns":["Lịch quay sáng mai 5h30 tập trung","Đạo diễn muốn mọi người ăn trước","Lịch có mục ăn trưa nhưng không ghi địa điểm kìa"]}
+{"id":362,"state":"","turns":["Nhạc hội đổi điểm đón về trường","Xe cuối rời bãi lúc 22h","Tấm vé in chữ bé nhìn cứ tưởng 18h ăn tối miễn phí"]}
+{"id":363,"state":"","turns":["Muộn nhất 9h phải có ở sân bay","Đi từ nhà lúc 6h là kịp","6h20 ăn sáng cùng nhau ở ga quốc nội đi"]}
+{"id":364,"state":"","turns":["Mưa là hủy buổi chụp ngoại cảnh đó","Dự báo sáng mai nắng đẹp","Ai lấy cơm nắm đi chụp thì đăng ký số phần để em đặt"]}
+{"id":365,"state":"Hẹn ăn, 18h ngày mai, đã tham gia","turns":["Còn bữa tiệc cuối khóa trên thẻ","Nhóm trưởng có thể chốt được rồi đó","Ok vậy chốt kèo nhé anh em"]}
+{"id":366,"state":"","turns":["Mưa là hủy buổi chụp ngoại cảnh đó","Dự báo sáng mai nắng đẹp","Bữa chụp trước anh ăn ảnh hơn ngoài đời thiệt"]}
+{"id":367,"state":"","turns":["Ngày mai khai trương chi nhánh thứ hai","Mấy giờ cắt băng vậy","Ai cũng mặc áo đỏ hết trừ mình áo trắng"]}
+{"id":368,"state":"Gom món, phần mình: trống","turns":["Tớ đang nhận suất bún sáng của cả hội","Cậu chưa ghi món vào đơn nha","Lấy giúp em một bún chả thêm nem"]}
+{"id":369,"state":"","turns":["Khách sạn cho check in từ 14h","Trưa đã tới nơi rồi ấy","Nhận order bánh tráng cuốn giao khách sạn, ai muốn mấy hộp?"]}
+{"id":370,"state":"Hẹn ăn, 18h ngày mai, đã tham gia","turns":["Đang lên lịch ăn mừng hoàn thành đồ án","Địa điểm thì tùy chủ trì chốt","Nhóm khác đang làm đồ án về đặt món online"]}
+{"id":371,"state":"Gom món, phần mình: Ô long L,Trà sen L","turns":["Quán xác nhận nhận đơn trà chiều","Nói rõ từng món nếu muốn thêm đá nha","Đổi cả hai ly về M đi bà"]}
+{"id":372,"state":"Hẹn ăn, 18h ngày mai, đã tham gia","turns":["Quán giữ bàn ăn trưa cho tụi mình rồi","Mấy bạn còn đổi lịch không để mình báo","Chuyển cuộc hẹn sang 11:45 thứ sáu đi"]}
+{"id":373,"state":"Hẹn ăn, 18h ngày mai, đã tham gia","turns":["Bữa ăn nhóm có hai bạn đề xuất quán","Một bên chọn Bếp Đỏ, bên kia chọn Góc Phố","Chọn quán đó cho buổi ăn nhé"]}
+{"id":374,"state":"Gom món, phần mình: trống","turns":["Đơn bánh mì trứng đang nhận người mua","Cậu ghi luôn số ổ vào đây","2 cái bánh mì trứng ốp la phần tôi"]}
+{"id":375,"state":"Gom món, phần mình: Trà dâu L,Trà vải L","turns":["Vừa gom thêm mấy ly trà cho bên kho","Hai món của bạn đều size L đó nha","Sửa trà dâu về size M nghen"]}
+{"id":376,"state":"Chia tiền 330k cho 4 người","turns":["Nhóm mình đang chia chi phí đồ thủ công","Tớ vừa trả lại mấy cuộn len dư","Trừ 45k tiền len trả lại ra khỏi tổng"]}
+{"id":377,"state":"","turns":["Đội cầu lông sắp đón bạn mới","Mình mời bạn ấy tham gia buổi đầu rồi","Bạn mới đánh quả bỏ nhỏ ăn điểm liên tục"]}
+{"id":378,"state":"Chia tiền 1450k cho 4 người","turns":["Đang tính tiền viện phí cho mèo cứu hộ","Bên phòng khám vừa báo giá chính xác","Tổng viện phí đổi thành 1.850k nha"]}
+{"id":379,"state":"Hẹn ăn, 18h ngày mai, đã tham gia","turns":["Còn bữa tiệc cuối khóa trên thẻ","Nhóm trưởng có thể chốt được rồi đó","Mình thích kiểu trang trí tiệc màu xanh dương"]}
+{"id":380,"state":"","turns":["Vừa đổi ca được với chị Ly","Vậy mai tụi mình trống từ trưa tới ba giờ","Làm cái đơn chung giao trà trái cây nào, báo size đi"]}
+{"id":381,"state":"","turns":["Trời này chỉ muốn nằm nhà","Thế mà đám kia đang kéo tới","Đã vậy chiều nay cùng ăn lẩu tại căn hộ mình luôn hen"]}
+{"id":382,"state":"Chia tiền 1650k cho 10 người","turns":["Có bảng chia tiền bữa mừng nhà mới","Mình tính sót món salad","Bổ sung 80k vào tổng tiền giùm"]}
+{"id":383,"state":"","turns":["Dì vừa hái nguyên rổ xoài","Đem qua phòng mình đi","Gom đặt muối chấm cho mấy phòng, ai lấy mấy hũ?"]}
+{"id":384,"state":"Gom món, phần mình: Trà dâu L,Trà vải L","turns":["Vừa gom thêm mấy ly trà cho bên kho","Hai món của bạn đều size L đó nha","Tăng hai ly trà vải trong đơn của mình đi"]}
+{"id":385,"state":"Gom món, phần mình: Bánh mì bơ tỏi 2,Bánh sữa 2","turns":["Tụi mình gom bánh cho đêm văn nghệ","Tớ thấy cậu đã đặt hai loại","Bánh mì bơ tỏi thêm hai cái nữa"]}
+{"id":386,"state":"Chia tiền 405k cho 9 người","turns":["Đã có thẻ tiền đi phà chiều về","Giờ thêm hai người lớn đi cùng đoàn","Chuyển tổng thành 495k cho đoàn mình"]}
+{"id":387,"state":"","turns":["ê được nghỉ bù 1 ngày kìa","tính làm gì z","tui tính ngủ bù tới trưa luôn á"]}
+{"id":388,"state":"Hẹn ăn, 18h ngày mai, đã tham gia","turns":["Hẹn ăn bánh canh cá chiều thứ năm","Đang tính bỏ vì bếp nghỉ đột xuất","Thôi bỏ cuộc hẹn này nhé các bạn"]}
+{"id":389,"state":"Hẹn ăn, 18h ngày mai, đã tham gia","turns":["Bữa tối của phòng mình chưa thống nhất quán","Chọn quán nào tiện đỗ ô tô ấy","Địa điểm cuối cùng là nhà hàng Mùa Thu nhé"]}
+{"id":390,"state":"Gom món, phần mình: Ô long L,Trà sen L","turns":["Quán xác nhận nhận đơn trà chiều","Nói rõ từng món nếu muốn thêm đá nha","Tớ đổi sang không đường được rồi, sửa giúp"]}
+{"id":391,"state":"","turns":["Đồ chuyển trọ còn khá nhiều","Bốn đứa qua phụ buổi chiều được","Thuê xe tải 460k chia cho bốn phòng trọ"]}
+{"id":392,"state":"","turns":["Muộn nhất 9h phải có ở sân bay","Đi từ nhà lúc 6h là kịp","Có cho đem ly trà qua cửa an ninh ko"]}
+{"id":393,"state":"Gom món, phần mình: trống","turns":["Anh đang ghi đơn nước cho xe du lịch","Em nhắn lại phần em để anh nhập nha","Để chai nước nằm ngang coi chừng chảy ra ghế đó"]}
+{"id":394,"state":"Hẹn ăn, 18h ngày mai, đã tham gia","turns":["Bữa ăn nhóm có hai bạn đề xuất quán","Một bên chọn Bếp Đỏ, bên kia chọn Góc Phố","Chốt ở Bếp Đỏ đi mọi người"]}
+{"id":395,"state":"Gom món, phần mình: trống","turns":["Đơn cơm hộp trưa mai chốt trong năm phút","Bạn còn chưa chọn món đó","Ảnh cơm trông giống hôm khai trương ghê"]}
+{"id":396,"state":"Chia tiền 330k cho 4 người","turns":["Nhóm mình đang chia chi phí đồ thủ công","Tớ vừa trả lại mấy cuộn len dư","Cho 3 bạn cùng chia thay vì 4 người nha"]}
+{"id":397,"state":"Gom món, phần mình: trống","turns":["Tớ đang nhận suất bún sáng của cả hội","Cậu chưa ghi món vào đơn nha","Cho mình 2 phần bún riêu không hành"]}
+{"id":398,"state":"","turns":["Lịch chạy giải có chưa","Chủ nhật 5 giờ xuất phát","Thành tích hôm nay 5k dưới 30 phút luôn"]}
+{"id":399,"state":"Chia tiền 855k cho 9 người","turns":["Tớ thấy bảng tiền thuê đồng phục múa","Nhóm có bạn tự chuẩn bị đồ rồi đó","Sân khấu rộng 8 mét đủ múa chưa nhỉ"]}
+{"id":400,"state":"","turns":["Lần đầu trực lễ tân cơ sở mới nè","Ở đó không có căn tin đâu","Nhờ chia khoản 204k giao cơm cho sáu bạn thực tập"]}

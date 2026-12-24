@@ -1,0 +1,16 @@
+{
+  "commit": "65f2be58d6fcafe1ac00458bd1d7bf4182a927b2",
+  "hashes": {
+    "draft.mjs": "2b01d51376072d430bd42cd880ea57b78e31cbff4b4c50f93c793bc61f582429",
+    "model.mjs": "7558b5df62bca415d5ff2e0fb4fe3e6bd87649bb20e0918e8bf7107f15d2e210",
+    "meal.mjs": "04dd1911ed9f30e8d0b8d88ec3b282207312c0a26a8ae92a8e008b7e241554c0",
+    "meals/context.mjs": "0bd5d5501cabac5026d8ba0cb11f58311984fcbea1f38d65db7a4031f19c1e2c",
+    "service.mjs": "52fd45a7cfca884a2832520c490fb0a49b9d1db763a05dd250e3b9cca8eda058",
+    "deadlines.mjs": "1a7a2a30c94fc3e4265d083dcab6802196eb22f2980b0f5881e84b3511439d3f",
+    "worker.mjs": "74940b71580b997a6d8adc7bd0b9597b5dfa9a7308e46a4fdcf27fb8c74746c9",
+    "encoder.rs": "bd73f20a11bd1b8617464dd7df90fa1f0d3946089a684828704d5b057a3251b7",
+    "target/meal.json": "1f1251f88adac50973081d04427100800d5e2196c62d5e027420472aa9cebdb5",
+    "target/patterns.json": "5e180962128309e901aa0595a6ee0a5f593fa3e3c5c70dfa4882d76a93b9b3da",
+    "target/encoder.wasm": "266469c606b58730b75ec9f360a4a684d7736d250ae2b0b2b62eb3c202d58aa7"
+  }
+}
