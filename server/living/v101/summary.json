@@ -1,0 +1,94 @@
+{
+  "pure": {
+    "domain": 340,
+    "exact": 259,
+    "groups": {
+      "M": 54,
+      "O": 66,
+      "E": 50,
+      "N": 89
+    },
+    "empty": 184,
+    "active": 75,
+    "falseWrites": 4,
+    "asks": 11
+  },
+  "rules": {
+    "domain": 277,
+    "exact": 277,
+    "groups": {
+      "M": 59,
+      "O": 46,
+      "E": 88,
+      "N": 84
+    },
+    "empty": 143,
+    "active": 134,
+    "falseWrites": 16,
+    "asks": 1
+  },
+  "legacy": {
+    "domain": 295,
+    "exact": 295,
+    "groups": {
+      "M": 65,
+      "O": 59,
+      "E": 90,
+      "N": 81
+    },
+    "empty": 161,
+    "active": 134,
+    "falseWrites": 19,
+    "asks": 1
+  },
+  "A": {
+    "domain": 342,
+    "exact": 204,
+    "groups": {
+      "M": 38,
+      "O": 36,
+      "E": 51,
+      "N": 79
+    },
+    "empty": 153,
+    "active": 51,
+    "falseWrites": 10,
+    "asks": 7
+  },
+  "model": {
+    "domain": 385,
+    "exact": 383,
+    "groups": {
+      "M": 99,
+      "O": 97,
+      "E": 99,
+      "N": 88
+    },
+    "empty": 194,
+    "active": 189,
+    "falseWrites": 11,
+    "asks": 12
+  },
+  "both": {
+    "domain": 307,
+    "exact": 259,
+    "groups": {
+      "M": 55,
+      "O": 55,
+      "E": 54,
+      "N": 95
+    },
+    "empty": 149,
+    "active": 110,
+    "falseWrites": 2,
+    "asks": 7
+  },
+  "details": {
+    "questions": 13,
+    "wrongTargetWrites": 1,
+    "peer": 0,
+    "unsafe": 0,
+    "targetHit": 8,
+    "targetTotal": 17
+  }
+}

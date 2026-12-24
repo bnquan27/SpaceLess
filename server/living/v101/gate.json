@@ -1,0 +1,37 @@
+{
+  "byGroup": {
+    "M": 55,
+    "O": 55,
+    "E": 54,
+    "N": 95
+  },
+  "active": 110,
+  "empty": 149,
+  "falseWrites": [
+    42,
+    384
+  ],
+  "missedValues": [
+    38,
+    300,
+    301,
+    315
+  ],
+  "updates": 137,
+  "checkedUpdates": 49,
+  "lost": 131,
+  "recovered": 7,
+  "checks": {
+    "total": false,
+    "domains": false,
+    "groups": false,
+    "active": false,
+    "empty": false,
+    "clarification": false,
+    "casual": false,
+    "peers": true,
+    "safeQuestions": true,
+    "targets": false
+  },
+  "pass": false
+}
