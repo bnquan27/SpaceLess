@@ -1,0 +1,120 @@
+{
+  "agreement": {
+    "matches": 400,
+    "kappa": 1
+  },
+  "v10": {
+    "byGroup": {
+      "M": [
+        64,
+        100
+      ],
+      "O": [
+        55,
+        100
+      ],
+      "E": [
+        88,
+        100
+      ],
+      "N": [
+        87,
+        100
+      ]
+    },
+    "domain": 296,
+    "exact": 294,
+    "empty": 162,
+    "active": 132,
+    "updates": [
+      84,
+      137
+    ],
+    "checkedUpdates": 73,
+    "correctAsks": [
+      2,
+      13
+    ],
+    "extraAsks": 0,
+    "falseWrites": 13,
+    "peer": 0,
+    "unsafe": 2,
+    "wrongTarget": 4
+  },
+  "v101": {
+    "byGroup": {
+      "M": [
+        51,
+        100
+      ],
+      "O": [
+        42,
+        100
+      ],
+      "E": [
+        50,
+        100
+      ],
+      "N": [
+        96,
+        100
+      ]
+    },
+    "domain": 295,
+    "exact": 239,
+    "empty": 142,
+    "active": 97,
+    "updates": [
+      39,
+      137
+    ],
+    "checkedUpdates": 37,
+    "correctAsks": [
+      8,
+      13
+    ],
+    "extraAsks": 60,
+    "falseWrites": 0,
+    "peer": 0,
+    "unsafe": 0,
+    "wrongTarget": 2
+  },
+  "v102": {
+    "byGroup": {
+      "M": [
+        87,
+        100
+      ],
+      "O": [
+        85,
+        100
+      ],
+      "E": [
+        85,
+        100
+      ],
+      "N": [
+        90,
+        100
+      ]
+    },
+    "domain": 383,
+    "exact": 347,
+    "empty": 182,
+    "active": 165,
+    "updates": [
+      106,
+      137
+    ],
+    "checkedUpdates": 105,
+    "correctAsks": [
+      13,
+      13
+    ],
+    "extraAsks": 44,
+    "falseWrites": 2,
+    "peer": 0,
+    "unsafe": 0,
+    "wrongTarget": 0
+  }
+}
