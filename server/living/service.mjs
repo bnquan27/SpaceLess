@@ -1,3 +1,4 @@
+import {revise} from './v101/policy.mjs'
 import {expire,saveRoom} from './deadlines.mjs'
 import {applyLine,advance,manual,dish,extract,confirmsClose,mealCancellation,attendance} from './draft.mjs'
 const roomLimit = 100
@@ -118,7 +119,9 @@ export async function handle(req,env,kv,predict,events) {
     if(!pending||pending.id!==body.request||pending.epoch!==room.epoch||pending.expires<=Date.now()
       ||pending.revision!==body.revision||d?.revision!==body.revision||pending.card!==d?.id||d.locked
       ||!pending.choices.includes(body.choice))return json({},409)
-    if(pending.replace){
+    if(pending.batch){
+      if(body.choice!=='all'||!revise(d,user,pending.batch,pending.change))return json({},409)
+    }else if(pending.replace){
       if(d.owner!==user&&!manager)return json({},403)
       room.draft={...pending.replace,id:crypto.randomUUID(),revision:crypto.randomUUID()}
     }else{
@@ -144,8 +147,13 @@ export async function handle(req,env,kv,predict,events) {
   const message=page.items.find(m=>m.message_id===source)
   if(!message)return status()
   const seq=message.room_sequence
-  const row=context(page.items.filter(m=>BigInt(m.room_sequence)<=BigInt(seq)),room,source,user)
+  let row=context(page.items.filter(m=>BigInt(m.room_sequence)<=BigInt(seq)),room,source,user)
   if(!row) return status()
+  if(predict.attach){
+    room=expire(kv,roomId,events)
+    if(!room||room.epoch!==epoch||room.draft?.id!==draftId||room.draft?.revision!==revision)return json({},409)
+    row=predict.attach(row,room.draft)
+  }
   const texts=[...new Set([...row.messages.map(m=>m.text),...row.state.objects.map(c=>c.name)])]
   const today=day()
   const q=kv.get('usage:'+roomId)
@@ -155,7 +163,7 @@ export async function handle(req,env,kv,predict,events) {
   const prior=room.draft
   const cancellation=mealCancellation(raw)
   const participation=prior?.scenario==='meal'&&attendance(raw)
-  if(confirmsClose(raw)||cancellation||participation){
+  if(confirmsClose(raw)||cancellation||(!predict.attach&&participation)){
     const at=Date.parse(message.time_created)
     if(!prior||prior.id!==draftId||(!participation&&prior.revision!==revision)||at<(prior.startedAt||0)||BigInt(room.last?.[user]||0)>=BigInt(seq))return status()
     if(cancellation&&Object.values(room.last||{}).some(last=>BigInt(last)>BigInt(seq)))return status()
@@ -168,7 +176,7 @@ export async function handle(req,env,kv,predict,events) {
     save()
     return status()
   }
-  const needName=prior?.scenario==='order'&&!prior.locked&&!dish(raw,prior.items.findLast(t=>t.owner===user))&&raw.length<180&&/lấy|mình đặt|cho mình|đổi sang|thêm|uống/iu.test(raw)
+  const needName=!predict.attach&&prior?.scenario==='order'&&!prior.locked&&!dish(raw,prior.items.findLast(t=>t.owner===user))&&raw.length<180&&/lấy|mình đặt|cho mình|đổi sang|thêm|uống/iu.test(raw)
   const global=kv.get('global')
   const count=q?.day===today?q.count:0
   const cost=(needName?12:0)+Math.ceil(texts.reduce((s,t)=>s+bytes(t)+64,0)*.002)
@@ -199,7 +207,7 @@ export async function handle(req,env,kv,predict,events) {
       if(edit){
         const d=room.draft
         question={id:crypto.randomUUID(),source,revision:d.revision,choices:edit.choices,
-          expires:Date.now()+120000,prompt:edit.replace?'Thay thẻ hiện tại bằng '+edit.replace.title+'?':'Bạn muốn sửa món nào?'}
+          expires:Date.now()+120000,prompt:edit.batch?'Xóa tất cả món của bạn?':edit.replace?'Thay thẻ hiện tại bằng '+edit.replace.title+'?':'Bạn muốn sửa món nào?'}
         room.questions??={}
         room.questions[user]={...question,...edit,epoch,card:d.id}
       }
@@ -208,7 +216,10 @@ export async function handle(req,env,kv,predict,events) {
     if(room.draft)room.draft.id??=crypto.randomUUID()
     save()
   }
-  const ask=result.action==='clarify'&&!room.draft&&!/(?:hôm qua|hôm trước|đừng|không cần|chưa cần|đã |nhớ )/iu.test(raw)
+  const ask=predict.attach
+    ? !room.draft&&result.scenario!=='none'&&result.confidence>=.7
+      &&(result.action==='clarify'||result.action==='create'&&result.confidence<(result.scenario==='expense' ? .97 : .95))
+    : result.action==='clarify'&&!room.draft&&!/(?:hôm qua|hôm trước|đừng|không cần|chưa cần|đã |nhớ )/iu.test(raw)
     && /(?:^| )(?:chia tiền|chia đều|đặt món|gom đơn|hẹn ăn|đi ăn|mở đơn)(?: |$)/iu.test(raw)
-  return status({question,suggestion:ask?{source_id:source,...result}:null})
+  return status({question,suggestion:ask?{source_id:source,...result,action:'clarify'}:null})
 }

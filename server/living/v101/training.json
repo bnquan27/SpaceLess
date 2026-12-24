@@ -1,0 +1,123 @@
+{
+  "counts": {
+    "original": 7200,
+    "semantic": 4800,
+    "state": 9600,
+    "noise": 4800,
+    "negative": 3600,
+    "regression": 1200,
+    "legacy": 3000,
+    "validation": 3000,
+    "hard": 2000
+  },
+  "endings": {
+    "train": 1604,
+    "validation": 28,
+    "hard": 28
+  },
+  "runs": [
+    {
+      "domain": 2700,
+      "exact": 2332,
+      "target": 112,
+      "targets": 1047,
+      "falseWrites": 162,
+      "seed": 2731,
+      "variant": "B"
+    },
+    {
+      "domain": 2734,
+      "exact": 2417,
+      "target": 114,
+      "targets": 1047,
+      "falseWrites": 221,
+      "seed": 4217,
+      "variant": "B"
+    },
+    {
+      "domain": 2734,
+      "exact": 2429,
+      "target": 32,
+      "targets": 1047,
+      "falseWrites": 173,
+      "seed": 9103,
+      "variant": "B"
+    },
+    {
+      "domain": 2596,
+      "exact": 2175,
+      "target": 935,
+      "targets": 1047,
+      "falseWrites": 233,
+      "seed": 2731,
+      "variant": "C"
+    },
+    {
+      "domain": 2588,
+      "exact": 2452,
+      "target": 935,
+      "targets": 1047,
+      "falseWrites": 224,
+      "seed": 4217,
+      "variant": "C"
+    },
+    {
+      "domain": 2549,
+      "exact": 2309,
+      "target": 943,
+      "targets": 1047,
+      "falseWrites": 236,
+      "seed": 9103,
+      "variant": "C"
+    },
+    {
+      "domain": 2630,
+      "exact": 2262,
+      "target": 955,
+      "targets": 1047,
+      "falseWrites": 229,
+      "seed": 2731,
+      "variant": "D"
+    },
+    {
+      "domain": 2671,
+      "exact": 2445,
+      "target": 1003,
+      "targets": 1047,
+      "falseWrites": 292,
+      "seed": 4217,
+      "variant": "D"
+    },
+    {
+      "domain": 2700,
+      "exact": 2373,
+      "target": 919,
+      "targets": 1047,
+      "falseWrites": 295,
+      "seed": 9103,
+      "variant": "D"
+    }
+  ],
+  "hard": {
+    "domain": 1855,
+    "exact": 1804,
+    "target": 620,
+    "targets": 710,
+    "falseWrites": 1
+  },
+  "selected": {
+    "domain": 2630,
+    "exact": 2262,
+    "target": 955,
+    "targets": 1047,
+    "falseWrites": 229,
+    "seed": 2731,
+    "variant": "D"
+  },
+  "temperature": [
+    2.0,
+    2.0,
+    1.2,
+    1.0
+  ]
+}

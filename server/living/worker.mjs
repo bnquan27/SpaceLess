@@ -42,7 +42,7 @@ export class Living extends DurableObject {
   async run(req,user){
     const storage=this.ctx.storage
     const pending=[]
-    const response=await handle(req,this.env,storage.kv,predict,{
+    const response=await handle(req,this.env,storage.kv,this.predictor??predict,{
       user,
       open:(...args)=>this.open(...args),
       changed:(id,v,reschedule)=>{

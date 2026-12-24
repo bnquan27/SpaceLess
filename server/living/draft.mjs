@@ -1,3 +1,4 @@
+import {modify} from './v101/policy.mjs'
 import {mealInvite,updateMeal,resolvePlace} from './meal.mjs'
 const products=/trà sữa|matcha|latte|trân châu|trà đào|trà vải|ô long|cà phê|cacao|sinh tố|bạc xỉu|hồng trà|trà tắc|sữa tươi|cơm|bánh mì|bún|phở|pizza|gà rán/iu
 const size=/(?<![\p{L}\d])(?:size\s*)?(XS|XL|S|M|L)(?![\p{L}\d])/iu
@@ -183,8 +184,56 @@ function lineEdit(d,mine,text){
   return {change,choices:matches.map(t=>t.id)}
 }
 
+
+function applyContext(room,user,manager,text,result,span,at,history){
+  const d=room.draft
+  const {scenario,action,field,confidence}=result
+  if(d?.locked||!Number.isFinite(confidence)||confidence<.7||!['update','clarify','create'].includes(action))return
+  if(d&&scenario==='order'&&d.scenario==='order'&&['size','quantity','remove'].includes(field))
+    return modify(d,user,result,text)
+  if(action==='clarify'||(action==='update'&&!d))return
+  if(confidence<(scenario==='expense' ? .97 : .95))return
+  if(d&&d.scenario!==scenario){
+    if(!canEdit(d,user,manager)||action!=='create')return
+    const next={}
+    applyContext(next,user,manager,text,result,span,at,history)
+    if(next.draft)return {replace:next.draft,choices:['replace']}
+    return
+  }
+  if(d&&action!=='update')return
+  if(d&&scenario==='meal'&&['join','leave'].includes(field)){
+    if(result.certainty>=.85)manual(room,user,manager,field,d.revision)
+    return
+  }
+  if(d&&scenario!=='order'&&!canEdit(d,user,manager))return
+  const card=d||{scenario,owner:user,items:[],locked:false,title:({meal:'Hẹn ăn',order:'Đơn chung',expense:'Chia tiền'})[scenario]}
+  if(!card.title)return
+  const before=JSON.stringify(card)
+  if(scenario==='expense'){
+    const money=text.match(amount)?.[0],people=text.match(count)?.[0]
+    if(!d&&!money)return
+    if(money&&parseInt(money)>0)card.amount=money
+    if(people&&parseInt(people)>0)card.people=people
+    if(!card.amount)return
+  }else if(scenario==='meal'){
+    card.startedAt??=at
+    updateMeal(card,text,at,history)
+  }else if(scenario==='order'&&d){
+    if(field!=='item'||result.certainty<.85||d.items.length>=50)return
+    const item=dish(text,null,span)
+    if(!item||!Number.isInteger(item.qty)||item.qty<1||item.qty>50)return
+    d.items.push({id:crypto.randomUUID(),owner:user,...item})
+  }
+  if(d&&before===JSON.stringify(card))return
+  if(scenario==='meal')room.mealChangedAt=at
+  card.pending=null
+  card.revision=crypto.randomUUID()
+  room.draft=card
+}
+
 export function advance(room,user,manager,raw,result,span='',at=Date.now(),history=[]){
   const text=clean(raw)
+  if(result?.contextual)return applyContext(room,user,manager,text,result,span,at,history)
   const current=room.draft
   const participation=attendance(text)
   if(participation&&current?.scenario==='meal'){

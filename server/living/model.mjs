@@ -69,10 +69,10 @@ function resolve(w,group,reply,messages) {
   return winner||[null,null]
 }
 
-export function classifier(module,patterns) {
+export function classifier(module,patterns,raw=false) {
   const {memory,input,encode,weights}=new WebAssembly.Instance(module).exports
   const w=new Float32Array(memory.buffer,weights()+535946*4,5696)
-  const lexical=lexicalFeatures(patterns)
+  const lexical=raw?()=>[]:lexicalFeatures(patterns)
   return ({messages,state},vectors)=>{
     const turns=messages.slice(-16).reverse(), last=turns[0], text=norm(last.text)
     const {objects,replyTo}=state
@@ -103,6 +103,7 @@ export function classifier(module,patterns) {
     }
     x.set(f.map(v=>v*4),1024)
     encode(n)
+    if(raw)return {logits:Array.from(x.slice(0,9))}
     const a=best(x.slice(4,9)), d=a?1+best(x.slice(1,4)):0
     features.push(...actions.map((_,i)=>a===i),...domains.map((_,i)=>d===i))
     if(features.length!==68) throw Error('features')

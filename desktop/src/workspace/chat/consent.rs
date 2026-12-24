@@ -381,7 +381,9 @@ impl Chat {
             .overflow_y_scroll();
         for (i, choice) in q["choices"].as_array()?.iter().enumerate() {
             let id = choice.as_str()?.to_owned();
-            let label = if id == "replace" {
+            let label = if id == "all" {
+                "Xác nhận xóa phần của tôi".to_owned()
+            } else if id == "replace" {
                 "Xác nhận thay thẻ".to_owned()
             } else {
                 let item = draft["items"]
@@ -422,7 +424,7 @@ impl Chat {
             .child(caption("Chỉ bạn thấy", LABEL, INK))
             .child(caption(q["prompt"].as_str()?.to_owned(), TITLE, INK))
             .child(list);
-        if q["choices"][0] != "replace" {
+        if q["choices"][0] != "replace" && q["choices"][0] != "all" {
             let input = panel.answer.as_ref()?;
             let value = input.read(cx).value();
             let valid = selected_line(draft, q, &value).is_some();
@@ -873,6 +875,15 @@ fn selected_line(draft: &Value, question: &Value, answer: &str) -> Option<String
         return None;
     }
     let choices = question["choices"].as_array()?;
+    let ordinal = match name {
+        "cái đầu" | "đầu tiên" | "thứ nhất" | "cái thứ nhất" => Some(0),
+        "thứ hai" | "cái thứ hai" | "ly thứ hai" => Some(1),
+        "cuối" | "cái cuối" | "cuối cùng" => choices.len().checked_sub(1),
+        _ => name.parse::<usize>().ok().and_then(|n| n.checked_sub(1)),
+    };
+    if let Some(i) = ordinal {
+        return choices.get(i)?.as_str().map(str::to_owned);
+    }
     let mut matches = draft["items"].as_array()?.iter().filter(|item| {
         choices.contains(&item["id"])
             && item["name"]
@@ -887,6 +898,9 @@ fn selected_line(draft: &Value, question: &Value, answer: &str) -> Option<String
 fn private_answer_matches_only_one_offered_line() {
     let draft = serde_json::json!({"items":[{"id":"a","name":"Matcha Latte"},{"id":"b","name":"Trà đào"},{"id":"c","name":"Matcha"}]});
     let q = serde_json::json!({"choices":["a","b"]});
+    assert_eq!(selected_line(&draft, &q, "cái thứ hai ấy").as_deref(), Some("b"));
+    assert_eq!(selected_line(&draft, &q, "1").as_deref(), Some("a"));
+    assert!(selected_line(&draft, &q, "3").is_none());
     assert_eq!(
         selected_line(&draft, &q, "matcha ấy!").as_deref(),
         Some("a")
