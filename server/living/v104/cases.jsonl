@@ -1,0 +1,400 @@
+{"id":1,"s":"-","turns":["Mình vừa vô lại đây","Đã thấy tin của bạn","Trưa thứ năm làm bữa mời khách ở Cơm Xưa cả phòng cùng đi nha"]}
+{"id":2,"s":"E","turns":["Bên phòng B thấy tin chưa","Ở đây ổn nè bạn","Chia lại hóa đơn cho 2 đứa mình"],"speakers":["2","1","1"]}
+{"id":3,"s":"O","turns":["Có ai đang trực kênh này không","Dạ vâng mọi người cứ nói","Sửa ba ly cuối sang S giùm em"],"menu":["Ô long","Cacao","Matcha"],"speakers":["1","3","1"]}
+{"id":4,"s":"-","turns":["Mạng ở đây hơi chậm ấy","Ừ cứ nhắn vào đây nhé","Mai tổ chạy bộ gặp 7h40 ăn sáng ở Mì Vịt Chú Ba nha"]}
+{"id":5,"s":"E","turns":["Mình vừa mở thông báo lại","Dạ vâng mọi người cứ nói","Hóa đơn chỉnh lên 721k luôn"]}
+{"id":6,"s":"-","turns":["Mình chuyển sang đây nhắn nha","Bên này cũng thấy rồi","Ai order nước sấu với em gộp chung một đơn nhé"]}
+{"id":7,"s":"M","turns":["Hết lag rồi đó cả nhà","Đây đây mình đây","Thôi khỏi dời lịch qua hôm sau nha"],"speakers":["1","3","1"]}
+{"id":8,"s":"-","turns":["Mấy bạn bên tổ hai có đây chưa","Ok em thấy rồi ạ","Chia khoản 355k mua bánh cho 5 bạn"]}
+{"id":9,"s":"M","turns":["Mấy bạn xem ở nhóm này nha","Mình cũng vừa tới","Mình xin phép không dự bữa ăn này nha"]}
+{"id":10,"s":"-","turns":["Mọi người nghe rõ chứ nhỉ","Rồi mình nghe nè","Bill giấy bị ướt hết mất rồi"],"speakers":["2","1","1"]}
+{"id":11,"s":"-","turns":["Hôm nay đông đủ ghê","Ok cả nhóm ơi","Tính giùm phần mỗi người tiền xe 625k chia 5"],"speakers":["1","3","1"]}
+{"id":12,"s":"M","turns":["Tin mình gửi khi nãy tới chưa","Mọi người vào đủ rồi","Chuyển hẹn ăn sang quán Tam Giác giúp mình"]}
+{"id":13,"s":"-","turns":["Còn ai chưa vào nhóm nhỉ","Tui vẫn ở đây nghen","Tối hôm qua bọn mình ăn đến 9h mới về"]}
+{"id":14,"s":"O","turns":["Cả nhóm đọc được tin chứ","Ở đây ổn nè bạn","Bỏ ly thứ hai khỏi đơn của mình nha"],"menu":["Ô long","Cacao","Matcha"]}
+{"id":15,"s":"-","turns":["Ai đang online cho mình biết với","Rồi chị ơi cứ tiếp đi","Thu bay hen nhau an banh canh o cho hai san 11h30 nhe"],"speakers":["1","3","1"]}
+{"id":16,"s":"E","turns":["Nhắn ở đây được đúng không","Ừ nói tiếp đi cậu","Sửa số người thực tế là 8 người"]}
+{"id":17,"s":"O","turns":["Mọi người xong cuộc họp rồi ha","Tớ mở lên rồi đó","Đổi 2 ly cuối của tớ lên XL nhé"],"menu":["Ô long","Cacao","Matcha"]}
+{"id":18,"s":"-","turns":["Kênh này tiện hơn nhỉ","Tui có mặt từ nãy","9h sáng thứ 7 hẹn mọi người làm bữa bánh đúc ở chợ Bắc"],"speakers":["2","1","1"]}
+{"id":19,"s":"E","turns":["Chào mấy anh chị ca sau","Được nha tụi mình chờ đây","Tiền thực tế là 531k cập nhật lại nha"],"speakers":["1","3","1"]}
+{"id":20,"s":"-","turns":["Chào mọi người mình vừa tan ca","Bọn tớ đang đọc đây","Chị gom đơn xôi xéo cho cả nhóm ai cần cứ đăng ký nhé"]}
+{"id":21,"s":"M","turns":["Mình vừa vô lại đây","Ừ cứ nhắn vào đây nhé","Không đổi chỗ ăn nữa nha cả nhà"]}
+{"id":22,"s":"-","turns":["Bên phòng B thấy tin chưa","Dạ vâng mọi người cứ nói","Tính tiền sân cầu 480k chia 8 người nhé"]}
+{"id":23,"s":"M","turns":["Có ai đang trực kênh này không","Bên này cũng thấy rồi","Mình xin rút tên khỏi kèo hẹn ăn nhé team"],"speakers":["1","3","1"]}
+{"id":24,"s":"-","turns":["Mạng ở đây hơi chậm ấy","Đây đây mình đây","Đặt báo thức 6h để kịp ăn sáng thôi"]}
+{"id":25,"s":"-","turns":["Mình vừa mở thông báo lại","Bên này cũng thấy rồi","Tiền nước chung 207k chia 3 người hộ mình"]}
+{"id":26,"s":"M","turns":["Mình chuyển sang đây nhắn nha","Mình đang xem rồi nè","Địa chỉ ăn mới đổi qua 81 Nguyễn Trãi nhé"],"speakers":["2","1","1"]}
+{"id":27,"s":"-","turns":["Hết lag rồi đó cả nhà","Em đang theo dõi đây","Tớ thấy ly cacao thứ hai đậm hơn ly đầu"],"speakers":["1","3","1"]}
+{"id":28,"s":"O","turns":["Mấy bạn bên tổ hai có đây chưa","Ok cả nhóm ơi","Thêm hai ly ô long của tớ nữa nhé"],"menu":["Ô long","Cacao","Matcha"]}
+{"id":29,"s":"-","turns":["Mấy bạn xem ở nhóm này nha","Rồi mình nghe nè","Mấy bạn ở lại mình đi ăn tối ở Đường Tàu 20 giờ nay nè"]}
+{"id":30,"s":"E","turns":["Mọi người nghe rõ chứ nhỉ","Tui vẫn ở đây nghen","Chỉnh lại 4 người chia tiền thôi"]}
+{"id":31,"s":"O","turns":["Hôm nay đông đủ ghê","Mọi người vào đủ rồi","Cho ly số 4 chuyển size S luôn"],"menu":["Ô long","Cacao","Matcha"],"speakers":["1","3","1"]}
+{"id":32,"s":"-","turns":["Tin mình gửi khi nãy tới chưa","Đã thấy tin của bạn","Hẹn ăn tối liên hoan ở Bếp Chị Hai ngày 29 cho team mình nhen"]}
+{"id":33,"s":"E","turns":["Còn ai chưa vào nhóm nhỉ","Ở đây ổn nè bạn","Tổng tiền cho thành 645k giúp chị"]}
+{"id":34,"s":"-","turns":["Cả nhóm đọc được tin chứ","Dạ vâng mọi người cứ nói","Có ai muốn mua chè sầu chung không gửi món mình đặt nha"],"speakers":["2","1","1"]}
+{"id":35,"s":"M","turns":["Ai đang online cho mình biết với","Tui có mặt từ nãy","Mình không xin rút khỏi buổi này đâu"],"speakers":["1","3","1"]}
+{"id":36,"s":"-","turns":["Nhắn ở đây được đúng không","Tớ mở lên rồi đó","Cả nhóm 4 người share 396k tiền lẩu nhen"]}
+{"id":37,"s":"M","turns":["Mọi người xong cuộc họp rồi ha","Bọn tớ đang đọc đây","Bỏ mình ra khỏi buổi gặp này với mình bận mất rồi"]}
+{"id":38,"s":"-","turns":["Kênh này tiện hơn nhỉ","Được nha tụi mình chờ đây","Bài toán chia 212 cho 4 dễ ghê"]}
+{"id":39,"s":"-","turns":["Chào mấy anh chị ca sau","Ok em thấy rồi ạ","Tiền sân 350k chia cho 10 người luôn nhé"],"speakers":["1","3","1"]}
+{"id":40,"s":"M","turns":["Chào mọi người mình vừa tan ca","Mình cũng vừa tới","Thay địa điểm tụ tập ăn thành Bếp Lá Nâu"]}
+{"id":41,"s":"-","turns":["Mình vừa vô lại đây","Đây đây mình đây","Khỏi mở đơn cơm gà trưa nay luôn"]}
+{"id":42,"s":"O","turns":["Bên phòng B thấy tin chưa","Bên này cũng thấy rồi","Lấy thêm một ly ô long giống cũ nhá"],"menu":["Ô long","Cacao","Matcha"],"speakers":["2","1","1"]}
+{"id":43,"s":"-","turns":["Có ai đang trực kênh này không","Mình đang xem rồi nè","Hẹn hội phụ huynh ăn sáng lúc 8h10 ngày thứ bảy tại quán Lan"],"speakers":["1","3","1"]}
+{"id":44,"s":"E","turns":["Mạng ở đây hơi chậm ấy","Em đang theo dõi đây","Thêm một bạn nữa chia cho 7 người nhé"]}
+{"id":45,"s":"O","turns":["Mình vừa mở thông báo lại","Mình đang xem rồi nè","Cốc số 3 cho lên XL nhé"],"menu":["Ô long","Cacao","Matcha"]}
+{"id":46,"s":"-","turns":["Mình chuyển sang đây nhắn nha","Rồi chị ơi cứ tiếp đi","Cả phòng ăn bún quậy với em lúc 11h15 mai nha"]}
+{"id":47,"s":"E","turns":["Hết lag rồi đó cả nhà","Ừ nói tiếp đi cậu","Thay tổng thanh toán bằng 798k đi"],"speakers":["1","3","1"]}
+{"id":48,"s":"-","turns":["Mấy bạn bên tổ hai có đây chưa","Mọi người vào đủ rồi","Mọi người ghi số ly trà xoài cần đặt mình gom đơn luôn"]}
+{"id":49,"s":"M","turns":["Mấy bạn xem ở nhóm này nha","Tui vẫn ở đây nghen","Chưa cần lùi giờ ăn lại nhé"]}
+{"id":50,"s":"-","turns":["Mọi người nghe rõ chứ nhỉ","Ở đây ổn nè bạn","Chi phí dã ngoại 990k chia đều 9 người với"],"speakers":["2","1","1"]}
+{"id":51,"s":"M","turns":["Hôm nay đông đủ ghê","Đã thấy tin của bạn","Gỡ em khỏi cuộc hẹn này vì em vướng ca tối"],"speakers":["1","3","1"]}
+{"id":52,"s":"-","turns":["Tin mình gửi khi nãy tới chưa","Ừ cứ nhắn vào đây nhé","Hôm qua ai cầm hóa đơn siêu thị nhỉ"]}
+{"id":53,"s":"-","turns":["Còn ai chưa vào nhóm nhỉ","Dạ vâng mọi người cứ nói","Tạo bill 915k chia đều 5 người dùm anh"]}
+{"id":54,"s":"M","turns":["Cả nhóm đọc được tin chứ","Bên này cũng thấy rồi","Chuyển chỗ ăn tới nhà hàng Trường Sơn"]}
+{"id":55,"s":"-","turns":["Ai đang online cho mình biết với","Được nha tụi mình chờ đây","Đừng chia tiền thuê xe theo đầu người nha"],"speakers":["1","3","1"]}
+{"id":56,"s":"O","turns":["Nhắn ở đây được đúng không","Bọn tớ đang đọc đây","Xóa một ly ô long khỏi mục của tớ thôi"],"menu":["Ô long","Cacao","Matcha"]}
+{"id":57,"s":"-","turns":["Mọi người xong cuộc họp rồi ha","Mình cũng vừa tới","Mọi người ơi tối mai mình đi ăn bún thịt nướng chung lúc 19h15 nha"]}
+{"id":58,"s":"E","turns":["Kênh này tiện hơn nhỉ","Ok em thấy rồi ạ","Chia đều lại cho 5 người nha anh"],"speakers":["2","1","1"]}
+{"id":59,"s":"O","turns":["Chào mấy anh chị ca sau","Ok cả nhóm ơi","Cốc cuối cùng chuyển thành L nhen"],"menu":["Ô long","Cacao","Matcha"],"speakers":["1","3","1"]}
+{"id":60,"s":"-","turns":["Chào mọi người mình vừa tan ca","Rồi mình nghe nè","Mai anh em ghé ăn bánh giò lúc 6h55 rồi đi làm chung nhé"]}
+{"id":61,"s":"E","turns":["Mình vừa vô lại đây","Em đang theo dõi đây","Mình nhầm số tiền đúng là 684k sửa hộ"]}
+{"id":62,"s":"-","turns":["Bên phòng B thấy tin chưa","Mình đang xem rồi nè","Order chung cơm chiên hải sản có ai ghép với t không"]}
+{"id":63,"s":"M","turns":["Có ai đang trực kênh này không","Rồi chị ơi cứ tiếp đi","Đừng hủy hẹn giúp tớ nha vẫn đi"],"speakers":["1","3","1"]}
+{"id":64,"s":"-","turns":["Mạng ở đây hơi chậm ấy","Ừ nói tiếp đi cậu","Tiền phà 144k chia cho 8 người nhé"]}
+{"id":65,"s":"M","turns":["Mình vừa mở thông báo lại","Rồi chị ơi cứ tiếp đi","Xin phép rút khỏi lịch đi ăn của nhóm ạ"]}
+{"id":66,"s":"-","turns":["Mình chuyển sang đây nhắn nha","Tui có mặt từ nãy","Sáng nào nó cũng rủ tôi ăn bánh cuốn"],"speakers":["2","1","1"]}
+{"id":67,"s":"-","turns":["Hết lag rồi đó cả nhà","Tớ mở lên rồi đó","Bữa chè hết 186k cưa đều ba đứa nhé"],"speakers":["1","3","1"]}
+{"id":68,"s":"M","turns":["Mấy bạn bên tổ hai có đây chưa","Đã thấy tin của bạn","Kèo ăn mai chỉnh giờ thành 17:48 nhé"]}
+{"id":69,"s":"-","turns":["Mấy bạn xem ở nhóm này nha","Ở đây ổn nè bạn","Khỏi tổ chức bữa tối thứ bảy đi"]}
+{"id":70,"s":"O","turns":["Mọi người nghe rõ chứ nhỉ","Dạ vâng mọi người cứ nói","Bớt cho anh một ly ô long khỏi danh sách"],"menu":["Ô long","Cacao","Matcha"]}
+{"id":71,"s":"-","turns":["Hôm nay đông đủ ghê","Ừ cứ nhắn vào đây nhé","Cuối tuần hẹn lớp mình đi ăn chả ram ở khu phố mới lúc 18h nha"],"speakers":["1","3","1"]}
+{"id":72,"s":"E","turns":["Tin mình gửi khi nãy tới chưa","Đây đây mình đây","Chuyển bill sang chia 10 người nhé"]}
+{"id":73,"s":"O","turns":["Còn ai chưa vào nhóm nhỉ","Bên này cũng thấy rồi","Ly thứ tư đổi cỡ XL đi"],"menu":["Ô long","Cacao","Matcha"]}
+{"id":74,"s":"-","turns":["Cả nhóm đọc được tin chứ","Mình đang xem rồi nè","Hẹn nhau đi ăn bánh đa cá ở chợ Đồng Xuân trưa thứ tư nha"],"speakers":["2","1","1"]}
+{"id":75,"s":"E","turns":["Ai đang online cho mình biết với","Ok em thấy rồi ạ","Đổi tiền hóa đơn về 759k nha"],"speakers":["1","3","1"]}
+{"id":76,"s":"-","turns":["Nhắn ở đây được đúng không","Mình cũng vừa tới","Tớ bắt đầu thu danh sách gọi đồ quán Sen Hồng rồi ai đặt báo"]}
+{"id":77,"s":"M","turns":["Mọi người xong cuộc họp rồi ha","Rồi mình nghe nè","Đừng bỏ mình khỏi kèo tối mai nha"]}
+{"id":78,"s":"-","turns":["Kênh này tiện hơn nhỉ","Ok cả nhóm ơi","Chia đều tiền nước suối 132k cho 11 người nha"]}
+{"id":79,"s":"M","turns":["Chào mấy anh chị ca sau","Mọi người vào đủ rồi","Xoá tên tui khỏi buổi ăn mai giùm"],"speakers":["1","3","1"]}
+{"id":80,"s":"-","turns":["Chào mọi người mình vừa tan ca","Tui vẫn ở đây nghen","Có ai biết công thức làm cacao đá không"]}
+{"id":81,"s":"O","turns":["Mình vừa vô lại đây","Ừ nói tiếp đi cậu","Tăng thêm 2 ly giống lúc nãy nha"],"menu":["Ô long","Cacao","Matcha"]}
+{"id":82,"s":"M","turns":["Bên phòng B thấy tin chưa","Rồi chị ơi cứ tiếp đi","Sửa lịch ăn thành trưa mai lúc 12h28 đi"],"speakers":["2","1","1"]}
+{"id":83,"s":"-","turns":["Có ai đang trực kênh này không","Tui có mặt từ nãy","Đừng nhận order nước dừa giùm tớ"],"speakers":["1","3","1"]}
+{"id":84,"s":"O","turns":["Mạng ở đây hơi chậm ấy","Tớ mở lên rồi đó","Trừ một ly ô long khỏi đơn mình nha"],"menu":["Ô long","Cacao","Matcha"]}
+{"id":85,"s":"-","turns":["Mình vừa mở thông báo lại","Tui có mặt từ nãy","Tao hẹn tụi mày đi ăn bò kho sáng cn 8h05 nha"]}
+{"id":86,"s":"E","turns":["Mình chuyển sang đây nhắn nha","Được nha tụi mình chờ đây","Chỉnh số người góp còn ba người"]}
+{"id":87,"s":"O","turns":["Hết lag rồi đó cả nhà","Bọn tớ đang đọc đây","Đổi ly thứ hai trong đơn mình lên size S với"],"menu":["Ô long","Cacao","Matcha"],"speakers":["1","3","1"]}
+{"id":88,"s":"E","turns":["Mấy bạn bên tổ hai có đây chưa","Ừ cứ nhắn vào đây nhé","Khỏi tăng số người lên 8 nhé"]}
+{"id":89,"s":"E","turns":["Mấy bạn xem ở nhóm này nha","Dạ vâng mọi người cứ nói","Điều chỉnh tiền bill thành 521k nhé"]}
+{"id":90,"s":"-","turns":["Mọi người nghe rõ chứ nhỉ","Bên này cũng thấy rồi","Ai lấy há cảo tôm không mình ghép đơn gọi ship chung"],"speakers":["2","1","1"]}
+{"id":91,"s":"-","turns":["Hôm nay đông đủ ghê","Đây đây mình đây","Nhớ lần đi ăn cả nhóm bị lạc đường ghê"],"speakers":["1","3","1"]}
+{"id":92,"s":"-","turns":["Tin mình gửi khi nãy tới chưa","Em đang theo dõi đây","Hóa đơn karaoke 968k chia 8 bạn nhé"]}
+{"id":93,"s":"M","turns":["Còn ai chưa vào nhóm nhỉ","Mình đang xem rồi nè","Gạch tớ khỏi danh sách hẹn giúp mình"]}
+{"id":94,"s":"-","turns":["Cả nhóm đọc được tin chứ","Rồi chị ơi cứ tiếp đi","Tao vừa thấy mã giảm giá 38k cho đơn đầu"]}
+{"id":95,"s":"O","turns":["Ai đang online cho mình biết với","Ok cả nhóm ơi","Chỉnh size xuống S đi em"],"menu":["Ô long","Cacao","Matcha"],"speakers":["1","3","1"]}
+{"id":96,"s":"M","turns":["Nhắn ở đây được đúng không","Rồi mình nghe nè","Đổi thời gian có mặt ở quán sang 18h32 nhé"]}
+{"id":97,"s":"-","turns":["Mọi người xong cuộc họp rồi ha","Tui vẫn ở đây nghen","Khoan chia khoản 316k cho 4 đứa nhé"]}
+{"id":98,"s":"O","turns":["Kênh này tiện hơn nhỉ","Mọi người vào đủ rồi","Hai món đầu cùng chuyển qua size XL giúp tớ"],"menu":["Ô long","Cacao","Matcha"],"speakers":["2","1","1"]}
+{"id":99,"s":"-","turns":["Chào mấy anh chị ca sau","Đã thấy tin của bạn","Sáng mai có ai đi ăn miến ngan cùng mình ở quán đầu đường 7h không"],"speakers":["1","3","1"]}
+{"id":100,"s":"E","turns":["Chào mọi người mình vừa tan ca","Ở đây ổn nè bạn","Sửa thành 5 bạn chung tiền đi"]}
+{"id":101,"s":"O0","turns":["Mình vừa vô lại đây","Tớ mở lên rồi đó","Ghi giúp mình một phần mì cay bò viên nhé"],"menu":["Ô long","Cacao","Matcha"]}
+{"id":102,"s":"E","turns":["Bên phòng B thấy tin chưa","Tui có mặt từ nãy","Không cần chia lại cho 5 đứa đâu"]}
+{"id":103,"s":"-","turns":["Có ai đang trực kênh này không","Được nha tụi mình chờ đây","Tiền vé 672k chia đều 6 người với ạ"],"speakers":["1","3","1"]}
+{"id":104,"s":"-","turns":["Mạng ở đây hơi chậm ấy","Bọn tớ đang đọc đây","Tui nhận order bún cá cay văn phòng sáng nay nhen"]}
+{"id":105,"s":"-","turns":["Mình vừa mở thông báo lại","Được nha tụi mình chờ đây","Quán có nhận thanh toán bằng mã QR không"]}
+{"id":106,"s":"-","turns":["Mình chuyển sang đây nhắn nha","Ok em thấy rồi ạ","Tính suất đóng cho 4 người tổng 584k với"],"speakers":["2","1","1"]}
+{"id":107,"s":"M","turns":["Hết lag rồi đó cả nhà","Mình cũng vừa tới","Cho em rút khỏi bữa liên hoan ngày mai với ạ"],"speakers":["1","3","1"]}
+{"id":108,"s":"-","turns":["Mấy bạn bên tổ hai có đây chưa","Đây đây mình đây","Hôm trước tụi nó chia bill sai tận 92k"]}
+{"id":109,"s":"O","turns":["Mấy bạn xem ở nhóm này nha","Bên này cũng thấy rồi","Mình muốn đổi lên cỡ L nha"],"menu":["Ô long","Cacao","Matcha"]}
+{"id":110,"s":"M","turns":["Mọi người nghe rõ chứ nhỉ","Mình đang xem rồi nè","Thay giờ hẹn cũ thành 20 giờ 22 giúp mình"]}
+{"id":111,"s":"-","turns":["Hôm nay đông đủ ghê","Em đang theo dõi đây","Thôi đừng hẹn cả phòng ăn trưa thứ sáu"],"speakers":["1","3","1"]}
+{"id":112,"s":"O","turns":["Tin mình gửi khi nãy tới chưa","Ừ nói tiếp đi cậu","Món thứ hai của em lấy size S nhé"],"menu":["Ô long","Cacao","Matcha"]}
+{"id":113,"s":"-","turns":["Còn ai chưa vào nhóm nhỉ","Rồi chị ơi cứ tiếp đi","Mốt chúng mình hẹn nhau ăn trưa tại quán Bà Mười lúc 12h20 nhá"]}
+{"id":114,"s":"E","turns":["Cả nhóm đọc được tin chứ","Tui có mặt từ nãy","Đổi số người chia bill lên 8 nha"],"speakers":["2","1","1"]}
+{"id":115,"s":"O0","turns":["Ai đang online cho mình biết với","Mọi người vào đủ rồi","Đặt cho em một tô phở gà trứng non"],"menu":["Ô long","Cacao","Matcha"],"speakers":["1","3","1"]}
+{"id":116,"s":"E","turns":["Nhắn ở đây được đúng không","Tui vẫn ở đây nghen","Khỏi sửa bill lên 655k nha"]}
+{"id":117,"s":"-","turns":["Mọi người xong cuộc họp rồi ha","Ở đây ổn nè bạn","Cưa đều 756k cho hội 7 người nhé"]}
+{"id":118,"s":"-","turns":["Kênh này tiện hơn nhỉ","Đã thấy tin của bạn","Mở order chung nước ép dứa ai uống nhắn tên nha"]}
+{"id":119,"s":"-","turns":["Chào mấy anh chị ca sau","Ừ cứ nhắn vào đây nhé","Thẻ ngân hàng hết hạn mất tiêu rồi"],"speakers":["1","3","1"]}
+{"id":120,"s":"-","turns":["Chào mọi người mình vừa tan ca","Dạ vâng mọi người cứ nói","Tiền in ấn 162k chia đều 9 người nhe"]}
+{"id":121,"s":"MJ","turns":["Mình vừa vô lại đây","Bọn tớ đang đọc đây","Em xác nhận tham gia buổi ăn này nha"]}
+{"id":122,"s":"-","turns":["Bên phòng B thấy tin chưa","Được nha tụi mình chờ đây","Giờ nghỉ trưa bên cậu bắt đầu lúc 11h45 à"],"speakers":["2","1","1"]}
+{"id":123,"s":"O","turns":["Có ai đang trực kênh này không","Ok em thấy rồi ạ","Giảm đi 1 ly của em với ạ"],"menu":["Ô long","Cacao","Matcha"],"speakers":["1","3","1"]}
+{"id":124,"s":"M","turns":["Mạng ở đây hơi chậm ấy","Mình cũng vừa tới","Cho chuyển giờ hẹn qua 19h18 mai với"]}
+{"id":125,"s":"-","turns":["Mình vừa mở thông báo lại","Ok em thấy rồi ạ","Đừng lên danh sách đặt trứng gà nướng nha"]}
+{"id":126,"s":"O","turns":["Mình chuyển sang đây nhắn nha","Ok cả nhóm ơi","Hai dòng đầu hạ xuống size S nha"],"menu":["Ô long","Cacao","Matcha"]}
+{"id":127,"s":"-","turns":["Hết lag rồi đó cả nhà","Rồi mình nghe nè","Kèo ăn cơm cuộn tập thể 12h trưa thứ bảy ở quán Han nha"],"speakers":["1","3","1"]}
+{"id":128,"s":"E","turns":["Mấy bạn bên tổ hai có đây chưa","Em đang theo dõi đây","Nhập lại tiền tổng 913k nhe"]}
+{"id":129,"s":"O0","turns":["Mấy bạn xem ở nhóm này nha","Mình đang xem rồi nè","Thêm một ly sinh tố xoài cốt dừa size XL giúp em"],"menu":["Ô long","Cacao","Matcha"]}
+{"id":130,"s":"O","turns":["Mọi người nghe rõ chứ nhỉ","Rồi chị ơi cứ tiếp đi","Không hủy đơn của em nha cứ để thế"],"menu":["Ô long","Cacao","Matcha"],"speakers":["2","1","1"]}
+{"id":131,"s":"-","turns":["Hôm nay đông đủ ghê","Ừ nói tiếp đi cậu","Chia tiền bánh sinh nhật 324k ra 9 phần giúp em"],"speakers":["1","3","1"]}
+{"id":132,"s":"-","turns":["Tin mình gửi khi nãy tới chưa","Tớ mở lên rồi đó","Mình gom đơn trứng nướng mời cả phòng chọn vị"]}
+{"id":133,"s":"-","turns":["Còn ai chưa vào nhóm nhỉ","Tui có mặt từ nãy","Giữ giùm cái hộp cơm màu cam của em"]}
+{"id":134,"s":"-","turns":["Cả nhóm đọc được tin chứ","Được nha tụi mình chờ đây","Chia tiền mua quà 702k cho 9 đứa nha"]}
+{"id":135,"s":"MJ","turns":["Ai đang online cho mình biết với","Đã thấy tin của bạn","Xếp cho em một chỗ đi ăn với mấy anh chị"],"speakers":["1","3","1"]}
+{"id":136,"s":"-","turns":["Nhắn ở đây được đúng không","Ở đây ổn nè bạn","Ly nước đầu tiên chụp ảnh đẹp nhất"]}
+{"id":137,"s":"O","turns":["Mọi người xong cuộc họp rồi ha","Dạ vâng mọi người cứ nói","Bỏ một ly trong mấy ly mình gọi với"],"menu":["Ô long","Cacao","Matcha"]}
+{"id":138,"s":"-","turns":["Kênh này tiện hơn nhỉ","Ừ cứ nhắn vào đây nhé","Mời tổ kỹ thuật ăn cơm cùng tớ mai lúc 11:48 tại Hạt Gạo"],"speakers":["2","1","1"]}
+{"id":139,"s":"-","turns":["Chào mấy anh chị ca sau","Đây đây mình đây","Khỏi tính tiền xe 214k chia 2 người nhé"],"speakers":["1","3","1"]}
+{"id":140,"s":"O","turns":["Chào mọi người mình vừa tan ca","Bên này cũng thấy rồi","Dòng cuối cho chuyển về cỡ S nha"],"menu":["Ô long","Cacao","Matcha"]}
+{"id":141,"s":"-","turns":["Mình vừa vô lại đây","Mình cũng vừa tới","Tối mai mình đi ăn bánh canh ghẹ cùng phòng thiết kế lúc 6h45 nhé"]}
+{"id":142,"s":"E","turns":["Bên phòng B thấy tin chưa","Ok em thấy rồi ạ","Chốt lại hóa đơn 574k giúp em"]}
+{"id":143,"s":"O0","turns":["Có ai đang trực kênh này không","Ok cả nhóm ơi","Cho tớ một phần bánh tráng cuốn thịt heo nha"],"menu":["Ô long","Cacao","Matcha"],"speakers":["1","3","1"]}
+{"id":144,"s":"O","turns":["Mạng ở đây hơi chậm ấy","Rồi mình nghe nè","Khỏi giảm số ly xuống còn một nha"],"menu":["Ô long","Cacao","Matcha"]}
+{"id":145,"s":"-","turns":["Mình vừa mở thông báo lại","Ok cả nhóm ơi","Chia tiền xăng 126k cho ba người luôn đi"]}
+{"id":146,"s":"-","turns":["Mình chuyển sang đây nhắn nha","Mọi người vào đủ rồi","Tập hợp đơn bánh tráng phơi sương đến 4h chiều nhé"],"speakers":["2","1","1"]}
+{"id":147,"s":"-","turns":["Hết lag rồi đó cả nhà","Tui vẫn ở đây nghen","Mới ăn xong đã thấy đói lại rồi nè"],"speakers":["1","3","1"]}
+{"id":148,"s":"-","turns":["Mấy bạn bên tổ hai có đây chưa","Ừ nói tiếp đi cậu","Tụi mình chia đều 405k cho 5 người nhé"]}
+{"id":149,"s":"MJ","turns":["Mấy bạn xem ở nhóm này nha","Rồi chị ơi cứ tiếp đi","Mai mình tham gia được điền tên hộ nha"]}
+{"id":150,"s":"-","turns":["Mọi người nghe rõ chứ nhỉ","Tui có mặt từ nãy","Bà chị mình đặt 5 hộp xôi tận hôm kia"]}
+{"id":151,"s":"O","turns":["Hôm nay đông đủ ghê","Tớ mở lên rồi đó","Xoá tất cả phần của tớ khỏi đơn này giùm"],"menu":["Ô long","Cacao","Matcha"],"speakers":["1","3","1"]}
+{"id":152,"s":"-","turns":["Tin mình gửi khi nãy tới chưa","Bọn tớ đang đọc đây","Cả hội đi thử đồ ăn Hàn tại Phố Xinh tối thứ bảy 6 giờ chứ"]}
+{"id":153,"s":"-","turns":["Còn ai chưa vào nhóm nhỉ","Được nha tụi mình chờ đây","Chưa cần tạo lịch ăn ở quán Mơ đâu"]}
+{"id":154,"s":"O","turns":["Cả nhóm đọc được tin chứ","Ok em thấy rồi ạ","Đổi dòng thứ nhất của tui lên size L"],"menu":["Ô long","Cacao","Matcha"],"speakers":["2","1","1"]}
+{"id":155,"s":"-","turns":["Ai đang online cho mình biết với","Ừ cứ nhắn vào đây nhé","Mai rảnh tụ tập làm tô mì Quảng lúc 7 giờ 25 hen mấy ông"],"speakers":["1","3","1"]}
+{"id":156,"s":"E","turns":["Nhắn ở đây được đúng không","Dạ vâng mọi người cứ nói","Đổi bill ra 722k giùm nha"]}
+{"id":157,"s":"O0","turns":["Mọi người xong cuộc họp rồi ha","Bên này cũng thấy rồi","Mình gọi một suất bánh hỏi heo quay nhé"],"menu":["Ô long","Cacao","Matcha"]}
+{"id":158,"s":"O","turns":["Kênh này tiện hơn nhỉ","Đây đây mình đây","Đừng chỉnh số lượng ô long của tớ"],"menu":["Ô long","Cacao","Matcha"]}
+{"id":159,"s":"-","turns":["Chào mấy anh chị ca sau","Em đang theo dõi đây","Chia 808k tiền phòng cho 8 người hộ t"],"speakers":["1","3","1"]}
+{"id":160,"s":"-","turns":["Chào mọi người mình vừa tan ca","Mình đang xem rồi nè","Bên mình đang gom đơn bánh ngọt tiệm Sóc ai lấy gì đăng ký"]}
+{"id":161,"s":"-","turns":["Mình vừa vô lại đây","Rồi mình nghe nè","Tấm hình thứ hai bị thiếu sáng chút xíu"]}
+{"id":162,"s":"-","turns":["Bên phòng B thấy tin chưa","Ok cả nhóm ơi","Tạo bảng chia tiền 950k cho 5 người nào"],"speakers":["2","1","1"]}
+{"id":163,"s":"MJ","turns":["Có ai đang trực kênh này không","Mọi người vào đủ rồi","Tính thêm tớ tham dự bữa tối mai nha"],"speakers":["1","3","1"]}
+{"id":164,"s":"-","turns":["Mạng ở đây hơi chậm ấy","Tui vẫn ở đây nghen","Tớ đang đọc bài viết về cách chia tiền khi hẹn hò"]}
+{"id":165,"s":"O","turns":["Mình vừa mở thông báo lại","Mọi người vào đủ rồi","Xóa hết hai dòng đầu của mình với"],"menu":["Ô long","Cacao","Matcha"]}
+{"id":166,"s":"-","turns":["Mình chuyển sang đây nhắn nha","Đã thấy tin của bạn","Tối mai gặp mặt ăn bò nhúng giấm tại bếp anh Tài 7h nha team"]}
+{"id":167,"s":"-","turns":["Hết lag rồi đó cả nhà","Ở đây ổn nè bạn","Đừng mở đơn mì trộn chiều nay nha"],"speakers":["1","3","1"]}
+{"id":168,"s":"O","turns":["Mấy bạn bên tổ hai có đây chưa","Tớ mở lên rồi đó","Hai ly cuối của em đổi thành size L"],"menu":["Ô long","Cacao","Matcha"]}
+{"id":169,"s":"-","turns":["Mấy bạn xem ở nhóm này nha","Tui có mặt từ nãy","Mình hẹn cả hội đi ăn bún ốc 8h sáng ngày nghỉ tới nha"]}
+{"id":170,"s":"E","turns":["Mọi người nghe rõ chứ nhỉ","Được nha tụi mình chờ đây","Thay số tiền thành 399 nghìn hộ tớ"],"speakers":["2","1","1"]}
+{"id":171,"s":"O0","turns":["Hôm nay đông đủ ghê","Bọn tớ đang đọc đây","Đặt giùm tớ một chai sữa hạt óc chó"],"menu":["Ô long","Cacao","Matcha"],"speakers":["1","3","1"]}
+{"id":172,"s":"O","turns":["Tin mình gửi khi nãy tới chưa","Mình cũng vừa tới","Khoan đổi cốc đầu thành S nhé"],"menu":["Ô long","Cacao","Matcha"]}
+{"id":173,"s":"-","turns":["Còn ai chưa vào nhóm nhỉ","Ok em thấy rồi ạ","Tách bill 484k thành 4 phần đều giúp mình"]}
+{"id":174,"s":"-","turns":["Cả nhóm đọc được tin chứ","Ok cả nhóm ơi","Ai muốn đặt bún sườn với mình để mình gom chung nè"]}
+{"id":175,"s":"-","turns":["Ai đang online cho mình biết với","Đây đây mình đây","Lúc nào rảnh chỉ mình cách đặt trên app nha"],"speakers":["1","3","1"]}
+{"id":176,"s":"-","turns":["Nhắn ở đây được đúng không","Bên này cũng thấy rồi","Share bill 537k cho ba người giùm mình"]}
+{"id":177,"s":"MJ","turns":["Mọi người xong cuộc họp rồi ha","Mình đang xem rồi nè","Em có đi nha cho em một suất tham gia"]}
+{"id":178,"s":"-","turns":["Kênh này tiện hơn nhỉ","Em đang theo dõi đây","Đặt tên phòng họp theo món ăn cũng vui"],"speakers":["2","1","1"]}
+{"id":179,"s":"O","turns":["Chào mấy anh chị ca sau","Ừ nói tiếp đi cậu","Xóa dòng thứ nhất ra khỏi đơn của tui"],"menu":["Ô long","Cacao","Matcha"],"speakers":["1","3","1"]}
+{"id":180,"s":"-","turns":["Chào mọi người mình vừa tan ca","Rồi chị ơi cứ tiếp đi","Lên kèo ăn sườn nướng ở bãi cỏ 18h tối mốt nào"]}
+{"id":181,"s":"E","turns":["Mình vừa vô lại đây","Tui vẫn ở đây nghen","Chốt lại chia 7 đứa nha bạn"]}
+{"id":182,"s":"O","turns":["Bên phòng B thấy tin chưa","Mọi người vào đủ rồi","Bốn ly đầu của mình đổi sang L nhé"],"menu":["Ô long","Cacao","Matcha"]}
+{"id":183,"s":"-","turns":["Có ai đang trực kênh này không","Đã thấy tin của bạn","Hẹn mấy bác 16h nay ra hồ ăn bánh tráng nướng nhen"],"speakers":["1","3","1"]}
+{"id":184,"s":"E","turns":["Mạng ở đây hơi chậm ấy","Ở đây ổn nè bạn","Sửa tiền cả nhóm lên 911k đi"]}
+{"id":185,"s":"O0","turns":["Mình vừa mở thông báo lại","Đã thấy tin của bạn","Mình lấy 2 hộp mì xào bò trứng với"],"menu":["Ô long","Cacao","Matcha"]}
+{"id":186,"s":"O","turns":["Mình chuyển sang đây nhắn nha","Ừ cứ nhắn vào đây nhé","Không cần trừ một ly ô long đâu"],"menu":["Ô long","Cacao","Matcha"],"speakers":["2","1","1"]}
+{"id":187,"s":"-","turns":["Hết lag rồi đó cả nhà","Dạ vâng mọi người cứ nói","Giúp tớ chia 448k cho 7 bạn với"],"speakers":["1","3","1"]}
+{"id":188,"s":"M","turns":["Mấy bạn bên tổ hai có đây chưa","Bọn tớ đang đọc đây","Mình xin vắng buổi này vì đổi ca làm việc"]}
+{"id":189,"s":"-","turns":["Mấy bạn xem ở nhóm này nha","Được nha tụi mình chờ đây","Món cá kho này hao cơm thật ấy"]}
+{"id":190,"s":"-","turns":["Mọi người nghe rõ chứ nhỉ","Ok em thấy rồi ạ","Cả đội 9 người chia nhau 819k tiền áo nhé"]}
+{"id":191,"s":"M","turns":["Hôm nay đông đủ ghê","Mình cũng vừa tới","Thay chỗ hẹn bằng tiệm Cô Bảy nha"],"speakers":["1","3","1"]}
+{"id":192,"s":"-","turns":["Tin mình gửi khi nãy tới chưa","Rồi mình nghe nè","Chia sẻ ảnh bữa tiệc lên ổ chung đi"]}
+{"id":193,"s":"O","turns":["Còn ai chưa vào nhóm nhỉ","Ok cả nhóm ơi","Bớt cốc cuối cùng khỏi đơn giúp em"],"menu":["Ô long","Cacao","Matcha"]}
+{"id":194,"s":"-","turns":["Cả nhóm đọc được tin chứ","Mọi người vào đủ rồi","Bữa mừng sinh nhật tớ hẹn cả hội tại Lúa Mới 19h05 ngày mai"],"speakers":["2","1","1"]}
+{"id":195,"s":"E","turns":["Ai đang online cho mình biết với","Em đang theo dõi đây","Điều chỉnh số người chung bill thành 10"],"speakers":["1","3","1"]}
+{"id":196,"s":"O","turns":["Nhắn ở đây được đúng không","Mình đang xem rồi nè","Chỉnh 2 cốc đầu tiên lên size L với"],"menu":["Ô long","Cacao","Matcha"]}
+{"id":197,"s":"-","turns":["Mọi người xong cuộc họp rồi ha","Rồi chị ơi cứ tiếp đi","Tối thứ năm 19:40 qua nhà mình ăn lẩu mắm đi cả nhà"]}
+{"id":198,"s":"E","turns":["Kênh này tiện hơn nhỉ","Ừ nói tiếp đi cậu","Mình ghi dư sửa xuống còn 463k"]}
+{"id":199,"s":"O0","turns":["Chào mấy anh chị ca sau","Tớ mở lên rồi đó","Cho em 1 ly trà xanh sữa hạnh nhân size M"],"menu":["Ô long","Cacao","Matcha"],"speakers":["1","3","1"]}
+{"id":200,"s":"O","turns":["Chào mọi người mình vừa tan ca","Tui có mặt từ nãy","Đừng bỏ ly thứ hai của mình nhé"],"menu":["Ô long","Cacao","Matcha"]}
+{"id":201,"s":"-","turns":["Mình vừa vô lại đây","Ở đây ổn nè bạn","Chia đều tiền taxi 234k ra cho ba người"]}
+{"id":202,"s":"M","turns":["Bên phòng B thấy tin chưa","Đã thấy tin của bạn","Bận việc nhà rồi cho mình rút khỏi bữa ăn tối"],"speakers":["2","1","1"]}
+{"id":203,"s":"-","turns":["Có ai đang trực kênh này không","Ừ cứ nhắn vào đây nhé","Chị kế toán dặn giữ lại biên lai tiền ăn"],"speakers":["1","3","1"]}
+{"id":204,"s":"-","turns":["Mạng ở đây hơi chậm ấy","Dạ vâng mọi người cứ nói","Gộp bill lại 744k chia cho sáu bạn nha"]}
+{"id":205,"s":"M","turns":["Mình vừa mở thông báo lại","Ừ cứ nhắn vào đây nhé","Đổi chỗ dùng bữa thành nhà hàng Bờ Đá"]}
+{"id":206,"s":"-","turns":["Mình chuyển sang đây nhắn nha","Đây đây mình đây","Trà sữa bây giờ một cốc 62k luôn à"]}
+{"id":207,"s":"O","turns":["Hết lag rồi đó cả nhà","Bên này cũng thấy rồi","Xóa ly thứ ba trong đơn mình thôi"],"menu":["Ô long","Cacao","Matcha"],"speakers":["1","3","1"]}
+{"id":208,"s":"-","turns":["Mấy bạn bên tổ hai có đây chưa","Mình cũng vừa tới","Hẹn ăn sáng tất cả thành viên lúc 6 giờ 20 mai ở phố Ga nha"]}
+{"id":209,"s":"E","turns":["Mấy bạn xem ở nhóm này nha","Ok em thấy rồi ạ","Tính lại bill chia cho 3 người giúp tớ"]}
+{"id":210,"s":"O","turns":["Mọi người nghe rõ chứ nhỉ","Ok cả nhóm ơi","Ba ly đầu chuyển thành L giúp mình"],"menu":["Ô long","Cacao","Matcha"],"speakers":["2","1","1"]}
+{"id":211,"s":"-","turns":["Hôm nay đông đủ ghê","Rồi mình nghe nè","Ai theo tớ đi ăn bánh mì xíu mại trưa mai ở phố cũ không"],"speakers":["1","3","1"]}
+{"id":212,"s":"E","turns":["Tin mình gửi khi nãy tới chưa","Tui vẫn ở đây nghen","Đổi tổng bill qua 639k nhé bạn"]}
+{"id":213,"s":"-","turns":["Còn ai chưa vào nhóm nhỉ","Mọi người vào đủ rồi","Cho lên đơn đặt chung bánh bông lan phô mai đi"]}
+{"id":214,"s":"M","turns":["Cả nhóm đọc được tin chứ","Đã thấy tin của bạn","Đừng cho mình ra khỏi danh sách nhé"]}
+{"id":215,"s":"-","turns":["Ai đang online cho mình biết với","Ừ nói tiếp đi cậu","Chia bill bữa tối 775k đều cho 5 đứa"],"speakers":["1","3","1"]}
+{"id":216,"s":"M","turns":["Nhắn ở đây được đúng không","Rồi chị ơi cứ tiếp đi","Hủy phần tham dự của mình khỏi danh sách đi ăn"]}
+{"id":217,"s":"-","turns":["Mọi người xong cuộc họp rồi ha","Tui có mặt từ nãy","Khỏi gửi lại ảnh ly cà phê nha"]}
+{"id":218,"s":"-","turns":["Kênh này tiện hơn nhỉ","Tớ mở lên rồi đó","Bọn mình có 6 người chia đều 972k tiền nhà nghỉ nhé"],"speakers":["2","1","1"]}
+{"id":219,"s":"M","turns":["Chào mấy anh chị ca sau","Bọn tớ đang đọc đây","Dời sang quán Cá Lóc Vàng nhen"],"speakers":["1","3","1"]}
+{"id":220,"s":"-","turns":["Chào mọi người mình vừa tan ca","Được nha tụi mình chờ đây","Nghe nói bên pháp chế đang gom order bánh flan"]}
+{"id":221,"s":"O","turns":["Mình vừa vô lại đây","Dạ vâng mọi người cứ nói","Bỏ bớt một ly cacao của mình đi ạ"],"menu":["Ô long","Cacao","Matcha"]}
+{"id":222,"s":"-","turns":["Bên phòng B thấy tin chưa","Ừ cứ nhắn vào đây nhé","Mai sau giờ làm 17h55 ngồi ăn bánh bột lọc cùng bọn mình đi"]}
+{"id":223,"s":"E","turns":["Có ai đang trực kênh này không","Đây đây mình đây","Đổi sang chia đều cho 9 bạn nhen"],"speakers":["1","3","1"]}
+{"id":224,"s":"O","turns":["Mạng ở đây hơi chậm ấy","Bên này cũng thấy rồi","Hai ly đầu cho sang size S hết nha"],"menu":["Ô long","Cacao","Matcha"]}
+{"id":225,"s":"-","turns":["Mình vừa mở thông báo lại","Đây đây mình đây","Sau giờ dạy tối mai tụi mình cùng đi ăn gà nướng lúc 8 rưỡi nha"]}
+{"id":226,"s":"E","turns":["Mình chuyển sang đây nhắn nha","Em đang theo dõi đây","Chốt số tiền 582k thay cho 500k"],"speakers":["2","1","1"]}
+{"id":227,"s":"-","turns":["Hết lag rồi đó cả nhà","Mình đang xem rồi nè","Mở list đặt đồ uống quán Đom Đóm cho mọi người nào"],"speakers":["1","3","1"]}
+{"id":228,"s":"M","turns":["Mấy bạn bên tổ hai có đây chưa","Rồi mình nghe nè","Khỏi xóa tên em vẫn có mặt"]}
+{"id":229,"s":"-","turns":["Mấy bạn xem ở nhóm này nha","Ok cả nhóm ơi","Chia 585000 đồng cho 5 người giúp em"]}
+{"id":230,"s":"M","turns":["Mọi người nghe rõ chứ nhỉ","Mọi người vào đủ rồi","Mai em không tham gia ăn được xin phép vắng nha"]}
+{"id":231,"s":"-","turns":["Hôm nay đông đủ ghê","Tui vẫn ở đây nghen","Ai gửi mình ảnh menu tiệm chè mới với"],"speakers":["1","3","1"]}
+{"id":232,"s":"-","turns":["Tin mình gửi khi nãy tới chưa","Ở đây ổn nè bạn","Chia hóa đơn mua hoa 640k ra cho 8 đứa"]}
+{"id":233,"s":"M","turns":["Còn ai chưa vào nhóm nhỉ","Đã thấy tin của bạn","Sửa nơi ăn thành quán Phở Tâm nha"]}
+{"id":234,"s":"-","turns":["Cả nhóm đọc được tin chứ","Ừ cứ nhắn vào đây nhé","Bữa lẩu lần trước quán có tính tiền khăn lạnh không"],"speakers":["2","1","1"]}
+{"id":235,"s":"O","turns":["Ai đang online cho mình biết với","Tớ mở lên rồi đó","Tăng 2 ly cacao trong phần tui với"],"menu":["Ô long","Cacao","Matcha"],"speakers":["1","3","1"]}
+{"id":236,"s":"-","turns":["Nhắn ở đây được đúng không","Tui có mặt từ nãy","Bên mình tổ chức ăn tất niên vào trưa 30 tháng này mời cả ban nha"]}
+{"id":237,"s":"E","turns":["Mọi người xong cuộc họp rồi ha","Được nha tụi mình chờ đây","Cập nhật số người lên 11 với"]}
+{"id":238,"s":"O","turns":["Kênh này tiện hơn nhỉ","Bọn tớ đang đọc đây","Đổi ly số 1 của mình qua size L"],"menu":["Ô long","Cacao","Matcha"]}
+{"id":239,"s":"-","turns":["Chào mấy anh chị ca sau","Mình cũng vừa tới","Hay là trưa nay cả hội mình đi ăn miến lươn 12:05 luôn nhỉ"],"speakers":["1","3","1"]}
+{"id":240,"s":"E","turns":["Chào mọi người mình vừa tan ca","Ok em thấy rồi ạ","Sửa lại tiền đã chi là 566k"]}
+{"id":241,"s":"-","turns":["Mình vừa vô lại đây","Bên này cũng thấy rồi","Nhận gom đơn mì trộn trứng lòng đào cho team nè"]}
+{"id":242,"s":"M","turns":["Bên phòng B thấy tin chưa","Đây đây mình đây","Đừng chuyển qua 20h tối mai nha"],"speakers":["2","1","1"]}
+{"id":243,"s":"-","turns":["Có ai đang trực kênh này không","Em đang theo dõi đây","Chia cho 6 bạn tiền quà tổng cộng 456k nha"],"speakers":["1","3","1"]}
+{"id":244,"s":"M","turns":["Mạng ở đây hơi chậm ấy","Mình đang xem rồi nè","Tớ không thể đi được nữa cho tớ rút tên đi"]}
+{"id":245,"s":"-","turns":["Mình vừa mở thông báo lại","Em đang theo dõi đây","Tớ thích ô long rang hơn ô long sữa"]}
+{"id":246,"s":"-","turns":["Mình chuyển sang đây nhắn nha","Ừ nói tiếp đi cậu","Đêm qua nhậu hết 864k chia 8 mạng nhen"]}
+{"id":247,"s":"M","turns":["Hết lag rồi đó cả nhà","Rồi chị ơi cứ tiếp đi","Mình đổi nơi hẹn sang tiệm Bánh Hoa đi"],"speakers":["1","3","1"]}
+{"id":248,"s":"-","turns":["Mấy bạn bên tổ hai có đây chưa","Tui vẫn ở đây nghen","Mình không có hẹn ai đi ăn lúc 19h đâu"]}
+{"id":249,"s":"O","turns":["Mấy bạn xem ở nhóm này nha","Mọi người vào đủ rồi","Tăng thêm 1 ly cacao nữa cho em"],"menu":["Ô long","Cacao","Matcha"]}
+{"id":250,"s":"-","turns":["Mọi người nghe rõ chứ nhỉ","Đã thấy tin của bạn","Thứ tư tụi mình gặp nhau dùng bữa tối mừng dự án 18:50 ở Bình Minh"],"speakers":["2","1","1"]}
+{"id":251,"s":"E","turns":["Hôm nay đông đủ ghê","Ở đây ổn nè bạn","Bây giờ tính cho 8 đứa thay vì 6"],"speakers":["1","3","1"]}
+{"id":252,"s":"O","turns":["Tin mình gửi khi nãy tới chưa","Dạ vâng mọi người cứ nói","Sửa ly số 2 về size S hộ em"],"menu":["Ô long","Cacao","Matcha"]}
+{"id":253,"s":"-","turns":["Còn ai chưa vào nhóm nhỉ","Ừ cứ nhắn vào đây nhé","Rủ mấy bạn làm bữa sinh nhật ở nhà tớ tối chủ nhật 7 giờ"]}
+{"id":254,"s":"E","turns":["Cả nhóm đọc được tin chứ","Đây đây mình đây","Chỉnh bill còn 492k sau giảm giá"]}
+{"id":255,"s":"-","turns":["Ai đang online cho mình biết với","Bọn tớ đang đọc đây","Tạo đơn bánh xếp chiên cho tổ trực nha"],"speakers":["1","3","1"]}
+{"id":256,"s":"M","turns":["Nhắn ở đây được đúng không","Được nha tụi mình chờ đây","Khỏi sửa địa điểm mình thấy ổn rồi"]}
+{"id":257,"s":"-","turns":["Mọi người xong cuộc họp rồi ha","Ok em thấy rồi ạ","Bàn mình hết 625 nghìn chia đều năm người đi"]}
+{"id":258,"s":"M","turns":["Kênh này tiện hơn nhỉ","Mình cũng vừa tới","Trừ tên chị khỏi danh sách bữa mai nha"],"speakers":["2","1","1"]}
+{"id":259,"s":"-","turns":["Chào mấy anh chị ca sau","Rồi mình nghe nè","Anh giao hàng để đồ trước cổng rồi"],"speakers":["1","3","1"]}
+{"id":260,"s":"-","turns":["Chào mọi người mình vừa tan ca","Ok cả nhóm ơi","Tính mỗi bạn bao nhiêu nếu chia 428k cho 4 bạn giúp tớ"]}
+{"id":261,"s":"M","turns":["Mình vừa vô lại đây","Mình đang xem rồi nè","Dời điểm hẹn ăn qua quán Rặng Dừa cho tớ"]}
+{"id":262,"s":"-","turns":["Bên phòng B thấy tin chưa","Em đang theo dõi đây","Khoan gom danh sách mua trà đào các bạn ơi"]}
+{"id":263,"s":"O","turns":["Có ai đang trực kênh này không","Ừ nói tiếp đi cậu","Giảm 1 ly cacao khỏi đơn đã ghi giúp"],"menu":["Ô long","Cacao","Matcha"],"speakers":["1","3","1"]}
+{"id":264,"s":"-","turns":["Mạng ở đây hơi chậm ấy","Rồi chị ơi cứ tiếp đi","Sáng thứ sáu 7h35 rủ cả đội ăn dimsum chỗ bến xe nhé"]}
+{"id":265,"s":"E","turns":["Mình vừa mở thông báo lại","Ừ nói tiếp đi cậu","Sửa số người thành 12 người giùm em"]}
+{"id":266,"s":"O","turns":["Mình chuyển sang đây nhắn nha","Tớ mở lên rồi đó","Hạ ly đầu tiên xuống size S giúp tớ"],"menu":["Ô long","Cacao","Matcha"],"speakers":["2","1","1"]}
+{"id":267,"s":"-","turns":["Hết lag rồi đó cả nhà","Tui có mặt từ nãy","Đội mình ăn tối mừng hoàn thành ở quán Nắng 18h20 nay ha"],"speakers":["1","3","1"]}
+{"id":268,"s":"E","turns":["Mấy bạn bên tổ hai có đây chưa","Ở đây ổn nè bạn","Cập nhật lại thành 432k cả thảy nhé"]}
+{"id":269,"s":"-","turns":["Mấy bạn xem ở nhóm này nha","Đã thấy tin của bạn","Lập đơn bánh bao trứng cút để anh đi mua chung nhé"]}
+{"id":270,"s":"M","turns":["Mọi người nghe rõ chứ nhỉ","Ừ cứ nhắn vào đây nhé","Không cần dời sang quán bún riêu đâu"]}
+{"id":271,"s":"-","turns":["Hôm nay đông đủ ghê","Dạ vâng mọi người cứ nói","Lập bill chia 789k cho 3 đứa giúp chị"],"speakers":["1","3","1"]}
+{"id":272,"s":"M","turns":["Tin mình gửi khi nãy tới chưa","Bên này cũng thấy rồi","Loại mình ra khỏi nhóm đi ăn lần này nha"]}
+{"id":273,"s":"-","turns":["Còn ai chưa vào nhóm nhỉ","Đây đây mình đây","Tiền taxi dạo này tăng kinh thật"]}
+{"id":274,"s":"-","turns":["Cả nhóm đọc được tin chứ","Em đang theo dõi đây","Chia hộ tiền thuê loa 735k cho 7 người nha"],"speakers":["2","1","1"]}
+{"id":275,"s":"M","turns":["Ai đang online cho mình biết với","Mình cũng vừa tới","Chốt lại giờ gặp là 19h52 thay cho lúc trước nha"],"speakers":["1","3","1"]}
+{"id":276,"s":"-","turns":["Nhắn ở đây được đúng không","Ok em thấy rồi ạ","Chưa muốn tách hóa đơn 456k đâu nhé"]}
+{"id":277,"s":"O","turns":["Mọi người xong cuộc họp rồi ha","Ok cả nhóm ơi","Bỏ 1 ly cacao khỏi phần của tui đi"],"menu":["Ô long","Cacao","Matcha"]}
+{"id":278,"s":"-","turns":["Kênh này tiện hơn nhỉ","Rồi mình nghe nè","Nhóm mình gặp ăn lót dạ ở tiệm Cầu Đất trước trận chiều mai 3h"]}
+{"id":279,"s":"E","turns":["Chào mấy anh chị ca sau","Tui vẫn ở đây nghen","Tính lại cho 9 người với bạn"],"speakers":["1","3","1"]}
+{"id":280,"s":"O","turns":["Chào mọi người mình vừa tan ca","Mọi người vào đủ rồi","Chỉnh ly thứ ba sang size L nha"],"menu":["Ô long","Cacao","Matcha"]}
+{"id":281,"s":"E","turns":["Mình vừa vô lại đây","Rồi chị ơi cứ tiếp đi","Đừng trừ phí ship ra khỏi hóa đơn nha"]}
+{"id":282,"s":"E","turns":["Bên phòng B thấy tin chưa","Ừ nói tiếp đi cậu","Sửa tổng tiền sang 648k hộ em"],"speakers":["2","1","1"]}
+{"id":283,"s":"-","turns":["Có ai đang trực kênh này không","Tớ mở lên rồi đó","Mở đơn mua mì xào giòn giao cho cả lớp trưa nay"],"speakers":["1","3","1"]}
+{"id":284,"s":"M","turns":["Mạng ở đây hơi chậm ấy","Tui có mặt từ nãy","Khỏi đổi giờ sang 19h15 nhé"]}
+{"id":285,"s":"-","turns":["Mình vừa mở thông báo lại","Tớ mở lên rồi đó","Hội mình cưa đôi 278k tiền đồ ăn đi"]}
+{"id":286,"s":"M","turns":["Mình chuyển sang đây nhắn nha","Bọn tớ đang đọc đây","Anh bận cho anh rút khỏi kèo ăn với"]}
+{"id":287,"s":"-","turns":["Hết lag rồi đó cả nhà","Được nha tụi mình chờ đây","Bếp chỗ này đóng cửa vào tối thứ tư à"],"speakers":["1","3","1"]}
+{"id":288,"s":"O","turns":["Mấy bạn bên tổ hai có đây chưa","Dạ vâng mọi người cứ nói","Cho thêm một ly nữa y như vậy nhé"],"menu":["Ô long","Cacao","Matcha"]}
+{"id":289,"s":"M","turns":["Mấy bạn xem ở nhóm này nha","Ừ cứ nhắn vào đây nhé","Cập nhật giờ ăn mới 20h48 ngày mai nha"]}
+{"id":290,"s":"-","turns":["Mọi người nghe rõ chứ nhỉ","Đây đây mình đây","Không cần lên kèo ăn bún sáng mai đâu"],"speakers":["2","1","1"]}
+{"id":291,"s":"O","turns":["Hôm nay đông đủ ghê","Bên này cũng thấy rồi","Loại thứ hai sửa lại size L hen"],"menu":["Ô long","Cacao","Matcha"],"speakers":["1","3","1"]}
+{"id":292,"s":"-","turns":["Tin mình gửi khi nãy tới chưa","Mình đang xem rồi nè","Cùng làm bữa mừng năm mới tối thứ hai chỗ Góc Bếp nha"]}
+{"id":293,"s":"E","turns":["Còn ai chưa vào nhóm nhỉ","Em đang theo dõi đây","Đổi lại chia 4 người thôi nhé"]}
+{"id":294,"s":"O","turns":["Cả nhóm đọc được tin chứ","Ừ nói tiếp đi cậu","Ly thứ nhất của mình đổi sang XL"],"menu":["Ô long","Cacao","Matcha"]}
+{"id":295,"s":"E","turns":["Ai đang online cho mình biết với","Rồi mình nghe nè","Khoan chỉnh tổng tiền về 475k bạn ơi"],"speakers":["1","3","1"]}
+{"id":296,"s":"-","turns":["Nhắn ở đây được đúng không","Ok cả nhóm ơi","Tính hộ 3 người chia nhau 327k tiền bánh"]}
+{"id":297,"s":"-","turns":["Mọi người xong cuộc họp rồi ha","Mọi người vào đủ rồi","Gom đơn quán Cà Phê Hẻm ai mua ghi món ở đây"]}
+{"id":298,"s":"-","turns":["Kênh này tiện hơn nhỉ","Tui vẫn ở đây nghen","Số bàn trên hóa đơn kia là 17 à"],"speakers":["2","1","1"]}
+{"id":299,"s":"-","turns":["Chào mấy anh chị ca sau","Ở đây ổn nè bạn","Chia tiền ăn chiều 693k ra 7 phần bằng nhau"],"speakers":["1","3","1"]}
+{"id":300,"s":"M","turns":["Chào mọi người mình vừa tan ca","Đã thấy tin của bạn","Mình xin rút khỏi cuộc hẹn ăn tối này nha"]}
+{"id":301,"s":"-","turns":["Mình vừa vô lại đây","Tui có mặt từ nãy","Nay mưa ngồi nhà ăn mì là hợp nhất"]}
+{"id":302,"s":"O","turns":["Bên phòng B thấy tin chưa","Tớ mở lên rồi đó","Đổi giúp tớ thành XL với"],"menu":["Ô long","Cacao","Matcha"]}
+{"id":303,"s":"M","turns":["Có ai đang trực kênh này không","Bọn tớ đang đọc đây","Lùi giờ ăn đến 19:07 đi mọi người"],"speakers":["1","3","1"]}
+{"id":304,"s":"-","turns":["Mạng ở đây hơi chậm ấy","Được nha tụi mình chờ đây","Tạm thời khỏi đặt chung trà vải nha"]}
+{"id":305,"s":"O","turns":["Mình vừa mở thông báo lại","Bọn tớ đang đọc đây","Đổi món đầu sang L dùm anh"],"menu":["Ô long","Cacao","Matcha"]}
+{"id":306,"s":"-","turns":["Mình chuyển sang đây nhắn nha","Mình cũng vừa tới","Mời cả đội dùng bữa chia tay chị Hà 17h45 thứ sáu ở Bên Sông"],"speakers":["2","1","1"]}
+{"id":307,"s":"E","turns":["Hết lag rồi đó cả nhà","Ok em thấy rồi ạ","Chia lại cho 7 người dùm chị"],"speakers":["1","3","1"]}
+{"id":308,"s":"O0","turns":["Mấy bạn bên tổ hai có đây chưa","Bên này cũng thấy rồi","Mình lấy một cốc hồng trà sữa hạt dẻ không đá"],"menu":["Ô long","Cacao","Matcha"]}
+{"id":309,"s":"E","turns":["Mấy bạn xem ở nhóm này nha","Đây đây mình đây","Đừng đổi lại thành 9 người nhé"]}
+{"id":310,"s":"-","turns":["Mọi người nghe rõ chứ nhỉ","Em đang theo dõi đây","Lên bill 888k chia đều 8 bạn giúp tớ"]}
+{"id":311,"s":"-","turns":["Hôm nay đông đủ ghê","Mình đang xem rồi nè","Đặt chung bánh mì heo quay nào các bạn để tớ gom"],"speakers":["1","3","1"]}
+{"id":312,"s":"-","turns":["Tin mình gửi khi nãy tới chưa","Rồi chị ơi cứ tiếp đi","Mình quên đem ly giữ nhiệt đi làm"]}
+{"id":313,"s":"-","turns":["Còn ai chưa vào nhóm nhỉ","Ừ nói tiếp đi cậu","Chia giùm 816k cho 8 thành viên trong nhóm"]}
+{"id":314,"s":"M","turns":["Cả nhóm đọc được tin chứ","Tớ mở lên rồi đó","Bỏ tên mình khỏi danh sách dự bữa tối giùm nhé"],"speakers":["2","1","1"]}
+{"id":315,"s":"-","turns":["Ai đang online cho mình biết với","Tui vẫn ở đây nghen","Cho hỏi bánh này có trứng không em"],"speakers":["1","3","1"]}
+{"id":316,"s":"O","turns":["Nhắn ở đây được đúng không","Mọi người vào đủ rồi","Bớt dùm mình một ly trong đơn này"],"menu":["Ô long","Cacao","Matcha"]}
+{"id":317,"s":"M","turns":["Mọi người xong cuộc họp rồi ha","Đã thấy tin của bạn","Tối mai dời bữa ăn về 17h38 nhen"]}
+{"id":318,"s":"-","turns":["Kênh này tiện hơn nhỉ","Ở đây ổn nè bạn","Không chia bill 621k cho 3 người nữa nhé"]}
+{"id":319,"s":"O","turns":["Chào mấy anh chị ca sau","Dạ vâng mọi người cứ nói","Đổi cả 2 dòng cuối thành size L với"],"menu":["Ô long","Cacao","Matcha"],"speakers":["1","3","1"]}
+{"id":320,"s":"-","turns":["Chào mọi người mình vừa tan ca","Ừ cứ nhắn vào đây nhé","Tối nay 20h55 anh em ra ga ăn cháo sườn với anh đi"]}
+{"id":321,"s":"E","turns":["Mình vừa vô lại đây","Được nha tụi mình chờ đây","Cộng cả phí rồi đổi thành 592k nhé"]}
+{"id":322,"s":"O0","turns":["Bên phòng B thấy tin chưa","Bọn tớ đang đọc đây","Tui xin 2 phần gà rang muối tiêu với"],"menu":["Ô long","Cacao","Matcha"],"speakers":["2","1","1"]}
+{"id":323,"s":"O","turns":["Có ai đang trực kênh này không","Mình cũng vừa tới","Đừng lấy thêm ly ô long nào nữa nhé"],"menu":["Ô long","Cacao","Matcha"],"speakers":["1","3","1"]}
+{"id":324,"s":"-","turns":["Mạng ở đây hơi chậm ấy","Ok em thấy rồi ạ","Chia đều 4 đứa khoản 564k vừa trả nha"]}
+{"id":325,"s":"-","turns":["Mình vừa mở thông báo lại","Mình cũng vừa tới","Lên list order cơm Bento cho ca chiều chứ mọi người"]}
+{"id":326,"s":"-","turns":["Mình chuyển sang đây nhắn nha","Rồi mình nghe nè","Hội bên kia hẹn ăn ở đâu hôm qua thế"]}
+{"id":327,"s":"-","turns":["Hết lag rồi đó cả nhà","Ok cả nhóm ơi","Phí ship tổng 54k chia cho 6 bạn đi"],"speakers":["1","3","1"]}
+{"id":328,"s":"MJ","turns":["Mấy bạn bên tổ hai có đây chưa","Mình đang xem rồi nè","Đăng ký hộ anh đi ăn chung với mọi người nhé"]}
+{"id":329,"s":"-","turns":["Mấy bạn xem ở nhóm này nha","Em đang theo dõi đây","Cái món thứ hai trong thực đơn gọi là gì vậy"]}
+{"id":330,"s":"O","turns":["Mọi người nghe rõ chứ nhỉ","Ừ nói tiếp đi cậu","Hủy bớt 1 ly giúp tớ nha"],"menu":["Ô long","Cacao","Matcha"],"speakers":["2","1","1"]}
+{"id":331,"s":"-","turns":["Hôm nay đông đủ ghê","Rồi chị ơi cứ tiếp đi","Tuần tới thứ ba gặp nhau ăn sáng 7 giờ ở quán đầu hẻm nhé cả nhà"],"speakers":["1","3","1"]}
+{"id":332,"s":"-","turns":["Tin mình gửi khi nãy tới chưa","Tui có mặt từ nãy","Mình không định rủ ai ăn khuya cả"]}
+{"id":333,"s":"O","turns":["Còn ai chưa vào nhóm nhỉ","Tớ mở lên rồi đó","Chỉnh dòng đầu tiên thành size XL đi nhé"],"menu":["Ô long","Cacao","Matcha"]}
+{"id":334,"s":"-","turns":["Cả nhóm đọc được tin chứ","Bọn tớ đang đọc đây","Đi ăn súp cua với mình 15h40 chiều nay chỗ trường cũ ko"]}
+{"id":335,"s":"E","turns":["Ai đang online cho mình biết với","Ở đây ổn nè bạn","Số tiền trên bill sửa về 435k"],"speakers":["1","3","1"]}
+{"id":336,"s":"O0","turns":["Nhắn ở đây được đúng không","Đã thấy tin của bạn","Đăng ký cho mình 1 ly trà vải hoa lài ít đường"],"menu":["Ô long","Cacao","Matcha"]}
+{"id":337,"s":"O","turns":["Mọi người xong cuộc họp rồi ha","Ừ cứ nhắn vào đây nhé","Đừng chuyển ba cốc đầu sang XL"],"menu":["Ô long","Cacao","Matcha"]}
+{"id":338,"s":"-","turns":["Kênh này tiện hơn nhỉ","Dạ vâng mọi người cứ nói","Bill đồ nướng 978k chia cho 6 người nghen"],"speakers":["2","1","1"]}
+{"id":339,"s":"-","turns":["Chào mấy anh chị ca sau","Bên này cũng thấy rồi","Ai ăn mì vịt tiềm chung chuyến ship em tổng hợp luôn"],"speakers":["1","3","1"]}
+{"id":340,"s":"-","turns":["Chào mọi người mình vừa tan ca","Đây đây mình đây","Tớ đang tìm cái ví để trả tiền nước"]}
+{"id":341,"s":"-","turns":["Mình vừa vô lại đây","Ok em thấy rồi ạ","Bill quán 852k chia 4 người giúp em với"]}
+{"id":342,"s":"MJ","turns":["Bên phòng B thấy tin chưa","Mình cũng vừa tới","Để mình đi cùng bữa đó nhớ thêm tên mình"]}
+{"id":343,"s":"-","turns":["Có ai đang trực kênh này không","Rồi mình nghe nè","Bạn đã nhận được tiền chuyển khoản chưa thế"],"speakers":["1","3","1"]}
+{"id":344,"s":"O","turns":["Mạng ở đây hơi chậm ấy","Ok cả nhóm ơi","Trừ một ly khỏi phần mình đi bạn"],"menu":["Ô long","Cacao","Matcha"]}
+{"id":345,"s":"-","turns":["Mình vừa mở thông báo lại","Rồi mình nghe nè","Chiều nay lên lịch cùng đi ăn sữa chua ở tiệm Na 16:20 nha"]}
+{"id":346,"s":"-","turns":["Mình chuyển sang đây nhắn nha","Tui vẫn ở đây nghen","Đừng gom đơn sữa ngô nữa nha hết hàng rồi"],"speakers":["2","1","1"]}
+{"id":347,"s":"O","turns":["Hết lag rồi đó cả nhà","Mọi người vào đủ rồi","Sửa dòng số 2 sang size XL giúp mình"],"menu":["Ô long","Cacao","Matcha"],"speakers":["1","3","1"]}
+{"id":348,"s":"-","turns":["Mấy bạn bên tổ hai có đây chưa","Rồi chị ơi cứ tiếp đi","Đặt hẹn cả tổ đi ăn bắp bò ở Nhà Gỗ 18h nay nha"]}
+{"id":349,"s":"E","turns":["Mấy bạn xem ở nhóm này nha","Ừ nói tiếp đi cậu","Sửa tổng chi phí lại 626k nhé"]}
+{"id":350,"s":"O0","turns":["Mọi người nghe rõ chứ nhỉ","Tớ mở lên rồi đó","Lấy cho mình 3 hộp cơm cá sốt cà với"],"menu":["Ô long","Cacao","Matcha"]}
+{"id":351,"s":"O","turns":["Hôm nay đông đủ ghê","Tui có mặt từ nãy","Mình không muốn bỏ cả dòng thứ hai đâu"],"menu":["Ô long","Cacao","Matcha"],"speakers":["1","3","1"]}
+{"id":352,"s":"-","turns":["Tin mình gửi khi nãy tới chưa","Được nha tụi mình chờ đây","Tính tiền mỗi đứa đi 5 người hết 845k"]}
+{"id":353,"s":"-","turns":["Còn ai chưa vào nhóm nhỉ","Bọn tớ đang đọc đây","Nhóm đặt một lượt sữa bắp lá dứa nha báo số chai cho tớ"]}
+{"id":354,"s":"-","turns":["Cả nhóm đọc được tin chứ","Mình cũng vừa tới","Không biết tối nay mẹ nấu món gì"],"speakers":["2","1","1"]}
+{"id":355,"s":"-","turns":["Ai đang online cho mình biết với","Dạ vâng mọi người cứ nói","Hôm nay tiền cơm 366k chia ba anh em nha"],"speakers":["1","3","1"]}
+{"id":356,"s":"MJ","turns":["Nhắn ở đây được đúng không","Ừ cứ nhắn vào đây nhé","Mình xin góp vui một chân vào cuộc hẹn"]}
+{"id":357,"s":"-","turns":["Mọi người xong cuộc họp rồi ha","Đây đây mình đây","Ăn cơm xong nhớ uống thuốc nha ông"]}
+{"id":358,"s":"O","turns":["Kênh này tiện hơn nhỉ","Bên này cũng thấy rồi","Cho hủy toàn bộ đồ mình đặt nha"],"menu":["Ô long","Cacao","Matcha"]}
+{"id":359,"s":"-","turns":["Chào mấy anh chị ca sau","Mình đang xem rồi nè","Sáng mai mình làm bữa cháo sườn chung với mọi người 8h45 nhé"],"speakers":["1","3","1"]}
+{"id":360,"s":"-","turns":["Chào mọi người mình vừa tan ca","Em đang theo dõi đây","Không cần chia tiền bánh tuần này đâu mình bao"]}
+{"id":361,"s":"O","turns":["Mình vừa vô lại đây","Ok cả nhóm ơi","Cả hai ly đầu tiên chỉnh sang XL nha"],"menu":["Ô long","Cacao","Matcha"]}
+{"id":362,"s":"-","turns":["Bên phòng B thấy tin chưa","Rồi mình nghe nè","Anh chị em ghé Bò Cười ăn trưa cùng tui thứ tư này nhé"],"speakers":["2","1","1"]}
+{"id":363,"s":"E","turns":["Có ai đang trực kênh này không","Tui vẫn ở đây nghen","Chỉnh tổng còn 487000 đồng thôi"],"speakers":["1","3","1"]}
+{"id":364,"s":"O0","turns":["Mạng ở đây hơi chậm ấy","Mọi người vào đủ rồi","Em chọn một ly cà phê kem dừa size L"],"menu":["Ô long","Cacao","Matcha"]}
+{"id":365,"s":"O","turns":["Mình vừa mở thông báo lại","Tui vẫn ở đây nghen","Khỏi thêm 1 ly cacao vào đơn mình"],"menu":["Ô long","Cacao","Matcha"]}
+{"id":366,"s":"-","turns":["Mình chuyển sang đây nhắn nha","Ở đây ổn nè bạn","Lấy 942k tiền cá chia đều sáu bạn nha"]}
+{"id":367,"s":"-","turns":["Hết lag rồi đó cả nhà","Đã thấy tin của bạn","Mở danh sách đặt nước rau má đậu xanh chốt 14h45 nha"],"speakers":["1","3","1"]}
+{"id":368,"s":"-","turns":["Mấy bạn bên tổ hai có đây chưa","Tui có mặt từ nãy","Đơn đặt sách đã giao cho lễ tân rồi"]}
+{"id":369,"s":"-","turns":["Mấy bạn xem ở nhóm này nha","Tớ mở lên rồi đó","Hết 264k trà bánh chia 6 suất đều nhau nhé"]}
+{"id":370,"s":"MJ","turns":["Mọi người nghe rõ chứ nhỉ","Bọn tớ đang đọc đây","Cho tui đăng ký vào buổi hẹn ăn này luôn"],"speakers":["2","1","1"]}
+{"id":371,"s":"-","turns":["Hôm nay đông đủ ghê","Được nha tụi mình chờ đây","Mấy giờ quán bánh canh mở cửa vậy bạn"],"speakers":["1","3","1"]}
+{"id":372,"s":"O","turns":["Tin mình gửi khi nãy tới chưa","Ok em thấy rồi ạ","Bỏ cả dòng thứ hai khỏi phần của em"],"menu":["Ô long","Cacao","Matcha"]}
+{"id":373,"s":"-","turns":["Còn ai chưa vào nhóm nhỉ","Mình cũng vừa tới","Trưa nay 12h35 mấy anh đi ăn bánh tôm cùng em nhé"]}
+{"id":374,"s":"-","turns":["Cả nhóm đọc được tin chứ","Rồi mình nghe nè","Khỏi rủ mọi người đi ăn sáng nhé tớ hỏi chơi thôi"]}
+{"id":375,"s":"O","turns":["Ai đang online cho mình biết với","Bên này cũng thấy rồi","Sửa 3 ly đầu tiên về S nha bạn"],"menu":["Ô long","Cacao","Matcha"],"speakers":["1","3","1"]}
+{"id":376,"s":"-","turns":["Nhắn ở đây được đúng không","Đây đây mình đây","Thứ ba họp xong nhóm mình dùng bữa ở Hàng Me lúc 12h nhé"]}
+{"id":377,"s":"E","turns":["Mọi người xong cuộc họp rồi ha","Em đang theo dõi đây","Cập nhật tiền bill sau thuế 546k với"]}
+{"id":378,"s":"O0","turns":["Kênh này tiện hơn nhỉ","Mình đang xem rồi nè","Ghi cho anh 1 tô bún riêu cua đồng nhe"],"menu":["Ô long","Cacao","Matcha"],"speakers":["2","1","1"]}
+{"id":379,"s":"O","turns":["Chào mấy anh chị ca sau","Rồi chị ơi cứ tiếp đi","Đừng xóa hết dòng cacao nha"],"menu":["Ô long","Cacao","Matcha"],"speakers":["1","3","1"]}
+{"id":380,"s":"-","turns":["Chào mọi người mình vừa tan ca","Ừ nói tiếp đi cậu","Tổng 868 nghìn chia 7 người ra bao nhiêu mỗi người tính hộ"]}
+{"id":381,"s":"M","turns":["Mình vừa vô lại đây","Mọi người vào đủ rồi","Chị không đi cùng nữa bỏ tên chị khỏi cuộc hẹn nhé"]}
+{"id":382,"s":"-","turns":["Bên phòng B thấy tin chưa","Tui vẫn ở đây nghen","Đợt trước quán thu thêm 5k mỗi ly"]}
+{"id":383,"s":"-","turns":["Có ai đang trực kênh này không","Ở đây ổn nè bạn","Tính tiền bún 228k chia đều cho 4 đứa đi"],"speakers":["1","3","1"]}
+{"id":384,"s":"MJ","turns":["Mạng ở đây hơi chậm ấy","Đã thấy tin của bạn","Mình vào danh sách đi ăn cùng các bạn với"]}
+{"id":385,"s":"-","turns":["Mình vừa mở thông báo lại","Ở đây ổn nè bạn","Hóa đơn hôm trước in chữ bé quá"]}
+{"id":386,"s":"O","turns":["Mình chuyển sang đây nhắn nha","Dạ vâng mọi người cứ nói","Giảm ly đầu tiên khỏi danh sách của mình với"],"menu":["Ô long","Cacao","Matcha"],"speakers":["2","1","1"]}
+{"id":387,"s":"-","turns":["Hết lag rồi đó cả nhà","Ừ cứ nhắn vào đây nhé","Đại gia đình mình ăn trưa chung 11h55 chủ nhật ở Ngọc Lan nhe"],"speakers":["1","3","1"]}
+{"id":388,"s":"E","turns":["Mấy bạn bên tổ hai có đây chưa","Được nha tụi mình chờ đây","Giảm số người xuống 5 giúp anh"]}
+{"id":389,"s":"O","turns":["Mấy bạn xem ở nhóm này nha","Bọn tớ đang đọc đây","Cho hai cốc cuối cùng cỡ XL đi"],"menu":["Ô long","Cacao","Matcha"]}
+{"id":390,"s":"-","turns":["Mọi người nghe rõ chứ nhỉ","Mình cũng vừa tới","Trưa mai mời cả khoa ăn cơm chay lúc 11 giờ 35 tại Tâm An"]}
+{"id":391,"s":"E","turns":["Hôm nay đông đủ ghê","Ok em thấy rồi ạ","Tổng cuối là 876k nha thay giùm"],"speakers":["1","3","1"]}
+{"id":392,"s":"O0","turns":["Tin mình gửi khi nãy tới chưa","Ok cả nhóm ơi","Tớ đặt một phần cơm thịt kho trứng nha"],"menu":["Ô long","Cacao","Matcha"]}
+{"id":393,"s":"O","turns":["Còn ai chưa vào nhóm nhỉ","Rồi mình nghe nè","Khỏi đổi hai ly cuối sang L nha"],"menu":["Ô long","Cacao","Matcha"]}
+{"id":394,"s":"-","turns":["Cả nhóm đọc được tin chứ","Tui vẫn ở đây nghen","Phí thuê bạt 576k chia đều 12 người nha"],"speakers":["2","1","1"]}
+{"id":395,"s":"M","turns":["Ai đang online cho mình biết với","Mình đang xem rồi nè","Xóa tên tớ khỏi danh sách mai đi với"],"speakers":["1","3","1"]}
+{"id":396,"s":"-","turns":["Nhắn ở đây được đúng không","Em đang theo dõi đây","Mai có ai phải làm xuyên trưa giống mình không"]}
+{"id":397,"s":"-","turns":["Mọi người xong cuộc họp rồi ha","Ừ nói tiếp đi cậu","Chia đều 1120k tiền ăn cho 7 người với"]}
+{"id":398,"s":"M","turns":["Kênh này tiện hơn nhỉ","Rồi chị ơi cứ tiếp đi","Chỉnh quán ăn thành Căn Bếp Xanh đi"]}
+{"id":399,"s":"-","turns":["Chào mấy anh chị ca sau","Tui có mặt từ nãy","Đi ngang quán nướng thấy treo bảng nghỉ rồi"],"speakers":["1","3","1"]}
+{"id":400,"s":"O","turns":["Chào mọi người mình vừa tan ca","Tớ mở lên rồi đó","Trừ ly số 1 khỏi phần của anh đi"],"menu":["Ô long","Cacao","Matcha"]}

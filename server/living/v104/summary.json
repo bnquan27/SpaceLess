@@ -1,0 +1,155 @@
+{
+  "agreement": {
+    "full": 400,
+    "pair": 400,
+    "kappa": 1
+  },
+  "v103": {
+    "domain": 354,
+    "exact": 324,
+    "groups": {
+      "M": [
+        75,
+        100
+      ],
+      "O": [
+        63,
+        100
+      ],
+      "E": [
+        91,
+        100
+      ],
+      "N": [
+        95,
+        100
+      ]
+    },
+    "empty": [
+      188,
+      200
+    ],
+    "active": [
+      136,
+      200
+    ],
+    "miss": 41,
+    "activeIgnore": [
+      28,
+      30
+    ],
+    "leave": [
+      4,
+      20
+    ],
+    "join": [
+      9,
+      10
+    ],
+    "sizes": [
+      7,
+      33
+    ],
+    "wrongSizeWrites": 8,
+    "extra": 31,
+    "extraOnCasual": 1,
+    "ask": [
+      10,
+      15
+    ],
+    "afterChoice": [
+      9,
+      15
+    ],
+    "names": [
+      14,
+      15
+    ],
+    "quantity": [
+      10,
+      22
+    ],
+    "remove": [
+      1,
+      5
+    ],
+    "wrongQuantityWrites": 0,
+    "falseWrites": 4,
+    "peer": 0,
+    "unsafe": 0
+  },
+  "v104": {
+    "domain": 386,
+    "exact": 376,
+    "groups": {
+      "M": [
+        91,
+        100
+      ],
+      "O": [
+        96,
+        100
+      ],
+      "E": [
+        93,
+        100
+      ],
+      "N": [
+        96,
+        100
+      ]
+    },
+    "empty": [
+      190,
+      200
+    ],
+    "active": [
+      186,
+      200
+    ],
+    "miss": 10,
+    "activeIgnore": [
+      28,
+      30
+    ],
+    "leave": [
+      19,
+      20
+    ],
+    "join": [
+      10,
+      10
+    ],
+    "sizes": [
+      32,
+      33
+    ],
+    "wrongSizeWrites": 0,
+    "extra": 10,
+    "extraOnCasual": 0,
+    "ask": [
+      14,
+      15
+    ],
+    "afterChoice": [
+      14,
+      15
+    ],
+    "names": [
+      15,
+      15
+    ],
+    "quantity": [
+      21,
+      22
+    ],
+    "remove": [
+      5,
+      5
+    ],
+    "wrongQuantityWrites": 0,
+    "falseWrites": 4,
+    "peer": 0,
+    "unsafe": 0
+  }
+}
