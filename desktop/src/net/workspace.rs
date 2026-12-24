@@ -22,6 +22,7 @@ use super::{
 };
 use crate::model::{Event, Id, Presence};
 
+const LIVING_HOST: &str = "spaceless-staging-living.whgaming200.workers.dev";
 const MAX_FILE: usize = 25_000_000;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -121,6 +122,65 @@ impl Session {
 }
 
 impl Auth {
+    pub async fn watch_living(&self, room: Id, tx: tokio::sync::watch::Sender<Option<Value>>) {
+        let mut renew = self.renewals();
+        let mut delay = 1;
+        loop {
+            let Some(session) = self.session() else {
+                return;
+            };
+            if session.api.base.as_str() != super::STAGING_API_URL {
+                return;
+            }
+            tokio::select! {
+                _ = tx.closed() => return,
+                _ = session.cancel.cancelled() => return,
+                _ = renew.changed() => continue,
+                _ = living_stream(&session, room, &tx, &mut delay) => {}
+            }
+            if tx.send(None).is_err() {
+                return;
+            }
+            tokio::select! {
+                _ = tx.closed() => return,
+                _ = session.cancel.cancelled() => return,
+                _ = renew.changed() => delay=1,
+                _ = tokio::time::sleep(Duration::from_secs(delay)) => delay=(delay*2).min(30)
+            }
+        }
+    }
+
+    pub async fn living(
+        &self,
+        room: Id,
+        op: &'static str,
+        source: Option<Id>,
+        body: Option<Value>,
+    ) -> Result<Value, Fault> {
+        let session = self.session().ok_or_else(Fault::expired)?;
+        if session.api.base.as_str() != super::STAGING_API_URL {
+            return Err(Fault::invalid());
+        }
+        let suffix = source.map(|id| format!("/{id}")).unwrap_or_default();
+        let url = format!("https://{LIVING_HOST}/rooms/{room}/{op}{suffix}");
+        let request = session
+            .api
+            .client
+            .post(url)
+            .bearer_auth(&session.token)
+            .timeout(Duration::from_secs(18));
+        let request = if let Some(body) = body {
+            request.json(&body)
+        } else {
+            request
+        };
+        session
+            .until_cancelled(async {
+                parsed(request.send().await.map_err(|_| Fault::network())?).await
+            })
+            .await
+    }
+
     pub async fn call<T: DeserializeOwned>(
         &self,
         method: Method,
@@ -349,6 +409,68 @@ fn download_request(api: &Api, path: &str) -> Result<reqwest::RequestBuilder, Fa
         Some(gate) if same_api => request.header(STAGING_HEADER, gate.clone()),
         _ => request,
     })
+}
+
+async fn living_stream(
+    session: &Session,
+    room: Id,
+    tx: &tokio::sync::watch::Sender<Option<Value>>,
+    retry: &mut u64,
+) -> Option<()> {
+    let url = format!("wss://{LIVING_HOST}/rooms/{room}/stream");
+    let mut request = url.into_client_request().ok()?;
+    let authorization = format!("Bearer {}", session.token);
+    let mut bearer = HeaderValue::try_from(&authorization).ok()?;
+    bearer.set_sensitive(true);
+    request.headers_mut().insert("authorization", bearer);
+    let (mut socket, _) = tokio::time::timeout(Duration::from_secs(12), connect_async(request))
+        .await
+        .ok()?
+        .ok()?;
+    let mut heartbeat = tokio::time::interval(Duration::from_secs(30));
+    heartbeat.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+    heartbeat.tick().await;
+    let mut awaiting_pong = false;
+    let mut requested = Some(Instant::now());
+    let mut version = 0;
+    let mut latest = 0;
+    loop {
+        let message = tokio::select! {
+            _=heartbeat.tick()=>{
+                if awaiting_pong||requested.is_some_and(|t|t.elapsed()>=Duration::from_secs(25)){return None}
+                awaiting_pong=true;
+                tokio::time::timeout(Duration::from_secs(5),socket.send(Message::Ping(Default::default()))).await.ok()?.ok()?;
+                continue
+            }
+            frame=socket.next()=>frame?.ok()?,
+        };
+        match message {
+            Message::Text(text) => {
+                let mut frame: Value = serde_json::from_str(&text).ok()?;
+                if let Some(change) = frame["changed"].as_u64() {
+                    latest = latest.max(change);
+                } else {
+                    let state = frame["state"].take();
+                    version = state["version"].as_u64()?;
+                    tx.send(Some(state)).ok()?;
+                    *retry = 1;
+                    requested = None;
+                }
+                if requested.is_none() && latest > version {
+                    requested = Some(Instant::now());
+                    let request = Message::Text(authorization.clone().into());
+                    tokio::time::timeout(Duration::from_secs(5), socket.send(request))
+                        .await
+                        .ok()?
+                        .ok()?;
+                }
+            }
+            Message::Pong(_) => awaiting_pong = false,
+            Message::Ping(_) => socket.flush().await.ok()?,
+            Message::Close(_) => return None,
+            _ => {}
+        }
+    }
 }
 
 async fn listen(session: &Session, frames: &UnboundedSender<Frame>) -> bool {

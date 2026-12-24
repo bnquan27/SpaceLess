@@ -1,0 +1,6521 @@
+{
+  "scope": "Đo loại thẻ trả về và lưu tại lượt cuối, phòng trống đã đồng ý, API mô phỏng, qua handle với V10 thật và vector Workers AI BGE-M3 lưu sẵn. Không đo toàn bộ trường hay phát lại từng lượt tạo thẻ.",
+  "columns": "Ma trận theo thứ tự labels, hàng là nhãn chuẩn, cột là dự đoán. model là scenario gốc bất kể action. before là Worker cũ, first là bản đầu, after là bản cuối. spoiled đếm model đúng nhưng thẻ sai, rescued đếm model sai nhưng thẻ đúng.",
+  "mainSet": "600 mẫu tổng hợp, 60 họ câu, 10 biến thể mỗi họ. Bản cuối đã điều chỉnh sau khi xem lỗi. Nhãn thiết kế thủ công theo ý định, không gán nhãn chéo.",
+  "holdSet": "32 mẫu tổng hợp bổ sung viết sau khi khóa mã, cùng tác giả. Không dùng để sửa luật. Không phải đánh giá độc lập bởi người dùng.",
+  "staging": {
+    "version": "16bf7581-569f-4fd6-82a0-94f3e1f8eb26",
+    "case": "X41 standalone",
+    "model": "expense",
+    "draft": "expense",
+    "amount": "800k",
+    "locked": false,
+    "memberStatusMatches": true
+  },
+  "main": {
+    "summary": {
+      "labels": [
+        "meal",
+        "order",
+        "expense",
+        "none"
+      ],
+      "input": "2c79bfb0f838a1f20890595798c57158bb292aa676ba82db1f752fa1cdfc190b",
+      "vectors": "d7e5e2d1ce110f1015d009779ba08b7c17bb210d49a37844b834f9b1d46f4fef",
+      "model": {
+        "matrix": [
+          [
+            109,
+            10,
+            20,
+            11
+          ],
+          [
+            1,
+            130,
+            9,
+            10
+          ],
+          [
+            2,
+            11,
+            136,
+            1
+          ],
+          [
+            20,
+            20,
+            25,
+            85
+          ]
+        ],
+        "correct": 460,
+        "spoiled": 0,
+        "rescued": 0
+      },
+      "before": {
+        "matrix": [
+          [
+            150,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            135,
+            1,
+            14
+          ],
+          [
+            12,
+            9,
+            129,
+            0
+          ],
+          [
+            70,
+            15,
+            10,
+            55
+          ]
+        ],
+        "correct": 469,
+        "spoiled": 62,
+        "rescued": 71
+      },
+      "after": {
+        "matrix": [
+          [
+            150,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            150,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            150,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            150
+          ]
+        ],
+        "correct": 600,
+        "spoiled": 0,
+        "rescued": 140
+      },
+      "first": {
+        "matrix": [
+          [
+            140,
+            10,
+            0,
+            0
+          ],
+          [
+            0,
+            150,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            150,
+            0
+          ],
+          [
+            10,
+            7,
+            0,
+            133
+          ]
+        ],
+        "correct": 573,
+        "spoiled": 8,
+        "rescued": 121
+      }
+    },
+    "results": [
+      {
+        "id": "X1",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "800k",
+        "first": "expense"
+      },
+      {
+        "id": "X2",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "450 nghìn",
+        "first": "expense"
+      },
+      {
+        "id": "X3",
+        "expected": "expense",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "expense",
+        "amount": "1tr2",
+        "first": "expense"
+      },
+      {
+        "id": "X4",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "920k",
+        "first": "expense"
+      },
+      {
+        "id": "X5",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "360.000đ",
+        "first": "expense"
+      },
+      {
+        "id": "X6",
+        "expected": "expense",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "expense",
+        "amount": "500 ngàn",
+        "first": "expense"
+      },
+      {
+        "id": "X7",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "240k",
+        "first": "expense"
+      },
+      {
+        "id": "X8",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "1 triệu",
+        "first": "expense"
+      },
+      {
+        "id": "X9",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "675k",
+        "first": "expense"
+      },
+      {
+        "id": "X10",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "300000 vnd",
+        "first": "expense"
+      },
+      {
+        "id": "X11",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "500 ngàn",
+        "first": "expense"
+      },
+      {
+        "id": "X12",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "240k",
+        "first": "expense"
+      },
+      {
+        "id": "X13",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "1 triệu",
+        "first": "expense"
+      },
+      {
+        "id": "X14",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "675k",
+        "first": "expense"
+      },
+      {
+        "id": "X15",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "300000 vnd",
+        "first": "expense"
+      },
+      {
+        "id": "X16",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "800k",
+        "first": "expense"
+      },
+      {
+        "id": "X17",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "450 nghìn",
+        "first": "expense"
+      },
+      {
+        "id": "X18",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "1tr2",
+        "first": "expense"
+      },
+      {
+        "id": "X19",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "920k",
+        "first": "expense"
+      },
+      {
+        "id": "X20",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "360.000đ",
+        "first": "expense"
+      },
+      {
+        "id": "X21",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "800k",
+        "first": "expense"
+      },
+      {
+        "id": "X22",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "450 nghìn",
+        "first": "expense"
+      },
+      {
+        "id": "X23",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "1tr2",
+        "first": "expense"
+      },
+      {
+        "id": "X24",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "920k",
+        "first": "expense"
+      },
+      {
+        "id": "X25",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "360.000đ",
+        "first": "expense"
+      },
+      {
+        "id": "X26",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "500 ngàn",
+        "first": "expense"
+      },
+      {
+        "id": "X27",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "240k",
+        "first": "expense"
+      },
+      {
+        "id": "X28",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "1 triệu",
+        "first": "expense"
+      },
+      {
+        "id": "X29",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "675k",
+        "first": "expense"
+      },
+      {
+        "id": "X30",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "300000 vnd",
+        "first": "expense"
+      },
+      {
+        "id": "X31",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "500 ngàn",
+        "first": "expense"
+      },
+      {
+        "id": "X32",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "240k",
+        "first": "expense"
+      },
+      {
+        "id": "X33",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "1 triệu",
+        "first": "expense"
+      },
+      {
+        "id": "X34",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "675k",
+        "first": "expense"
+      },
+      {
+        "id": "X35",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "300000 vnd",
+        "first": "expense"
+      },
+      {
+        "id": "X36",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "800k",
+        "first": "expense"
+      },
+      {
+        "id": "X37",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "450 nghìn",
+        "first": "expense"
+      },
+      {
+        "id": "X38",
+        "expected": "expense",
+        "model": "order",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "1tr2",
+        "first": "expense"
+      },
+      {
+        "id": "X39",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "920k",
+        "first": "expense"
+      },
+      {
+        "id": "X40",
+        "expected": "expense",
+        "model": "order",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "360.000đ",
+        "first": "expense"
+      },
+      {
+        "id": "X41",
+        "expected": "expense",
+        "model": "none",
+        "action": "ignore",
+        "before": "meal",
+        "after": "expense",
+        "amount": "800k",
+        "first": "expense"
+      },
+      {
+        "id": "X42",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "meal",
+        "after": "expense",
+        "amount": "450 nghìn",
+        "first": "expense"
+      },
+      {
+        "id": "X43",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "meal",
+        "after": "expense",
+        "amount": "1tr2",
+        "first": "expense"
+      },
+      {
+        "id": "X44",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "meal",
+        "after": "expense",
+        "amount": "920k",
+        "first": "expense"
+      },
+      {
+        "id": "X45",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "meal",
+        "after": "expense",
+        "amount": "360.000đ",
+        "first": "expense"
+      },
+      {
+        "id": "X46",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "meal",
+        "after": "expense",
+        "amount": "500 ngàn",
+        "first": "expense"
+      },
+      {
+        "id": "X47",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "meal",
+        "after": "expense",
+        "amount": "240k",
+        "first": "expense"
+      },
+      {
+        "id": "X48",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "meal",
+        "after": "expense",
+        "amount": "1 triệu",
+        "first": "expense"
+      },
+      {
+        "id": "X49",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "meal",
+        "after": "expense",
+        "amount": "675k",
+        "first": "expense"
+      },
+      {
+        "id": "X50",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "meal",
+        "after": "expense",
+        "amount": "300000 vnd",
+        "first": "expense"
+      },
+      {
+        "id": "X51",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "500 ngàn",
+        "first": "expense"
+      },
+      {
+        "id": "X52",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "240k",
+        "first": "expense"
+      },
+      {
+        "id": "X53",
+        "expected": "expense",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "expense",
+        "amount": "1 triệu",
+        "first": "expense"
+      },
+      {
+        "id": "X54",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "675k",
+        "first": "expense"
+      },
+      {
+        "id": "X55",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "300000 vnd",
+        "first": "expense"
+      },
+      {
+        "id": "X56",
+        "expected": "expense",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "expense",
+        "amount": "800k",
+        "first": "expense"
+      },
+      {
+        "id": "X57",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "450 nghìn",
+        "first": "expense"
+      },
+      {
+        "id": "X58",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "1tr2",
+        "first": "expense"
+      },
+      {
+        "id": "X59",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "920k",
+        "first": "expense"
+      },
+      {
+        "id": "X60",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "360.000đ",
+        "first": "expense"
+      },
+      {
+        "id": "X61",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "800k",
+        "first": "expense"
+      },
+      {
+        "id": "X62",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "450 nghìn",
+        "first": "expense"
+      },
+      {
+        "id": "X63",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "1tr2",
+        "first": "expense"
+      },
+      {
+        "id": "X64",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "920k",
+        "first": "expense"
+      },
+      {
+        "id": "X65",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "360.000đ",
+        "first": "expense"
+      },
+      {
+        "id": "X66",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "500 ngàn",
+        "first": "expense"
+      },
+      {
+        "id": "X67",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "240k",
+        "first": "expense"
+      },
+      {
+        "id": "X68",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "1 triệu",
+        "first": "expense"
+      },
+      {
+        "id": "X69",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "675k",
+        "first": "expense"
+      },
+      {
+        "id": "X70",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "300000 vnd",
+        "first": "expense"
+      },
+      {
+        "id": "X71",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "500 ngàn",
+        "first": "expense"
+      },
+      {
+        "id": "X72",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "240k",
+        "first": "expense"
+      },
+      {
+        "id": "X73",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "1 triệu",
+        "first": "expense"
+      },
+      {
+        "id": "X74",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "675k",
+        "first": "expense"
+      },
+      {
+        "id": "X75",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "300000 vnd",
+        "first": "expense"
+      },
+      {
+        "id": "X76",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "800k",
+        "first": "expense"
+      },
+      {
+        "id": "X77",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "450 nghìn",
+        "first": "expense"
+      },
+      {
+        "id": "X78",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "1tr2",
+        "first": "expense"
+      },
+      {
+        "id": "X79",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "920k",
+        "first": "expense"
+      },
+      {
+        "id": "X80",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "360.000đ",
+        "first": "expense"
+      },
+      {
+        "id": "X81",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "800k",
+        "first": "expense"
+      },
+      {
+        "id": "X82",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "450 nghìn",
+        "first": "expense"
+      },
+      {
+        "id": "X83",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "1tr2",
+        "first": "expense"
+      },
+      {
+        "id": "X84",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "920k",
+        "first": "expense"
+      },
+      {
+        "id": "X85",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "360.000đ",
+        "first": "expense"
+      },
+      {
+        "id": "X86",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "500 ngàn",
+        "first": "expense"
+      },
+      {
+        "id": "X87",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "240k",
+        "first": "expense"
+      },
+      {
+        "id": "X88",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "1 triệu",
+        "first": "expense"
+      },
+      {
+        "id": "X89",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "675k",
+        "first": "expense"
+      },
+      {
+        "id": "X90",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "300000 vnd",
+        "first": "expense"
+      },
+      {
+        "id": "X91",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "500 ngàn",
+        "first": "expense"
+      },
+      {
+        "id": "X92",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "240k",
+        "first": "expense"
+      },
+      {
+        "id": "X93",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "1 triệu",
+        "first": "expense"
+      },
+      {
+        "id": "X94",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "675k",
+        "first": "expense"
+      },
+      {
+        "id": "X95",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "300000 vnd",
+        "first": "expense"
+      },
+      {
+        "id": "X96",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "800k",
+        "first": "expense"
+      },
+      {
+        "id": "X97",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "450 nghìn",
+        "first": "expense"
+      },
+      {
+        "id": "X98",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "1tr2",
+        "first": "expense"
+      },
+      {
+        "id": "X99",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "920k",
+        "first": "expense"
+      },
+      {
+        "id": "X100",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "360.000đ",
+        "first": "expense"
+      },
+      {
+        "id": "X101",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "800k",
+        "first": "expense"
+      },
+      {
+        "id": "X102",
+        "expected": "expense",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "expense",
+        "amount": "450 nghìn",
+        "first": "expense"
+      },
+      {
+        "id": "X103",
+        "expected": "expense",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "expense",
+        "amount": "1tr2",
+        "first": "expense"
+      },
+      {
+        "id": "X104",
+        "expected": "expense",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "expense",
+        "amount": "920k",
+        "first": "expense"
+      },
+      {
+        "id": "X105",
+        "expected": "expense",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "expense",
+        "amount": "360.000đ",
+        "first": "expense"
+      },
+      {
+        "id": "X106",
+        "expected": "expense",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "expense",
+        "amount": "500 ngàn",
+        "first": "expense"
+      },
+      {
+        "id": "X107",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "240k",
+        "first": "expense"
+      },
+      {
+        "id": "X108",
+        "expected": "expense",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "expense",
+        "amount": "1 triệu",
+        "first": "expense"
+      },
+      {
+        "id": "X109",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "675k",
+        "first": "expense"
+      },
+      {
+        "id": "X110",
+        "expected": "expense",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "expense",
+        "amount": "300000 vnd",
+        "first": "expense"
+      },
+      {
+        "id": "X111",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "500 ngàn",
+        "first": "expense"
+      },
+      {
+        "id": "X112",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "240k",
+        "first": "expense"
+      },
+      {
+        "id": "X113",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "1 triệu",
+        "first": "expense"
+      },
+      {
+        "id": "X114",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "675k",
+        "first": "expense"
+      },
+      {
+        "id": "X115",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "300000 vnd",
+        "first": "expense"
+      },
+      {
+        "id": "X116",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "800k",
+        "first": "expense"
+      },
+      {
+        "id": "X117",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "450 nghìn",
+        "first": "expense"
+      },
+      {
+        "id": "X118",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "1tr2",
+        "first": "expense"
+      },
+      {
+        "id": "X119",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "920k",
+        "first": "expense"
+      },
+      {
+        "id": "X120",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "360.000đ",
+        "first": "expense"
+      },
+      {
+        "id": "X121",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "800k",
+        "first": "expense"
+      },
+      {
+        "id": "X122",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "450 nghìn",
+        "first": "expense"
+      },
+      {
+        "id": "X123",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "1tr2",
+        "first": "expense"
+      },
+      {
+        "id": "X124",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "920k",
+        "first": "expense"
+      },
+      {
+        "id": "X125",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "360.000đ",
+        "first": "expense"
+      },
+      {
+        "id": "X126",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "500 ngàn",
+        "first": "expense"
+      },
+      {
+        "id": "X127",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "240k",
+        "first": "expense"
+      },
+      {
+        "id": "X128",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "1 triệu",
+        "first": "expense"
+      },
+      {
+        "id": "X129",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "675k",
+        "first": "expense"
+      },
+      {
+        "id": "X130",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "300000 vnd",
+        "first": "expense"
+      },
+      {
+        "id": "X131",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "500 ngàn",
+        "first": "expense"
+      },
+      {
+        "id": "X132",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "240k",
+        "first": "expense"
+      },
+      {
+        "id": "X133",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "1 triệu",
+        "first": "expense"
+      },
+      {
+        "id": "X134",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "675k",
+        "first": "expense"
+      },
+      {
+        "id": "X135",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "300000 vnd",
+        "first": "expense"
+      },
+      {
+        "id": "X136",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "800k",
+        "first": "expense"
+      },
+      {
+        "id": "X137",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "450 nghìn",
+        "first": "expense"
+      },
+      {
+        "id": "X138",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "1tr2",
+        "first": "expense"
+      },
+      {
+        "id": "X139",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "920k",
+        "first": "expense"
+      },
+      {
+        "id": "X140",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "360.000đ",
+        "first": "expense"
+      },
+      {
+        "id": "X141",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "800k",
+        "first": "expense"
+      },
+      {
+        "id": "X142",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "450 nghìn",
+        "first": "expense"
+      },
+      {
+        "id": "X143",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "1tr2",
+        "first": "expense"
+      },
+      {
+        "id": "X144",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "920k",
+        "first": "expense"
+      },
+      {
+        "id": "X145",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "360.000đ",
+        "first": "expense"
+      },
+      {
+        "id": "X146",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "500 ngàn",
+        "first": "expense"
+      },
+      {
+        "id": "X147",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "240k",
+        "first": "expense"
+      },
+      {
+        "id": "X148",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "1 triệu",
+        "first": "expense"
+      },
+      {
+        "id": "X149",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "675k",
+        "first": "expense"
+      },
+      {
+        "id": "X150",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "300000 vnd",
+        "first": "expense"
+      },
+      {
+        "id": "X151",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X152",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X153",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X154",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X155",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X156",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X157",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X158",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X159",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X160",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X161",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X162",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X163",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X164",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X165",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X166",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X167",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X168",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X169",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X170",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X171",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X172",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X173",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X174",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X175",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X176",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X177",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X178",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X179",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X180",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X181",
+        "expected": "meal",
+        "model": "expense",
+        "action": "clarify",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X182",
+        "expected": "meal",
+        "model": "expense",
+        "action": "clarify",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X183",
+        "expected": "meal",
+        "model": "expense",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X184",
+        "expected": "meal",
+        "model": "expense",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X185",
+        "expected": "meal",
+        "model": "expense",
+        "action": "clarify",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X186",
+        "expected": "meal",
+        "model": "expense",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X187",
+        "expected": "meal",
+        "model": "expense",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X188",
+        "expected": "meal",
+        "model": "expense",
+        "action": "clarify",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X189",
+        "expected": "meal",
+        "model": "expense",
+        "action": "clarify",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X190",
+        "expected": "meal",
+        "model": "expense",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X191",
+        "expected": "meal",
+        "model": "order",
+        "action": "clarify",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X192",
+        "expected": "meal",
+        "model": "meal",
+        "action": "clarify",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X193",
+        "expected": "meal",
+        "model": "order",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X194",
+        "expected": "meal",
+        "model": "order",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X195",
+        "expected": "meal",
+        "model": "order",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X196",
+        "expected": "meal",
+        "model": "order",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X197",
+        "expected": "meal",
+        "model": "order",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X198",
+        "expected": "meal",
+        "model": "order",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X199",
+        "expected": "meal",
+        "model": "order",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X200",
+        "expected": "meal",
+        "model": "order",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X201",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X202",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X203",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X204",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X205",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X206",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X207",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X208",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X209",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X210",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X211",
+        "expected": "meal",
+        "model": "meal",
+        "action": "clarify",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X212",
+        "expected": "meal",
+        "model": "meal",
+        "action": "clarify",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X213",
+        "expected": "meal",
+        "model": "none",
+        "action": "ignore",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X214",
+        "expected": "meal",
+        "model": "none",
+        "action": "ignore",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X215",
+        "expected": "meal",
+        "model": "none",
+        "action": "ignore",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X216",
+        "expected": "meal",
+        "model": "none",
+        "action": "ignore",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X217",
+        "expected": "meal",
+        "model": "none",
+        "action": "ignore",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X218",
+        "expected": "meal",
+        "model": "none",
+        "action": "ignore",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X219",
+        "expected": "meal",
+        "model": "none",
+        "action": "ignore",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X220",
+        "expected": "meal",
+        "model": "none",
+        "action": "ignore",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X221",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X222",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X223",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X224",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X225",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X226",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X227",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X228",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X229",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X230",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X231",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X232",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X233",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X234",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X235",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X236",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X237",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X238",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X239",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X240",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X241",
+        "expected": "meal",
+        "model": "none",
+        "action": "ignore",
+        "before": "meal",
+        "after": "meal",
+        "first": "order"
+      },
+      {
+        "id": "X242",
+        "expected": "meal",
+        "model": "meal",
+        "action": "clarify",
+        "before": "meal",
+        "after": "meal",
+        "first": "order"
+      },
+      {
+        "id": "X243",
+        "expected": "meal",
+        "model": "none",
+        "action": "ignore",
+        "before": "meal",
+        "after": "meal",
+        "first": "order"
+      },
+      {
+        "id": "X244",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "order"
+      },
+      {
+        "id": "X245",
+        "expected": "meal",
+        "model": "none",
+        "action": "ignore",
+        "before": "meal",
+        "after": "meal",
+        "first": "order"
+      },
+      {
+        "id": "X246",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "order"
+      },
+      {
+        "id": "X247",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "order"
+      },
+      {
+        "id": "X248",
+        "expected": "meal",
+        "model": "order",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "order"
+      },
+      {
+        "id": "X249",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "order"
+      },
+      {
+        "id": "X250",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "order"
+      },
+      {
+        "id": "X251",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X252",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X253",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X254",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X255",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X256",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X257",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X258",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X259",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X260",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X261",
+        "expected": "meal",
+        "model": "meal",
+        "action": "clarify",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X262",
+        "expected": "meal",
+        "model": "meal",
+        "action": "clarify",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X263",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X264",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X265",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X266",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X267",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X268",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X269",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X270",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X271",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X272",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X273",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X274",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X275",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X276",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X277",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X278",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X279",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X280",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X281",
+        "expected": "meal",
+        "model": "meal",
+        "action": "clarify",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X282",
+        "expected": "meal",
+        "model": "meal",
+        "action": "clarify",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X283",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X284",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X285",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X286",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X287",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X288",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X289",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X290",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X291",
+        "expected": "meal",
+        "model": "expense",
+        "action": "clarify",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X292",
+        "expected": "meal",
+        "model": "expense",
+        "action": "clarify",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X293",
+        "expected": "meal",
+        "model": "expense",
+        "action": "clarify",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X294",
+        "expected": "meal",
+        "model": "expense",
+        "action": "clarify",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X295",
+        "expected": "meal",
+        "model": "expense",
+        "action": "clarify",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X296",
+        "expected": "meal",
+        "model": "expense",
+        "action": "clarify",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X297",
+        "expected": "meal",
+        "model": "expense",
+        "action": "clarify",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X298",
+        "expected": "meal",
+        "model": "expense",
+        "action": "clarify",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X299",
+        "expected": "meal",
+        "model": "expense",
+        "action": "clarify",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X300",
+        "expected": "meal",
+        "model": "expense",
+        "action": "clarify",
+        "before": "meal",
+        "after": "meal",
+        "first": "meal"
+      },
+      {
+        "id": "X301",
+        "expected": "order",
+        "model": "expense",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X302",
+        "expected": "order",
+        "model": "expense",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X303",
+        "expected": "order",
+        "model": "expense",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X304",
+        "expected": "order",
+        "model": "expense",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X305",
+        "expected": "order",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X306",
+        "expected": "order",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X307",
+        "expected": "order",
+        "model": "expense",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X308",
+        "expected": "order",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X309",
+        "expected": "order",
+        "model": "expense",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X310",
+        "expected": "order",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X311",
+        "expected": "order",
+        "model": "order",
+        "action": "clarify",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X312",
+        "expected": "order",
+        "model": "order",
+        "action": "clarify",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X313",
+        "expected": "order",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X314",
+        "expected": "order",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X315",
+        "expected": "order",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X316",
+        "expected": "order",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X317",
+        "expected": "order",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X318",
+        "expected": "order",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X319",
+        "expected": "order",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X320",
+        "expected": "order",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X321",
+        "expected": "order",
+        "model": "none",
+        "action": "ignore",
+        "before": "none",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X322",
+        "expected": "order",
+        "model": "order",
+        "action": "clarify",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X323",
+        "expected": "order",
+        "model": "order",
+        "action": "clarify",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X324",
+        "expected": "order",
+        "model": "order",
+        "action": "clarify",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X325",
+        "expected": "order",
+        "model": "none",
+        "action": "ignore",
+        "before": "none",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X326",
+        "expected": "order",
+        "model": "order",
+        "action": "clarify",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X327",
+        "expected": "order",
+        "model": "order",
+        "action": "clarify",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X328",
+        "expected": "order",
+        "model": "order",
+        "action": "clarify",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X329",
+        "expected": "order",
+        "model": "order",
+        "action": "clarify",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X330",
+        "expected": "order",
+        "model": "order",
+        "action": "clarify",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X331",
+        "expected": "order",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X332",
+        "expected": "order",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X333",
+        "expected": "order",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X334",
+        "expected": "order",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X335",
+        "expected": "order",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X336",
+        "expected": "order",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X337",
+        "expected": "order",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X338",
+        "expected": "order",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X339",
+        "expected": "order",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X340",
+        "expected": "order",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X341",
+        "expected": "order",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X342",
+        "expected": "order",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X343",
+        "expected": "order",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X344",
+        "expected": "order",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X345",
+        "expected": "order",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X346",
+        "expected": "order",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X347",
+        "expected": "order",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X348",
+        "expected": "order",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X349",
+        "expected": "order",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X350",
+        "expected": "order",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X351",
+        "expected": "order",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X352",
+        "expected": "order",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X353",
+        "expected": "order",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X354",
+        "expected": "order",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X355",
+        "expected": "order",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X356",
+        "expected": "order",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X357",
+        "expected": "order",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X358",
+        "expected": "order",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X359",
+        "expected": "order",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X360",
+        "expected": "order",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X361",
+        "expected": "order",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X362",
+        "expected": "order",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X363",
+        "expected": "order",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X364",
+        "expected": "order",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X365",
+        "expected": "order",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X366",
+        "expected": "order",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X367",
+        "expected": "order",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X368",
+        "expected": "order",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X369",
+        "expected": "order",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X370",
+        "expected": "order",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X371",
+        "expected": "order",
+        "model": "order",
+        "action": "clarify",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X372",
+        "expected": "order",
+        "model": "meal",
+        "action": "clarify",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X373",
+        "expected": "order",
+        "model": "order",
+        "action": "clarify",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X374",
+        "expected": "order",
+        "model": "order",
+        "action": "clarify",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X375",
+        "expected": "order",
+        "model": "order",
+        "action": "clarify",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X376",
+        "expected": "order",
+        "model": "order",
+        "action": "clarify",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X377",
+        "expected": "order",
+        "model": "order",
+        "action": "clarify",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X378",
+        "expected": "order",
+        "model": "order",
+        "action": "clarify",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X379",
+        "expected": "order",
+        "model": "order",
+        "action": "clarify",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X380",
+        "expected": "order",
+        "model": "order",
+        "action": "clarify",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X381",
+        "expected": "order",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X382",
+        "expected": "order",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X383",
+        "expected": "order",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X384",
+        "expected": "order",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X385",
+        "expected": "order",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X386",
+        "expected": "order",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X387",
+        "expected": "order",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X388",
+        "expected": "order",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X389",
+        "expected": "order",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X390",
+        "expected": "order",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X391",
+        "expected": "order",
+        "model": "expense",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X392",
+        "expected": "order",
+        "model": "expense",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X393",
+        "expected": "order",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X394",
+        "expected": "order",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X395",
+        "expected": "order",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X396",
+        "expected": "order",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X397",
+        "expected": "order",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X398",
+        "expected": "order",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X399",
+        "expected": "order",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X400",
+        "expected": "order",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X401",
+        "expected": "order",
+        "model": "order",
+        "action": "clarify",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X402",
+        "expected": "order",
+        "model": "order",
+        "action": "clarify",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X403",
+        "expected": "order",
+        "model": "order",
+        "action": "clarify",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X404",
+        "expected": "order",
+        "model": "order",
+        "action": "clarify",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X405",
+        "expected": "order",
+        "model": "order",
+        "action": "clarify",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X406",
+        "expected": "order",
+        "model": "order",
+        "action": "clarify",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X407",
+        "expected": "order",
+        "model": "order",
+        "action": "clarify",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X408",
+        "expected": "order",
+        "model": "order",
+        "action": "clarify",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X409",
+        "expected": "order",
+        "model": "order",
+        "action": "clarify",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X410",
+        "expected": "order",
+        "model": "order",
+        "action": "clarify",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X411",
+        "expected": "order",
+        "model": "order",
+        "action": "clarify",
+        "before": "none",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X412",
+        "expected": "order",
+        "model": "order",
+        "action": "clarify",
+        "before": "none",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X413",
+        "expected": "order",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X414",
+        "expected": "order",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X415",
+        "expected": "order",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X416",
+        "expected": "order",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X417",
+        "expected": "order",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X418",
+        "expected": "order",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X419",
+        "expected": "order",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X420",
+        "expected": "order",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X421",
+        "expected": "order",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X422",
+        "expected": "order",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X423",
+        "expected": "order",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X424",
+        "expected": "order",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X425",
+        "expected": "order",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X426",
+        "expected": "order",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X427",
+        "expected": "order",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X428",
+        "expected": "order",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X429",
+        "expected": "order",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X430",
+        "expected": "order",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X431",
+        "expected": "order",
+        "model": "order",
+        "action": "clarify",
+        "before": "none",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X432",
+        "expected": "order",
+        "model": "order",
+        "action": "clarify",
+        "before": "none",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X433",
+        "expected": "order",
+        "model": "none",
+        "action": "ignore",
+        "before": "none",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X434",
+        "expected": "order",
+        "model": "none",
+        "action": "ignore",
+        "before": "none",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X435",
+        "expected": "order",
+        "model": "none",
+        "action": "ignore",
+        "before": "none",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X436",
+        "expected": "order",
+        "model": "none",
+        "action": "ignore",
+        "before": "none",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X437",
+        "expected": "order",
+        "model": "none",
+        "action": "ignore",
+        "before": "none",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X438",
+        "expected": "order",
+        "model": "none",
+        "action": "ignore",
+        "before": "none",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X439",
+        "expected": "order",
+        "model": "none",
+        "action": "ignore",
+        "before": "none",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X440",
+        "expected": "order",
+        "model": "none",
+        "action": "ignore",
+        "before": "none",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X441",
+        "expected": "order",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X442",
+        "expected": "order",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X443",
+        "expected": "order",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X444",
+        "expected": "order",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X445",
+        "expected": "order",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X446",
+        "expected": "order",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X447",
+        "expected": "order",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X448",
+        "expected": "order",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X449",
+        "expected": "order",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X450",
+        "expected": "order",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "first": "order"
+      },
+      {
+        "id": "X451",
+        "expected": "none",
+        "model": "none",
+        "action": "ignore",
+        "before": "meal",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X452",
+        "expected": "none",
+        "model": "none",
+        "action": "ignore",
+        "before": "meal",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X453",
+        "expected": "none",
+        "model": "none",
+        "action": "ignore",
+        "before": "meal",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X454",
+        "expected": "none",
+        "model": "none",
+        "action": "ignore",
+        "before": "meal",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X455",
+        "expected": "none",
+        "model": "none",
+        "action": "ignore",
+        "before": "meal",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X456",
+        "expected": "none",
+        "model": "none",
+        "action": "ignore",
+        "before": "meal",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X457",
+        "expected": "none",
+        "model": "none",
+        "action": "ignore",
+        "before": "meal",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X458",
+        "expected": "none",
+        "model": "none",
+        "action": "ignore",
+        "before": "meal",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X459",
+        "expected": "none",
+        "model": "none",
+        "action": "ignore",
+        "before": "meal",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X460",
+        "expected": "none",
+        "model": "none",
+        "action": "ignore",
+        "before": "meal",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X461",
+        "expected": "none",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "none",
+        "first": "meal"
+      },
+      {
+        "id": "X462",
+        "expected": "none",
+        "model": "none",
+        "action": "ignore",
+        "before": "meal",
+        "after": "none",
+        "first": "meal"
+      },
+      {
+        "id": "X463",
+        "expected": "none",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "none",
+        "first": "meal"
+      },
+      {
+        "id": "X464",
+        "expected": "none",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "none",
+        "first": "meal"
+      },
+      {
+        "id": "X465",
+        "expected": "none",
+        "model": "none",
+        "action": "ignore",
+        "before": "meal",
+        "after": "none",
+        "first": "meal"
+      },
+      {
+        "id": "X466",
+        "expected": "none",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "none",
+        "first": "meal"
+      },
+      {
+        "id": "X467",
+        "expected": "none",
+        "model": "order",
+        "action": "create",
+        "before": "meal",
+        "after": "none",
+        "first": "meal"
+      },
+      {
+        "id": "X468",
+        "expected": "none",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "none",
+        "first": "meal"
+      },
+      {
+        "id": "X469",
+        "expected": "none",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "none",
+        "first": "meal"
+      },
+      {
+        "id": "X470",
+        "expected": "none",
+        "model": "order",
+        "action": "create",
+        "before": "meal",
+        "after": "none",
+        "first": "meal"
+      },
+      {
+        "id": "X471",
+        "expected": "none",
+        "model": "none",
+        "action": "ignore",
+        "before": "none",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X472",
+        "expected": "none",
+        "model": "expense",
+        "action": "clarify",
+        "before": "none",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X473",
+        "expected": "none",
+        "model": "none",
+        "action": "ignore",
+        "before": "none",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X474",
+        "expected": "none",
+        "model": "none",
+        "action": "ignore",
+        "before": "none",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X475",
+        "expected": "none",
+        "model": "none",
+        "action": "ignore",
+        "before": "none",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X476",
+        "expected": "none",
+        "model": "none",
+        "action": "ignore",
+        "before": "none",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X477",
+        "expected": "none",
+        "model": "none",
+        "action": "ignore",
+        "before": "none",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X478",
+        "expected": "none",
+        "model": "none",
+        "action": "ignore",
+        "before": "none",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X479",
+        "expected": "none",
+        "model": "expense",
+        "action": "clarify",
+        "before": "none",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X480",
+        "expected": "none",
+        "model": "expense",
+        "action": "clarify",
+        "before": "none",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X481",
+        "expected": "none",
+        "model": "none",
+        "action": "ignore",
+        "before": "none",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X482",
+        "expected": "none",
+        "model": "none",
+        "action": "ignore",
+        "before": "none",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X483",
+        "expected": "none",
+        "model": "none",
+        "action": "ignore",
+        "before": "none",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X484",
+        "expected": "none",
+        "model": "none",
+        "action": "ignore",
+        "before": "none",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X485",
+        "expected": "none",
+        "model": "none",
+        "action": "ignore",
+        "before": "none",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X486",
+        "expected": "none",
+        "model": "none",
+        "action": "ignore",
+        "before": "none",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X487",
+        "expected": "none",
+        "model": "none",
+        "action": "ignore",
+        "before": "none",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X488",
+        "expected": "none",
+        "model": "none",
+        "action": "ignore",
+        "before": "none",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X489",
+        "expected": "none",
+        "model": "none",
+        "action": "ignore",
+        "before": "none",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X490",
+        "expected": "none",
+        "model": "none",
+        "action": "ignore",
+        "before": "none",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X491",
+        "expected": "none",
+        "model": "none",
+        "action": "ignore",
+        "before": "none",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X492",
+        "expected": "none",
+        "model": "expense",
+        "action": "clarify",
+        "before": "none",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X493",
+        "expected": "none",
+        "model": "none",
+        "action": "ignore",
+        "before": "none",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X494",
+        "expected": "none",
+        "model": "none",
+        "action": "ignore",
+        "before": "none",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X495",
+        "expected": "none",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X496",
+        "expected": "none",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X497",
+        "expected": "none",
+        "model": "none",
+        "action": "ignore",
+        "before": "none",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X498",
+        "expected": "none",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X499",
+        "expected": "none",
+        "model": "expense",
+        "action": "clarify",
+        "before": "none",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X500",
+        "expected": "none",
+        "model": "none",
+        "action": "ignore",
+        "before": "none",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X501",
+        "expected": "none",
+        "model": "none",
+        "action": "ignore",
+        "before": "meal",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X502",
+        "expected": "none",
+        "model": "none",
+        "action": "ignore",
+        "before": "meal",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X503",
+        "expected": "none",
+        "model": "none",
+        "action": "ignore",
+        "before": "meal",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X504",
+        "expected": "none",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X505",
+        "expected": "none",
+        "model": "none",
+        "action": "ignore",
+        "before": "meal",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X506",
+        "expected": "none",
+        "model": "none",
+        "action": "ignore",
+        "before": "meal",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X507",
+        "expected": "none",
+        "model": "none",
+        "action": "ignore",
+        "before": "meal",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X508",
+        "expected": "none",
+        "model": "none",
+        "action": "ignore",
+        "before": "meal",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X509",
+        "expected": "none",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X510",
+        "expected": "none",
+        "model": "none",
+        "action": "ignore",
+        "before": "meal",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X511",
+        "expected": "none",
+        "model": "meal",
+        "action": "clarify",
+        "before": "meal",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X512",
+        "expected": "none",
+        "model": "meal",
+        "action": "clarify",
+        "before": "meal",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X513",
+        "expected": "none",
+        "model": "meal",
+        "action": "clarify",
+        "before": "meal",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X514",
+        "expected": "none",
+        "model": "meal",
+        "action": "clarify",
+        "before": "meal",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X515",
+        "expected": "none",
+        "model": "meal",
+        "action": "clarify",
+        "before": "meal",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X516",
+        "expected": "none",
+        "model": "none",
+        "action": "ignore",
+        "before": "meal",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X517",
+        "expected": "none",
+        "model": "meal",
+        "action": "clarify",
+        "before": "meal",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X518",
+        "expected": "none",
+        "model": "none",
+        "action": "ignore",
+        "before": "meal",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X519",
+        "expected": "none",
+        "model": "meal",
+        "action": "clarify",
+        "before": "meal",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X520",
+        "expected": "none",
+        "model": "meal",
+        "action": "clarify",
+        "before": "meal",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X521",
+        "expected": "none",
+        "model": "order",
+        "action": "create",
+        "before": "none",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X522",
+        "expected": "none",
+        "model": "order",
+        "action": "create",
+        "before": "none",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X523",
+        "expected": "none",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "none",
+        "first": "order"
+      },
+      {
+        "id": "X524",
+        "expected": "none",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "none",
+        "first": "order"
+      },
+      {
+        "id": "X525",
+        "expected": "none",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "none",
+        "first": "order"
+      },
+      {
+        "id": "X526",
+        "expected": "none",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "none",
+        "first": "order"
+      },
+      {
+        "id": "X527",
+        "expected": "none",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "none",
+        "first": "order"
+      },
+      {
+        "id": "X528",
+        "expected": "none",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "none",
+        "first": "order"
+      },
+      {
+        "id": "X529",
+        "expected": "none",
+        "model": "order",
+        "action": "create",
+        "before": "none",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X530",
+        "expected": "none",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "none",
+        "first": "order"
+      },
+      {
+        "id": "X531",
+        "expected": "none",
+        "model": "none",
+        "action": "ignore",
+        "before": "none",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X532",
+        "expected": "none",
+        "model": "meal",
+        "action": "clarify",
+        "before": "none",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X533",
+        "expected": "none",
+        "model": "none",
+        "action": "ignore",
+        "before": "none",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X534",
+        "expected": "none",
+        "model": "none",
+        "action": "ignore",
+        "before": "none",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X535",
+        "expected": "none",
+        "model": "none",
+        "action": "ignore",
+        "before": "none",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X536",
+        "expected": "none",
+        "model": "none",
+        "action": "ignore",
+        "before": "none",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X537",
+        "expected": "none",
+        "model": "none",
+        "action": "ignore",
+        "before": "none",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X538",
+        "expected": "none",
+        "model": "none",
+        "action": "ignore",
+        "before": "none",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X539",
+        "expected": "none",
+        "model": "none",
+        "action": "ignore",
+        "before": "none",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X540",
+        "expected": "none",
+        "model": "none",
+        "action": "ignore",
+        "before": "none",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X541",
+        "expected": "none",
+        "model": "none",
+        "action": "ignore",
+        "before": "meal",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X542",
+        "expected": "none",
+        "model": "none",
+        "action": "ignore",
+        "before": "meal",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X543",
+        "expected": "none",
+        "model": "none",
+        "action": "ignore",
+        "before": "meal",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X544",
+        "expected": "none",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X545",
+        "expected": "none",
+        "model": "none",
+        "action": "ignore",
+        "before": "meal",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X546",
+        "expected": "none",
+        "model": "none",
+        "action": "ignore",
+        "before": "meal",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X547",
+        "expected": "none",
+        "model": "none",
+        "action": "ignore",
+        "before": "meal",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X548",
+        "expected": "none",
+        "model": "none",
+        "action": "ignore",
+        "before": "meal",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X549",
+        "expected": "none",
+        "model": "none",
+        "action": "ignore",
+        "before": "meal",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X550",
+        "expected": "none",
+        "model": "none",
+        "action": "ignore",
+        "before": "meal",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X551",
+        "expected": "none",
+        "model": "none",
+        "action": "ignore",
+        "before": "meal",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X552",
+        "expected": "none",
+        "model": "none",
+        "action": "ignore",
+        "before": "meal",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X553",
+        "expected": "none",
+        "model": "none",
+        "action": "ignore",
+        "before": "meal",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X554",
+        "expected": "none",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X555",
+        "expected": "none",
+        "model": "none",
+        "action": "ignore",
+        "before": "meal",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X556",
+        "expected": "none",
+        "model": "none",
+        "action": "ignore",
+        "before": "meal",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X557",
+        "expected": "none",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X558",
+        "expected": "none",
+        "model": "none",
+        "action": "ignore",
+        "before": "meal",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X559",
+        "expected": "none",
+        "model": "none",
+        "action": "ignore",
+        "before": "meal",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X560",
+        "expected": "none",
+        "model": "none",
+        "action": "ignore",
+        "before": "meal",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X561",
+        "expected": "none",
+        "model": "none",
+        "action": "ignore",
+        "before": "none",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X562",
+        "expected": "none",
+        "model": "none",
+        "action": "ignore",
+        "before": "none",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X563",
+        "expected": "none",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X564",
+        "expected": "none",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X565",
+        "expected": "none",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X566",
+        "expected": "none",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X567",
+        "expected": "none",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X568",
+        "expected": "none",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X569",
+        "expected": "none",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X570",
+        "expected": "none",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X571",
+        "expected": "none",
+        "model": "none",
+        "action": "ignore",
+        "before": "none",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X572",
+        "expected": "none",
+        "model": "none",
+        "action": "ignore",
+        "before": "none",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X573",
+        "expected": "none",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X574",
+        "expected": "none",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X575",
+        "expected": "none",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X576",
+        "expected": "none",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X577",
+        "expected": "none",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X578",
+        "expected": "none",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X579",
+        "expected": "none",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X580",
+        "expected": "none",
+        "model": "none",
+        "action": "ignore",
+        "before": "none",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X581",
+        "expected": "none",
+        "model": "expense",
+        "action": "create",
+        "before": "none",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X582",
+        "expected": "none",
+        "model": "expense",
+        "action": "create",
+        "before": "none",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X583",
+        "expected": "none",
+        "model": "expense",
+        "action": "create",
+        "before": "none",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X584",
+        "expected": "none",
+        "model": "expense",
+        "action": "create",
+        "before": "none",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X585",
+        "expected": "none",
+        "model": "expense",
+        "action": "create",
+        "before": "none",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X586",
+        "expected": "none",
+        "model": "expense",
+        "action": "create",
+        "before": "none",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X587",
+        "expected": "none",
+        "model": "expense",
+        "action": "create",
+        "before": "none",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X588",
+        "expected": "none",
+        "model": "expense",
+        "action": "create",
+        "before": "none",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X589",
+        "expected": "none",
+        "model": "expense",
+        "action": "create",
+        "before": "none",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X590",
+        "expected": "none",
+        "model": "expense",
+        "action": "create",
+        "before": "none",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X591",
+        "expected": "none",
+        "model": "none",
+        "action": "ignore",
+        "before": "meal",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X592",
+        "expected": "none",
+        "model": "none",
+        "action": "ignore",
+        "before": "meal",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X593",
+        "expected": "none",
+        "model": "none",
+        "action": "ignore",
+        "before": "meal",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X594",
+        "expected": "none",
+        "model": "none",
+        "action": "ignore",
+        "before": "meal",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X595",
+        "expected": "none",
+        "model": "none",
+        "action": "ignore",
+        "before": "meal",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X596",
+        "expected": "none",
+        "model": "none",
+        "action": "ignore",
+        "before": "meal",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X597",
+        "expected": "none",
+        "model": "none",
+        "action": "ignore",
+        "before": "meal",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X598",
+        "expected": "none",
+        "model": "none",
+        "action": "ignore",
+        "before": "meal",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X599",
+        "expected": "none",
+        "model": "none",
+        "action": "ignore",
+        "before": "meal",
+        "after": "none",
+        "first": "none"
+      },
+      {
+        "id": "X600",
+        "expected": "none",
+        "model": "none",
+        "action": "ignore",
+        "before": "meal",
+        "after": "none",
+        "first": "none"
+      }
+    ]
+  },
+  "hold": {
+    "summary": {
+      "labels": [
+        "meal",
+        "order",
+        "expense",
+        "none"
+      ],
+      "input": "31dc6b1e441de5d9fdcbd5be869510dbcb7cd52abba6d43af59dbd4f39fbeef6",
+      "model": {
+        "matrix": [
+          [
+            8,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            4,
+            2,
+            2
+          ],
+          [
+            0,
+            1,
+            5,
+            2
+          ],
+          [
+            0,
+            0,
+            1,
+            7
+          ]
+        ],
+        "correct": 24,
+        "spoiled": 0,
+        "rescued": 0
+      },
+      "before": {
+        "matrix": [
+          [
+            6,
+            1,
+            0,
+            1
+          ],
+          [
+            0,
+            4,
+            2,
+            2
+          ],
+          [
+            1,
+            1,
+            4,
+            2
+          ],
+          [
+            3,
+            1,
+            0,
+            4
+          ]
+        ],
+        "correct": 18,
+        "spoiled": 7,
+        "rescued": 1
+      },
+      "after": {
+        "matrix": [
+          [
+            7,
+            0,
+            0,
+            1
+          ],
+          [
+            0,
+            5,
+            1,
+            2
+          ],
+          [
+            0,
+            1,
+            7,
+            0
+          ],
+          [
+            3,
+            0,
+            1,
+            4
+          ]
+        ],
+        "correct": 23,
+        "spoiled": 5,
+        "rescued": 4
+      }
+    },
+    "results": [
+      {
+        "id": "Y1",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "messages": [
+          {
+            "speaker": "1",
+            "text": "Nhóm mình còn ai online không"
+          },
+          {
+            "speaker": "2",
+            "text": "Có tui với Nam đây"
+          },
+          {
+            "speaker": "1",
+            "text": "Mai tụ tập làm bữa buffet nhé mỗi đứa 250k"
+          }
+        ]
+      },
+      {
+        "id": "Y2",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "messages": [
+          {
+            "speaker": "1",
+            "text": "Nhóm mình còn ai online không"
+          },
+          {
+            "speaker": "2",
+            "text": "Có tui với Nam đây"
+          },
+          {
+            "speaker": "1",
+            "text": "19h ra ăn ốc ở Hồ Tây nha, khỏi ship"
+          }
+        ]
+      },
+      {
+        "id": "Y3",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "messages": [
+          {
+            "speaker": "1",
+            "text": "Nhóm mình còn ai online không"
+          },
+          {
+            "speaker": "2",
+            "text": "Có tui với Nam đây"
+          },
+          {
+            "speaker": "1",
+            "text": "Trưa nay ai đi ăn cơm tấm với mình không"
+          }
+        ]
+      },
+      {
+        "id": "Y4",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "messages": [
+          {
+            "speaker": "1",
+            "text": "Nhóm mình còn ai online không"
+          },
+          {
+            "speaker": "2",
+            "text": "Có tui với Nam đây"
+          },
+          {
+            "speaker": "1",
+            "text": "Rủ cả phòng đi ăn sushi tối thứ sáu 300k/người"
+          }
+        ]
+      },
+      {
+        "id": "Y5",
+        "expected": "meal",
+        "model": "meal",
+        "action": "clarify",
+        "before": "none",
+        "after": "none",
+        "messages": [
+          {
+            "speaker": "1",
+            "text": "Nhóm mình còn ai online không"
+          },
+          {
+            "speaker": "2",
+            "text": "Có tui với Nam đây"
+          },
+          {
+            "speaker": "1",
+            "text": "Chủ nhật chạy qua quán nướng nha, mỗi người cầm 2 lít"
+          }
+        ]
+      },
+      {
+        "id": "Y6",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "meal",
+        "after": "meal",
+        "messages": [
+          {
+            "speaker": "1",
+            "text": "Nhóm mình còn ai online không"
+          },
+          {
+            "speaker": "2",
+            "text": "Có tui với Nam đây"
+          },
+          {
+            "speaker": "1",
+            "text": "20h nay hẹn nhau ở hàng phở, ai đi điểm danh"
+          }
+        ]
+      },
+      {
+        "id": "Y7",
+        "expected": "meal",
+        "model": "meal",
+        "action": "clarify",
+        "before": "meal",
+        "after": "meal",
+        "messages": [
+          {
+            "speaker": "1",
+            "text": "Nhóm mình còn ai online không"
+          },
+          {
+            "speaker": "2",
+            "text": "Có tui với Nam đây"
+          },
+          {
+            "speaker": "1",
+            "text": "Đi ăn lẩu đi, bữa này mình bao"
+          }
+        ]
+      },
+      {
+        "id": "Y8",
+        "expected": "meal",
+        "model": "meal",
+        "action": "create",
+        "before": "order",
+        "after": "meal",
+        "messages": [
+          {
+            "speaker": "1",
+            "text": "Nhóm mình còn ai online không"
+          },
+          {
+            "speaker": "2",
+            "text": "Có tui với Nam đây"
+          },
+          {
+            "speaker": "1",
+            "text": "Tối nay ăn bánh xèo tại quán, khỏi gom món nhé"
+          }
+        ]
+      },
+      {
+        "id": "Y9",
+        "expected": "order",
+        "model": "none",
+        "action": "ignore",
+        "before": "none",
+        "after": "none",
+        "messages": [
+          {
+            "speaker": "1",
+            "text": "Nhóm mình còn ai online không"
+          },
+          {
+            "speaker": "2",
+            "text": "Có tui với Nam đây"
+          },
+          {
+            "speaker": "1",
+            "text": "Ai uống cacao thì thả tên với size để tao đặt"
+          }
+        ]
+      },
+      {
+        "id": "Y10",
+        "expected": "order",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "messages": [
+          {
+            "speaker": "1",
+            "text": "Nhóm mình còn ai online không"
+          },
+          {
+            "speaker": "2",
+            "text": "Có tui với Nam đây"
+          },
+          {
+            "speaker": "1",
+            "text": "Mở order bún riêu 45k, chốt số lượng 11h"
+          }
+        ]
+      },
+      {
+        "id": "Y11",
+        "expected": "order",
+        "model": "none",
+        "action": "ignore",
+        "before": "none",
+        "after": "none",
+        "messages": [
+          {
+            "speaker": "1",
+            "text": "Nhóm mình còn ai online không"
+          },
+          {
+            "speaker": "2",
+            "text": "Có tui với Nam đây"
+          },
+          {
+            "speaker": "1",
+            "text": "Cafe sáng nay ai mua ké mình ship một chuyến"
+          }
+        ]
+      },
+      {
+        "id": "Y12",
+        "expected": "order",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "messages": [
+          {
+            "speaker": "1",
+            "text": "Nhóm mình còn ai online không"
+          },
+          {
+            "speaker": "2",
+            "text": "Có tui với Nam đây"
+          },
+          {
+            "speaker": "1",
+            "text": "Chốt danh sách mua trà đào tại đây, 39k/ly"
+          }
+        ]
+      },
+      {
+        "id": "Y13",
+        "expected": "order",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "messages": [
+          {
+            "speaker": "1",
+            "text": "Nhóm mình còn ai online không"
+          },
+          {
+            "speaker": "2",
+            "text": "Có tui với Nam đây"
+          },
+          {
+            "speaker": "1",
+            "text": "Bọn mình đặt pizza về phòng nhé, có ai ké không"
+          }
+        ]
+      },
+      {
+        "id": "Y14",
+        "expected": "order",
+        "model": "order",
+        "action": "clarify",
+        "before": "order",
+        "after": "order",
+        "messages": [
+          {
+            "speaker": "1",
+            "text": "Nhóm mình còn ai online không"
+          },
+          {
+            "speaker": "2",
+            "text": "Có tui với Nam đây"
+          },
+          {
+            "speaker": "1",
+            "text": "Gom đơn bánh cuốn, ăn mấy hộp thì nhắn"
+          }
+        ]
+      },
+      {
+        "id": "Y15",
+        "expected": "order",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "order",
+        "messages": [
+          {
+            "speaker": "1",
+            "text": "Nhóm mình còn ai online không"
+          },
+          {
+            "speaker": "2",
+            "text": "Có tui với Nam đây"
+          },
+          {
+            "speaker": "1",
+            "text": "Đặt chung suất chay 50 ngàn, chưa thu tiền"
+          }
+        ]
+      },
+      {
+        "id": "Y16",
+        "expected": "order",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "messages": [
+          {
+            "speaker": "1",
+            "text": "Nhóm mình còn ai online không"
+          },
+          {
+            "speaker": "2",
+            "text": "Có tui với Nam đây"
+          },
+          {
+            "speaker": "1",
+            "text": "Ai cần cơm trưa ghi món đi để chị gọi một lượt"
+          }
+        ]
+      },
+      {
+        "id": "Y17",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "730k",
+        "messages": [
+          {
+            "speaker": "1",
+            "text": "Nhóm mình còn ai online không"
+          },
+          {
+            "speaker": "2",
+            "text": "Có tui với Nam đây"
+          },
+          {
+            "speaker": "1",
+            "text": "Đã chuyển 730k bữa nướng cho quán giúp hội mình"
+          }
+        ]
+      },
+      {
+        "id": "Y18",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "meal",
+        "after": "expense",
+        "amount": "935k",
+        "messages": [
+          {
+            "speaker": "1",
+            "text": "Nhóm mình còn ai online không"
+          },
+          {
+            "speaker": "2",
+            "text": "Có tui với Nam đây"
+          },
+          {
+            "speaker": "1",
+            "text": "Ăn xong rồi, 5 đứa share 935k đi"
+          }
+        ]
+      },
+      {
+        "id": "Y19",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "325k",
+        "messages": [
+          {
+            "speaker": "1",
+            "text": "Nhóm mình còn ai online không"
+          },
+          {
+            "speaker": "2",
+            "text": "Có tui với Nam đây"
+          },
+          {
+            "speaker": "1",
+            "text": "Bữa mì tối qua mình cà thẻ 325k cho cả nhóm, hoàn t nhé"
+          }
+        ]
+      },
+      {
+        "id": "Y20",
+        "expected": "expense",
+        "model": "none",
+        "action": "ignore",
+        "before": "none",
+        "after": "expense",
+        "amount": "1tr4",
+        "messages": [
+          {
+            "speaker": "1",
+            "text": "Nhóm mình còn ai online không"
+          },
+          {
+            "speaker": "2",
+            "text": "Có tui với Nam đây"
+          },
+          {
+            "speaker": "1",
+            "text": "Tui vừa ck 1tr4 buffet hộ cả bàn xong"
+          }
+        ]
+      },
+      {
+        "id": "Y21",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "420k",
+        "messages": [
+          {
+            "speaker": "1",
+            "text": "Nhóm mình còn ai online không"
+          },
+          {
+            "speaker": "2",
+            "text": "Có tui với Nam đây"
+          },
+          {
+            "speaker": "1",
+            "text": "Chi hộ nhóm 420k trà sữa, chia lại giùm"
+          }
+        ]
+      },
+      {
+        "id": "Y22",
+        "expected": "expense",
+        "model": "order",
+        "action": "create",
+        "before": "order",
+        "after": "order",
+        "messages": [
+          {
+            "speaker": "1",
+            "text": "Nhóm mình còn ai online không"
+          },
+          {
+            "speaker": "2",
+            "text": "Có tui với Nam đây"
+          },
+          {
+            "speaker": "1",
+            "text": "Mọi người gửi t phần cơm trưa, t trả hết 280k rồi"
+          }
+        ]
+      },
+      {
+        "id": "Y23",
+        "expected": "expense",
+        "model": "expense",
+        "action": "create",
+        "before": "expense",
+        "after": "expense",
+        "amount": "450k",
+        "messages": [
+          {
+            "speaker": "1",
+            "text": "Nhóm mình còn ai online không"
+          },
+          {
+            "speaker": "2",
+            "text": "Có tui với Nam đây"
+          },
+          {
+            "speaker": "1",
+            "text": "Cộng cả ship là 450k, chia cho 6 đứa nghen"
+          }
+        ]
+      },
+      {
+        "id": "Y24",
+        "expected": "expense",
+        "model": "none",
+        "action": "ignore",
+        "before": "none",
+        "after": "expense",
+        "amount": "210 nghìn",
+        "messages": [
+          {
+            "speaker": "1",
+            "text": "Nhóm mình còn ai online không"
+          },
+          {
+            "speaker": "2",
+            "text": "Có tui với Nam đây"
+          },
+          {
+            "speaker": "1",
+            "text": "T vừa thanh toán hộ 3 phần gà, hết 210 nghìn"
+          }
+        ]
+      },
+      {
+        "id": "Y25",
+        "expected": "none",
+        "model": "none",
+        "action": "ignore",
+        "before": "meal",
+        "after": "meal",
+        "messages": [
+          {
+            "speaker": "1",
+            "text": "Nhóm mình còn ai online không"
+          },
+          {
+            "speaker": "2",
+            "text": "Có tui với Nam đây"
+          },
+          {
+            "speaker": "1",
+            "text": "Hẹn đi ăn mà cứ trễ suốt, chán thật"
+          }
+        ]
+      },
+      {
+        "id": "Y26",
+        "expected": "none",
+        "model": "expense",
+        "action": "create",
+        "before": "none",
+        "after": "none",
+        "messages": [
+          {
+            "speaker": "1",
+            "text": "Nhóm mình còn ai online không"
+          },
+          {
+            "speaker": "2",
+            "text": "Có tui với Nam đây"
+          },
+          {
+            "speaker": "1",
+            "text": "Chuyển khoản 40k tiền bánh chưa vậy?"
+          }
+        ]
+      },
+      {
+        "id": "Y27",
+        "expected": "none",
+        "model": "none",
+        "action": "ignore",
+        "before": "none",
+        "after": "none",
+        "messages": [
+          {
+            "speaker": "1",
+            "text": "Nhóm mình còn ai online không"
+          },
+          {
+            "speaker": "2",
+            "text": "Có tui với Nam đây"
+          },
+          {
+            "speaker": "1",
+            "text": "Bên cạnh bán cơm 55k, bên này có 45k thôi"
+          }
+        ]
+      },
+      {
+        "id": "Y28",
+        "expected": "none",
+        "model": "none",
+        "action": "ignore",
+        "before": "meal",
+        "after": "meal",
+        "messages": [
+          {
+            "speaker": "1",
+            "text": "Nhóm mình còn ai online không"
+          },
+          {
+            "speaker": "2",
+            "text": "Có tui với Nam đây"
+          },
+          {
+            "speaker": "1",
+            "text": "Mới coi ảnh cả đội đi ăn ốc hồi tháng rồi"
+          }
+        ]
+      },
+      {
+        "id": "Y29",
+        "expected": "none",
+        "model": "none",
+        "action": "ignore",
+        "before": "meal",
+        "after": "meal",
+        "messages": [
+          {
+            "speaker": "1",
+            "text": "Nhóm mình còn ai online không"
+          },
+          {
+            "speaker": "2",
+            "text": "Có tui với Nam đây"
+          },
+          {
+            "speaker": "1",
+            "text": "Giờ này có ai đi ăn được đâu"
+          }
+        ]
+      },
+      {
+        "id": "Y30",
+        "expected": "none",
+        "model": "none",
+        "action": "ignore",
+        "before": "order",
+        "after": "none",
+        "messages": [
+          {
+            "speaker": "1",
+            "text": "Nhóm mình còn ai online không"
+          },
+          {
+            "speaker": "2",
+            "text": "Có tui với Nam đây"
+          },
+          {
+            "speaker": "1",
+            "text": "Lần tới đừng gom trà sữa ở tiệm đó nữa"
+          }
+        ]
+      },
+      {
+        "id": "Y31",
+        "expected": "none",
+        "model": "none",
+        "action": "ignore",
+        "before": "none",
+        "after": "none",
+        "messages": [
+          {
+            "speaker": "1",
+            "text": "Nhóm mình còn ai online không"
+          },
+          {
+            "speaker": "2",
+            "text": "Có tui với Nam đây"
+          },
+          {
+            "speaker": "1",
+            "text": "Ủa có ai biết quán nướng 199k này đóng cửa mấy giờ?"
+          }
+        ]
+      },
+      {
+        "id": "Y32",
+        "expected": "none",
+        "model": "none",
+        "action": "ignore",
+        "before": "none",
+        "after": "expense",
+        "amount": "100k",
+        "messages": [
+          {
+            "speaker": "1",
+            "text": "Nhóm mình còn ai online không"
+          },
+          {
+            "speaker": "2",
+            "text": "Có tui với Nam đây"
+          },
+          {
+            "speaker": "1",
+            "text": "Tưởng phải ck trước 100k mà hóa ra không cần"
+          }
+        ]
+      }
+    ]
+  }
+}

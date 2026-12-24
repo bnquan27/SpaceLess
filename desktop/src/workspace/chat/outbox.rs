@@ -180,7 +180,9 @@ impl Chat {
                 match result {
                     Ok(message) => {
                         s.waiting.retain(|item| item.client != client);
-                        s.thread.confirm(message)
+                        let id = message.message_id;
+                        s.thread.confirm(message);
+                        s.living_request("predict", Some(id), cx);
                     }
                     Err(fault) => {
                         s.report(&fault, cx);

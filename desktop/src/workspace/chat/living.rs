@@ -703,9 +703,22 @@ impl LivingFixture {
         use serde_json::json;
         let auth = Auth::default();
         let workspace = cx.new(|cx| super::Workspace::new(auth.clone(), w, cx));
+        if let Ok(user) = std::env::var("SPACELESS_QA_LIVING_USER") {
+            assert!(user.starts_with("lcqa_") && std::env::var("SPACELESS_DESKTOP_STAGING").as_deref() == Ok("1"));
+            let pass = std::env::var("SPACELESS_QA_LIVING_PASSWORD").unwrap();
+            let id = std::env::var("SPACELESS_QA_LIVING_ROOM").unwrap();
+            let snapshot: Snapshot = crate::net::block_on(async {
+                auth.password_login(user, pass).await.unwrap();
+                auth.call(super::Method::GET, "bootstrap", None).await.unwrap()
+            });
+            let room = snapshot.rooms.iter().find(|r| r.room_id.to_string() == id && r.room_name.starts_with("lcqa_")).unwrap().clone();
+            let chat = cx.new(|cx| Chat::new(workspace.downgrade(), auth, &room, snapshot.into(), String::new(), w, cx));
+            chat.update(cx, |s, cx| s.show(w, cx));
+            return Self { _workspace: workspace, chat };
+        }
         let snapshot:Snapshot=serde_json::from_value(json!({
             "profile":{"user_id":"1","full_name":"Minh Anh","username":"minhanh"},
-            "channels":[],"categories":[],"rooms":[{"room_id":"10","room_name":"Bếp chung","type":"TEXT",
+            "channels":[],"categories":[],"rooms":[{"room_id":"10","channel_id":"20","room_name":"Bếp chung","type":"TEXT",
             "is_private":false,"is_read_only":false,"last_message_sequence":"4","last_read_sequence":"4","unread_count":0}],
             "dms":[],"friends":[{"user_id":"2","full_name":"Thu Hà","username":"thuha"}],
             "friend_requests":[],"blocks":[],"invitations":[],"voice_states":[],"revisions":{}
@@ -730,6 +743,9 @@ impl LivingFixture {
             }
             chat.stage=Stage::Ready;
             chat.visible=true;
+            if std::env::var_os("SPACELESS_QA_CONSENT").is_some(){
+                chat.consent.fixture();
+            }
             chat.arrange();
             if let Ok(input)=std::env::var("SPACELESS_QA_SUGGESTION"){
                 let data:serde_json::Value=serde_json::from_str(&input).unwrap();

@@ -371,6 +371,7 @@ impl Chat {
             .pb(px(M))
             .gap(px(XS))
             .children(problem.map(alert))
+            .children(self.consent_panel(cx))
             .when(reading.is_none(), |d| d.children(self.hint_card(cx)))
             .when(reading.is_some(), |d| {
                 let pending=reading.is_some_and(|at|matches!(self.rows[at-1].source,super::Source::Waiting(_)));
@@ -422,6 +423,7 @@ impl Chat {
                                         .on_click(cx.listener(|s, _, w, cx| s.choose_files(w, cx))),
                                 )
                             })
+                            .children(self.consent_button(cx))
                             .when(self.can_compose_card(), |d|d.child(
                                 Button::new("living-card").ghost().h(px(AIR)).px(px(M))
                                     .label(if super::living::excerpt(&content).is_some() {"Sửa thẻ"} else {"Tạo thẻ"}).tooltip("Hẹn ăn, gom món hoặc chia tiền")

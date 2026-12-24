@@ -3,6 +3,7 @@ mod composer;
 mod forward;
 mod link;
 mod living;
+mod consent;
 #[cfg(feature = "qa")]
 pub(crate) use living::LivingFixture;
 mod outbox;
@@ -100,6 +101,7 @@ pub struct Chat {
     heard: String,
     draft: Entity<TextareaState>,
     suggestion: Option<living::Suggestion>,
+    consent: consent::Panel,
     emoji_open: bool,
     emoji_page: usize,
     emoji_focus: [FocusHandle; composer::EMOJI.len()],
@@ -273,6 +275,7 @@ impl Chat {
             heard: String::new(),
             draft,
             suggestion: None,
+            consent: Default::default(),
             mode: Mode::Write,
             search: None,
             files: Vec::new(),
@@ -383,6 +386,7 @@ impl Chat {
     pub fn show(&mut self, w: &mut Window, cx: &mut Context<Self>) {
         if !self.visible {
             self.visible = true;
+            self.watch_living(cx);
             self.mark = self
                 .info()
                 .filter(|room| room.unread_count > 0)
@@ -407,6 +411,7 @@ impl Chat {
     pub fn hide(&mut self) {
         if self.visible {
             self.visible = false;
+            self.consent.pause();
             self.emoji_open = false;
             self.mark = None;
             self.hover = None;
@@ -419,7 +424,20 @@ impl Chat {
     }
 
     pub fn update_data(&mut self, data: Arc<Snapshot>, w: &mut Window, cx: &mut Context<Self>) {
+        let changed = self.info().and_then(|r| r.channel_id).is_some_and(|id| {
+            let members = |snapshot: &Snapshot| {
+                snapshot.channel(id).into_iter().flat_map(|c| &c.members)
+                    .map(|m| (m.person.user_id, m.role)).collect::<Vec<_>>()
+            };
+            members(&self.data) != members(&data)
+        }) || self.info().map(|r| (r.is_private, r.is_read_only))
+            != data.room(self.room).map(|r| (r.is_private, r.is_read_only));
         self.data = data;
+        if changed {
+            self.consent.pause();
+            self.suggestion = None;
+            self.watch_living(cx);
+        }
         if let Some(hint) = self.info().map(|room| Self::hint(room, &self.data)) {
             self.draft
                 .update(cx, |draft, cx| draft.set_placeholder(hint, w, cx))
@@ -1658,6 +1676,7 @@ impl Render for Chat {
                     .children(check)
                     .when(reading, |d| d.vertical_scrollbar(&self.list))
                     .children(self.older_status(cx))
+                    .children(self.live_card(w, cx))
                     .when(reading && !self.at_end(), |d| d.child(self.jump(cx))),
             )
             .child(
