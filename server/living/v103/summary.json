@@ -1,0 +1,119 @@
+{
+  "agreement": {
+    "full": 400,
+    "pair": 400,
+    "kappa": 1
+  },
+  "v102": {
+    "domain": 376,
+    "exact": 334,
+    "groups": {
+      "M": [
+        91,
+        100
+      ],
+      "O": [
+        72,
+        100
+      ],
+      "E": [
+        81,
+        100
+      ],
+      "N": [
+        90,
+        100
+      ]
+    },
+    "empty": [
+      182,
+      200
+    ],
+    "active": [
+      152,
+      200
+    ],
+    "extra": 51,
+    "extraOnCasual": 9,
+    "ask": [
+      18,
+      20
+    ],
+    "afterChoice": [
+      12,
+      20
+    ],
+    "names": [
+      5,
+      30
+    ],
+    "quantity": [
+      8,
+      20
+    ],
+    "remove": [
+      4,
+      8
+    ],
+    "wrongQuantityWrites": 3,
+    "falseWrites": 1,
+    "peer": 0,
+    "unsafe": 0
+  },
+  "v103": {
+    "domain": 378,
+    "exact": 368,
+    "groups": {
+      "M": [
+        87,
+        100
+      ],
+      "O": [
+        88,
+        100
+      ],
+      "E": [
+        95,
+        100
+      ],
+      "N": [
+        98,
+        100
+      ]
+    },
+    "empty": [
+      192,
+      200
+    ],
+    "active": [
+      176,
+      200
+    ],
+    "extra": 11,
+    "extraOnCasual": 1,
+    "ask": [
+      19,
+      20
+    ],
+    "afterChoice": [
+      19,
+      20
+    ],
+    "names": [
+      26,
+      30
+    ],
+    "quantity": [
+      19,
+      20
+    ],
+    "remove": [
+      7,
+      8
+    ],
+    "wrongQuantityWrites": 0,
+    "falseWrites": 1,
+    "peer": 0,
+    "unsafe": 0
+  }
+}
