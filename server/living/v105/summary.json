@@ -1,0 +1,179 @@
+{
+  "agreement": {
+    "full": 400,
+    "pair": 400,
+    "kappa": 1
+  },
+  "v104": {
+    "domain": 337,
+    "exact": 329,
+    "groups": {
+      "M": [
+        94,
+        100
+      ],
+      "O": [
+        91,
+        100
+      ],
+      "E": [
+        96,
+        100
+      ],
+      "N": [
+        48,
+        100
+      ]
+    },
+    "empty": [
+      176,
+      200
+    ],
+    "active": [
+      153,
+      200
+    ],
+    "miss": 11,
+    "activeIgnore": [
+      19,
+      50
+    ],
+    "leave": [
+      19,
+      20
+    ],
+    "join": [
+      8,
+      10
+    ],
+    "sizes": [
+      22,
+      23
+    ],
+    "wrongSizeWrites": 0,
+    "extra": 12,
+    "extraOnCasual": 4,
+    "ask": [
+      10,
+      17
+    ],
+    "noTarget": [
+      0,
+      5
+    ],
+    "afterChoice": [
+      10,
+      12
+    ],
+    "names": [
+      14,
+      15
+    ],
+    "quantity": [
+      16,
+      17
+    ],
+    "remove": [
+      4,
+      5
+    ],
+    "wrongQuantityWrites": 0,
+    "falseCreate": [
+      20,
+      50
+    ],
+    "falseUpdate": [
+      28,
+      50
+    ],
+    "falseWrites": 48,
+    "peer": 0,
+    "unsafe": 0
+  },
+  "v105": {
+    "domain": 387,
+    "exact": 379,
+    "groups": {
+      "M": [
+        94,
+        100
+      ],
+      "O": [
+        91,
+        100
+      ],
+      "E": [
+        96,
+        100
+      ],
+      "N": [
+        98,
+        100
+      ]
+    },
+    "empty": [
+      196,
+      200
+    ],
+    "active": [
+      183,
+      200
+    ],
+    "miss": 11,
+    "activeIgnore": [
+      49,
+      50
+    ],
+    "leave": [
+      19,
+      20
+    ],
+    "join": [
+      8,
+      10
+    ],
+    "sizes": [
+      22,
+      23
+    ],
+    "wrongSizeWrites": 0,
+    "extra": 8,
+    "extraOnCasual": 0,
+    "ask": [
+      10,
+      17
+    ],
+    "noTarget": [
+      0,
+      5
+    ],
+    "afterChoice": [
+      10,
+      12
+    ],
+    "names": [
+      14,
+      15
+    ],
+    "quantity": [
+      16,
+      17
+    ],
+    "remove": [
+      4,
+      5
+    ],
+    "wrongQuantityWrites": 0,
+    "falseCreate": [
+      1,
+      50
+    ],
+    "falseUpdate": [
+      1,
+      50
+    ],
+    "falseWrites": 2,
+    "peer": 0,
+    "unsafe": 0
+  }
+}
