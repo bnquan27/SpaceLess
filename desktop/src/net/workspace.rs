@@ -23,6 +23,7 @@ use super::{
 use crate::model::{Event, Id, Presence};
 
 const LIVING_HOST: &str = match (option_env!("SPACELESS_LIVING_V11"), option_env!("SPACELESS_LIVING_V108")) {
+    _ if option_env!("SPACELESS_LIVING_CONTEXT").is_some() => "spaceless-staging-living-v11-context.whgaming200.workers.dev",
     (Some(_), _) => "spaceless-staging-living-v11.whgaming200.workers.dev",
     (_, Some(_)) => "spaceless-staging-living-v108.whgaming200.workers.dev",
     _ => "spaceless-staging-living.whgaming200.workers.dev",

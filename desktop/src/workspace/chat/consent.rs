@@ -436,7 +436,22 @@ impl Chat {
             .p(px(M))
             .gap(px(S))
             .occlude()
-            .child(caption("Chỉ bạn thấy", LABEL, INK))
+            .child(caption("Chỉ bạn thấy", LABEL, INK));
+        if let Some(sources) = q["sources"].as_array() {
+            let mut evidence = col()
+                .id("living-sources")
+                .max_h(px(136.))
+                .overflow_y_scroll()
+                .gap(px(S));
+            for (i, source) in sources.iter().enumerate() {
+                let label = if i == 0 { "Tin của bạn" } else { "Tin chứa giá trị" };
+                evidence = evidence
+                    .child(caption(label, SMALL, DIM))
+                    .child(caption(source["text"].as_str()?.to_owned(), LABEL, INK));
+            }
+            card = card.child(evidence);
+        }
+        card = card
             .child(caption(q["prompt"].as_str()?.to_owned(), TITLE, INK))
             .child(list);
         if !matches!(q["choices"][0].as_str(), Some("replace" | "all" | "confirm")) {

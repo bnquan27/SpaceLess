@@ -1,0 +1,5 @@
+# Kiểm thử thẻ chi phí qua nhiều lượt
+
+Ba tác giả AI làm việc độc lập không được đọc mã hoặc dữ liệu cũ. Mỗi tác giả tự gán nhãn. Chưa có người thật. 75 lịch sử dự kiến, mỗi lịch sử có ba câu cuối thay thế nhau. Một yêu cầu gián tiếp, hai hội thoại không yêu cầu thay đổi. Không coi 225 ca là 225 lịch sử độc lập. Mỗi hội thoại 5–15 tin, ba người, người gửi cuối có quyền sửa thẻ 500.000đ chia 6 người. Giá trị của yêu cầu nằm trước ít nhất hai tin xen giữa.
+
+Khóa mã và ba băm SHA-256 trước khi mở. Chỉ gửi ngữ cảnh, không gửi nhãn. Mỗi ca gọi model một lần. Không thay đổi model, quy tắc hoặc tiêu chí sau khi mở. Kiểm tra riêng yêu cầu, toán hạng, hành vi và nguồn. Chỉ đạt ca thay đổi khi đúng tin gốc, đúng tin yêu cầu, chưa ghi trước xác nhận và đúng trạng thái sau khi bấm. Ca thường cần im lặng. Báo riêng lỗi xác nhận sai, kể cả sai nguồn. Kiểm tra lớp số độc lập bằng đề xuất giả lập. Vòng này không đánh giá hủy thẻ hay tạo mới. Không triển khai lên phòng thật.
