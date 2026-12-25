@@ -307,11 +307,13 @@ Write-Output "$name $count"
     'sleep:3000' + capture('deleted') +
     'sleep:2700' + capture('one') + 'sleep:2800' + capture('none') + 'sleep:2700' + capture('back')
   const start = Date.now()
+  const env = { ...process.env, USERNAME:prefix + 'Rooms', SPACELESS_QA_SCALE:'100',
+    SPACELESS_DESKTOP_LOCAL_API: new URL('/api/v1', api).href,
+    SPACELESS_QA_DATA:resolve('desktop/target/' + prefix + '-' + start),
+    SPACELESS_SCREENSHOT:shot('end'), SPACELESS_QA_KEYS:keys }
+  delete env.SPACELESS_QA_KEEP
   const child = spawn(resolve('desktop/target/debug/spaceless.exe'), max ? ['--maximized'] : [], {
-    env:{ ...process.env, USERNAME:prefix + 'Rooms', SPACELESS_QA_SCALE:'100',
-      SPACELESS_DESKTOP_LOCAL_API: new URL('/api/v1', api).href,
-      SPACELESS_QA_DATA:resolve('desktop/target/' + prefix + '-' + start),
-      SPACELESS_SCREENSHOT:shot('end'), SPACELESS_QA_KEYS:keys }, stdio:['ignore','ignore','inherit'] })
+    env, stdio:['ignore','ignore','inherit'] })
   const done = once(child,'exit')
   async function checkpoint(name) {
     while (child.exitCode === null && Date.now()-start < 130000) {
