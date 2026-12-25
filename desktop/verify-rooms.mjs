@@ -72,6 +72,45 @@ async function verifyLinks({api, account, request}) {
 }
 
 export async function verifyRooms({api, account, request, connect: openSocket, uploadSigned, query, providerLines}) {
+  if (process.argv.includes('--message-actions-ui')) {
+    const reader=await account({full_name:'QA Reader'})
+    const peer=await account({full_name:'QA Writer'})
+    const {body:{channel}}=await request('POST','/channels',{token:reader.token,body:{channel_name:'Message QA'},status:201})
+    await request('POST','/channel-links/'+channel.invite_code+'/join',{token:peer.token})
+    const room=async name=>(await request('POST','/channels/'+channel.channel_id+'/rooms',{token:reader.token,body:{room_name:name,type:'TEXT',is_private:false},status:201})).body.room_id
+    const replyRoom=await room('ReplyQA')
+    const editRoom=await room('EditQA')
+    const messagePath=id=>'/rooms/'+id+'/messages'
+    const original=(await request('POST',messagePath(replyRoom),{token:peer.token,body:{client_id:'qa-reply-original',content:'NeedleOriginal'},status:201})).body
+    const own=(await request('POST',messagePath(editRoom),{token:reader.token,body:{client_id:'qa-edit-original',content:'BeforeEdit'},status:201})).body
+    const start=Date.now(),dir=resolve('docs/qa/gpui')
+    await mkdir(dir,{recursive:true})
+    const shot=name=>' shot:dec25-actions-'+name+' '
+    const open=name=>' ctrl-k sleep:400 type:'+name+' sleep:400 enter sleep:2000 '
+    const menu='f6 sleep:300 enter sleep:650 '
+    const keys='sleep:3000 ctrl-a type:'+reader.username+' tab type:'+reader.password+' enter sleep:3500'+open('replyqa')+
+      menu+shot('reply-menu')+'click:965,455 sleep:650'+shot('reply-compose')+'type:ReplyQA enter sleep:1600'+shot('replied')+
+      'ctrl-f sleep:600 type:NeedleOriginal sleep:1200'+shot('search')+'enter sleep:750'+shot('search-hit')+'escape'+open('editqa')+
+      menu+shot('edit-menu')+'click:965,493 sleep:700'+shot('edit-compose')+'ctrl-a type:EditedQA enter sleep:1800'+shot('edited')+
+      menu+'click:965,535 sleep:650'+shot('react-picker')+'enter sleep:1300'+shot('reacted')
+    const data=resolve('desktop/target/actions-'+start)
+    const env={...process.env,USERNAME:'ActionsQA'+start,SPACELESS_QA_DATA:data,SPACELESS_QA_SCALE:'100',
+      SPACELESS_DESKTOP_LOCAL_API:new URL('/api/v1',api).href,SPACELESS_SCREENSHOT:resolve(dir,'dec25-actions-end.png'),SPACELESS_QA_KEYS:keys}
+    delete env.SPACELESS_QA_KEEP
+    const app=spawn(resolve('desktop/target/debug/spaceless.exe'),[],{env,timeout:55000,stdio:['ignore','ignore','inherit']})
+    assert.equal((await once(app,'exit'))[0],0)
+    const replies=(await request('GET',messagePath(replyRoom),{token:reader.token})).body.items
+    assert.equal(replies.length,2)
+    assert.equal(replies.find(m=>m.content==='ReplyQA')?.reply_context?.message_id,original.message_id)
+    const items=(await request('GET',messagePath(editRoom),{token:reader.token})).body.items
+    assert.equal(items.length,1)
+    assert.equal(items[0].message_id,own.message_id)
+    assert.equal(items[0].content,'EditedQA')
+    assert.ok(items[0].time_edited)
+    assert.equal(Object.values(items[0].reaction_counts||{}).reduce((n,v)=>n+v,0),1)
+    console.log('PASS native reply, edit and reaction; search screenshots captured')
+    return
+  }
   if (process.argv.includes('--dm-ui')) {
     const reader = await account({full_name:'Minh An'})
     const peer = await account({full_name:'QA Peer'})
