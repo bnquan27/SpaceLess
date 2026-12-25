@@ -1,4 +1,4 @@
-import {daily,manualExpense} from './shadow.mjs'
+import {daily,manualExpense,reportDay} from './shadow.mjs'
 import {expenseRequest} from './request.mjs'
 import {context} from '../service.mjs'
 
@@ -46,7 +46,7 @@ export async function handle(req,env,kv,model,events) {
   const save=()=>{
     const slot='shadow:'+roomId,stats=kv.get(slot)
     if(stats?.pending&&(!room?.since||stats.pending.epoch!==room.epoch||
-       !Object.values(room.feedback||{}).includes(stats.pending.enrollment)||stats.pending.revision!==room.draft?.revision)){
+       !Object.values(room.feedback||{}).includes(stats.pending.enrollment)||stats.pending.currentRevision!==room.draft?.revision||stats.pending.card!==room.draft?.id||stats.pending.expires<=Date.now())){
       delete stats.pending
       kv.put(slot,stats)
     }
@@ -62,12 +62,14 @@ export async function handle(req,env,kv,model,events) {
     const q=kv.get('usage:'+roomId)
     const pending=room?.questions?.[user]
     const question=pending?.proposal?.op==='availability'?{id:pending.id,revision:pending.revision,choices:pending.choices,labels:pending.labels,prompt:pending.prompt,expires:pending.expires}:undefined
-    return {shadow:model==='shadow',feedback:model==='shadow'&&!!room?.feedback?.[user],question,canUndo:!!room?.since&&room.undo?.user===user&&room.undo.expires>Date.now()&&room.undo.revision===(room.draft?.revision??null)&&!room.draft?.locked,version:kv.get('revision:'+roomId)||0,draft:room?.since?room.draft:null,enabled:!!room,manager,agreed:!!room?.votes.includes(user),count:room?.votes.length||0,
+    const ticket=model==='shadow'&&room?.feedback?.[user]?kv.get('shadow:'+roomId)?.pending:null
+    const feedbackRequest=ticket&&ticket.enrollment===room.feedback[user]&&ticket.epoch===room.epoch&&ticket.card===room.draft?.id&&ticket.currentRevision===room.draft?.revision&&ticket.expires>Date.now()?ticket.id:undefined
+    return {feedbackRequest,shadow:model==='shadow',feedback:model==='shadow'&&!!room?.feedback?.[user],question,canUndo:!!room?.since&&room.undo?.user===user&&room.undo.expires>Date.now()&&room.undo.revision===(room.draft?.revision??null)&&!room.draft?.locked,version:kv.get('revision:'+roomId)||0,draft:room?.since?room.draft:null,enabled:!!room,manager,agreed:!!room?.votes.includes(user),count:room?.votes.length||0,
       total:members.length,active:!!room?.since,limit:roomLimit,used:q?.day===day()?q.count:0,...extra}
   }
   if(op==='shadow-report'){
     if(!manager||model!=='shadow')return json({},403)
-    const date=new URL(req.url).searchParams.get('day')??day()
+    const date=new URL(req.url).searchParams.get('day')??reportDay()
     if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(Date.parse(date))||new Date(date).toISOString().slice(0,10)!==date)return json({},400)
     return json(daily(kv,roomId,date))
   }
@@ -107,7 +109,7 @@ export async function handle(req,env,kv,model,events) {
   if(!room.since || !room.votes.includes(user)) return status()
   if(op==='expense'){
     if(model!=='shadow')return json({},403)
-    const code=manualExpense(room,user,body,kv,roomId,day())
+    const code=manualExpense(room,user,body,kv,roomId,reportDay())
     if(code!==200)return json({},code)
     save()
     return status()

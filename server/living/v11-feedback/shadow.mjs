@@ -1,17 +1,22 @@
 import {apply} from '../v11/policy.mjs'
+import {parseValue} from './numbers.mjs'
 import {allowed} from './expense.mjs'
+
+const timeZone='Asia/Ho_Chi_Minh'
+const calendar=new Intl.DateTimeFormat('sv-SE',{timeZone,year:'numeric',month:'2-digit',day:'2-digit'})
+export const reportDay=()=>calendar.format(Date.now())
 
 export function veto(text){
   return /(?:^|[^\p{L}])(?:đừng(?!\s+quên(?=$|[^\p{L}]))|khoan)(?=$|[^\p{L}])/iu.test(text.normalize('NFC'))
 }
 
 export function daily(kv,id,day){
-  const key='shadow-day:'+id+':'+day
-  return kv.get(key)??{day,counts:{},votes:{},byVeto:{},manualEdits:0,withoutSuggestion:0}
+  const key='shadow-vn:'+id+':'+day
+  return kv.get(key)??{day,timeZone,counts:{},votes:{},byVeto:{},manualEdits:0,withoutSuggestion:0}
 }
 
 export function storeDaily(kv,id,stats){
-  kv.put('shadow-day:'+id+':'+stats.day,stats)
+  kv.put('shadow-vn:'+id+':'+stats.day,stats)
 }
 
 export function manualExpense(room,user,body,kv,id,today){
@@ -26,18 +31,24 @@ export function manualExpense(room,user,body,kv,id,today){
   }
   if(!allowed(room,user)||d.settled)return 403
   const changes=[]
-  if(d.amount!==amount+'đ')changes.push(['amount',amount])
-  if(d.people!==people+' người')changes.push(['people',people])
+  if(parseValue('amount',d.amount||'')!==amount)changes.push(['amount',amount])
+  if(parseValue('people',d.people||'')!==people)changes.push(['people',people])
   if(!changes.length)return 409
   for(const [op,value] of changes){
     if(!apply(room,user,false,{op,value:String(value),card:d.id,revision:room.draft.revision,source:[]},true))return 409
   }
   room.undo.before=d
   if(room.feedback?.[user]){
-    const shown=kv.get('shadow:'+id)?.shown
+    const slot='shadow:'+id
+    const state=kv.get(slot)
+    const {pending,shown}=state??{}
+    if(pending?.currentRevision===revision&&pending.card===d.id&&pending.enrollment===room.feedback[user]&&pending.epoch===room.epoch&&pending.expires>Date.now()){
+      pending.currentRevision=room.draft.revision
+      kv.put(slot,state)
+    }
     const stats=daily(kv,id,today)
     stats.manualEdits++
-    if(!shown||shown.revision!==revision||shown.enrollment!==room.feedback[user]||shown.expires<=Date.now())stats.withoutSuggestion++
+    if(!shown||changes.some(([field])=>field!==shown.field)||shown.revision!==revision||shown.enrollment!==room.feedback[user]||shown.expires<=Date.now())stats.withoutSuggestion++
     storeDaily(kv,id,stats)
   }
   return 200

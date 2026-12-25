@@ -34,12 +34,12 @@ test('show both originals privately on preview, replay and refreshed confirmatio
   s.items[0].content='Thay tin gốc'
   assert.equal((await reply(next)).status,409)
 })
-test('shadow counts only, no offers or card changes',async()=>{
+test('shadow without opt-in does not count, offer or change cards',async()=>{
   const s=run('shadow'),before=structuredClone(s.kv.get('room:3'))
   const state=await (await s.send()).json()
   assert.ok(!state.question)
   assert.deepEqual(s.kv.get('room:3'),before)
-  assert.deepEqual(s.kv.get('shadow-day:3:'+new Date().toISOString().slice(0,10)).counts,{amount_add:1})
+  assert.deepEqual((await (await s.send('1','shadow-report')).json()).counts,{})
 })
 test('reject multiple historical matches',()=>{
   const state={latest:{text:'Ừ tính vào',key:'m3'},history:[{text:'Ship 30k',key:'m1'},{text:'Xe 30k',key:'m2'}]}

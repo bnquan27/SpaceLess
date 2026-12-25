@@ -8,6 +8,34 @@ use gpui_component::{
     input::InputEvent,
 };
 
+fn expense_amount(raw: &str) -> Option<u64> {
+    let raw = raw.trim();
+    let kilo = raw.ends_with(['k', 'K']);
+    let digits = if kilo { raw[..raw.len() - 1].trim_end() } else { raw };
+    if digits.contains('.') {
+        let mut groups = digits.split('.');
+        if kilo || !(1..=3).contains(&groups.next()?.len()) || groups.any(|g| g.len() != 3) {
+            return None;
+        }
+    }
+    let digits = digits.replace('.', "");
+    if !digits.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    let amount = digits.parse::<u64>().ok()?.checked_mul(if kilo { 1000 } else { 1 })?;
+    (1..=1_000_000_000_000).contains(&amount).then_some(amount)
+}
+
+#[test]
+fn expense_input_formats() {
+    for s in ["500000", "500.000", "500k", "500 K"] {
+        assert_eq!(expense_amount(s), Some(500000));
+    }
+    for s in ["500.00", "1.5k", "1.200k", "0", "500kk", "1000000000001"] {
+        assert_eq!(expense_amount(s), None);
+    }
+}
+
 #[derive(Default)]
 pub(super) struct Panel {
     open: bool,
@@ -158,8 +186,13 @@ impl Chat {
                 }));
             }
         }
-        if state["active"] != true
-            || state["draft"]["revision"] != self.consent.question["revision"]
+        let q = &self.consent.question;
+        let expired = if q["choices"][0] == "correct" {
+            state["feedbackRequest"] != q["id"]
+        } else {
+            state["draft"]["revision"] != q["revision"]
+        };
+        if state["active"] != true || expired
         {
             self.consent.clear_question();
         }
@@ -307,11 +340,19 @@ impl Chat {
                     input
                 })
             });
-            let [amount, people] = fields.each_ref().map(|field| field.read(cx).value().trim().parse::<u64>().unwrap_or(0));
+            let amount = expense_amount(&fields[0].read(cx).value()).unwrap_or(0);
+            let people = fields[1].read(cx).value().trim().parse::<u64>().unwrap_or(0);
             let valid = (1..=1_000_000_000_000).contains(&amount) && (1..=999).contains(&people);
             let revision = draft["revision"].clone();
             let changed = draft["amount"] != format!("{amount}đ") || draft["people"] != format!("{people} người");
-            Some(row().gap(px(S)).items_end()
+            let hint = if amount == 0 && !fields[0].read(cx).value().trim().is_empty() {
+                "Số tiền không hợp lệ. Nhập 500000, 500.000 hoặc 500k."
+            } else if !(1..=999).contains(&people) && !fields[1].read(cx).value().trim().is_empty() {
+                "Nhập số người từ 1 đến 999."
+            } else {
+                "Tổng tiền nhận các dạng 500000, 500.000 hoặc 500k."
+            };
+            Some(col().gap(px(XS)).child(caption(hint, SMALL, DIM)).child(row().gap(px(S)).items_end()
                 .child(col().flex_1().min_w_0().child(caption("Tổng tiền (đ)", SMALL, DIM)).child(gpui_component::input::Input::new(&fields[0])))
                 .child(col().flex_1().min_w_0().child(caption("Số người (1–999)", SMALL, DIM)).child(gpui_component::input::Input::new(&fields[1])))
                 .child(Button::new("save-expense").primary().label(if creating {"Tạo thẻ chia tiền"} else {"Lưu thay đổi"})
@@ -319,7 +360,7 @@ impl Chat {
                     .on_click(cx.listener(move |s, _, _, cx| {
                         let body = serde_json::json!({"revision":revision,"amount":amount,"people":people});
                         s.send_living("expense", None, Some(body), cx);
-                    }))))
+                    })))))
         } else { None };
         let title = if self.consent.error {
             "Không xác minh được quyền. Thử lại để kiểm tra.".to_string()
@@ -343,7 +384,7 @@ impl Chat {
         Some(col().gap(px(XS)).bg(rgb(PANEL)).rounded(px(BOX)).p(px(S))
             .child(caption(title,LABEL,INK))
             .child(caption(if state["shadow"]==true {"Khi cả phòng đồng ý, Workers AI đọc tối đa 16 tin để gợi ý riêng. Chỉ thao tác tay mới sửa thẻ chung. Rút đồng ý sẽ xóa thẻ."} else {"Khi cả phòng đồng ý, Workers AI đọc tối đa 16 tin mới và tên 4 thẻ. Các trường trích xuất được lưu trên Cloudflare và hiện cho cả phòng. Rút đồng ý sẽ xóa thẻ chung."},SMALL,DIM))
-            .when(state["shadow"]==true,|d|d.child(caption("Nếu bạn nhận câu hỏi đánh giá, quản lý phòng xem được thống kê theo ngày về phiếu, phủ định và số lần sửa tay. Báo cáo không chứa tin nhắn.",SMALL,DIM)))
+            .when(state["shadow"]==true,|d|d.child(caption("Chỉ khi bạn bật đánh giá, báo cáo mới đếm gợi ý, phiếu và lần sửa tay. Quản lý xem thống kê theo ngày Việt Nam, không thấy tin nhắn trong báo cáo.",SMALL,DIM)))
             .children(editor)
             .when(state["limited"]==true,|d|d.child(caption("Đã đạt giới hạn AI hôm nay. Bạn vẫn có thể tạo thẻ thủ công.",SMALL,DIM)))
             .child(row().gap(px(XS)).flex_wrap()

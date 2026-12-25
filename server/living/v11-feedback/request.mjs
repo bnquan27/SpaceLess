@@ -1,4 +1,4 @@
-import {daily,storeDaily,veto} from './shadow.mjs'
+import {daily,storeDaily,veto,reportDay} from './shadow.mjs'
 import {allowed,input,decode,offer,confirm} from './expense.mjs'
 import {model,payload} from '../v11-context/model.mjs'
 import {expire,saveRoom} from '../deadlines.mjs'
@@ -35,7 +35,7 @@ export async function expenseRequest({roomId,user,op,body,source,env,kv,get,json
     const stats=kv.get(slot)
     room=expire(kv,roomId,events)
     if(stats?.pending?.id!==pending.id||pending.expires<=Date.now()||
-       room?.feedback?.[user]!==enrollment||room?.draft?.revision!==pending.revision||
+       room?.feedback?.[user]!==enrollment||room?.draft?.revision!==stats.pending.currentRevision||room?.draft?.id!==pending.card||
        !allowed(room,user)||room.epoch!==epoch)return json({},409)
     const row=daily(kv,roomId,pending.day)
     const votes=row.votes[pending.op]??={correct:0,incorrect:0}
@@ -89,18 +89,17 @@ export async function expenseRequest({roomId,user,op,body,source,env,kv,get,json
   const question=offer(shadow?structuredClone(room):room,user,mutation,source,evidence)
   if(!question)return status()
   if(shadow){
-    const row=daily(kv,roomId,day())
+    if(!enrollment||room.feedback?.[user]!==enrollment||draft.revision!==room.draft.revision)return status()
+    const row=daily(kv,roomId,reportDay())
     row.counts[mutation.op]=(row.counts[mutation.op]||0)+1
     storeDaily(kv,roomId,row)
     const stats=kv.get(slot)??{}
-    if(!enrollment||room.feedback?.[user]!==enrollment||draft.revision!==room.draft.revision){
-      return status()
-    }
     const {id,revision,expires}=question
-    stats.shown={revision,expires,enrollment}
-    stats.pending={day:row.day,veto:veto(last.content),id,revision,expires,enrollment,epoch,proof:evidence,op:mutation.op}
+    stats.shown={revision,expires,enrollment,field:mutation.field}
+    stats.pending={card:draft.id,currentRevision:revision,day:row.day,veto:veto(last.content),id,revision,expires,enrollment,epoch,proof:evidence,op:mutation.op}
     kv.put(slot,stats)
-    return status({question:show({...question,prompt:'Gợi ý này đúng không? '+question.prompt+' Chỉ ghi phản hồi, thẻ giữ nguyên.',choices:['correct','incorrect'],labels:{correct:'Đúng',incorrect:'Sai'}},verified)})
+    const preview=question.prompt.replace(/(\d+)đ/g,(_,n)=>Number(n).toLocaleString('vi-VN')+' đ')
+    return status({question:show({...question,prompt:'Gợi ý ban đầu có đúng không? '+preview+' Chỉ ghi phản hồi, thẻ giữ nguyên.',choices:['correct','incorrect'],labels:{correct:'Đúng',incorrect:'Sai'}},verified)})
   }
   room.last={...room.last,[user]:String([BigInt(room.last?.[user]||0),BigInt(last.room_sequence)].reduce((a,b)=>a>b?a:b))}
   saveRoom(kv,roomId,room,events)
