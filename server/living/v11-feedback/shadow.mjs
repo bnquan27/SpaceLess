@@ -48,7 +48,11 @@ export function manualExpense(room,user,body,kv,id,today){
     }
     const stats=daily(kv,id,today)
     stats.manualEdits++
-    if(!shown||changes.some(([field])=>field!==shown.field)||shown.revision!==revision||shown.enrollment!==room.feedback[user]||shown.expires<=Date.now())stats.withoutSuggestion++
+    if(!shown||changes.some(([field])=>field!==shown.field)||shown.revision!==revision||shown.enrollment!==room.feedback[user]||shown.expires<=Date.now()){
+      const failure=kv.get('failed:'+id)
+      if(failure?.revision===revision&&failure.enrollment===room.feedback[user]&&failure.expires>Date.now())stats.editsAfterError=(stats.editsAfterError??0)+1
+      else stats.withoutSuggestion++
+    }
     storeDaily(kv,id,stats)
   }
   return 200

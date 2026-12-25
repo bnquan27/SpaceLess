@@ -1,6 +1,6 @@
 import {daily,storeDaily,veto,reportDay} from './shadow.mjs'
 import {allowed,input,decode,offer,confirm} from './expense.mjs'
-import {model,payload} from '../v11-context/model.mjs'
+import {model,payload,gemini,helium} from './model.mjs'
 import {expire,saveRoom} from '../deadlines.mjs'
 
 async function proof(items){
@@ -63,6 +63,8 @@ export async function expenseRequest({roomId,user,op,body,source,env,kv,get,json
   if(!last)return status()
   const turns=rows.filter(m=>BigInt(m.room_sequence)<=BigInt(last.room_sequence)).sort((a,b)=>Number(BigInt(a.room_sequence)-BigInt(b.room_sequence))).slice(-16)
   const state=input(draft,turns.map(m=>({text:m.content,speaker:m.sender_id})))
+  const useGemini=env.LIVING_PROVIDER===helium
+  if(useGemini&&(!shadow||!enrollment||env.GEMINI_QA_ROOM!==roomId||room.members.join(',')!==env.GEMINI_QA_MEMBERS))return status()
   const today=day(),usage=kv.get('usage:'+roomId),global=kv.get('global')
   const count=usage?.day===today?usage.count:0,used=global?.day===today?global.used:0
   room=expire(kv,roomId,events)
@@ -78,9 +80,19 @@ export async function expenseRequest({roomId,user,op,body,source,env,kv,get,json
   kv.put('global',{day:today,used:used+1})
   let mutation
   try{
-    const response=await env.AI.run(model,payload(state))
-    mutation=decode(response.choices?.[0]?.message?.content??response.response,state)
-  }catch{return json({},503)}
+    const response=useGemini?await gemini(state,env.GEMINI_API_KEY):await env.AI.run(model,payload(state))
+    const answer=useGemini?response.answer:response.choices?.[0]?.message?.content??response.response
+    if(useGemini&&!answer)throw Error('Missing Gemini answer')
+    mutation=decode(answer,state)
+  }catch(e){
+    if(shadow&&enrollment){
+      const row=daily(kv,roomId,reportDay())
+      row.inferenceErrors=(row.inferenceErrors??0)+1
+      storeDaily(kv,roomId,row)
+      kv.put('failed:'+roomId,{revision:draft.revision,enrollment,expires:Date.now()+120000})
+    }
+    return json({},e.status===429?429:503)
+  }
   if(!mutation)return status()
   const evidence=await proof([...new Set([last,turns[Number(mutation.valueSource?.slice(1))-1]].filter(Boolean))])
   if(!await fresh(evidence))return json({},409)

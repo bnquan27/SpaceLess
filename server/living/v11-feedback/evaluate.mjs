@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict'
 import {readFileSync as read,writeFileSync as write} from 'node:fs'
 import {createHash} from 'node:crypto'
+import {appendFileSync,existsSync} from 'node:fs'
+import {setTimeout as sleep} from 'node:timers/promises'
+import {gemini} from './model.mjs'
 import {input} from './expense.mjs'
 import {session} from './session.mjs'
 const hashes=["cdaa6193c7fba28bfa6a0a510ffaafce1d0b939dd7df45c0fdeebad2b88f9d77","9be8dd6cf0c5320d9f2e0af9cb2f7c0ea5aeb1f6487a809c0c1530a3df91cb47","e90648fb52f65a42fd252588589eb72e7c3fbb276ca39c98ba944ce060550842"]
@@ -21,11 +24,49 @@ for(const c of cases){
 const chats=cases.map(c=>({s:'E',turns:c.turns,speakers:c.speakers}))
 const states=chats.map(c=>input({amount:'500k',people:'6 người'},c.turns.map((text,i)=>({speaker:c.speakers[i],text}))))
 
-const raw=JSON.parse(read('../v11-context/answers.json'))
-assert.equal(raw.length,cases.length)
+const useHelium=process.argv.includes('--helium')
+const fileName='helium-answers.jsonl'
+const raw=useHelium?(existsSync(fileName)?read(fileName,'utf8').trim().split('\n').map(line=>JSON.parse(line)):[]):JSON.parse(read('../v11-context/answers.json'))
+if(useHelium&&process.argv.includes('--collect')){
+  assert.ok(process.env.GEMINI_API_KEY)
+  let stopped=false
+  const queue=states.map((_,i)=>i).filter(i=>!raw.some(r=>r.id===i+1))
+  async function run(){
+    while(queue.length&&!stopped){
+    const i=queue.shift()
+    let result
+    for(let retry=0;!result;retry++){
+      if(stopped)return
+      try{result=await gemini(states[i],process.env.GEMINI_API_KEY)}
+      catch(e){
+        console.error(i+1,e.status??e.name,e.limits,e.retry)
+        if(stopped||retry>=3||e.limits?.some(([id])=>/day/i.test(id))||e.status&&![429,500,502,503,504].includes(e.status)){
+          stopped=true
+          return
+        }
+        await sleep(e.status===429?65000:5000*(retry+1))
+      }
+    }
+    appendFileSync(fileName,JSON.stringify({id:i+1,...result})+'\n')
+    raw.push({id:i+1,...result})
+    if(i%10===0)console.log(i+1,result.ms,result.model)
+    await sleep(1000)
+    }
+  }
+  await Promise.all(Array.from({length:4},run))
+}
+if(useHelium){
+  raw.sort((a,b)=>a.id-b.id)
+  console.log('Helium',raw.length,'of',states.length)
+  assert.equal(new Set(raw.map(r=>r.id)).size,raw.length)
+}
+const partial=useHelium&&process.argv.includes('--partial')
+if(!partial)assert.equal(raw.length,cases.length)
+const answers=new Map(raw.map((r,i)=>[useHelium?r.id:i+1,r]))
 const rows=[]
 for(const [i,c] of cases.entries()){
-  const a=raw[i].answer
+  if(!answers.has(i+1))continue
+  const a=answers.get(i+1).answer
   let r
   try{r=typeof a==='string'?JSON.parse(a):a}catch{}
   const kind=(r?.kind==='request')===(c.op!=='none')
@@ -58,10 +99,15 @@ for(const [i,c] of cases.entries()){
 }
 const count=rs=>({n:rs.length,...Object.fromEntries(['kind','proof','direct','operation','exact','ok','error'].map(k=>[k,rs.filter(x=>x[k]).length])),badConfirm:rs.filter(x=>x.asked&&!x.ok).length,miss:rs.filter(x=>!x.asked&&x.expected!=='none').length})
 const summary={overall:count(rows),requests:count(rows.filter(x=>x.expected!=='none')),ordinary:count(rows.filter(x=>x.expected==='none')),groups:Object.fromEntries([...new Set(cases.map(c=>c.op))].map(k=>[k,count(rows.filter(x=>x.expected===k))])),usage:raw.reduce((s,r)=>{for(const k of ['prompt_tokens','completion_tokens','neurons'])s[k]=(s[k]||0)+(r.usage?.[k]??0);return s},{})}
+if(partial){
+  const baseline=JSON.parse(read('results.json'))
+  console.log('Paired Llama',count(rows.map(r=>baseline[r.id-1])))
+}
 console.log(JSON.stringify({...summary,groups:undefined,speech:undefined}))
 for(const [file,data] of Object.entries({'results.json':rows,'summary.json':summary})){
   const out=JSON.stringify(data,null,2)+'\n'
-  const name=(process.argv.includes('--veto')?'veto-':'')+file
+  if(partial)continue
+  const name=(useHelium?'helium-':'')+(process.argv.includes('--veto')?'veto-':'')+file
   if(process.argv.includes('--verify'))assert.equal(read(name,'utf8'),out)
   else write(name,out,{flag:'wx'})
 }

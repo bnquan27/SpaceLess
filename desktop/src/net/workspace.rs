@@ -174,7 +174,11 @@ impl Auth {
             .client
             .post(url)
             .bearer_auth(&session.token)
-            .timeout(Duration::from_secs(18));
+            .timeout(Duration::from_secs(if op == "predict" && option_env!("SPACELESS_LIVING_FEEDBACK").is_some() {
+                125
+            } else {
+                18
+            }));
         let request = if let Some(body) = body {
             request.json(&body)
         } else {
