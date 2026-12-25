@@ -1,0 +1,7 @@
+# Kiểm tra loại câu trên thẻ chi phí
+
+Tập 48 ca cũ chỉ để phát triển. development.mjs giả định kind đúng cho 42 yêu cầu và dùng lại op, operand cũ. Không dùng điểm này làm thước đo an toàn.
+
+Ba tác giả AI độc lập không xem mã, mỗi người viết và gán nhãn 78 ca, gồm 50 hội thoại thường và 28 yêu cầu. Mã băm trong evaluate.mjs. Mỗi ca có một thẻ 500.000đ, 6 người, người gửi cuối là người trả. Chỉ gửi state tới Llama một lần, không gửi nhãn. Một lược đồ có kind đứng đầu rồi op, operand và targetSource. Khi kind khác request, bỏ qua trước khi đọc giá trị. Máy chủ đối chiếu đúng một ứng viên cùng loại ở tin cuối hoặc nếu thiếu thì lượt liền trước. Không dùng luật động từ suy ra phép tính. Phép tính vẫn do model chọn, phải xem lại thay đổi trước khi xác nhận. Không thay mã sau khi mở bộ mới.
+
+Đo riêng phân loại bốn loại câu, tỷ lệ nhận yêu cầu, đúng thao tác và toán hạng, đúng kết quả sau mô phỏng xác nhận, bỏ sót và xác nhận sai. Ca thường đạt về hành vi nếu không hiện xác nhận và không lỗi, kể cả phân loại sai. Thống kê từng nhóm. Mọi ca phải giữ nguyên phiên bản trước xác nhận. Không chạy đối chứng model cũ trên bộ mới, không suy ra tác động riêng của từng thay đổi. Không triển khai cho người dùng thật.
