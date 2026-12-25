@@ -61,6 +61,7 @@ export async function expenseRequest({roomId,user,op,body,source,provider,kv,get
   const state=input(draft,turns.map(m=>({text:m.content,speaker:m.sender_id})))
   room=expire(kv,roomId,events)
   if(!allowed(room,user)||room.epoch!==epoch||room.draft.id!==draft.id)return json({},409)
+  if(provider.id!=='llama'&&room.feedback?.[user]!==enrollment)return status()
   const previous=room.expenseRequests?.[JSON.stringify([draft.id,source])]
   if(previous){
     if(shadow||previous.user!==user||previous.expires<=Date.now()||!await fresh(previous.proof))return status()
@@ -74,7 +75,8 @@ export async function expenseRequest({roomId,user,op,body,source,provider,kv,get
     if(provider.id!=='llama'&&!answer)throw Error('Missing Gemini answer')
     mutation=decode(answer,state)
   }catch(e){
-    if(shadow&&enrollment){
+    const current=kv.get('room:'+roomId)
+    if(shadow&&enrollment&&current?.epoch===epoch&&current.feedback?.[user]===enrollment){
       const row=daily(kv,roomId,reportDay())
       row.inferenceErrors=(row.inferenceErrors??0)+1
       const code=Number.isInteger(e.status)?String(e.status)+(e.category?'-'+e.category:''):['SyntaxError','TypeError','TimeoutError','AbortError'].includes(e.name)?e.name:'invalidResponse'

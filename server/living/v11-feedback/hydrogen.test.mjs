@@ -6,9 +6,9 @@ import {payload} from './model.mjs'
 
 const answer=JSON.stringify({kind:'request',op:'amount_add',operand:30000,targetSource:'m2'})
 const response={candidates:[{content:{parts:[{thought:true,text:'omit'},{text:answer}]}}],usageMetadata:{promptTokenCount:50,candidatesTokenCount:20,thoughtsTokenCount:5}}
-const setup=run=>{
+const setup=(run,beforeMessages)=>{
   const settings={LIVING_PROVIDER:hydrogen,GEMINI_QA_ROOM:'3',GEMINI_QA_MEMBERS:'1,2,3',AI:{run}}
-  const s=session({mode:'shadow',turns:['Ship 30k','Thêm phí ship'],speakers:['2','1'],settings},()=>assert.fail())
+  const s=session({mode:'shadow',turns:['Ship 30k','Thêm phí ship'],speakers:['2','1'],settings,beforeMessages},()=>assert.fail())
   return {...s,settings}
 }
 
@@ -56,4 +56,44 @@ test('REST evaluator and binding use identical native input without sending labe
   assert.equal(r.usage.completion_tokens,25)
   await assert.rejects(runHydrogen(state,cloudflareAI(config,async()=>Response.json({errors:[{code:42}]},{status:402}))),{status:402,code:42})
   await assert.rejects(runHydrogen(state,{run:async()=>({})}),/Missing Hydrogen/)
+})
+
+function gate(){
+  let enter,release
+  const ready=new Promise(res=>enter=res)
+  const waiting=new Promise(res=>release=res)
+  return {ready,release,pause:()=>{enter();return waiting}}
+}
+
+for(const reenroll of [false,true])test('Hydrogen does not start after feedback opt-out'+(reenroll?' and reenrollment':''),async()=>{
+  const blocked=gate()
+  let calls=0
+  const {send,kv}=setup(async()=>{calls++;return response},blocked.pause)
+  const before=structuredClone(kv.get('room:3').draft)
+  await send('1','feedback-on')
+  const pending=send()
+  await blocked.ready
+  await send('1','feedback-off')
+  if(reenroll)await send('1','feedback-on')
+  blocked.release()
+  const result=await (await pending).json()
+  assert.equal(calls,0)
+  assert.equal(result.used,0)
+  assert.ok(!result.question)
+  assert.deepEqual(kv.get('room:3').draft,before)
+})
+
+for(const change of ['feedback-off','reenroll','withdraw'])test('Hydrogen failure does not record feedback after '+change,async()=>{
+  const blocked=gate()
+  const {send,kv}=setup(async()=>{await blocked.pause();throw Object.assign(Error(),{status:503})})
+  await send('1','feedback-on')
+  const pending=send()
+  await blocked.ready
+  await send('1',change==='reenroll'?'feedback-off':change)
+  if(change==='reenroll')await send('1','feedback-on')
+  blocked.release()
+  assert.equal((await pending).status,503)
+  const report=await (await send('1','shadow-report')).json()
+  assert.equal(report.inferenceErrors??0,0)
+  assert.ok(!kv.has('failed:3'))
 })

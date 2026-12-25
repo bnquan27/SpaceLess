@@ -2,7 +2,7 @@ import {handle} from './service.mjs'
 import {fixture} from '../v108.1/cases.mjs'
 import {models} from '../v11/decide.mjs'
 import assert from 'node:assert/strict'
-export function session({turns,speakers,mode='v11',settings={LIVING_PROVIDER:'llama'}},run){
+export function session({turns,speakers,mode='v11',settings={LIVING_PROVIDER:'llama'},beforeMessages},run){
   const {room,items}=fixture({s:'E',turns,speakers})
   items.forEach((m,i)=>m.room_sequence=m.message_id=String(i+1))
   const kv=new Map()
@@ -16,7 +16,11 @@ export function session({turns,speakers,mode='v11',settings={LIVING_PROVIDER:'ll
       rooms:[{room_id:'3',channel_id:'2',type:'TEXT',is_private:false,is_read_only:false,last_message_sequence:items.at(-1)?.room_sequence??'0'}],
       channels:[{channel_id:'2',role:user==='1'?'CREATOR':'MEMBER',members:room.members.map(user_id=>({user_id}))}]
     }
-    const API={fetch:async url=>Response.json(url.endsWith('bootstrap')?bootstrap:{items})}
+    const API={fetch:async url=>{
+      if(url.endsWith('bootstrap'))return Response.json(bootstrap)
+      if(beforeMessages)await beforeMessages()
+      return Response.json({items})
+    }}
     const AI=settings.AI??{run:async(name,body)=>{
       assert.equal(name,models.v11)
       return {response:run(body)}
