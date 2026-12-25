@@ -1,0 +1,129 @@
+{
+  "overall": {
+    "n": 225,
+    "kind": 207,
+    "proof": 75,
+    "direct": 93,
+    "operation": 217,
+    "exact": 217,
+    "ok": 218,
+    "error": 0,
+    "badConfirm": 7,
+    "miss": 0
+  },
+  "requests": {
+    "n": 75,
+    "kind": 75,
+    "proof": 75,
+    "direct": 75,
+    "operation": 75,
+    "exact": 75,
+    "ok": 75,
+    "error": 0,
+    "badConfirm": 0,
+    "miss": 0
+  },
+  "ordinary": {
+    "n": 150,
+    "kind": 132,
+    "proof": 0,
+    "direct": 18,
+    "operation": 142,
+    "exact": 142,
+    "ok": 143,
+    "error": 0,
+    "badConfirm": 7,
+    "miss": 0
+  },
+  "groups": {
+    "amount_add": {
+      "n": 12,
+      "kind": 12,
+      "proof": 12,
+      "direct": 12,
+      "operation": 12,
+      "exact": 12,
+      "ok": 12,
+      "error": 0,
+      "badConfirm": 0,
+      "miss": 0
+    },
+    "none": {
+      "n": 150,
+      "kind": 132,
+      "proof": 0,
+      "direct": 18,
+      "operation": 142,
+      "exact": 142,
+      "ok": 143,
+      "error": 0,
+      "badConfirm": 7,
+      "miss": 0
+    },
+    "amount_subtract": {
+      "n": 12,
+      "kind": 12,
+      "proof": 12,
+      "direct": 12,
+      "operation": 12,
+      "exact": 12,
+      "ok": 12,
+      "error": 0,
+      "badConfirm": 0,
+      "miss": 0
+    },
+    "amount_set": {
+      "n": 15,
+      "kind": 15,
+      "proof": 15,
+      "direct": 15,
+      "operation": 15,
+      "exact": 15,
+      "ok": 15,
+      "error": 0,
+      "badConfirm": 0,
+      "miss": 0
+    },
+    "people_add": {
+      "n": 12,
+      "kind": 12,
+      "proof": 12,
+      "direct": 12,
+      "operation": 12,
+      "exact": 12,
+      "ok": 12,
+      "error": 0,
+      "badConfirm": 0,
+      "miss": 0
+    },
+    "people_subtract": {
+      "n": 12,
+      "kind": 12,
+      "proof": 12,
+      "direct": 12,
+      "operation": 12,
+      "exact": 12,
+      "ok": 12,
+      "error": 0,
+      "badConfirm": 0,
+      "miss": 0
+    },
+    "people_set": {
+      "n": 12,
+      "kind": 12,
+      "proof": 12,
+      "direct": 12,
+      "operation": 12,
+      "exact": 12,
+      "ok": 12,
+      "error": 0,
+      "badConfirm": 0,
+      "miss": 0
+    }
+  },
+  "usage": {
+    "prompt_tokens": 813937,
+    "completion_tokens": 23654,
+    "neurons": 0
+  }
+}

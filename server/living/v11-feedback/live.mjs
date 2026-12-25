@@ -30,7 +30,11 @@ export async function live(state,key,connect=upgrade){
         usage:{prompt_tokens:usage?.promptTokenCount,completion_tokens:usage?.responseTokenCount,total_tokens:usage?.totalTokenCount}})
     }
     socket.addEventListener('error',()=>finish(Error('Live socket error')))
-    socket.addEventListener('close',e=>finish(Object.assign(Error('Live closed'),{status:e.code===1008?429:e.code})))
+    socket.addEventListener('close',e=>{
+      const reason=String(e.reason||'')
+      const category=['location','region','country','api key','permission','quota','limit','authentication','model','json','schema','argument','invalid','unsupported','payload','policy','unavailable'].find(term=>reason.toLowerCase().includes(term))
+      finish(Object.assign(Error('Live closed'),{status:e.code===1008?429:e.code,category}))
+    })
     socket.addEventListener('message',e=>{
       try{
         const data=JSON.parse(typeof e.data==='string'?e.data:new TextDecoder().decode(e.data))

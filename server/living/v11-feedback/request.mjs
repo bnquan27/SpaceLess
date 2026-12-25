@@ -90,7 +90,7 @@ export async function expenseRequest({roomId,user,op,body,source,env,kv,get,json
     if(shadow&&enrollment){
       const row=daily(kv,roomId,reportDay())
       row.inferenceErrors=(row.inferenceErrors??0)+1
-      const code=Number.isInteger(e.status)?String(e.status):['SyntaxError','TypeError','TimeoutError','AbortError'].includes(e.name)?e.name:'invalidResponse'
+      const code=Number.isInteger(e.status)?String(e.status)+(e.category?'-'+e.category:''):['SyntaxError','TypeError','TimeoutError','AbortError'].includes(e.name)?e.name:'invalidResponse'
       const errors=row.inferenceByCode??={}
       errors[code]=(errors[code]??0)+1
       storeDaily(kv,roomId,row)
