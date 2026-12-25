@@ -8,10 +8,12 @@ export function session(c,version,run,predict){
   items.forEach((m,i)=>m.room_sequence=m.message_id=String(i+1))
   const kv=new Map()
   kv.put=(k,v)=>kv.set(k,structuredClone(v))
+  const settings=c.settings??{LIVING_PROVIDER:'llama'}
+  if(version==='v11')room.notice='v3/'+(c.mode??'v11')+'/'+settings.LIVING_PROVIDER
   kv.put('room:3',room)
   const send=(user='1',op='predict/'+items.length,body)=>{
     const data=JSON.stringify(body)
-    const env={...c.settings,API:{fetch:async url=>Response.json(url.endsWith('bootstrap')?{profile:{user_id:user},rooms:[{room_id:'3',channel_id:'2',type:'TEXT',is_private:false,is_read_only:false,last_message_sequence:items.at(-1)?.room_sequence??'0'}],channels:[{channel_id:'2',role:user===(room.draft?.owner??'1')?'CREATOR':'MEMBER',members:room.members.map(user_id=>({user_id}))}]}:{items})},AI:{run:async(name,body)=>{
+    const env={...settings,API:{fetch:async url=>Response.json(url.endsWith('bootstrap')?{profile:{user_id:user},rooms:[{room_id:'3',channel_id:'2',type:'TEXT',is_private:false,is_read_only:false,last_message_sequence:items.at(-1)?.room_sequence??'0'}],channels:[{channel_id:'2',role:user===(room.draft?.owner??'1')?'CREATOR':'MEMBER',members:room.members.map(user_id=>({user_id}))}]}:{items})},AI:{run:async(name,body)=>{
       if(version==='v107')return {data:body.text.map(t=>run(t))}
       assert.equal(name,models.v11)
       return {response:run(body)}

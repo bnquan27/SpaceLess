@@ -22,7 +22,7 @@ Bộ sinh độc lập kiểm tra 10.000 tiền viết bằng chữ và 999 số
 
 ## Shadow và thẻ thủ công
 
-Mặc định Worker vẫn disabled. Biên dịch GPUI với SPACELESS_LIVING_FEEDBACK=1 để chọn endpoint riêng. Khi cấu hình LIVING_MODEL=shadow, mở bảng Living Chat ở phòng chữ công khai và lấy đồng ý cả phòng. Nhập tổng tiền nguyên đồng từ 1 đến 10¹² (ví dụ 500000, 500.000 hoặc 500k) và số người từ 1 đến 999. Bấm Tạo thẻ chia tiền. Người tạo là người trả tiền. Chỉ người này có thể sửa hai trường khi thẻ còn mở và chưa chốt. Lưu thay đổi kiểm tra phiên bản, có thể hoàn tác cả hai trường cùng lúc.
+Mặc định Worker vẫn disabled. Biên dịch GPUI với SPACELESS_LIVING_FEEDBACK=1 để chọn endpoint riêng. Xem [cấu hình và đồng ý theo nhà cung cấp](STAGING-LIVE.md). Khi cấu hình LIVING_MODEL=shadow và LIVING_PROVIDER=llama, mở bảng Living Chat ở phòng chữ công khai và lấy đồng ý cả phòng. Nhập tổng tiền nguyên đồng từ 1 đến 10¹² (ví dụ 500000, 500.000 hoặc 500k) và số người từ 1 đến 999. Bấm Tạo thẻ chia tiền. Người tạo là người trả tiền. Chỉ người này có thể sửa hai trường khi thẻ còn mở và chưa chốt. Lưu thay đổi kiểm tra phiên bản, có thể hoàn tác cả hai trường cùng lúc.
 
 Nhận câu hỏi đánh giá là lựa chọn riêng. Đúng và Sai ghi một phiếu, Bỏ qua không ghi phiếu. Không thao tác nào trong ba lựa chọn sửa thẻ. Mỗi phòng có một yêu cầu chờ trong 120 giây. Mã tin, băm bằng chứng, phiên bản và mã đăng ký có thể còn trong bản ghi chờ sau khi hết hạn cho tới khi được thay hoặc dọn. Ngừng đánh giá hủy quyền trả lời. Rút đồng ý phòng xóa thẻ chung theo cơ chế cũ.
 

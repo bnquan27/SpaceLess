@@ -377,21 +377,29 @@ impl Chat {
                 state["count"], state["total"], state["used"], state["limit"]
             )
         };
+        let feedback_build = option_env!("SPACELESS_LIVING_FEEDBACK").is_some();
+        let notice = state["notice"].as_str().filter(|s| !s.is_empty());
+        let disclosure = if feedback_build {
+            state["disclosure"].as_str().filter(|s| !s.is_empty() && notice.is_some())
+        } else {
+            Some("Khi cả phòng đồng ý, Workers AI đọc tối đa 16 tin mới và tên 4 thẻ. Các trường trích xuất được lưu trên Cloudflare và hiện cho cả phòng. Rút đồng ý sẽ xóa thẻ chung.")
+        };
         let button = |op: &'static str, label: &'static str| {
+            let body = (feedback_build && op == "accept").then(|| serde_json::json!({"notice":notice}));
             Button::new(op)
                 .label(label)
                 .h(px(AIR))
                 .disabled(self.consent.busy)
-                .on_click(cx.listener(move |s, _, _, cx| s.living_request(op, None, cx)))
+                .on_click(cx.listener(move |s, _, _, cx| s.send_living(op, None, body.clone(), cx)))
         };
         Some(col().gap(px(XS)).bg(rgb(PANEL)).rounded(px(BOX)).p(px(S))
             .child(caption(title,LABEL,INK))
-            .child(caption(if state["shadow"]==true {"Khi cả phòng đồng ý, Workers AI đọc tối đa 16 tin để gợi ý riêng. Chỉ thao tác tay mới sửa thẻ chung. Rút đồng ý sẽ xóa thẻ."} else {"Khi cả phòng đồng ý, Workers AI đọc tối đa 16 tin mới và tên 4 thẻ. Các trường trích xuất được lưu trên Cloudflare và hiện cho cả phòng. Rút đồng ý sẽ xóa thẻ chung."},SMALL,DIM))
+            .child(caption(disclosure.unwrap_or("Chưa có thông báo về bên nhận dữ liệu. Không thể đồng ý.").to_owned(),SMALL,DIM))
             .when(state["shadow"]==true,|d|d.child(caption("Chỉ khi bạn bật đánh giá, báo cáo mới đếm gợi ý, phiếu và lần sửa tay. Quản lý xem thống kê theo ngày Việt Nam, không thấy tin nhắn trong báo cáo.",SMALL,DIM)))
             .children(editor)
             .when(state["limited"]==true,|d|d.child(caption("Đã đạt giới hạn AI hôm nay. Bạn vẫn có thể tạo thẻ thủ công.",SMALL,DIM)))
             .child(row().gap(px(XS)).flex_wrap()
-                .when(enabled,|d|d.child(if agreed {button("withdraw","Rút đồng ý")} else {button("accept","Tôi đồng ý")}))
+                .when(enabled && (agreed || disclosure.is_some()),|d|d.child(if agreed {button("withdraw","Rút đồng ý")} else {button("accept","Tôi đồng ý")}))
                 .when(state["shadow"]==true && state["active"]==true && agreed,|d|d.child(if state["feedback"]==true {button("feedback-off","Ngừng đánh giá")} else {button("feedback-on","Nhận câu hỏi đánh giá")}))
                 .when(state["manager"]==true,|d|d.child(if enabled {button("disable","Tắt cho phòng")} else {button("enable","Mở yêu cầu")}))
                 .child(button("status","Làm mới"))

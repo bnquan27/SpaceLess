@@ -1,3 +1,5 @@
+import {liveModel} from './live.mjs'
+import {helium} from './model.mjs'
 import {daily,manualExpense,reportDay} from './shadow.mjs'
 import {expenseRequest} from './request.mjs'
 import {context} from '../service.mjs'
@@ -21,10 +23,10 @@ export async function handle(req,env,kv,model,events) {
   const [,roomId,op,source]=match
   const edit=['expense','undo','resolve','add','close','remove','keep-place','change-place','set-place','join','leave'].includes(op)
   let body
-  if(edit){
+  if(edit||op==='accept'){
     if(!req.headers.get('content-type')?.startsWith('application/json')||!(Number(req.headers.get('content-length'))<=1024)||!req.headers.has('content-length'))return json({},400)
     body=await req.json().catch(()=>null)
-    if(!body?.revision&&!((op==='resolve'||op==='undo'||op==='expense')&&body?.revision===null))return json({},400)
+    if(edit&&!body?.revision&&!((op==='resolve'||op==='undo'||op==='expense')&&body?.revision===null))return json({},400)
   }
   const get=async endpoint=>{
     const res=await env.API.fetch('https://spaceless-staging-api.whgaming200.workers.dev/api/v1/'+endpoint,
@@ -56,6 +58,24 @@ export async function handle(req,env,kv,model,events) {
     room=null
     save()
   }
+  const provider=env.LIVING_PROVIDER
+  const shadow=model==='shadow'
+  const google=provider===liveModel||provider===helium
+  const configured=provider==='llama'&&(shadow||model==='v11')||
+    google&&shadow&&env.GEMINI_QA_ROOM===roomId&&env.GEMINI_QA_MEMBERS===members.join(',')&&
+    !!(provider===liveModel?env.GEMINI_LIVE?.fetch:env.GEMINI_API_KEY)
+  const notice=configured?'v3/'+model+'/'+provider:null
+  const recipient=google?'Google Gemini Free ('+provider+')':'Cloudflare Workers AI (Llama 3.3)'
+  const disclosure=!notice?null:shadow?
+    'Khi cả phòng đồng ý, '+recipient+' nhận nội dung tối đa 16 tin mới, tổng tiền và số người để gợi ý riêng. Chỉ sửa tay mới đổi thẻ. Rút đồng ý sẽ xóa thẻ.'+
+    (google?' Chỉ QA 18+ với dữ liệu giả. Không gửi thông tin cá nhân. Google có thể dùng dữ liệu để cải thiện sản phẩm và người duyệt có thể đọc nội dung.':''):
+    'Khi cả phòng đồng ý, '+recipient+' nhận tối đa 16 tin mới và dữ liệu thẻ. Kết quả được lưu trên Cloudflare và hiện cho cả phòng. Rút đồng ý sẽ xóa thẻ.'
+  if(room&&room.notice!==notice){
+    room={policy:2,members,votes:[],epoch:crypto.randomUUID(),notice,draft:room.draft}
+    save()
+  }
+  if(!configured&&['enable','accept','predict','feedback-on'].includes(op))return json({error:'provider_unavailable'},503)
+  if(op==='accept'&&body?.notice!==notice)return json({},409)
   const day=()=>new Date().toISOString().slice(0,10)
   const snapshotForUser=(extra={})=>{
     room=expire(kv,roomId,events)
@@ -64,7 +84,7 @@ export async function handle(req,env,kv,model,events) {
     const question=pending?.proposal?.op==='availability'?{id:pending.id,revision:pending.revision,choices:pending.choices,labels:pending.labels,prompt:pending.prompt,expires:pending.expires}:undefined
     const ticket=model==='shadow'&&room?.feedback?.[user]?kv.get('shadow:'+roomId)?.pending:null
     const feedbackRequest=ticket&&ticket.enrollment===room.feedback[user]&&ticket.epoch===room.epoch&&ticket.card===room.draft?.id&&ticket.currentRevision===room.draft?.revision&&ticket.expires>Date.now()?ticket.id:undefined
-    return {feedbackRequest,shadow:model==='shadow',feedback:model==='shadow'&&!!room?.feedback?.[user],question,canUndo:!!room?.since&&room.undo?.user===user&&room.undo.expires>Date.now()&&room.undo.revision===(room.draft?.revision??null)&&!room.draft?.locked,version:kv.get('revision:'+roomId)||0,draft:room?.since?room.draft:null,enabled:!!room,manager,agreed:!!room?.votes.includes(user),count:room?.votes.length||0,
+    return {notice,disclosure,provider:configured?provider:null,feedbackRequest,shadow:model==='shadow',feedback:model==='shadow'&&!!room?.feedback?.[user],question,canUndo:!!room?.since&&room.undo?.user===user&&room.undo.expires>Date.now()&&room.undo.revision===(room.draft?.revision??null)&&!room.draft?.locked,version:kv.get('revision:'+roomId)||0,draft:room?.since?room.draft:null,enabled:!!room,manager,agreed:!!room?.votes.includes(user),count:room?.votes.length||0,
       total:members.length,active:!!room?.since,limit:roomLimit,used:q?.day===day()?q.count:0,...extra}
   }
   if(op==='shadow-report'){
@@ -81,7 +101,7 @@ export async function handle(req,env,kv,model,events) {
       room=null
       save()
     }else if(!room){
-      room={policy:2,members,votes:[],epoch:crypto.randomUUID()}
+      room={policy:2,members,votes:[],epoch:crypto.randomUUID(),notice}
       save()
     }
     return status()

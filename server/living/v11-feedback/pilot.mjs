@@ -16,10 +16,10 @@ test('empty room to manual card, midnight vote, second day edit and manager expo
     return res.json()
   }
   const report=day=>request('shadow-report?day=2026-12-'+day)
-  await request('enable')
+  const {notice}=await request('enable')
   const first={revision:null,amount:500000,people:6}
   await request('expense',first,'1',403)
-  for(const u of room.members)await request('accept',undefined,u)
+  for(const u of room.members)await request('accept',{notice},u)
   await request('feedback-on')
   await request('expense',{...first,people:0},'1',400)
   const state=await request('expense',first)

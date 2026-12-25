@@ -1,5 +1,24 @@
 # Gemini 4 Live trên staging · 25/12/2026 (Asia/Ho_Chi_Minh)
 
+## Cấu hình sau bản vá đồng ý v3
+
+Tệp wrangler.jsonc mặc định tắt AI và chọn Llama. Khi triển khai Shadow phải đặt rõ các biến trên Worker chính. Không dùng lại danh sách QA đã xóa.
+
+| Biến | Shadow Llama | Shadow Gemini Free |
+| --- | --- | --- |
+| LIVING_MODEL | shadow | shadow |
+| LIVING_PROVIDER | llama | gemini-4-live |
+| GEMINI_QA_ROOM | Bỏ trống | ID phòng QA riêng |
+| GEMINI_QA_MEMBERS | Bỏ trống | Toàn bộ ID tài khoản QA sắp theo thứ tự chuỗi, nối dấu phẩy, không có khoảng trắng |
+
+Live cần binding GEMINI_LIVE và secret GEMINI_API_KEY trên Worker riêng. Không đưa key vào vars. Thiếu hoặc sai nhà cung cấp, thiếu binding Live hay sai danh sách QA thì predict trả 503. Không tự chuyển sang Llama. Kiểm tra provider, notice và disclosure trong POST /rooms/{id}/status trước khi đo. Dùng phòng QA mới cho từng nhà cung cấp vì thống kê ngày của cùng phòng có thể gộp nhiều lần chạy.
+
+Cập nhật cả Worker chính và GPUI có SPACELESS_LIVING_FEEDBACK=1. Khi đổi chế độ, nhà cung cấp hoặc phiên bản thông báo, Worker hủy hiệu lực đồng ý và đăng ký đánh giá cũ, ẩn thẻ đến khi tất cả đồng ý lại. GPUI gửi POST /rooms/{id}/accept với JSON {"notice":"<giá trị đã hiển thị>"} từ đúng lần hiển thị. Client cũ hoặc notice lỗi thời bị từ chối. Chỉ xử lý tin mới sau lần đồng ý cuối. Tăng phiên bản notice khi thay đổi phạm vi sử dụng dữ liệu.
+
+Chủ dự án xác nhận gói Free. Chỉ dùng tin giả trong phòng QA người lớn, không gửi dữ liệu cá nhân, nhạy cảm hoặc bí mật. Danh sách ID không kiểm chứng tuổi hoặc nội dung. Không mở pilot Gemini trong ứng dụng có khả năng người dưới 18 tuổi truy cập. Xem [điều khoản Gemini](https://ai.google.dev/gemini-api/terms?hl=en).
+
+## Lần triển khai trước bản vá v3
+
 WebSocket từ Durable Object từng gặp 1007-location. Bản này giữ quyền, trạng thái, giới hạn, kiểm tra đề xuất và phiếu trong Worker chính. Chỉ chuyển dữ liệu đầu vào của model qua service binding GEMINI_LIVE đến Worker riêng mở WebSocket. Placement gcp:asia-southeast1 là gợi ý vùng Singapore, không xác nhận vị trí thực tế của từng kết nối.
 
 | Worker | Version (100%) |
