@@ -5,7 +5,7 @@ import {veto} from './shadow.mjs'
 
 test('empty room to manual card, midnight vote, second day edit and manager export',async t=>{
   t.mock.timers.enable({apis:['Date'],now:Date.parse('2026-12-23T16:59:25Z')})
-  const {items,kv,send,room}=session({s:'E',mode:'shadow',turns:[],speakers:[]},'v11',body=>{
+  const {items,kv,send,room}=session({mode:'shadow',turns:[],speakers:[]},body=>{
     const {latest}=JSON.parse(body.messages[1].content)
     return {kind:'request',op:'amount_add',operand:30000,targetSource:latest.key}
   })

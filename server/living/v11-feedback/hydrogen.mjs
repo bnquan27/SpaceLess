@@ -1,16 +1,10 @@
-import {payload} from './model.mjs'
+import {geminiInput} from './model.mjs'
 
 export const hydrogen='google/gemini-4-hydrogen'
 
 export async function runHydrogen(state,ai){
-  const {messages,response_format}=payload(state)
   const start=Date.now()
-  const data=await ai.run(hydrogen,{
-    systemInstruction:{parts:[{text:messages[0].content}]},
-    contents:[{role:'user',parts:[{text:messages[1].content}]}],
-    generationConfig:{responseMimeType:'application/json',responseJsonSchema:response_format.json_schema,
-      maxOutputTokens:1024}
-  })
+  const data=await ai.run(hydrogen,geminiInput(state,{maxOutputTokens:1024}))
   const candidate=data?.candidates?.[0]
   const answer=candidate?.content?.parts?.filter(p=>!p.thought&&p.text).map(p=>p.text).join('')
   if(!answer)throw Error('Missing Hydrogen answer')

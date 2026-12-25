@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {session} from './session.mjs'
 
 async function setup(){
-  const s=session({s:'E',mode:'shadow',turns:['Xe 90k','Ship 30k','Cộng phí ship vào'],speakers:['2','3','1']},'v11',()=>({kind:'request',op:'amount_add',operand:30000,targetSource:'m3'}))
+  const s=session({mode:'shadow',turns:['Xe 90k','Ship 30k','Cộng phí ship vào'],speakers:['2','3','1']},()=>({kind:'request',op:'amount_add',operand:30000,targetSource:'m3'}))
   const before=structuredClone(s.kv.get('room:3').draft)
   assert.equal((await (await s.send('1','feedback-on')).json()).feedback,true)
   const {question:q}=await (await s.send()).json()

@@ -18,7 +18,7 @@ test('Gemini uses the same input and schema as Llama and never puts the key in t
   await assert.rejects(gemini(state,'test-only',async()=>Response.json({error:{}},{status:429})),{status:429})
 })
 test('infrastructure errors are separated from edits without a suggestion',async()=>{
-  const {send}=session({s:'E',mode:'shadow',turns:['Cộng 15k'],speakers:['1']},'v11',()=>{throw Error('provider')})
+  const {send}=session({mode:'shadow',turns:['Cộng 15k'],speakers:['1']},()=>{throw Error('provider')})
   const before=await (await send('1','feedback-on')).json()
   assert.equal((await send()).status,503)
   assert.ok((await send('1','expense',{revision:before.draft.revision,amount:515000,people:6})).ok)

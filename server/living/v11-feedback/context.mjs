@@ -18,7 +18,7 @@ test('no partial matches or previous turn fallback',()=>{
   }
 })
 const turns=['Ship hết 30k nha','Mai cậu trực không?','Để hỏi đã','Gửi xe 20k','Ừ tính phí ship vào luôn']
-const run=mode=>session({s:'E',mode,turns,speakers:['2','3','1','2','1']},'v11',()=>({kind:'request',op:'amount_add',targetSource:'m5',operand:30000}))
+const run=mode=>session({mode,turns,speakers:['2','3','1','2','1']},()=>({kind:'request',op:'amount_add',targetSource:'m5',operand:30000}))
 test('show both originals privately on preview, replay and refreshed confirmation',async()=>{
   const s=run('v11')
   const q=(await (await s.send()).json()).question

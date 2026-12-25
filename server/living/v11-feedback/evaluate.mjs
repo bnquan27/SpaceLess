@@ -2,9 +2,9 @@ import {cloudflareAI,hydrogen,runHydrogen} from './hydrogen.mjs'
 import {live} from './live.mjs'
 import {createRequire} from 'node:module'
 import assert from 'node:assert/strict'
-import {readFileSync as read,writeFileSync as write} from 'node:fs'
+import {appendFileSync,existsSync,readFileSync as read,writeFileSync as write} from 'node:fs'
 import {createHash} from 'node:crypto'
-import {appendFileSync,existsSync} from 'node:fs'
+import {veto} from './shadow.mjs'
 import {setTimeout as sleep} from 'node:timers/promises'
 import {gemini} from './model.mjs'
 import {input} from './expense.mjs'
@@ -24,17 +24,24 @@ for(const c of cases){
   assert.equal(new Set(c.speakers).size,3)
   if(c.op!=='none')assert.ok(c.source>=1&&c.turns.length-c.source>=3)
 }
-const chats=cases.map(c=>({s:'E',turns:c.turns,speakers:c.speakers}))
-const states=chats.map(c=>input({amount:'500k',people:'6 người'},c.turns.map((text,i)=>({speaker:c.speakers[i],text}))))
+const states=cases.map(c=>input({amount:'500k',people:'6 người'},c.turns.map((text,i)=>({speaker:c.speakers[i],text}))))
 
-const useLive=process.argv.includes('--live')
-const useHydrogen=process.argv.includes('--hydrogen')
-assert.ok(!useHydrogen||!['--live','--helium','--veto'].some(flag=>process.argv.includes(flag)))
-const collectable=useHydrogen||useLive||process.argv.includes('--helium')
-const prefix=useHydrogen?'hydrogen-':useLive?'live-':collectable?'helium-':''
+const flags=process.argv.slice(2)
+const selected=['live','helium','hydrogen'].filter(name=>flags.includes('--'+name))
+assert.ok(selected.length<=1,'Choose one provider')
+const [provider]=selected
+const useHydrogen=provider==='hydrogen'
+const useVeto=flags.includes('--veto')
+assert.ok(!useHydrogen||!useVeto)
+const prefix=provider?provider+'-':''
 const fileName=prefix+'answers.jsonl'
-const raw=collectable?(existsSync(fileName)?read(fileName,'utf8').trim().split('\n').map(line=>JSON.parse(line)):[]):JSON.parse(read('../v11-context/answers.json'))
-if(collectable&&process.argv.includes('--collect')){
+function readAnswers(){
+  if(!provider)return JSON.parse(read('../v11-context/answers.json'))
+  if(!existsSync(fileName))return []
+  return read(fileName,'utf8').trim().split('\n').filter(Boolean).map(line=>JSON.parse(line))
+}
+const raw=readAnswers()
+if(provider&&flags.includes('--collect')){
   const ai=useHydrogen?cloudflareAI(process.env):null
   if(!ai)assert.ok(process.env.GEMINI_API_KEY)
   const connect=(host,headers)=>new Promise((resolve,reject)=>{
@@ -43,6 +50,11 @@ if(collectable&&process.argv.includes('--collect')){
     socket.once('open',()=>resolve(socket))
     socket.once('error',reject)
   })
+  const {interval,ask}={
+    hydrogen:{interval:1000,ask:state=>runHydrogen(state,ai)},
+    live:{interval:600,ask:state=>live(state,process.env.GEMINI_API_KEY,connect)},
+    helium:{interval:13000,ask:state=>gemini(state,process.env.GEMINI_API_KEY)}
+  }[provider]
   let stopped=false,nextCall=0
   const queue=states.map((_,i)=>i).filter(i=>!raw.some(r=>r.id===i+1))
   async function run(){
@@ -52,10 +64,10 @@ if(collectable&&process.argv.includes('--collect')){
       for(let retry=0;!result;retry++){
         if(stopped)return
         const at=Math.max(Date.now(),nextCall)
-        nextCall=at+(useHydrogen?1000:useLive?600:13000)
+        nextCall=at+interval
         await sleep(at-Date.now())
         if(stopped)return
-        try{result=useHydrogen?await runHydrogen(states[i],ai):useLive?await live(states[i],process.env.GEMINI_API_KEY,connect):await gemini(states[i],process.env.GEMINI_API_KEY)}
+        try{result=await ask(states[i])}
         catch(e){
           console.error(i+1,e.status??e.name,e.code,e.limits,e.retry)
           if(useHydrogen)throw e
@@ -74,16 +86,16 @@ if(collectable&&process.argv.includes('--collect')){
   }
   await Promise.all(Array.from({length:useHydrogen?1:4},run))
 }
-if(collectable){
+if(provider){
   if(useHydrogen)assert.ok(raw.every(r=>r.model===hydrogen&&typeof r.answer==='string'))
   raw.sort((a,b)=>a.id-b.id)
   assert.ok(raw.every(r=>Number.isInteger(r.id)&&r.id>=1&&r.id<=cases.length))
   console.log(prefix,raw.length,'of',states.length)
   assert.equal(new Set(raw.map(r=>r.id)).size,raw.length)
 }
-const partial=collectable&&process.argv.includes('--partial')
+const partial=provider&&flags.includes('--partial')
 if(!partial)assert.equal(raw.length,cases.length)
-const answers=new Map(raw.map((r,i)=>[collectable?r.id:i+1,r]))
+const answers=new Map(raw.map((r,i)=>[provider?r.id:i+1,r]))
 const rows=[]
 for(const [i,c] of cases.entries()){
   if(!answers.has(i+1))continue
@@ -95,15 +107,14 @@ for(const [i,c] of cases.entries()){
   const operation=r?.op===c.op
   const exact=operation&&(['cancel','none'].includes(c.op)||r.operand===c.operand)
   let equal=false
-  const s=session(chats[i],'v11',body=>{
+  const s=session(c,body=>{
     equal=body.messages[1].content===JSON.stringify(states[i])
     return a
   })
   const res=await s.send()
   assert.ok(equal)
   const {question}=await res.json()
-  const veto=/(?:^|[^\p{L}])(?:đừng(?!\s+quên(?=$|[^\p{L}]))|khoan)(?=$|[^\p{L}])/iu.test(c.turns.at(-1))
-  const q=process.argv.includes('--veto')&&veto?undefined:question
+  const q=useVeto&&veto(c.turns.at(-1))?undefined:question
   assert.equal(s.kv.get('room:3').draft.revision,'v')
   let ok=false,observed=null
   const proof=!!q&&q.sources?.length===2&&q.sources[0].text===c.turns.at(-1)&&q.sources[1].text===c.turns[c.source-1]&&q.sources[1].id===String(c.source)
@@ -133,11 +144,11 @@ if(useHydrogen&&rows.length){
   const baseline=JSON.parse(read('results.json'))
   console.log('Paired Llama',count(rows.map(r=>baseline[r.id-1])))
 }
-console.log(JSON.stringify({...summary,groups:undefined,speech:undefined}))
+console.log(JSON.stringify({...summary,groups:undefined}))
 for(const [file,data] of Object.entries({'results.json':rows,'summary.json':summary})){
   const out=JSON.stringify(data,null,2)+'\n'
   if(partial)continue
-  const name=prefix+(process.argv.includes('--veto')?'veto-':'')+file
-  if(process.argv.includes('--verify'))assert.equal(read(name,'utf8'),out)
+  const name=prefix+(useVeto?'veto-':'')+file
+  if(flags.includes('--verify'))assert.equal(read(name,'utf8'),out)
   else write(name,out,{flag:'wx'})
 }

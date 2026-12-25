@@ -14,7 +14,7 @@ function setup(text,op,operand,quote,history=[]){
   const turns=[...history,text],key='m'+turns.length
   const answer={kind:'request',op,operand,targetSource:key}
   let calls=0
-  const s=session({s:'E',turns,speakers:turns.map((_,i)=>i===history.length?'1':'2')},'v11',()=>{calls++;return answer})
+  const s=session({turns,speakers:turns.map((_,i)=>i===history.length?'1':'2')},()=>{calls++;return answer})
   const ask=async()=> (await (await s.send()).json()).question
   const resolve=(q,user='1')=>s.send(user,'resolve',{revision:q.revision,request:q.id,choice:'confirm'})
   return {...s,ask,resolve,calls:()=>calls,roomNow:()=>s.kv.get('room:3')}
@@ -124,5 +124,24 @@ test('approval still required if model chooses wrong direction',async()=>{
     const q=await s.ask()
     assert.ok(q.prompt.includes('500000đ'))
     assert.equal(s.roomNow().draft.amount,'500k')
+  }
+})
+
+test('general and expense predictions share duplicate and daily usage limits',async()=>{
+  for(const expense of [false,true]){
+    let calls=0
+    const {kv,send}=session({turns:['Cộng 30k'],speakers:['1']},()=>{calls++;return {op:'none'}})
+    if(!expense)delete kv.get('room:3').draft
+    const day=new Date().toISOString().slice(0,10)
+    kv.put('global',{day,used:4000})
+    assert.equal((await (await send()).json()).limited,true)
+    kv.put('global',{day,used:3999})
+    kv.put('usage:3',{day,count:100,seen:[]})
+    assert.equal((await (await send()).json()).limited,true)
+    kv.put('usage:3',{day,count:99,seen:[]})
+    assert.equal((await (await send()).json()).used,100)
+    assert.ok(!(await (await send()).json()).limited)
+    assert.equal(kv.get('global').used,4000)
+    assert.equal(calls,1)
   }
 })

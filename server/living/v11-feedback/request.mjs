@@ -1,25 +1,11 @@
-import {hydrogen,runHydrogen} from './hydrogen.mjs'
-import {liveModel} from './live.mjs'
-import {daily,storeDaily,veto,reportDay} from './shadow.mjs'
+import {currentTicket,daily,storeDaily,veto,reportDay} from './shadow.mjs'
 import {allowed,input,decode,offer,confirm} from './expense.mjs'
-import {model,payload,gemini,helium} from './model.mjs'
 import {expire,saveRoom} from '../deadlines.mjs'
-
-async function regionalLive(binding,state){
-  const response=await binding.fetch('https://living.internal/decision',{
-    method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(state)
-  })
-  const data=await response.json()
-  if(!response.ok)throw Object.assign(Error('Gemini Live failed'),{status:data.status??response.status,category:data.category})
-  if(data.model!==liveModel||data.calls!==1)throw Error('Invalid Live result')
-  return data
-}
 
 async function proof(items){
   return Promise.all(items.map(async m=>({id:m.message_id,digest:Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify([m.sender_id,m.content,m.time_created,m.room_sequence]))))).join('.')})))
 }
-export async function expenseRequest({roomId,user,op,body,source,env,kv,get,json,status,events,day,globalLimit,roomLimit,enabled,shadow}){
-  const key='room:'+roomId
+export async function expenseRequest({roomId,user,op,body,source,provider,kv,get,json,status,events,reserve,shadow}){
   let room=expire(kv,roomId,events)
   if(!allowed(room,user))return json({},403)
   const {epoch,draft}=room
@@ -46,9 +32,8 @@ export async function expenseRequest({roomId,user,op,body,source,env,kv,get,json
        pending.revision!==body.revision||pending.expires<=Date.now()||!await fresh(pending.proof))return json({},409)
     const stats=kv.get(slot)
     room=expire(kv,roomId,events)
-    if(stats?.pending?.id!==pending.id||pending.expires<=Date.now()||
-       room?.feedback?.[user]!==enrollment||room?.draft?.revision!==stats.pending.currentRevision||room?.draft?.id!==pending.card||
-       !allowed(room,user)||room.epoch!==epoch)return json({},409)
+    if(stats?.pending?.id!==pending.id||!currentTicket(stats.pending,room)||
+       room.feedback?.[user]!==enrollment||!allowed(room,user)||room.epoch!==epoch)return json({},409)
     const row=daily(kv,roomId,pending.day)
     const votes=row.votes[pending.op]??={correct:0,incorrect:0}
     votes[body.choice]++
@@ -60,7 +45,6 @@ export async function expenseRequest({roomId,user,op,body,source,env,kv,get,json
     return status()
   }
   if(op==='resolve'){
-    if(!enabled||shadow)return json({},403)
     const pending=Object.values(room.expenseRequests||{}).find(r=>r.user===user&&r.question?.id===body.request)
     if(!pending||!await fresh(pending.proof))return json({},409)
     room=expire(kv,roomId,events)
@@ -69,18 +53,12 @@ export async function expenseRequest({roomId,user,op,body,source,env,kv,get,json
     saveRoom(kv,roomId,room,events)
     return status(result.question?{...result,question:show(result.question,verified)}:result)
   }
-  if(!enabled)return json({},503)
+  if(provider.id!=='llama'&&!enrollment)return status()
   const rows=await messages()
   const last=rows.find(m=>m.message_id===source&&m.sender_id===user)
   if(!last)return status()
   const turns=rows.filter(m=>BigInt(m.room_sequence)<=BigInt(last.room_sequence)).sort((a,b)=>Number(BigInt(a.room_sequence)-BigInt(b.room_sequence))).slice(-16)
   const state=input(draft,turns.map(m=>({text:m.content,speaker:m.sender_id})))
-  const useLive=env.LIVING_PROVIDER===liveModel
-  const useHydrogen=env.LIVING_PROVIDER===hydrogen
-  const useGemini=useHydrogen||useLive||env.LIVING_PROVIDER===helium
-  if(useGemini&&(!shadow||!enrollment||env.GEMINI_QA_ROOM!==roomId||room.members.join(',')!==env.GEMINI_QA_MEMBERS))return status()
-  const today=day(),usage=kv.get('usage:'+roomId),global=kv.get('global')
-  const count=usage?.day===today?usage.count:0,used=global?.day===today?global.used:0
   room=expire(kv,roomId,events)
   if(!allowed(room,user)||room.epoch!==epoch||room.draft.id!==draft.id)return json({},409)
   const previous=room.expenseRequests?.[JSON.stringify([draft.id,source])]
@@ -88,15 +66,12 @@ export async function expenseRequest({roomId,user,op,body,source,env,kv,get,json
     if(shadow||previous.user!==user||previous.expires<=Date.now()||!await fresh(previous.proof))return status()
     return status({question:show(previous.question,verified)})
   }
-  if(usage?.seen.includes(source)||BigInt(room.last?.[user]||0)>=BigInt(last.room_sequence))return status()
-  if(count>=roomLimit||used>=globalLimit)return status({limited:true})
-  kv.put('usage:'+roomId,{day:today,count:count+1,seen:[...(usage?.seen||[]).slice(-99),source]})
-  kv.put('global',{day:today,used:used+1})
+  const denied=reserve(room,last.room_sequence)
+  if(denied)return denied
   let mutation
   try{
-    const response=useHydrogen?await runHydrogen(state,env.AI):useLive?await regionalLive(env.GEMINI_LIVE,state):useGemini?await gemini(state,env.GEMINI_API_KEY):await env.AI.run(model,payload(state))
-    const answer=useGemini?response.answer:response.choices?.[0]?.message?.content??response.response
-    if(useGemini&&!answer)throw Error('Missing Gemini answer')
+    const answer=await provider.answer(state)
+    if(provider.id!=='llama'&&!answer)throw Error('Missing Gemini answer')
     mutation=decode(answer,state)
   }catch(e){
     if(shadow&&enrollment){
@@ -130,7 +105,7 @@ export async function expenseRequest({roomId,user,op,body,source,env,kv,get,json
     const preview=question.prompt.replace(/(\d+)đ/g,(_,n)=>Number(n).toLocaleString('vi-VN')+' đ')
     return status({question:show({...question,prompt:'Gợi ý ban đầu có đúng không? '+preview+' Chỉ ghi phản hồi, thẻ giữ nguyên.',choices:['correct','incorrect'],labels:{correct:'Đúng',incorrect:'Sai'}},verified)})
   }
-  room.last={...room.last,[user]:String([BigInt(room.last?.[user]||0),BigInt(last.room_sequence)].reduce((a,b)=>a>b?a:b))}
+  if(BigInt(last.room_sequence)>BigInt(room.last?.[user]||0))room.last={...room.last,[user]:last.room_sequence}
   saveRoom(kv,roomId,room,events)
   return status({question:show(question,verified)})
 }

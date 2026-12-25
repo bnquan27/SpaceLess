@@ -8,7 +8,7 @@ const answer=JSON.stringify({kind:'request',op:'amount_add',operand:30000,target
 const response={candidates:[{content:{parts:[{thought:true,text:'omit'},{text:answer}]}}],usageMetadata:{promptTokenCount:50,candidatesTokenCount:20,thoughtsTokenCount:5}}
 const setup=run=>{
   const settings={LIVING_PROVIDER:hydrogen,GEMINI_QA_ROOM:'3',GEMINI_QA_MEMBERS:'1,2,3',AI:{run}}
-  const s=session({s:'E',mode:'shadow',turns:['Ship 30k','Thêm phí ship'],speakers:['2','1'],settings},'v11',()=>assert.fail())
+  const s=session({mode:'shadow',turns:['Ship 30k','Thêm phí ship'],speakers:['2','1'],settings},()=>assert.fail())
   return {...s,settings}
 }
 

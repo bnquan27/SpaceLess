@@ -1,10 +1,7 @@
-import {hydrogen} from './hydrogen.mjs'
-import {liveModel} from './live.mjs'
-import {helium} from './model.mjs'
-import {daily,manualExpense,reportDay} from './shadow.mjs'
+import {selectProvider,disclosure} from './provider.mjs'
+import {currentTicket,daily,manualExpense,reportDay} from './shadow.mjs'
 import {expenseRequest} from './request.mjs'
 import {context} from '../service.mjs'
-
 import {expire,saveRoom} from '../deadlines.mjs'
 import {decide,models} from '../v11/decide.mjs'
 import {apply,edit as manual,resolve,undo} from '../v11/policy.mjs'
@@ -48,8 +45,8 @@ export async function handle(req,env,kv,model,events) {
   let room=expire(kv,roomId,events)
   const save=()=>{
     const slot='shadow:'+roomId,stats=kv.get(slot)
-    if(stats?.pending&&(!room?.since||stats.pending.epoch!==room.epoch||
-       !Object.values(room.feedback||{}).includes(stats.pending.enrollment)||stats.pending.currentRevision!==room.draft?.revision||stats.pending.card!==room.draft?.id||stats.pending.expires<=Date.now())){
+    const ticket=stats?.pending
+    if(ticket&&(!currentTicket(ticket,room)||!Object.values(room.feedback||{}).includes(ticket.enrollment))){
       delete stats.pending
       kv.put(slot,stats)
     }
@@ -59,24 +56,15 @@ export async function handle(req,env,kv,model,events) {
     room=null
     save()
   }
-  const provider=env.LIVING_PROVIDER
   const shadow=model==='shadow'
-  const viaAI=provider===hydrogen
-  const google=viaAI||provider===liveModel||provider===helium
-  const configured=provider==='llama'&&(shadow||model==='v11')||
-    google&&shadow&&env.GEMINI_QA_ROOM===roomId&&env.GEMINI_QA_MEMBERS===members.join(',')&&
-    !!(viaAI?env.AI?.run:provider===liveModel?env.GEMINI_LIVE?.fetch:env.GEMINI_API_KEY)
-  const notice=configured?'v3/'+model+'/'+provider:null
-  const recipient=viaAI?'Google Gemini 4 Hydrogen qua Cloudflare Workers AI':google?'Google Gemini Free ('+provider+')':'Cloudflare Workers AI (Llama 3.3)'
-  const disclosure=!notice?null:shadow?
-    'Khi cả phòng đồng ý, '+recipient+' nhận nội dung tối đa 16 tin mới, tổng tiền và số người để gợi ý riêng. Chỉ sửa tay mới đổi thẻ. Rút đồng ý sẽ xóa thẻ.'+
-    (viaAI?' Chỉ QA 18+ với dữ liệu giả. Không gửi thông tin cá nhân.':google?' Chỉ QA 18+ với dữ liệu giả. Không gửi thông tin cá nhân. Google có thể dùng dữ liệu để cải thiện sản phẩm và người duyệt có thể đọc nội dung.':''):
-    'Khi cả phòng đồng ý, '+recipient+' nhận tối đa 16 tin mới và dữ liệu thẻ. Kết quả được lưu trên Cloudflare và hiện cho cả phòng. Rút đồng ý sẽ xóa thẻ.'
+  const provider=selectProvider(env,model,roomId,members)
+  const notice=provider?'v3/'+model+'/'+provider.id:null
+  const description=disclosure(provider,shadow)
   if(room&&room.notice!==notice){
     room={policy:2,members,votes:[],epoch:crypto.randomUUID(),notice,draft:room.draft}
     save()
   }
-  if(!configured&&['enable','accept','predict','feedback-on'].includes(op))return json({error:'provider_unavailable'},503)
+  if(!provider&&['enable','accept','predict','feedback-on'].includes(op))return json({error:'provider_unavailable'},503)
   if(op==='accept'&&body?.notice!==notice)return json({},409)
   const day=()=>new Date().toISOString().slice(0,10)
   const snapshotForUser=(extra={})=>{
@@ -84,19 +72,38 @@ export async function handle(req,env,kv,model,events) {
     const q=kv.get('usage:'+roomId)
     const pending=room?.questions?.[user]
     const question=pending?.proposal?.op==='availability'?{id:pending.id,revision:pending.revision,choices:pending.choices,labels:pending.labels,prompt:pending.prompt,expires:pending.expires}:undefined
-    const ticket=model==='shadow'&&room?.feedback?.[user]?kv.get('shadow:'+roomId)?.pending:null
-    const feedbackRequest=ticket&&ticket.enrollment===room.feedback[user]&&ticket.epoch===room.epoch&&ticket.card===room.draft?.id&&ticket.currentRevision===room.draft?.revision&&ticket.expires>Date.now()?ticket.id:undefined
-    return {notice,disclosure,provider:configured?provider:null,feedbackRequest,shadow:model==='shadow',feedback:model==='shadow'&&!!room?.feedback?.[user],question,canUndo:!!room?.since&&room.undo?.user===user&&room.undo.expires>Date.now()&&room.undo.revision===(room.draft?.revision??null)&&!room.draft?.locked,version:kv.get('revision:'+roomId)||0,draft:room?.since?room.draft:null,enabled:!!room,manager,agreed:!!room?.votes.includes(user),count:room?.votes.length||0,
-      total:members.length,active:!!room?.since,limit:roomLimit,used:q?.day===day()?q.count:0,...extra}
+    const ticket=shadow&&room?.feedback?.[user]?kv.get('shadow:'+roomId)?.pending:null
+    const feedbackRequest=currentTicket(ticket,room)&&ticket.enrollment===room.feedback[user]?ticket.id:undefined
+    const active=!!room?.since
+    const canUndo=active&&room.undo?.user===user&&room.undo.expires>Date.now()&&
+      room.undo.revision===(room.draft?.revision??null)&&!room.draft?.locked
+    return {
+      notice,disclosure:description,provider:provider?.id??null,
+      feedbackRequest,shadow,feedback:shadow&&!!room?.feedback?.[user],question,canUndo,
+      version:kv.get('revision:'+roomId)||0,draft:active?room.draft:null,
+      enabled:!!room,manager,agreed:!!room?.votes.includes(user),count:room?.votes.length||0,
+      total:members.length,active,limit:roomLimit,used:q?.day===day()?q.count:0,...extra
+    }
   }
   if(op==='shadow-report'){
-    if(!manager||model!=='shadow')return json({},403)
+    if(!manager||!shadow)return json({},403)
     const date=new URL(req.url).searchParams.get('day')??reportDay()
     if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(Date.parse(date))||new Date(date).toISOString().slice(0,10)!==date)return json({},400)
     return json(daily(kv,roomId,date))
   }
   if(stream)return events.open(roomId,user,snapshotForUser())
   const status=extra=>json(snapshotForUser(extra))
+  function reserve(current,seq){
+    const today=day()
+    const usage=kv.get('usage:'+roomId)
+    if(usage?.seen.includes(source)||BigInt(current.last?.[user]||0)>=BigInt(seq))return status()
+    const global=kv.get('global')
+    const count=usage?.day===today?usage.count:0
+    const used=global?.day===today?global.used:0
+    if(count>=roomLimit||used>=globalLimit)return status({limited:true})
+    kv.put('usage:'+roomId,{day:today,count:count+1,seen:[...(usage?.seen||[]).slice(1-roomLimit),source]})
+    kv.put('global',{day:today,used:used+1})
+  }
   if(op==='enable'||op==='disable'){
     if(!manager) return json({},403)
     if(op==='disable'){
@@ -130,23 +137,23 @@ export async function handle(req,env,kv,model,events) {
   }
   if(!room.since || !room.votes.includes(user)) return status()
   if(op==='expense'){
-    if(model!=='shadow')return json({},403)
+    if(!shadow)return json({},403)
     const code=manualExpense(room,user,body,kv,roomId,reportDay())
     if(code!==200)return json({},code)
     save()
     return status()
   }
   if(op==='feedback-on'||op==='feedback-off'){
-    if(model!=='shadow')return json({},403)
+    if(!shadow)return json({},403)
     if(op==='feedback-on')(room.feedback??={})[user]??=crypto.randomUUID()
     else delete room.feedback?.[user]
     save()
     return status()
   }
   if(room.draft?.scenario==='expense'&&(op==='predict'||op==='resolve')){
-    return expenseRequest({roomId,user,op,body,source,env,kv,get,json,status,events,day,globalLimit,roomLimit,enabled:model==='v11'||model==='shadow',shadow:model==='shadow'})
+    return expenseRequest({roomId,user,op,body,source,provider,kv,get,json,status,events,reserve,shadow})
   }
-  if(model==='shadow'&&['predict','resolve'].includes(op))return status()
+  if(shadow&&['predict','resolve'].includes(op))return status()
   if(op==='undo'){
     if(!undo(room,user,body.revision))return json({},409)
     save()
@@ -192,18 +199,10 @@ export async function handle(req,env,kv,model,events) {
   const message=page.items.find(m=>m.message_id===source)
   if(!message)return status()
   const seq=message.room_sequence
-  let row=context(page.items.filter(m=>BigInt(m.room_sequence)<=BigInt(seq)),room,source,user)
+  const row=context(page.items.filter(m=>BigInt(m.room_sequence)<=BigInt(seq)),room,source,user)
   if(!row) return status()
-  if(!Object.hasOwn(models,model))return json({},503)
-  const today=day()
-  const usage=kv.get('usage:'+roomId)
-  const count=usage?.day===today?usage.count:0
-  if(usage?.seen.includes(source)||BigInt(room.last?.[user]||0)>=BigInt(seq))return status()
-  const global=kv.get('global')
-  const used=global?.day===today?global.used:0
-  if(count>=roomLimit||used>=globalLimit)return status({limited:true})
-  kv.put('usage:'+roomId,{day:today,count:count+1,seen:[...(usage?.seen||[]).slice(-99),source]})
-  kv.put('global',{day:today,used:used+1})
+  const denied=reserve(room,seq)
+  if(denied)return denied
   const valid=page.items.filter(m=>room.members.includes(m.sender_id)&&BigInt(m.room_sequence)>BigInt(room.after)&&BigInt(m.room_sequence)<=BigInt(seq)&&Date.parse(m.time_created)>room.since&&!m.time_edited&&!m.forward_context&&!m.attachments?.length&&m.content?.trim()&&new TextEncoder().encode(m.content).length<=768).sort((a,b)=>Number(BigInt(a.room_sequence)-BigInt(b.room_sequence))).slice(-row.messages.length)
   if(valid.length!==row.messages.length)return json({},409)
   row.messages.forEach((m,i)=>m.id=valid[i].message_id)

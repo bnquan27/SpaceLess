@@ -61,7 +61,7 @@ function setup(){
       assert.equal(state.latest.text,'Thêm phí ship')
       return Response.json({model:'gemini-4-live',calls:1,answer:{kind:'request',op:'amount_add',operand:30000,targetSource:'m2'}})
     }}}
-  const s=session({s:'E',mode:'shadow',turns:['Ship 30k','Thêm phí ship'],speakers:['2','1'],settings},'v11',()=>assert.fail('Unexpected AI fallback'))
+  const s=session({mode:'shadow',turns:['Ship 30k','Thêm phí ship'],speakers:['2','1'],settings},()=>assert.fail('Unexpected AI fallback'))
   settings.GEMINI_QA_MEMBERS=s.room.members.join(',')
   return {...s,settings,calls:()=>calls}
 }

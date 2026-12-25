@@ -2,8 +2,6 @@ import {expireDue,nextDeadline} from '../deadlines.mjs'
 import {DurableObject} from 'cloudflare:workers'
 import {handle} from './service.mjs'
 
-
-
 export class Living extends DurableObject {
   notify(id,version){
     for(const socket of this.ctx.getWebSockets('room:'+id)){

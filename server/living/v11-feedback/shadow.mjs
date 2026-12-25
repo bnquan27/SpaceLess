@@ -19,6 +19,11 @@ export function storeDaily(kv,id,stats){
   kv.put('shadow-vn:'+id+':'+stats.day,stats)
 }
 
+export function currentTicket(ticket,room,draft=room?.draft){
+  return ticket&&room?.since&&ticket.epoch===room.epoch&&ticket.card===draft?.id&&
+    ticket.currentRevision===draft?.revision&&ticket.expires>Date.now()
+}
+
 export function manualExpense(room,user,body,kv,id,today){
   const {amount,people,revision}=body
   if(!Number.isSafeInteger(amount)||amount<1||amount>1e12||!Number.isInteger(people)||people<1||people>999)return 400
@@ -42,7 +47,7 @@ export function manualExpense(room,user,body,kv,id,today){
     const slot='shadow:'+id
     const state=kv.get(slot)
     const {pending,shown}=state??{}
-    if(pending?.currentRevision===revision&&pending.card===d.id&&pending.enrollment===room.feedback[user]&&pending.epoch===room.epoch&&pending.expires>Date.now()){
+    if(currentTicket(pending,room,d)&&pending.enrollment===room.feedback[user]){
       pending.currentRevision=room.draft.revision
       kv.put(slot,state)
     }
