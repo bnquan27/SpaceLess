@@ -29,34 +29,39 @@ const fileName='helium-answers.jsonl'
 const raw=useHelium?(existsSync(fileName)?read(fileName,'utf8').trim().split('\n').map(line=>JSON.parse(line)):[]):JSON.parse(read('../v11-context/answers.json'))
 if(useHelium&&process.argv.includes('--collect')){
   assert.ok(process.env.GEMINI_API_KEY)
-  let stopped=false
+  let stopped=false,nextCall=0
   const queue=states.map((_,i)=>i).filter(i=>!raw.some(r=>r.id===i+1))
   async function run(){
     while(queue.length&&!stopped){
-    const i=queue.shift()
-    let result
-    for(let retry=0;!result;retry++){
-      if(stopped)return
-      try{result=await gemini(states[i],process.env.GEMINI_API_KEY)}
-      catch(e){
-        console.error(i+1,e.status??e.name,e.limits,e.retry)
-        if(stopped||retry>=3||e.limits?.some(([id])=>/day/i.test(id))||e.status&&![429,500,502,503,504].includes(e.status)){
-          stopped=true
-          return
+      const i=queue.shift()
+      let result
+      for(let retry=0;!result;retry++){
+        if(stopped)return
+        const at=Math.max(Date.now(),nextCall)
+        nextCall=at+13000
+        await sleep(at-Date.now())
+        if(stopped)return
+        try{result=await gemini(states[i],process.env.GEMINI_API_KEY)}
+        catch(e){
+          console.error(i+1,e.status??e.name,e.limits,e.retry)
+          if(stopped||retry>=3||e.limits?.some(([id])=>/day/i.test(id))||e.status&&![429,500,502,503,504].includes(e.status)){
+            stopped=true
+            return
+          }
+          await sleep(e.status===429?65000:5000*(retry+1))
         }
-        await sleep(e.status===429?65000:5000*(retry+1))
       }
-    }
-    appendFileSync(fileName,JSON.stringify({id:i+1,...result})+'\n')
-    raw.push({id:i+1,...result})
-    if(i%10===0)console.log(i+1,result.ms,result.model)
-    await sleep(1000)
+      appendFileSync(fileName,JSON.stringify({id:i+1,...result})+'\n')
+      raw.push({id:i+1,...result})
+      if(i%10===0)console.log(i+1,result.ms,result.model)
+      await sleep(1000)
     }
   }
   await Promise.all(Array.from({length:4},run))
 }
 if(useHelium){
   raw.sort((a,b)=>a.id-b.id)
+  assert.ok(raw.every(r=>Number.isInteger(r.id)&&r.id>=1&&r.id<=cases.length))
   console.log('Helium',raw.length,'of',states.length)
   assert.equal(new Set(raw.map(r=>r.id)).size,raw.length)
 }

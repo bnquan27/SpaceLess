@@ -23,5 +23,6 @@ test('infrastructure errors are separated from edits without a suggestion',async
   assert.equal((await send()).status,503)
   assert.ok((await send('1','expense',{revision:before.draft.revision,amount:515000,people:6})).ok)
   const r=await (await send('1','shadow-report')).json()
+  assert.equal(r.inferenceByCode.invalidResponse,1)
   assert.deepEqual([r.inferenceErrors,r.editsAfterError,r.withoutSuggestion],[1,1,0])
 })
