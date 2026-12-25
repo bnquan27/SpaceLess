@@ -69,21 +69,27 @@ export async function expenseRequest({roomId,user,op,body,source,ai,kv,get,json,
   }
   const denied=reserve(room,last.room_sequence)
   if(denied)return denied
+  const inferenceDay=kv.get('global').day
   let mutation
   try{
     const response=await ai.run(model,payload(state))
     const answer=response.choices?.[0]?.message?.content??response.response
     mutation=decode(answer,state)
   }catch(e){
+    const dailyQuota=Number(e.internalCode??e.code)===4006||/used up your daily free allocation/i.test(e.message)
     const current=kv.get('room:'+roomId)
     if(shadow&&enrollment&&current?.epoch===epoch&&current.feedback?.[user]===enrollment){
       const row=daily(kv,roomId,reportDay())
       row.inferenceErrors=(row.inferenceErrors??0)+1
-      const code=Number.isInteger(e.status)?String(e.status)+(e.category?'-'+e.category:''):['SyntaxError','TypeError','TimeoutError','AbortError'].includes(e.name)?e.name:'invalidResponse'
+      const code=dailyQuota?'dailyQuota':Number.isInteger(e.status)?String(e.status)+(e.category?'-'+e.category:''):['SyntaxError','TypeError','TimeoutError','AbortError'].includes(e.name)?e.name:'invalidResponse'
       const errors=row.inferenceByCode??={}
       errors[code]=(errors[code]??0)+1
       storeDaily(kv,roomId,row)
       kv.put('failed:'+roomId,{revision:draft.revision,enrollment,expires:Date.now()+120000})
+    }
+    if(dailyQuota){
+      kv.put('workers-ai-limited',inferenceDay)
+      return status()
     }
     return json({},e.status===429?429:503)
   }

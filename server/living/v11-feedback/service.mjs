@@ -68,6 +68,7 @@ export async function handle(req,env,kv,model,events) {
   if(!enabled&&['enable','accept','predict','feedback-on'].includes(op))return json({error:'provider_unavailable'},503)
   if(op==='accept'&&body?.notice!==notice)return json({},409)
   const day=()=>new Date().toISOString().slice(0,10)
+  const exhausted=()=>kv.get('workers-ai-limited')===day()
   const snapshotForUser=(extra={})=>{
     room=expire(kv,roomId,events)
     const q=kv.get('usage:'+roomId)
@@ -83,7 +84,7 @@ export async function handle(req,env,kv,model,events) {
       feedbackRequest,shadow,feedback:shadow&&!!room?.feedback?.[user],question,canUndo,
       version:kv.get('revision:'+roomId)||0,draft:active?room.draft:null,
       enabled:!!room,manager,agreed:!!room?.votes.includes(user),count:room?.votes.length||0,
-      total:members.length,active,limit:roomLimit,used:q?.day===day()?q.count:0,...extra
+      limited:exhausted(),total:members.length,active,limit:roomLimit,used:q?.day===day()?q.count:0,...extra
     }
   }
   if(op==='shadow-report'){
@@ -101,7 +102,7 @@ export async function handle(req,env,kv,model,events) {
     const global=kv.get('global')
     const count=usage?.day===today?usage.count:0
     const used=global?.day===today?global.used:0
-    if(count>=roomLimit||used>=globalLimit)return status({limited:true})
+    if(exhausted()||count>=roomLimit||used>=globalLimit)return status({limited:true})
     kv.put('usage:'+roomId,{day:today,count:count+1,seen:[...(usage?.seen||[]).slice(1-roomLimit),source]})
     kv.put('global',{day:today,used:used+1})
   }

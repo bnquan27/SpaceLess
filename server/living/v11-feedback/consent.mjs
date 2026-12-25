@@ -102,3 +102,22 @@ test('infrastructure errors are separated from edits without a suggestion',async
   assert.equal(r.inferenceByCode.invalidResponse,1)
   assert.deepEqual([r.inferenceErrors,r.editsAfterError,r.withoutSuggestion],[1,1,0])
 })
+
+test('daily Workers AI quota is reported separately and never changes the card',async t=>{
+  t.mock.timers.enable({apis:['Date'],now:Date.parse('2026-12-25T23:59:55Z')})
+  for(const error of [Object.assign(Error(),{internalCode:4006}),Error('AiError: you have used up your daily free allocation of 10,000 neurons')]){
+    const {send}=session({mode:'shadow',turns:['Cộng 15k'],speakers:['1']},()=>{throw error})
+    const before=await (await send('1','feedback-on')).json()
+    const result=await (await send()).json()
+    assert.equal(result.limited,true)
+    assert.equal((await (await send('2','status')).json()).limited,true)
+    assert.equal((await (await send()).json()).used,1)
+    assert.deepEqual(result.draft,before.draft)
+    assert.ok(!result.question)
+    const report=await (await send('1','shadow-report')).json()
+    assert.deepEqual(report.inferenceByCode,{dailyQuota:1})
+    assert.deepEqual(report.counts,{})
+    t.mock.timers.tick(86400000)
+    assert.ok(!(await (await send('1','status')).json()).limited)
+  }
+})
