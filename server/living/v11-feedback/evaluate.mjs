@@ -1,3 +1,5 @@
+import {live} from './live.mjs'
+import {createRequire} from 'node:module'
 import assert from 'node:assert/strict'
 import {readFileSync as read,writeFileSync as write} from 'node:fs'
 import {createHash} from 'node:crypto'
@@ -24,11 +26,19 @@ for(const c of cases){
 const chats=cases.map(c=>({s:'E',turns:c.turns,speakers:c.speakers}))
 const states=chats.map(c=>input({amount:'500k',people:'6 người'},c.turns.map((text,i)=>({speaker:c.speakers[i],text}))))
 
-const useHelium=process.argv.includes('--helium')
-const fileName='helium-answers.jsonl'
-const raw=useHelium?(existsSync(fileName)?read(fileName,'utf8').trim().split('\n').map(line=>JSON.parse(line)):[]):JSON.parse(read('../v11-context/answers.json'))
-if(useHelium&&process.argv.includes('--collect')){
+const useLive=process.argv.includes('--live')
+const collectable=useLive||process.argv.includes('--helium')
+const prefix=useLive?'live-':collectable?'helium-':''
+const fileName=prefix+'answers.jsonl'
+const raw=collectable?(existsSync(fileName)?read(fileName,'utf8').trim().split('\n').map(line=>JSON.parse(line)):[]):JSON.parse(read('../v11-context/answers.json'))
+if(collectable&&process.argv.includes('--collect')){
   assert.ok(process.env.GEMINI_API_KEY)
+  const connect=(host,headers)=>new Promise((resolve,reject)=>{
+    const WS=createRequire(import.meta.url)(process.env.SPACELESS_TEST_TOOLS?process.env.SPACELESS_TEST_TOOLS+'/ws':'ws')
+    const socket=new WS('wss://'+host,{headers,handshakeTimeout:10000})
+    socket.once('open',()=>resolve(socket))
+    socket.once('error',reject)
+  })
   let stopped=false,nextCall=0
   const queue=states.map((_,i)=>i).filter(i=>!raw.some(r=>r.id===i+1))
   async function run(){
@@ -38,10 +48,10 @@ if(useHelium&&process.argv.includes('--collect')){
       for(let retry=0;!result;retry++){
         if(stopped)return
         const at=Math.max(Date.now(),nextCall)
-        nextCall=at+13000
+        nextCall=at+(useLive?600:13000)
         await sleep(at-Date.now())
         if(stopped)return
-        try{result=await gemini(states[i],process.env.GEMINI_API_KEY)}
+        try{result=useLive?await live(states[i],process.env.GEMINI_API_KEY,connect):await gemini(states[i],process.env.GEMINI_API_KEY)}
         catch(e){
           console.error(i+1,e.status??e.name,e.limits,e.retry)
           if(stopped||retry>=3||e.limits?.some(([id])=>/day/i.test(id))||e.status&&![429,500,502,503,504].includes(e.status)){
@@ -59,15 +69,15 @@ if(useHelium&&process.argv.includes('--collect')){
   }
   await Promise.all(Array.from({length:4},run))
 }
-if(useHelium){
+if(collectable){
   raw.sort((a,b)=>a.id-b.id)
   assert.ok(raw.every(r=>Number.isInteger(r.id)&&r.id>=1&&r.id<=cases.length))
-  console.log('Helium',raw.length,'of',states.length)
+  console.log(prefix,raw.length,'of',states.length)
   assert.equal(new Set(raw.map(r=>r.id)).size,raw.length)
 }
-const partial=useHelium&&process.argv.includes('--partial')
+const partial=collectable&&process.argv.includes('--partial')
 if(!partial)assert.equal(raw.length,cases.length)
-const answers=new Map(raw.map((r,i)=>[useHelium?r.id:i+1,r]))
+const answers=new Map(raw.map((r,i)=>[collectable?r.id:i+1,r]))
 const rows=[]
 for(const [i,c] of cases.entries()){
   if(!answers.has(i+1))continue
@@ -112,7 +122,7 @@ console.log(JSON.stringify({...summary,groups:undefined,speech:undefined}))
 for(const [file,data] of Object.entries({'results.json':rows,'summary.json':summary})){
   const out=JSON.stringify(data,null,2)+'\n'
   if(partial)continue
-  const name=(useHelium?'helium-':'')+(process.argv.includes('--veto')?'veto-':'')+file
+  const name=prefix+(process.argv.includes('--veto')?'veto-':'')+file
   if(process.argv.includes('--verify'))assert.equal(read(name,'utf8'),out)
   else write(name,out,{flag:'wx'})
 }
