@@ -1,3 +1,4 @@
+import {hydrogen} from './hydrogen.mjs'
 import {liveModel} from './live.mjs'
 import {helium} from './model.mjs'
 import {daily,manualExpense,reportDay} from './shadow.mjs'
@@ -60,15 +61,16 @@ export async function handle(req,env,kv,model,events) {
   }
   const provider=env.LIVING_PROVIDER
   const shadow=model==='shadow'
-  const google=provider===liveModel||provider===helium
+  const viaAI=provider===hydrogen
+  const google=viaAI||provider===liveModel||provider===helium
   const configured=provider==='llama'&&(shadow||model==='v11')||
     google&&shadow&&env.GEMINI_QA_ROOM===roomId&&env.GEMINI_QA_MEMBERS===members.join(',')&&
-    !!(provider===liveModel?env.GEMINI_LIVE?.fetch:env.GEMINI_API_KEY)
+    !!(viaAI?env.AI?.run:provider===liveModel?env.GEMINI_LIVE?.fetch:env.GEMINI_API_KEY)
   const notice=configured?'v3/'+model+'/'+provider:null
-  const recipient=google?'Google Gemini Free ('+provider+')':'Cloudflare Workers AI (Llama 3.3)'
+  const recipient=viaAI?'Google Gemini 4 Hydrogen qua Cloudflare Workers AI':google?'Google Gemini Free ('+provider+')':'Cloudflare Workers AI (Llama 3.3)'
   const disclosure=!notice?null:shadow?
     'Khi cả phòng đồng ý, '+recipient+' nhận nội dung tối đa 16 tin mới, tổng tiền và số người để gợi ý riêng. Chỉ sửa tay mới đổi thẻ. Rút đồng ý sẽ xóa thẻ.'+
-    (google?' Chỉ QA 18+ với dữ liệu giả. Không gửi thông tin cá nhân. Google có thể dùng dữ liệu để cải thiện sản phẩm và người duyệt có thể đọc nội dung.':''):
+    (viaAI?' Chỉ QA 18+ với dữ liệu giả. Không gửi thông tin cá nhân.':google?' Chỉ QA 18+ với dữ liệu giả. Không gửi thông tin cá nhân. Google có thể dùng dữ liệu để cải thiện sản phẩm và người duyệt có thể đọc nội dung.':''):
     'Khi cả phòng đồng ý, '+recipient+' nhận tối đa 16 tin mới và dữ liệu thẻ. Kết quả được lưu trên Cloudflare và hiện cho cả phòng. Rút đồng ý sẽ xóa thẻ.'
   if(room&&room.notice!==notice){
     room={policy:2,members,votes:[],epoch:crypto.randomUUID(),notice,draft:room.draft}

@@ -17,6 +17,21 @@ Cập nhật cả Worker chính và GPUI có SPACELESS_LIVING_FEEDBACK=1. Khi đ
 
 Chủ dự án xác nhận gói Free. Chỉ dùng tin giả trong phòng QA người lớn, không gửi dữ liệu cá nhân, nhạy cảm hoặc bí mật. Danh sách ID không kiểm chứng tuổi hoặc nội dung. Không mở pilot Gemini trong ứng dụng có khả năng người dưới 18 tuổi truy cập. Xem [điều khoản Gemini](https://ai.google.dev/gemini-api/terms?hl=en).
 
+## Gemini 4 Hydrogen qua Workers AI
+
+Giữ llama làm mặc định. Riêng phòng QA dùng dữ liệu giả, đặt LIVING_MODEL=shadow và LIVING_PROVIDER=google/gemini-4-hydrogen cùng GEMINI_QA_ROOM, GEMINI_QA_MEMBERS như bảng trên. Hydrogen dùng env.AI.run qua Cloudflare, không dùng GEMINI_API_KEY hay Worker Live. Google là bên xử lý thứ ba. Phải có ngân sách AI Gateway và quyền gọi model. Xem [model và bảng giá](https://developers.cloudflare.com/ai/models/google/gemini-4-hydrogen/).
+
+Chạy từ server/living/v11-feedback với Node 22+ và biến môi trường CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_API_TOKEN có quyền Workers AI. Không lưu token vào Git. Chỉ chạy collect khi đã có credit. Dùng cùng payload, schema và phương thức chấm. Dữ liệu được kiểm tra SHA-256 trước khi gửi. REST /ai/run dùng cùng đầu vào với binding.
+
+```sh
+node evaluate.mjs --verify
+node evaluate.mjs --live --verify
+node evaluate.mjs --hydrogen --collect
+node evaluate.mjs --hydrogen --verify
+```
+
+Nếu lỗi, collect dừng và có thể chạy tiếp từ hydrogen-answers.jsonl. Dùng --hydrogen --partial để xem các cặp đã thu thập. Nếu đã có kết quả đầy đủ thì dùng --verify thay vì ghi đè. Không dùng --veto. Chưa có kết quả Hydrogen thật ở commit tích hợp. Hai đối chứng đã chấm lại lần lượt đạt 217 và 218 trên 225 ca, trong đó 214 ca cùng đúng, 4 cùng sai, 3 chỉ Llama đúng và 4 chỉ Live đúng.
+
 ## Lần triển khai trước bản vá v3
 
 WebSocket từ Durable Object từng gặp 1007-location. Bản này giữ quyền, trạng thái, giới hạn, kiểm tra đề xuất và phiếu trong Worker chính. Chỉ chuyển dữ liệu đầu vào của model qua service binding GEMINI_LIVE đến Worker riêng mở WebSocket. Placement gcp:asia-southeast1 là gợi ý vùng Singapore, không xác nhận vị trí thực tế của từng kết nối.

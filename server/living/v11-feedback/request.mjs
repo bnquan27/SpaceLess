@@ -1,3 +1,4 @@
+import {hydrogen,runHydrogen} from './hydrogen.mjs'
 import {liveModel} from './live.mjs'
 import {daily,storeDaily,veto,reportDay} from './shadow.mjs'
 import {allowed,input,decode,offer,confirm} from './expense.mjs'
@@ -75,7 +76,8 @@ export async function expenseRequest({roomId,user,op,body,source,env,kv,get,json
   const turns=rows.filter(m=>BigInt(m.room_sequence)<=BigInt(last.room_sequence)).sort((a,b)=>Number(BigInt(a.room_sequence)-BigInt(b.room_sequence))).slice(-16)
   const state=input(draft,turns.map(m=>({text:m.content,speaker:m.sender_id})))
   const useLive=env.LIVING_PROVIDER===liveModel
-  const useGemini=useLive||env.LIVING_PROVIDER===helium
+  const useHydrogen=env.LIVING_PROVIDER===hydrogen
+  const useGemini=useHydrogen||useLive||env.LIVING_PROVIDER===helium
   if(useGemini&&(!shadow||!enrollment||env.GEMINI_QA_ROOM!==roomId||room.members.join(',')!==env.GEMINI_QA_MEMBERS))return status()
   const today=day(),usage=kv.get('usage:'+roomId),global=kv.get('global')
   const count=usage?.day===today?usage.count:0,used=global?.day===today?global.used:0
@@ -92,7 +94,7 @@ export async function expenseRequest({roomId,user,op,body,source,env,kv,get,json
   kv.put('global',{day:today,used:used+1})
   let mutation
   try{
-    const response=useLive?await regionalLive(env.GEMINI_LIVE,state):useGemini?await gemini(state,env.GEMINI_API_KEY):await env.AI.run(model,payload(state))
+    const response=useHydrogen?await runHydrogen(state,env.AI):useLive?await regionalLive(env.GEMINI_LIVE,state):useGemini?await gemini(state,env.GEMINI_API_KEY):await env.AI.run(model,payload(state))
     const answer=useGemini?response.answer:response.choices?.[0]?.message?.content??response.response
     if(useGemini&&!answer)throw Error('Missing Gemini answer')
     mutation=decode(answer,state)

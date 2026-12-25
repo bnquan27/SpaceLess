@@ -1,3 +1,4 @@
+import {cloudflareAI,hydrogen,runHydrogen} from './hydrogen.mjs'
 import {live} from './live.mjs'
 import {createRequire} from 'node:module'
 import assert from 'node:assert/strict'
@@ -27,12 +28,15 @@ const chats=cases.map(c=>({s:'E',turns:c.turns,speakers:c.speakers}))
 const states=chats.map(c=>input({amount:'500k',people:'6 người'},c.turns.map((text,i)=>({speaker:c.speakers[i],text}))))
 
 const useLive=process.argv.includes('--live')
-const collectable=useLive||process.argv.includes('--helium')
-const prefix=useLive?'live-':collectable?'helium-':''
+const useHydrogen=process.argv.includes('--hydrogen')
+assert.ok(!useHydrogen||!['--live','--helium','--veto'].some(flag=>process.argv.includes(flag)))
+const collectable=useHydrogen||useLive||process.argv.includes('--helium')
+const prefix=useHydrogen?'hydrogen-':useLive?'live-':collectable?'helium-':''
 const fileName=prefix+'answers.jsonl'
 const raw=collectable?(existsSync(fileName)?read(fileName,'utf8').trim().split('\n').map(line=>JSON.parse(line)):[]):JSON.parse(read('../v11-context/answers.json'))
 if(collectable&&process.argv.includes('--collect')){
-  assert.ok(process.env.GEMINI_API_KEY)
+  const ai=useHydrogen?cloudflareAI(process.env):null
+  if(!ai)assert.ok(process.env.GEMINI_API_KEY)
   const connect=(host,headers)=>new Promise((resolve,reject)=>{
     const WS=createRequire(import.meta.url)(process.env.SPACELESS_TEST_TOOLS?process.env.SPACELESS_TEST_TOOLS+'/ws':'ws')
     const socket=new WS('wss://'+host,{headers,handshakeTimeout:10000})
@@ -48,12 +52,13 @@ if(collectable&&process.argv.includes('--collect')){
       for(let retry=0;!result;retry++){
         if(stopped)return
         const at=Math.max(Date.now(),nextCall)
-        nextCall=at+(useLive?600:13000)
+        nextCall=at+(useHydrogen?1000:useLive?600:13000)
         await sleep(at-Date.now())
         if(stopped)return
-        try{result=useLive?await live(states[i],process.env.GEMINI_API_KEY,connect):await gemini(states[i],process.env.GEMINI_API_KEY)}
+        try{result=useHydrogen?await runHydrogen(states[i],ai):useLive?await live(states[i],process.env.GEMINI_API_KEY,connect):await gemini(states[i],process.env.GEMINI_API_KEY)}
         catch(e){
-          console.error(i+1,e.status??e.name,e.limits,e.retry)
+          console.error(i+1,e.status??e.name,e.code,e.limits,e.retry)
+          if(useHydrogen)throw e
           if(stopped||retry>=3||e.limits?.some(([id])=>/day/i.test(id))||e.status&&![429,500,502,503,504].includes(e.status)){
             stopped=true
             return
@@ -67,9 +72,10 @@ if(collectable&&process.argv.includes('--collect')){
       await sleep(1000)
     }
   }
-  await Promise.all(Array.from({length:4},run))
+  await Promise.all(Array.from({length:useHydrogen?1:4},run))
 }
 if(collectable){
+  if(useHydrogen)assert.ok(raw.every(r=>r.model===hydrogen&&typeof r.answer==='string'))
   raw.sort((a,b)=>a.id-b.id)
   assert.ok(raw.every(r=>Number.isInteger(r.id)&&r.id>=1&&r.id<=cases.length))
   console.log(prefix,raw.length,'of',states.length)
@@ -114,7 +120,16 @@ for(const [i,c] of cases.entries()){
 }
 const count=rs=>({n:rs.length,...Object.fromEntries(['kind','proof','direct','operation','exact','ok','error'].map(k=>[k,rs.filter(x=>x[k]).length])),badConfirm:rs.filter(x=>x.asked&&!x.ok).length,miss:rs.filter(x=>!x.asked&&x.expected!=='none').length})
 const summary={overall:count(rows),requests:count(rows.filter(x=>x.expected!=='none')),ordinary:count(rows.filter(x=>x.expected==='none')),groups:Object.fromEntries([...new Set(cases.map(c=>c.op))].map(k=>[k,count(rows.filter(x=>x.expected===k))])),usage:raw.reduce((s,r)=>{for(const k of ['prompt_tokens','completion_tokens','neurons'])s[k]=(s[k]||0)+(r.usage?.[k]??0);return s},{})}
-if(partial){
+if(useHydrogen&&rows.length){
+  for(const file of ['results.json','live-results.json']){
+    const baseline=JSON.parse(read(file))
+    const paired=rows.map(r=>baseline[r.id-1])
+    assert.ok(rows.every((r,i)=>paired[i].id===r.id&&paired[i].expected===r.expected))
+    const onlyHydrogen=rows.filter((r,i)=>r.ok&&!paired[i].ok).length
+    const onlyBaseline=rows.filter((r,i)=>!r.ok&&paired[i].ok).length
+    console.log(file,{...count(paired),onlyHydrogen,onlyBaseline})
+  }
+}else if(partial){
   const baseline=JSON.parse(read('results.json'))
   console.log('Paired Llama',count(rows.map(r=>baseline[r.id-1])))
 }
