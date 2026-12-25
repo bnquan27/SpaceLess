@@ -1,8 +1,18 @@
-import {live,liveModel} from './live.mjs'
+import {liveModel} from './live.mjs'
 import {daily,storeDaily,veto,reportDay} from './shadow.mjs'
 import {allowed,input,decode,offer,confirm} from './expense.mjs'
 import {model,payload,gemini,helium} from './model.mjs'
 import {expire,saveRoom} from '../deadlines.mjs'
+
+async function regionalLive(binding,state){
+  const response=await binding.fetch('https://living.internal/decision',{
+    method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(state)
+  })
+  const data=await response.json()
+  if(!response.ok)throw Object.assign(Error('Gemini Live failed'),{status:data.status??response.status,category:data.category})
+  if(data.model!==liveModel||data.calls!==1)throw Error('Invalid Live result')
+  return data
+}
 
 async function proof(items){
   return Promise.all(items.map(async m=>({id:m.message_id,digest:Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify([m.sender_id,m.content,m.time_created,m.room_sequence]))))).join('.')})))
@@ -82,7 +92,7 @@ export async function expenseRequest({roomId,user,op,body,source,env,kv,get,json
   kv.put('global',{day:today,used:used+1})
   let mutation
   try{
-    const response=useLive?await live(state,env.GEMINI_API_KEY):useGemini?await gemini(state,env.GEMINI_API_KEY):await env.AI.run(model,payload(state))
+    const response=useLive?await regionalLive(env.GEMINI_LIVE,state):useGemini?await gemini(state,env.GEMINI_API_KEY):await env.AI.run(model,payload(state))
     const answer=useGemini?response.answer:response.choices?.[0]?.message?.content??response.response
     if(useGemini&&!answer)throw Error('Missing Gemini answer')
     mutation=decode(answer,state)

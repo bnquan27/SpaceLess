@@ -192,6 +192,9 @@ impl Chat {
         } else {
             state["draft"]["revision"] != q["revision"]
         };
+        if op == "expense" && q["choices"][0] == "correct" && !expired {
+            self.consent.open = false;
+        }
         if state["active"] != true || expired
         {
             self.consent.clear_question();

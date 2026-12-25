@@ -2,7 +2,9 @@
   "name": "spaceless-staging-living-v11-feedback",
   "main": "worker.mjs",
   "compatibility_date": "2026-11-18",
-  "compatibility_flags": ["fetch_redirect_error"],
+  "compatibility_flags": [
+    "fetch_redirect_error"
+  ],
   "workers_dev": true,
   "preview_urls": false,
   "observability": {
@@ -12,6 +14,10 @@
     {
       "binding": "API",
       "service": "spaceless-staging-api"
+    },
+    {
+      "binding": "GEMINI_LIVE",
+      "service": "spaceless-staging-living-live-sg"
     }
   ],
   "ai": {

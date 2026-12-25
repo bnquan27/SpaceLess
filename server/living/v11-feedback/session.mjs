@@ -11,7 +11,7 @@ export function session(c,version,run,predict){
   kv.put('room:3',room)
   const send=(user='1',op='predict/'+items.length,body)=>{
     const data=JSON.stringify(body)
-    const env={API:{fetch:async url=>Response.json(url.endsWith('bootstrap')?{profile:{user_id:user},rooms:[{room_id:'3',channel_id:'2',type:'TEXT',is_private:false,is_read_only:false,last_message_sequence:items.at(-1)?.room_sequence??'0'}],channels:[{channel_id:'2',role:user===(room.draft?.owner??'1')?'CREATOR':'MEMBER',members:room.members.map(user_id=>({user_id}))}]}:{items})},AI:{run:async(name,body)=>{
+    const env={...c.settings,API:{fetch:async url=>Response.json(url.endsWith('bootstrap')?{profile:{user_id:user},rooms:[{room_id:'3',channel_id:'2',type:'TEXT',is_private:false,is_read_only:false,last_message_sequence:items.at(-1)?.room_sequence??'0'}],channels:[{channel_id:'2',role:user===(room.draft?.owner??'1')?'CREATOR':'MEMBER',members:room.members.map(user_id=>({user_id}))}]}:{items})},AI:{run:async(name,body)=>{
       if(version==='v107')return {data:body.text.map(t=>run(t))}
       assert.equal(name,models.v11)
       return {response:run(body)}
