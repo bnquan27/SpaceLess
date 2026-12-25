@@ -209,7 +209,7 @@ impl Chat {
         self.consent.serial += 1;
         let serial = self.consent.serial;
         self.consent.busy = !matches!(op, "predict" | "status");
-        if matches!(op, "predict" | "resolve" | "withdraw" | "disable") {
+        if matches!(op, "predict" | "resolve" | "withdraw" | "disable" | "feedback-off") {
             self.consent.clear_question();
         }
         if op != "status" {
@@ -303,9 +303,11 @@ impl Chat {
         Some(col().gap(px(XS)).bg(rgb(PANEL)).rounded(px(BOX)).p(px(S))
             .child(caption(title,LABEL,INK))
             .child(caption("Khi cả phòng đồng ý, Workers AI đọc tối đa 16 tin mới và tên 4 thẻ. Các trường trích xuất được lưu trên Cloudflare và hiện cho cả phòng. Rút đồng ý sẽ xóa thẻ chung.",SMALL,DIM))
+            .when(state["shadow"]==true,|d|d.child(caption("Thử nghiệm không sửa thẻ. Bạn có thể nhận câu hỏi riêng và đánh giá đúng hoặc sai. Chỉ lưu thống kê phản hồi.",SMALL,DIM)))
             .when(state["limited"]==true,|d|d.child(caption("Đã đạt giới hạn AI hôm nay. Bạn vẫn có thể tạo thẻ thủ công.",SMALL,DIM)))
             .child(row().gap(px(XS)).flex_wrap()
                 .when(enabled,|d|d.child(if agreed {button("withdraw","Rút đồng ý")} else {button("accept","Tôi đồng ý")}))
+                .when(state["shadow"]==true && state["active"]==true && agreed,|d|d.child(if state["feedback"]==true {button("feedback-off","Ngừng đánh giá")} else {button("feedback-on","Nhận câu hỏi đánh giá")}))
                 .when(state["manager"]==true,|d|d.child(if enabled {button("disable","Tắt cho phòng")} else {button("enable","Mở yêu cầu")}))
                 .child(button("status","Làm mới"))
                 .child(Button::new("living-close").ghost().label("Đóng").on_click(cx.listener(|s,_,_,cx|{s.consent.open=false;cx.notify()}))))
@@ -454,7 +456,7 @@ impl Chat {
         card = card
             .child(caption(q["prompt"].as_str()?.to_owned(), TITLE, INK))
             .child(list);
-        if !matches!(q["choices"][0].as_str(), Some("replace" | "all" | "confirm")) {
+        if !matches!(q["choices"][0].as_str(), Some("replace" | "all" | "confirm" | "correct")) {
             let input = panel.answer.as_ref()?;
             let value = input.read(cx).value();
             let valid = if q["input"].is_string() {
