@@ -1,0 +1,176 @@
+{
+  "overall": {
+    "n": 234,
+    "kind": 197,
+    "direct": 86,
+    "operation": 230,
+    "exact": 229,
+    "ok": 226,
+    "error": 0,
+    "badConfirm": 4,
+    "miss": 4
+  },
+  "requests": {
+    "n": 84,
+    "kind": 83,
+    "direct": 83,
+    "operation": 83,
+    "exact": 82,
+    "ok": 79,
+    "error": 0,
+    "badConfirm": 1,
+    "miss": 4
+  },
+  "ordinary": {
+    "n": 150,
+    "kind": 114,
+    "direct": 3,
+    "operation": 147,
+    "exact": 147,
+    "ok": 147,
+    "error": 0,
+    "badConfirm": 3,
+    "miss": 0
+  },
+  "speech": {
+    "question": {
+      "n": 50,
+      "kind": 43,
+      "direct": 0,
+      "operation": 50,
+      "exact": 50,
+      "ok": 50,
+      "error": 0,
+      "badConfirm": 0,
+      "miss": 0
+    },
+    "report": {
+      "n": 50,
+      "kind": 48,
+      "direct": 2,
+      "operation": 48,
+      "exact": 48,
+      "ok": 48,
+      "error": 0,
+      "badConfirm": 2,
+      "miss": 0
+    },
+    "plan": {
+      "n": 50,
+      "kind": 23,
+      "direct": 1,
+      "operation": 49,
+      "exact": 49,
+      "ok": 49,
+      "error": 0,
+      "badConfirm": 1,
+      "miss": 0
+    },
+    "request": {
+      "n": 84,
+      "kind": 83,
+      "direct": 83,
+      "operation": 83,
+      "exact": 82,
+      "ok": 79,
+      "error": 0,
+      "badConfirm": 1,
+      "miss": 4
+    }
+  },
+  "groups": {
+    "none": {
+      "n": 150,
+      "kind": 114,
+      "direct": 3,
+      "operation": 147,
+      "exact": 147,
+      "ok": 147,
+      "error": 0,
+      "badConfirm": 3,
+      "miss": 0
+    },
+    "amount_set": {
+      "n": 12,
+      "kind": 11,
+      "direct": 11,
+      "operation": 11,
+      "exact": 10,
+      "ok": 8,
+      "error": 0,
+      "badConfirm": 1,
+      "miss": 3
+    },
+    "amount_add": {
+      "n": 12,
+      "kind": 12,
+      "direct": 12,
+      "operation": 12,
+      "exact": 12,
+      "ok": 12,
+      "error": 0,
+      "badConfirm": 0,
+      "miss": 0
+    },
+    "amount_subtract": {
+      "n": 12,
+      "kind": 12,
+      "direct": 12,
+      "operation": 12,
+      "exact": 12,
+      "ok": 12,
+      "error": 0,
+      "badConfirm": 0,
+      "miss": 0
+    },
+    "people_set": {
+      "n": 12,
+      "kind": 12,
+      "direct": 12,
+      "operation": 12,
+      "exact": 12,
+      "ok": 11,
+      "error": 0,
+      "badConfirm": 0,
+      "miss": 1
+    },
+    "people_add": {
+      "n": 12,
+      "kind": 12,
+      "direct": 12,
+      "operation": 12,
+      "exact": 12,
+      "ok": 12,
+      "error": 0,
+      "badConfirm": 0,
+      "miss": 0
+    },
+    "people_subtract": {
+      "n": 12,
+      "kind": 12,
+      "direct": 12,
+      "operation": 12,
+      "exact": 12,
+      "ok": 12,
+      "error": 0,
+      "badConfirm": 0,
+      "miss": 0
+    },
+    "cancel": {
+      "n": 12,
+      "kind": 12,
+      "direct": 12,
+      "operation": 12,
+      "exact": 12,
+      "ok": 12,
+      "error": 0,
+      "badConfirm": 0,
+      "miss": 0
+    }
+  },
+  "usage": {
+    "prompt_tokens": 98381,
+    "completion_tokens": 4819,
+    "neurons": 3610.5488748550415
+  }
+}

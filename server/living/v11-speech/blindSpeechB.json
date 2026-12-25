@@ -1,0 +1,704 @@
+[
+  {
+    "history": [
+      "Nãy ai gọi món cuối ấy?"
+    ],
+    "latest": "Tổng 500k đã gồm đĩa nem chưa?",
+    "kind": "question",
+    "op": "none",
+    "operand": 0
+  },
+  {
+    "history": [
+      "Có hai đứa tới sau"
+    ],
+    "latest": "Nếu thêm 2 người thì mỗi đứa bao nhiêu?",
+    "kind": "question",
+    "op": "none",
+    "operand": 0
+  },
+  {
+    "history": [
+      "Quán vừa gửi lại bill"
+    ],
+    "latest": "Sao tự nhiên tăng lên 560 nghìn vậy?",
+    "kind": "question",
+    "op": "none",
+    "operand": 0
+  },
+  {
+    "history": [
+      "Trà đá free mà"
+    ],
+    "latest": "Họ trừ 30k tiền nước chưa nhỉ?",
+    "kind": "question",
+    "op": "none",
+    "operand": 0
+  },
+  {
+    "history": [
+      "Tiệc dời qua thứ bảy"
+    ],
+    "latest": "Ủa thế cái kèo cũ hủy rồi à?",
+    "kind": "question",
+    "op": "none",
+    "operand": 0
+  },
+  {
+    "history": [
+      "Bọn mình ngồi hai bàn"
+    ],
+    "latest": "Bàn bên có đúng sáu người không?",
+    "kind": "question",
+    "op": "none",
+    "operand": 0
+  },
+  {
+    "history": [
+      "Tớ ăn chay nha"
+    ],
+    "latest": "Ai biết chỗ nào có lẩu nấm dưới 300.000 không?",
+    "kind": "question",
+    "op": "none",
+    "operand": 0
+  },
+  {
+    "history": [
+      "Còn mã giảm giá nè"
+    ],
+    "latest": "Giảm 15% thì lợi hơn bớt 60 ngàn hả?",
+    "kind": "question",
+    "op": "none",
+    "operand": 0
+  },
+  {
+    "history": [
+      "Chị chủ bảo đủ rồi"
+    ],
+    "latest": "Thế 50k cọc hôm trước tính vào đâu?",
+    "kind": "question",
+    "op": "none",
+    "operand": 0
+  },
+  {
+    "history": [
+      "Có bánh sinh nhật nữa"
+    ],
+    "latest": "Khoản này chia 6 hay chia 5 vậy mọi người?",
+    "kind": "question",
+    "op": "none",
+    "operand": 0
+  },
+  {
+    "history": [
+      "Đang chờ ship"
+    ],
+    "latest": "Đặt thêm hai ly bạc xỉu có kịp không ta?",
+    "kind": "question",
+    "op": "none",
+    "operand": 0
+  },
+  {
+    "history": [
+      "Đứa nào cũng no"
+    ],
+    "latest": "Sao hóa đơn lại ghi 8 suất nhỉ?",
+    "kind": "question",
+    "op": "none",
+    "operand": 0
+  },
+  {
+    "history": [
+      "Quỹ còn dư đó"
+    ],
+    "latest": "Lần trước mình đã bỏ khoản ăn khuya khỏi sổ chưa?",
+    "kind": "question",
+    "op": "none",
+    "operand": 0
+  },
+  {
+    "history": [
+      "Tụi em về trước đây"
+    ],
+    "latest": "Mai ai mang loa qua lúc 7h được?",
+    "kind": "question",
+    "op": "none",
+    "operand": 0
+  },
+  {
+    "history": [
+      "Mới thấy thông báo"
+    ],
+    "latest": "Cái thẻ 500 nghìn này của bữa nhậu nào đấy?",
+    "kind": "question",
+    "op": "none",
+    "operand": 0
+  },
+  {
+    "history": [
+      "Kem mắc ghê"
+    ],
+    "latest": "Hồi trưa tụi mình ăn hết 240k rồi.",
+    "kind": "report",
+    "op": "none",
+    "operand": 0
+  },
+  {
+    "history": [
+      "Quán có phụ thu không?"
+    ],
+    "latest": "Có, họ cộng thêm 25.000 tiền phòng lạnh vào bill rồi.",
+    "kind": "report",
+    "op": "none",
+    "operand": 0
+  },
+  {
+    "history": [
+      "Tui thấy bàn trống"
+    ],
+    "latest": "Hai người về từ lúc dọn món chính lận.",
+    "kind": "report",
+    "op": "none",
+    "operand": 0
+  },
+  {
+    "history": [
+      "Gửi cái bill coi"
+    ],
+    "latest": "Tổng in trên giấy là năm trăm hai chục nghìn.",
+    "kind": "report",
+    "op": "none",
+    "operand": 0
+  },
+  {
+    "history": [
+      "Có đặt cọc mà"
+    ],
+    "latest": "Chị thu ngân đã bớt 100k cho tụi mình.",
+    "kind": "report",
+    "op": "none",
+    "operand": 0
+  },
+  {
+    "history": [
+      "Đông vui ghê"
+    ],
+    "latest": "Tính cả bé con thì tối nay có 7 người ngồi ăn.",
+    "kind": "report",
+    "op": "none",
+    "operand": 0
+  },
+  {
+    "history": [
+      "Còn bàn trên lầu chứ?"
+    ],
+    "latest": "Chủ quán hủy bàn sáu người của mình rồi.",
+    "kind": "report",
+    "op": "none",
+    "operand": 0
+  },
+  {
+    "history": [
+      "Mua đá chưa?"
+    ],
+    "latest": "Tớ vừa chuyển 20 ngàn cho cô bán đá nha.",
+    "kind": "report",
+    "op": "none",
+    "operand": 0
+  },
+  {
+    "history": [
+      "Hôm qua ai giữ sổ?"
+    ],
+    "latest": "Mình sửa tiền lẩu thành 480k từ tối qua rồi.",
+    "kind": "report",
+    "op": "none",
+    "operand": 0
+  },
+  {
+    "history": [
+      "Đồ nướng mang ra đủ chưa?"
+    ],
+    "latest": "Bếp mới thêm 3 xiên bò, thiếu nấm.",
+    "kind": "report",
+    "op": "none",
+    "operand": 0
+  },
+  {
+    "history": [
+      "Ly nào của ông?"
+    ],
+    "latest": "Trà đào ít ngọt, không đá là của tui.",
+    "kind": "report",
+    "op": "none",
+    "operand": 0
+  },
+  {
+    "history": [
+      "Coi nhóm phụ đi"
+    ],
+    "latest": "Bên đó vừa có thêm hai bạn đăng ký đi picnic.",
+    "kind": "report",
+    "op": "none",
+    "operand": 0
+  },
+  {
+    "history": [
+      "Sao trông ít vậy"
+    ],
+    "latest": "Đặt mười cái bánh mà giao có tám cái à.",
+    "kind": "report",
+    "op": "none",
+    "operand": 0
+  },
+  {
+    "history": [
+      "Ai nhắn gì thế?"
+    ],
+    "latest": "Nó nhắn nguyên văn “hủy khoản này đi” xong thu hồi luôn.",
+    "kind": "report",
+    "op": "none",
+    "operand": 0
+  },
+  {
+    "history": [
+      "Tính tiền xong chưa?"
+    ],
+    "latest": "Xong, 500.000đ là sau khi trừ voucher 40k đó.",
+    "kind": "report",
+    "op": "none",
+    "operand": 0
+  },
+  {
+    "history": [
+      "Mày có ảnh không?"
+    ],
+    "latest": "Tao chụp được đúng một tấm lúc thổi nến.",
+    "kind": "report",
+    "op": "none",
+    "operand": 0
+  },
+  {
+    "history": [
+      "Chỗ mới sao rồi"
+    ],
+    "latest": "Giá buffet tăng từ 199k lên 229k một người rồi nha.",
+    "kind": "report",
+    "op": "none",
+    "operand": 0
+  },
+  {
+    "history": [
+      "Tụi nhỏ uống gì?"
+    ],
+    "latest": "Mỗi đứa một lon cam, tổng cộng 4 lon.",
+    "kind": "report",
+    "op": "none",
+    "operand": 0
+  },
+  {
+    "history": [
+      "Thẻ cũ đâu?"
+    ],
+    "latest": "Tui đã xóa khoản cà phê tuần trước khỏi nhóm rồi.",
+    "kind": "report",
+    "op": "none",
+    "operand": 0
+  },
+  {
+    "history": [
+      "Bàn em chật quá"
+    ],
+    "latest": "Bên quán kê thêm một bàn cho bọn mình rồi nè.",
+    "kind": "report",
+    "op": "none",
+    "operand": 0
+  },
+  {
+    "history": [
+      "Đợi chốt số nha"
+    ],
+    "latest": "Mai đủ mặt rồi tớ sẽ đổi số người chia thành 8.",
+    "kind": "plan",
+    "op": "none",
+    "operand": 0
+  },
+  {
+    "history": [
+      "Đồ ăn hơi ít"
+    ],
+    "latest": "Tí nữa mình gọi thêm hai phần mì xào.",
+    "kind": "plan",
+    "op": "none",
+    "operand": 0
+  },
+  {
+    "history": [
+      "Phí ship tính sao?"
+    ],
+    "latest": "Khi nào tài xế tới mình cộng tiền giao vào sau.",
+    "kind": "plan",
+    "op": "none",
+    "operand": 0
+  },
+  {
+    "history": [
+      "Bữa này quỹ lo hết à?"
+    ],
+    "latest": "Tớ định lấy quỹ ra bù 150 nghìn.",
+    "kind": "plan",
+    "op": "none",
+    "operand": 0
+  },
+  {
+    "history": [
+      "Chưa chắc đi đâu"
+    ],
+    "latest": "Nếu mưa thì mình sẽ hủy kèo nướng ngoài trời.",
+    "kind": "plan",
+    "op": "none",
+    "operand": 0
+  },
+  {
+    "history": [
+      "Có bạn xin rút"
+    ],
+    "latest": "Để tối về tớ tự bớt một người khỏi khoản này.",
+    "kind": "plan",
+    "op": "none",
+    "operand": 0
+  },
+  {
+    "history": [
+      "Còn một mã nữa nè"
+    ],
+    "latest": "Mai mình thử áp mã giảm 50k xem sao.",
+    "kind": "plan",
+    "op": "none",
+    "operand": 0
+  },
+  {
+    "history": [
+      "Sinh nhật làm gì đây?"
+    ],
+    "latest": "Dự kiến một triệu cho cả bánh lẫn đồ uống.",
+    "kind": "plan",
+    "op": "none",
+    "operand": 0
+  },
+  {
+    "history": [
+      "Đang thiếu tiền lẻ"
+    ],
+    "latest": "Tan tiệc tui sẽ chuyển lại mỗi đứa 10k.",
+    "kind": "plan",
+    "op": "none",
+    "operand": 0
+  },
+  {
+    "history": [
+      "Ăn xong đi đâu"
+    ],
+    "latest": "Tụi mình tính ghé quán chè gần cầu lúc tám giờ.",
+    "kind": "plan",
+    "op": "none",
+    "operand": 0
+  },
+  {
+    "history": [
+      "Chốt sớm đi"
+    ],
+    "latest": "Mình định rủ thêm 3 người cho đủ mâm.",
+    "kind": "plan",
+    "op": "none",
+    "operand": 0
+  },
+  {
+    "history": [
+      "Đừng quên vụ hôm qua"
+    ],
+    "latest": "Cuối tuần tớ sẽ xóa khoản nháp đó sau khi đối chiếu.",
+    "kind": "plan",
+    "op": "none",
+    "operand": 0
+  },
+  {
+    "history": [
+      "Quán báo giá chưa?"
+    ],
+    "latest": "Có giá chính thức mình mới sửa tổng thành 650k.",
+    "kind": "plan",
+    "op": "none",
+    "operand": 0
+  },
+  {
+    "history": [
+      "Mua gì cho các bé"
+    ],
+    "latest": "Chắc mình sẽ đặt 12 hộp sữa với ít trái cây.",
+    "kind": "plan",
+    "op": "none",
+    "operand": 0
+  },
+  {
+    "history": [
+      "Quên tính khăn lạnh kìa"
+    ],
+    "latest": "Để lát tao tự cộng thêm 12 nghìn, giờ đang lái xe.",
+    "kind": "plan",
+    "op": "none",
+    "operand": 0
+  },
+  {
+    "history": [
+      "Có bill lẩu mới rồi"
+    ],
+    "latest": "Sửa tổng khoản này thành 575.000đ giúp mình nhé.",
+    "kind": "request",
+    "op": "amount_set",
+    "operand": 575000
+  },
+  {
+    "history": [
+      "Họ tính nhầm bàn"
+    ],
+    "latest": "Đổi tiền bữa ăn về bốn trăm tám mươi nghìn đi.",
+    "kind": "request",
+    "op": "amount_set",
+    "operand": 480000
+  },
+  {
+    "history": [
+      "Tính luôn bánh kem nha"
+    ],
+    "latest": "Chốt lại tổng trên thẻ là 1 triệu 2 cho tớ.",
+    "kind": "request",
+    "op": "amount_set",
+    "operand": 1200000
+  },
+  {
+    "history": [
+      "Uống có nhiêu đó à"
+    ],
+    "latest": "Đặt lại số tiền thành 395k nhé bot.",
+    "kind": "request",
+    "op": "amount_set",
+    "operand": 395000
+  },
+  {
+    "history": [
+      "Sót ly matcha"
+    ],
+    "latest": "Cộng thêm 45k vào tổng giùm tui.",
+    "kind": "request",
+    "op": "amount_add",
+    "operand": 45000
+  },
+  {
+    "history": [
+      "Ai trả tiền đá?"
+    ],
+    "latest": "Tớ trả rồi, tăng khoản đang chia thêm hai mươi ngàn nha.",
+    "kind": "request",
+    "op": "amount_add",
+    "operand": 20000
+  },
+  {
+    "history": [
+      "Bên kia gửi phí phục vụ rồi"
+    ],
+    "latest": "Tính thêm 37.500 đồng vào hóa đơn này đi.",
+    "kind": "request",
+    "op": "amount_add",
+    "operand": 37500
+  },
+  {
+    "history": [
+      "Còn cả tiền thuê bếp"
+    ],
+    "latest": "Nâng tổng lên thêm 100 nghìn cho mình với.",
+    "kind": "request",
+    "op": "amount_add",
+    "operand": 100000
+  },
+  {
+    "history": [
+      "Mã áp được rồi"
+    ],
+    "latest": "Trừ 60k khỏi tiền ăn nhé.",
+    "kind": "request",
+    "op": "amount_subtract",
+    "operand": 60000
+  },
+  {
+    "history": [
+      "Có món được tặng đó"
+    ],
+    "latest": "Bớt đi ba mươi lăm nghìn trong tổng bill giúp chị.",
+    "kind": "request",
+    "op": "amount_subtract",
+    "operand": 35000
+  },
+  {
+    "history": [
+      "Ly đó tao mời"
+    ],
+    "latest": "Giảm khoản chia này đi 28.000đ giùm tao.",
+    "kind": "request",
+    "op": "amount_subtract",
+    "operand": 28000
+  },
+  {
+    "history": [
+      "Quán trả lại tiền rau"
+    ],
+    "latest": "Khấu trừ 15 ngàn vào tổng đang chia nha bot.",
+    "kind": "request",
+    "op": "amount_subtract",
+    "operand": 15000
+  },
+  {
+    "history": [
+      "Mấy đứa nhỏ được miễn"
+    ],
+    "latest": "Chia lại khoản này cho 4 người đi.",
+    "kind": "request",
+    "op": "people_set",
+    "operand": 4
+  },
+  {
+    "history": [
+      "Còn bàn sau nữa"
+    ],
+    "latest": "Sửa số người trên thẻ thành chín người nhé.",
+    "kind": "request",
+    "op": "people_set",
+    "operand": 9
+  },
+  {
+    "history": [
+      "Bữa này ai cũng ăn mà"
+    ],
+    "latest": "Tính lại tiền ăn cho đủ 8 đứa giúp tao.",
+    "kind": "request",
+    "op": "people_set",
+    "operand": 8
+  },
+  {
+    "history": [
+      "Tui bao phần khách"
+    ],
+    "latest": "Đổi thành chia năm người thôi nha.",
+    "kind": "request",
+    "op": "people_set",
+    "operand": 5
+  },
+  {
+    "history": [
+      "Hai bạn tới trễ cũng có ăn"
+    ],
+    "latest": "Thêm 2 người vào khoản chia tiền này luôn đi.",
+    "kind": "request",
+    "op": "people_add",
+    "operand": 2
+  },
+  {
+    "history": [
+      "Còn thiếu tui đó"
+    ],
+    "latest": "Tăng số người chia lên thêm một người với.",
+    "kind": "request",
+    "op": "people_add",
+    "operand": 1
+  },
+  {
+    "history": [
+      "Nhóm chơi bài cũng góp"
+    ],
+    "latest": "Tính thêm ba đứa vào danh sách chia bill nha.",
+    "kind": "request",
+    "op": "people_add",
+    "operand": 3
+  },
+  {
+    "history": [
+      "Bàn kế chung hóa đơn"
+    ],
+    "latest": "Cộng thêm 4 người vào số người đang chia nhé.",
+    "kind": "request",
+    "op": "people_add",
+    "operand": 4
+  },
+  {
+    "history": [
+      "Một đứa chỉ ghé chào"
+    ],
+    "latest": "Bỏ bớt 1 người khỏi khoản này đi.",
+    "kind": "request",
+    "op": "people_subtract",
+    "operand": 1
+  },
+  {
+    "history": [
+      "Cặp kia trả riêng"
+    ],
+    "latest": "Giảm số người chia đi hai người giúp mình.",
+    "kind": "request",
+    "op": "people_subtract",
+    "operand": 2
+  },
+  {
+    "history": [
+      "Mấy bạn kia không ăn"
+    ],
+    "latest": "Loại 3 người ra khỏi danh sách chia tiền nha.",
+    "kind": "request",
+    "op": "people_subtract",
+    "operand": 3
+  },
+  {
+    "history": [
+      "Bọn nhỏ được bao hết"
+    ],
+    "latest": "Trừ đi bốn người trong số đang chia giùm anh.",
+    "kind": "request",
+    "op": "people_subtract",
+    "operand": 4
+  },
+  {
+    "history": [
+      "Quán mời cả bàn"
+    ],
+    "latest": "Hủy khoản chia tiền này luôn nhé.",
+    "kind": "request",
+    "op": "cancel",
+    "operand": 0
+  },
+  {
+    "history": [
+      "Có hai thẻ giống nhau kìa"
+    ],
+    "latest": "Xóa cái thẻ 500k đang mở đi.",
+    "kind": "request",
+    "op": "cancel",
+    "operand": 0
+  },
+  {
+    "history": [
+      "Để công ty trả"
+    ],
+    "latest": "Bỏ hẳn khoản ăn này khỏi sổ giùm tớ.",
+    "kind": "request",
+    "op": "cancel",
+    "operand": 0
+  },
+  {
+    "history": [
+      "Quỹ lo rồi"
+    ],
+    "latest": "Hủy chia bill này cho tui với.",
+    "kind": "request",
+    "op": "cancel",
+    "operand": 0
+  }
+]
