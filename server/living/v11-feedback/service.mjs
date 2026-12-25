@@ -1,4 +1,3 @@
-import {selectProvider,disclosure} from './provider.mjs'
 import {currentTicket,daily,manualExpense,reportDay} from './shadow.mjs'
 import {expenseRequest} from './request.mjs'
 import {context} from '../service.mjs'
@@ -57,14 +56,16 @@ export async function handle(req,env,kv,model,events) {
     save()
   }
   const shadow=model==='shadow'
-  const provider=selectProvider(env,model,roomId,members)
-  const notice=provider?'v3/'+model+'/'+provider.id:null
-  const description=disclosure(provider,shadow)
+  const enabled=env.LIVING_PROVIDER==='llama'&&(shadow||model==='v11')&&typeof env.AI?.run==='function'
+  const notice=enabled?'v3/'+model+'/llama':null
+  const description=shadow
+    ? 'Khi cả phòng đồng ý, Cloudflare Workers AI (Llama 3.3) nhận nội dung tối đa 16 tin mới, tổng tiền và số người để gợi ý riêng. Chỉ sửa tay mới đổi thẻ. Rút đồng ý sẽ xóa thẻ.'
+    : 'Khi cả phòng đồng ý, Cloudflare Workers AI (Llama 3.3) nhận tối đa 16 tin mới và dữ liệu thẻ. Kết quả được lưu trên Cloudflare và hiện cho cả phòng. Rút đồng ý sẽ xóa thẻ.'
   if(room&&room.notice!==notice){
     room={policy:2,members,votes:[],epoch:crypto.randomUUID(),notice,draft:room.draft}
     save()
   }
-  if(!provider&&['enable','accept','predict','feedback-on'].includes(op))return json({error:'provider_unavailable'},503)
+  if(!enabled&&['enable','accept','predict','feedback-on'].includes(op))return json({error:'provider_unavailable'},503)
   if(op==='accept'&&body?.notice!==notice)return json({},409)
   const day=()=>new Date().toISOString().slice(0,10)
   const snapshotForUser=(extra={})=>{
@@ -78,7 +79,7 @@ export async function handle(req,env,kv,model,events) {
     const canUndo=active&&room.undo?.user===user&&room.undo.expires>Date.now()&&
       room.undo.revision===(room.draft?.revision??null)&&!room.draft?.locked
     return {
-      notice,disclosure:description,provider:provider?.id??null,
+      notice,disclosure:enabled?description:null,provider:enabled?'llama':null,
       feedbackRequest,shadow,feedback:shadow&&!!room?.feedback?.[user],question,canUndo,
       version:kv.get('revision:'+roomId)||0,draft:active?room.draft:null,
       enabled:!!room,manager,agreed:!!room?.votes.includes(user),count:room?.votes.length||0,
@@ -151,7 +152,7 @@ export async function handle(req,env,kv,model,events) {
     return status()
   }
   if(room.draft?.scenario==='expense'&&(op==='predict'||op==='resolve')){
-    return expenseRequest({roomId,user,op,body,source,provider,kv,get,json,status,events,reserve,shadow})
+    return expenseRequest({roomId,user,op,body,source,ai:env.AI,kv,get,json,status,events,reserve,shadow})
   }
   if(shadow&&['predict','resolve'].includes(op))return status()
   if(op==='undo'){

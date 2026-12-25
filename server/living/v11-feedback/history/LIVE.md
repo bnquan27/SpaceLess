@@ -1,3 +1,5 @@
+> Báo cáo lịch sử. Phần tích hợp này đã được gỡ.
+
 # Gemini 4 Live trên Living Chat Shadow
 
 Ngày 25/12/2026. Mã chấm và cách gọi khóa tại 856e195. Bộ cũ gồm 75 lịch sử tổng hợp, mỗi lịch sử có 3 câu kết. Không có hội thoại người thật. Không điều chỉnh luật hay prompt theo kết quả.
@@ -17,17 +19,4 @@ Live gọi trực tiếp qua WebSocket của Google, một phiên mới mỗi ca
 
 ## Staging
 
-QA hai tài khoản qua GPUI và Worker riêng spaceless-staging-living-v11-feedback. Cấu hình Shadow, gemini-4-live, GEMINI_API_KEY dạng secret, giới hạn phòng và danh sách tài khoản QA. Phiên bản cuối 94025100-2318-48ed-b432-e4042161454e. Cả 4 lượt thử qua Worker đều không trả được gợi ý. Lần đầu TypeError. Sau khi bật cờ fetch_redirect_error theo ngày tương thích, WebSocket bị đóng mã 1007. Phiên bản cuối bổ sung phân loại lỗi theo từ khóa, kết quả 1007-location. Không xác định được chính xác vùng mạng từ mã này. Hai tài khoản đều thấy thẻ 500.000 đ cho 6 người, không có phiếu. Đã tắt phòng và xóa hai tài khoản QA. Cần kiểm tra hỗ trợ vùng triển khai với nhà cung cấp trước khi thử tiếp. Cờ và chẩn đoán lỗi không thay đổi cách chấm 225 ca.
-
-## Tái lập ngoại tuyến
-
-Chạy từ server/living/v11-feedback bằng Node 24.
-
-```sh
-node --test verify.mjs context.mjs feedback.mjs pilot.mjs roundtrip.mjs helium.mjs live.test.mjs
-node evaluate.mjs --verify
-node evaluate.mjs --live --verify
-node evaluate.mjs --helium --partial
-```
-
-Tệp live-answers.jsonl lưu kết quả theo id, có thể khác thứ tự do các phiên chạy đồng thời. Chấm bằng live-results.json và live-summary.json. Không cần khóa để phát lại. Thu thập mới cần gói ws, biến GEMINI_API_KEY và cờ --live --collect. Các ID đã lưu không được gọi lại.
+QA hai tài khoản qua GPUI và Worker riêng spaceless-staging-living-v11-feedback. Cấu hình Shadow, gemini-4-live, khóa API dạng secret, giới hạn phòng và danh sách tài khoản QA. Phiên bản cuối 94025100-2318-48ed-b432-e4042161454e. Cả 4 lượt thử qua Worker đều không trả được gợi ý. Lần đầu TypeError. Sau khi bật cờ fetch_redirect_error theo ngày tương thích, WebSocket bị đóng mã 1007. Phiên bản cuối bổ sung phân loại lỗi theo từ khóa, kết quả 1007-location. Không xác định được chính xác vùng mạng từ mã này. Hai tài khoản đều thấy thẻ 500.000 đ cho 6 người, không có phiếu. Đã tắt phòng và xóa hai tài khoản QA. Cần kiểm tra hỗ trợ vùng triển khai với nhà cung cấp trước khi thử tiếp. Cờ và chẩn đoán lỗi không thay đổi cách chấm 225 ca.

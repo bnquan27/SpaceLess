@@ -14,10 +14,6 @@
     {
       "binding": "API",
       "service": "spaceless-staging-api"
-    },
-    {
-      "binding": "GEMINI_LIVE",
-      "service": "spaceless-staging-living-live-sg"
     }
   ],
   "ai": {

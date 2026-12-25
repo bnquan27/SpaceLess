@@ -1,3 +1,4 @@
+import {model,payload} from '../v11-context/model.mjs'
 import {currentTicket,daily,storeDaily,veto,reportDay} from './shadow.mjs'
 import {allowed,input,decode,offer,confirm} from './expense.mjs'
 import {expire,saveRoom} from '../deadlines.mjs'
@@ -5,7 +6,7 @@ import {expire,saveRoom} from '../deadlines.mjs'
 async function proof(items){
   return Promise.all(items.map(async m=>({id:m.message_id,digest:Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify([m.sender_id,m.content,m.time_created,m.room_sequence]))))).join('.')})))
 }
-export async function expenseRequest({roomId,user,op,body,source,provider,kv,get,json,status,events,reserve,shadow}){
+export async function expenseRequest({roomId,user,op,body,source,ai,kv,get,json,status,events,reserve,shadow}){
   let room=expire(kv,roomId,events)
   if(!allowed(room,user))return json({},403)
   const {epoch,draft}=room
@@ -53,7 +54,6 @@ export async function expenseRequest({roomId,user,op,body,source,provider,kv,get
     saveRoom(kv,roomId,room,events)
     return status(result.question?{...result,question:show(result.question,verified)}:result)
   }
-  if(provider.id!=='llama'&&!enrollment)return status()
   const rows=await messages()
   const last=rows.find(m=>m.message_id===source&&m.sender_id===user)
   if(!last)return status()
@@ -61,7 +61,7 @@ export async function expenseRequest({roomId,user,op,body,source,provider,kv,get
   const state=input(draft,turns.map(m=>({text:m.content,speaker:m.sender_id})))
   room=expire(kv,roomId,events)
   if(!allowed(room,user)||room.epoch!==epoch||room.draft.id!==draft.id)return json({},409)
-  if(provider.id!=='llama'&&room.feedback?.[user]!==enrollment)return status()
+  if(shadow&&enrollment&&room.feedback?.[user]!==enrollment)return status()
   const previous=room.expenseRequests?.[JSON.stringify([draft.id,source])]
   if(previous){
     if(shadow||previous.user!==user||previous.expires<=Date.now()||!await fresh(previous.proof))return status()
@@ -71,8 +71,8 @@ export async function expenseRequest({roomId,user,op,body,source,provider,kv,get
   if(denied)return denied
   let mutation
   try{
-    const answer=await provider.answer(state)
-    if(provider.id!=='llama'&&!answer)throw Error('Missing Gemini answer')
+    const response=await ai.run(model,payload(state))
+    const answer=response.choices?.[0]?.message?.content??response.response
     mutation=decode(answer,state)
   }catch(e){
     const current=kv.get('room:'+roomId)

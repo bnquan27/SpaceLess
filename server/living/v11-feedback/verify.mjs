@@ -93,7 +93,7 @@ test('duplicate after undo cannot reapply, and stale cancellation requires renew
 test('partial monetary evidence is rejected',async()=>{
   assert.ok(!await setup('Bớt 50 k','amount_subtract',50,'50').ask())
 })
-import {payload} from './model.mjs'
+import {payload} from '../v11-context/model.mjs'
 test('model fields and speech act gate',()=>{
   const state={latest:{key:'m1',text:'Cộng 20k?'},history:[]}
   const schema=payload(state).response_format.json_schema
