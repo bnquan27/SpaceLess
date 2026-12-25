@@ -22,7 +22,7 @@ for(const choice of ['correct','incorrect'])test('private shadow '+choice+' once
   assert.equal((await vote(choice,'2')).status,403)
   assert.deepEqual((await Promise.all([vote(choice),vote(choice)])).map(r=>r.status).sort(),[200,409])
   assert.deepEqual(kv.get('room:3').draft,before)
-  assert.equal(kv.get('shadow:3').votes.amount_add[choice],1)
+  assert.equal(kv.get('shadow-day:3:'+new Date().toISOString().slice(0,10)).votes.amount_add[choice],1)
   assert.ok(!kv.get('shadow:3').pending)
 })
 test('opt out invalidates even when enrolled again',async()=>{
@@ -31,13 +31,13 @@ test('opt out invalidates even when enrolled again',async()=>{
   assert.equal((await vote('correct')).status,403)
   await send('1','feedback-on')
   assert.equal((await vote('incorrect')).status,409)
-  assert.ok(!kv.get('shadow:3').votes)
+  assert.deepEqual(kv.get('shadow-day:3:'+new Date().toISOString().slice(0,10)).votes,{})
 })
 test('reject expired, edited and stale feedback',async()=>{
   for(const change of [s=>s.items[1].content='đổi',s=>s.kv.get('room:3').draft.revision='new',s=>s.kv.get('shadow:3').pending.expires=0]){
     const s=await setup()
     change(s)
     assert.equal((await s.vote('correct')).status,409)
-    assert.ok(!s.kv.get('shadow:3').votes)
+    assert.deepEqual(s.kv.get('shadow-day:3:'+new Date().toISOString().slice(0,10)).votes,{})
   }
 })

@@ -39,7 +39,7 @@ test('shadow counts only, no offers or card changes',async()=>{
   const state=await (await s.send()).json()
   assert.ok(!state.question)
   assert.deepEqual(s.kv.get('room:3'),before)
-  assert.deepEqual(s.kv.get('shadow:3').counts,{amount_add:1})
+  assert.deepEqual(s.kv.get('shadow-day:3:'+new Date().toISOString().slice(0,10)).counts,{amount_add:1})
 })
 test('reject multiple historical matches',()=>{
   const state={latest:{text:'Ừ tính vào',key:'m3'},history:[{text:'Ship 30k',key:'m1'},{text:'Xe 30k',key:'m2'}]}

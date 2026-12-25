@@ -15,6 +15,7 @@ pub(super) struct Panel {
     error: bool,
     serial: u64,
     state: Value,
+    expense: Option<[gpui::Entity<gpui_component::input::InputState>; 2]>,
     folded: bool,
     focus_place: bool,
     confirm: Option<&'static str>,
@@ -32,6 +33,11 @@ pub(super) struct Panel {
 impl Panel {
     pub(super) fn fixture(&mut self) {
         self.open = true;
+        if let Ok(sample) = std::env::var("SPACELESS_QA_SHADOW") {
+            self.state = serde_json::from_str(&sample).unwrap();
+            self.question = self.state["question"].take();
+            return;
+        }
         self.state = serde_json::json!({"manager":true,"enabled":true,"count":1,"total":2,"used":0,"limit":100});
     }
 }
@@ -45,6 +51,7 @@ impl Panel {
 
     pub(super) fn pause(&mut self) {
         self.clear_question();
+        self.expense = None;
         self.stream = None;
         self.expiry = None;
         self.serial += 1;
@@ -111,6 +118,9 @@ impl Chat {
             return;
         }
         self.consent.error = false;
+        if state["active"] != true || state["draft"]["revision"] != old["draft"]["revision"] {
+            self.consent.expense = None;
+        }
         if op == "change-place" || !state["draft"]["selectingPlaceAt"].is_number() {
             self.consent.focus_place =
                 op == "change-place" && state["draft"]["selectingPlaceAt"].is_number();
@@ -274,13 +284,43 @@ impl Chat {
         )
     }
 
-    pub(super) fn consent_panel(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+    pub(super) fn consent_panel(&mut self, w: &mut gpui::Window, cx: &mut Context<Self>) -> Option<AnyElement> {
         if !self.available() || !self.consent.open {
             return None;
         }
         let state = &self.consent.state;
         let enabled = state["enabled"] == true;
         let agreed = state["agreed"] == true;
+        let draft = &state["draft"];
+        let creating = draft.is_null();
+        let editable = state["shadow"] == true && state["active"] == true && agreed
+            && (creating || (draft["scenario"] == "expense" && draft["payer"] == self.me().to_string()
+                && draft["locked"] != true && draft["settled"] != true));
+        let editor = if editable {
+            let fields = self.consent.expense.get_or_insert_with(|| {
+                ["amount", "people"].map(|key| {
+                    let value = draft[key].as_str().unwrap_or("").trim_end_matches('đ').trim_end_matches(" người");
+                    let input = cx.new(|cx| crate::password_form::limited(13, false, w, cx).default_value(value.to_owned()));
+                    cx.subscribe(&input, |_, _, event: &InputEvent, cx| {
+                        if matches!(event, InputEvent::Change) { cx.notify() }
+                    }).detach();
+                    input
+                })
+            });
+            let [amount, people] = fields.each_ref().map(|field| field.read(cx).value().trim().parse::<u64>().unwrap_or(0));
+            let valid = (1..=1_000_000_000_000).contains(&amount) && (1..=999).contains(&people);
+            let revision = draft["revision"].clone();
+            let changed = draft["amount"] != format!("{amount}đ") || draft["people"] != format!("{people} người");
+            Some(row().gap(px(S)).items_end()
+                .child(col().flex_1().min_w_0().child(caption("Tổng tiền (đ)", SMALL, DIM)).child(gpui_component::input::Input::new(&fields[0])))
+                .child(col().flex_1().min_w_0().child(caption("Số người (1–999)", SMALL, DIM)).child(gpui_component::input::Input::new(&fields[1])))
+                .child(Button::new("save-expense").primary().label(if creating {"Tạo thẻ chia tiền"} else {"Lưu thay đổi"})
+                    .disabled(!valid || !changed || self.consent.busy)
+                    .on_click(cx.listener(move |s, _, _, cx| {
+                        let body = serde_json::json!({"revision":revision,"amount":amount,"people":people});
+                        s.send_living("expense", None, Some(body), cx);
+                    }))))
+        } else { None };
         let title = if self.consent.error {
             "Không xác minh được quyền. Thử lại để kiểm tra.".to_string()
         } else if state.is_null() {
@@ -302,8 +342,9 @@ impl Chat {
         };
         Some(col().gap(px(XS)).bg(rgb(PANEL)).rounded(px(BOX)).p(px(S))
             .child(caption(title,LABEL,INK))
-            .child(caption("Khi cả phòng đồng ý, Workers AI đọc tối đa 16 tin mới và tên 4 thẻ. Các trường trích xuất được lưu trên Cloudflare và hiện cho cả phòng. Rút đồng ý sẽ xóa thẻ chung.",SMALL,DIM))
-            .when(state["shadow"]==true,|d|d.child(caption("Thử nghiệm không sửa thẻ. Bạn có thể nhận câu hỏi riêng và đánh giá đúng hoặc sai. Chỉ lưu thống kê phản hồi.",SMALL,DIM)))
+            .child(caption(if state["shadow"]==true {"Khi cả phòng đồng ý, Workers AI đọc tối đa 16 tin để gợi ý riêng. Chỉ thao tác tay mới sửa thẻ chung. Rút đồng ý sẽ xóa thẻ."} else {"Khi cả phòng đồng ý, Workers AI đọc tối đa 16 tin mới và tên 4 thẻ. Các trường trích xuất được lưu trên Cloudflare và hiện cho cả phòng. Rút đồng ý sẽ xóa thẻ chung."},SMALL,DIM))
+            .when(state["shadow"]==true,|d|d.child(caption("Nếu bạn nhận câu hỏi đánh giá, quản lý phòng xem được thống kê theo ngày về phiếu, phủ định và số lần sửa tay. Báo cáo không chứa tin nhắn.",SMALL,DIM)))
+            .children(editor)
             .when(state["limited"]==true,|d|d.child(caption("Đã đạt giới hạn AI hôm nay. Bạn vẫn có thể tạo thẻ thủ công.",SMALL,DIM)))
             .child(row().gap(px(XS)).flex_wrap()
                 .when(enabled,|d|d.child(if agreed {button("withdraw","Rút đồng ý")} else {button("accept","Tôi đồng ý")}))

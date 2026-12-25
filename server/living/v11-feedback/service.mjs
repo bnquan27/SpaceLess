@@ -1,3 +1,4 @@
+import {daily,manualExpense} from './shadow.mjs'
 import {expenseRequest} from './request.mjs'
 import {context} from '../service.mjs'
 
@@ -11,19 +12,19 @@ const json=(data,status=200)=>Response.json(data,{status,headers:{'cache-control
 
 export async function handle(req,env,kv,model,events) {
   const path=new URL(req.url).pathname
-  const match=/^\/rooms\/([1-9]\d{0,18})\/(status|stream|enable|disable|feedback-on|feedback-off|accept|withdraw|predict|undo|resolve|add|close|remove|keep-place|change-place|set-place|join|leave)(?:\/([1-9]\d{0,18}))?$/.exec(path)
+  const match=/^\/rooms\/([1-9]\d{0,18})\/(status|shadow-report|expense|stream|enable|disable|feedback-on|feedback-off|accept|withdraw|predict|undo|resolve|add|close|remove|keep-place|change-place|set-place|join|leave)(?:\/([1-9]\d{0,18}))?$/.exec(path)
   const token=req.headers.get('authorization')
   const stream=match?.[2]==='stream'
   if(!match || req.method!==(stream?'GET':'POST') || !!match[3] !== (match[2]==='predict')) return json({},404)
   if(stream&&(!events?.open||req.headers.get('upgrade')?.toLowerCase()!=='websocket'))return json({},426)
   if(!token?.startsWith('Bearer ')) return json({},401)
   const [,roomId,op,source]=match
-  const edit=['undo','resolve','add','close','remove','keep-place','change-place','set-place','join','leave'].includes(op)
+  const edit=['expense','undo','resolve','add','close','remove','keep-place','change-place','set-place','join','leave'].includes(op)
   let body
   if(edit){
     if(!req.headers.get('content-type')?.startsWith('application/json')||!(Number(req.headers.get('content-length'))<=1024)||!req.headers.has('content-length'))return json({},400)
     body=await req.json().catch(()=>null)
-    if(!body?.revision&&!((op==='resolve'||op==='undo')&&body?.revision===null))return json({},400)
+    if(!body?.revision&&!((op==='resolve'||op==='undo'||op==='expense')&&body?.revision===null))return json({},400)
   }
   const get=async endpoint=>{
     const res=await env.API.fetch('https://spaceless-staging-api.whgaming200.workers.dev/api/v1/'+endpoint,
@@ -64,6 +65,12 @@ export async function handle(req,env,kv,model,events) {
     return {shadow:model==='shadow',feedback:model==='shadow'&&!!room?.feedback?.[user],question,canUndo:!!room?.since&&room.undo?.user===user&&room.undo.expires>Date.now()&&room.undo.revision===(room.draft?.revision??null)&&!room.draft?.locked,version:kv.get('revision:'+roomId)||0,draft:room?.since?room.draft:null,enabled:!!room,manager,agreed:!!room?.votes.includes(user),count:room?.votes.length||0,
       total:members.length,active:!!room?.since,limit:roomLimit,used:q?.day===day()?q.count:0,...extra}
   }
+  if(op==='shadow-report'){
+    if(!manager||model!=='shadow')return json({},403)
+    const date=new URL(req.url).searchParams.get('day')??day()
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(Date.parse(date))||new Date(date).toISOString().slice(0,10)!==date)return json({},400)
+    return json(daily(kv,roomId,date))
+  }
   if(stream)return events.open(roomId,user,snapshotForUser())
   const status=extra=>json(snapshotForUser(extra))
   if(op==='enable'||op==='disable'){
@@ -98,6 +105,13 @@ export async function handle(req,env,kv,model,events) {
     return status()
   }
   if(!room.since || !room.votes.includes(user)) return status()
+  if(op==='expense'){
+    if(model!=='shadow')return json({},403)
+    const code=manualExpense(room,user,body,kv,roomId,day())
+    if(code!==200)return json({},code)
+    save()
+    return status()
+  }
   if(op==='feedback-on'||op==='feedback-off'){
     if(model!=='shadow')return json({},403)
     if(op==='feedback-on')(room.feedback??={})[user]??=crypto.randomUUID()

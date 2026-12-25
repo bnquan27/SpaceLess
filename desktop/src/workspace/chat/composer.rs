@@ -371,7 +371,7 @@ impl Chat {
             .pb(px(M))
             .gap(px(XS))
             .children(problem.map(alert))
-            .children(self.consent_panel(cx))
+            .children(self.consent_panel(w, cx))
             .when(reading.is_none(), |d| d.children(self.hint_card(cx)))
             .when(reading.is_some(), |d| {
                 let pending=reading.is_some_and(|at|matches!(self.rows[at-1].source,super::Source::Waiting(_)));

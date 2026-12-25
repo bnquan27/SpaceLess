@@ -1,3 +1,4 @@
+import {daily,storeDaily,veto} from './shadow.mjs'
 import {allowed,input,decode,offer,confirm} from './expense.mjs'
 import {model,payload} from '../v11-context/model.mjs'
 import {expire,saveRoom} from '../deadlines.mjs'
@@ -29,15 +30,19 @@ export async function expenseRequest({roomId,user,op,body,source,env,kv,get,json
   if(shadow&&op==='resolve'){
     const pending=kv.get(slot)?.pending
     if(!enrollment||!['correct','incorrect'].includes(body.choice))return json({},403)
-    if(!pending||pending.id!==body.request||pending.enrollment!==enrollment||pending.epoch!==epoch||
+    if(!pending?.day||pending.id!==body.request||pending.enrollment!==enrollment||pending.epoch!==epoch||
        pending.revision!==body.revision||pending.expires<=Date.now()||!await fresh(pending.proof))return json({},409)
     const stats=kv.get(slot)
     room=expire(kv,roomId,events)
-    if(stats?.pending?.id!==pending.id||stats.day!==day()||pending.expires<=Date.now()||
+    if(stats?.pending?.id!==pending.id||pending.expires<=Date.now()||
        room?.feedback?.[user]!==enrollment||room?.draft?.revision!==pending.revision||
        !allowed(room,user)||room.epoch!==epoch)return json({},409)
-    const votes=(stats.votes??={})[pending.op]??={correct:0,incorrect:0}
+    const row=daily(kv,roomId,pending.day)
+    const votes=row.votes[pending.op]??={correct:0,incorrect:0}
     votes[body.choice]++
+    const group=row.byVeto[pending.veto?'blocked':'passed']??={correct:0,incorrect:0}
+    group[body.choice]++
+    storeDaily(kv,roomId,row)
     delete stats.pending
     kv.put(slot,stats)
     return status()
@@ -84,16 +89,16 @@ export async function expenseRequest({roomId,user,op,body,source,env,kv,get,json
   const question=offer(shadow?structuredClone(room):room,user,mutation,source,evidence)
   if(!question)return status()
   if(shadow){
-    const old=kv.get(slot)
-    const stats=old?.day===today?old:{day:today,counts:{}}
-    const {counts}=stats
-    counts[mutation.op]=(counts[mutation.op]||0)+1
+    const row=daily(kv,roomId,day())
+    row.counts[mutation.op]=(row.counts[mutation.op]||0)+1
+    storeDaily(kv,roomId,row)
+    const stats=kv.get(slot)??{}
     if(!enrollment||room.feedback?.[user]!==enrollment||draft.revision!==room.draft.revision){
-      kv.put(slot,stats)
       return status()
     }
     const {id,revision,expires}=question
-    stats.pending={id,revision,expires,enrollment,epoch,proof:evidence,op:mutation.op}
+    stats.shown={revision,expires,enrollment}
+    stats.pending={day:row.day,veto:veto(last.content),id,revision,expires,enrollment,epoch,proof:evidence,op:mutation.op}
     kv.put(slot,stats)
     return status({question:show({...question,prompt:'Gợi ý này đúng không? '+question.prompt+' Chỉ ghi phản hồi, thẻ giữ nguyên.',choices:['correct','incorrect'],labels:{correct:'Đúng',incorrect:'Sai'}},verified)})
   }
