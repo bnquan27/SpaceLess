@@ -72,6 +72,74 @@ async function verifyLinks({api, account, request}) {
 }
 
 export async function verifyRooms({api, account, request, connect: openSocket, uploadSigned, query, providerLines}) {
+  if (process.argv.includes('--dm-ui')) {
+    const reader = await account({full_name:'Minh An'})
+    const peer = await account({full_name:'QA Peer'})
+    const {body:pending} = await request('POST','/friends/requests',{token:peer.token,body:{target_user_id:reader.id},status:201})
+    await request('PATCH','/friends/requests/'+pending.request_id,{token:reader.token,body:{decision:'ACCEPT'}})
+    const {body:dm} = await request('POST','/dms',{token:peer.token,body:{target_user_id:reader.id},status:201})
+    const messages = '/rooms/'+dm.room_id+'/messages'
+    const bytes = Buffer.from('Attachment-only DM fixture')
+    const {body:grant} = await request('POST','/rooms/'+dm.room_id+'/uploads/presign',{token:peer.token,body:{file_name:'qa-dm.txt',mime_type:'text/plain',file_size_bytes:bytes.length}})
+    assert.equal((await uploadSigned(grant,bytes)).status,200)
+    const {body:first} = await request('POST',messages,{token:peer.token,body:{client_id:'qa-dm-fixture',content:'',upload_ids:[grant.upload_id]},status:201})
+    const start = Date.now()
+    const dir = resolve('docs/qa/gpui')
+    await mkdir(dir,{recursive:true})
+    const shot = name=>resolve(dir,'dec25-dm-'+name+'.png')
+    const keys = 'sleep:3000 ctrl-a type:'+reader.username+' tab type:'+reader.password+
+      ' enter sleep:3500 shot:dec25-dm-preview ctrl-k sleep:500 type:peer sleep:500 enter sleep:2000 shot:dec25-dm-open '+
+      ' type:HelloDM enter sleep:2600 shot:dec25-dm-sent sleep:3100 shot:dec25-dm-revoked type:ShouldNotSend enter sleep:1600'
+    const env = {...process.env,USERNAME:'DmQA'+start,SPACELESS_QA_SCALE:'100',SPACELESS_QA_DATA:resolve('desktop/target/dm-'+start),
+      SPACELESS_DESKTOP_LOCAL_API:new URL('/api/v1',api).href,SPACELESS_SCREENSHOT:shot('end'),SPACELESS_QA_KEYS:keys}
+    delete env.SPACELESS_QA_KEEP
+    const app = spawn(resolve('desktop/target/debug/spaceless.exe'),[],{env,timeout:45000,stdio:['ignore','ignore','inherit']})
+    const done = once(app,'exit')
+    try {
+      while(app.exitCode===null && app.signalCode===null && Date.now()-start<35000){
+        if((await stat(shot('sent')).catch(()=>null))?.mtimeMs>=start)break
+        await wait(100)
+      }
+      assert.ok((await stat(shot('sent'))).mtimeMs>=start)
+      const history = (await request('GET',messages,{token:reader.token})).body.items
+      assert.equal(history.length,2)
+      assert.equal(history.find(m=>m.message_id===first.message_id).attachments[0].file_name,'qa-dm.txt')
+      assert.equal(history.find(m=>m.sender_id===reader.id).content,'HelloDM')
+      await request('DELETE','/friends/'+peer.id,{token:reader.token,status:204})
+      assert.equal((await done)[0],0)
+      const snapshot = (await request('GET','/bootstrap',{token:reader.token})).body
+      assert.equal(snapshot.dms.find(room=>room.room_id===dm.room_id).is_read_only,true)
+      assert.deepEqual((await request('GET',messages,{token:reader.token})).body.items.map(m=>m.message_id),history.map(m=>m.message_id))
+      assert.ok((await stat(shot('revoked'))).mtimeMs>=start)
+      console.log('PASS GPUI attachment-only DM startup, quick search, send and read-only after unfriend')
+    } finally { if(app.exitCode===null)app.kill() }
+    return
+  }
+  if (process.argv.includes('--register-ui')) {
+    const stamp = Date.now()
+    const username = 'qa_register_' + stamp
+    const fullName = 'QA Registration'
+    const email = username + '@example.invalid'
+    const password = 'QaPreview123!'
+    const dir = resolve('docs/qa/gpui')
+    await mkdir(dir,{recursive:true})
+    const fields = [username,fullName,email,'0900000001','01/01/2000',password,password]
+    const keys = 'sleep:3000 click:890,602 sleep:900 shot:dec25-register-form ' +
+      fields.map(v=>'ctrl-a type:'+encodeURIComponent(v)).join(' tab ') +
+      ' shot:dec25-register-filled enter sleep:5500'
+    const screenshot = resolve(dir,'dec25-register-connected.png')
+    const env = {...process.env,USERNAME:'RegisterQA'+stamp,SPACELESS_QA_SCALE:'100',
+      SPACELESS_DESKTOP_LOCAL_API:new URL('/api/v1',api).href,SPACELESS_QA_DATA:resolve('desktop/target/register-'+stamp),
+      SPACELESS_SCREENSHOT:screenshot,SPACELESS_QA_KEYS:keys}
+    delete env.SPACELESS_QA_KEEP
+    const child = spawn(resolve('desktop/target/debug/spaceless.exe'),[],{env,timeout:45000,stdio:['ignore','ignore','inherit']})
+    assert.equal((await once(child,'exit'))[0],0)
+    const {rows} = await query('SELECT u.username,u.full_name,d.email,d.phone,d.date_of_birth::text AS birth,(SELECT count(*)::int FROM auth_sessions s WHERE s.user_id=u.id) AS sessions FROM users u JOIN user_details d ON d.user_id=u.id WHERE u.username=$1',[username])
+    assert.deepEqual(rows,[{username,full_name:fullName,email,phone:'0900000001',birth:'2000-01-01',sessions:1}])
+    assert.ok((await stat(screenshot)).mtimeMs>=stamp)
+    console.log('PASS GPUI registration and automatic login on the isolated Worker')
+    return
+  }
   if (process.argv.includes('--spelling')) {
     const reader = await account({full_name:'Minh An'})
     const post = async(path,body)=>(await request('POST',path,{token:reader.token,body,status:201})).body
@@ -219,18 +287,21 @@ Write-Output "$name $count"
   const messages = '/rooms/' + room_id + '/messages'
   await call('POST', messages, {client_id:'fixture-before', content:'Lịch sử đầu tiên'}, 201)
   const max = process.argv.includes('--maximized')
-  const prefix = max ? 'max74' : 'std74'
+  const noClipboard = process.argv.includes('--no-system-clipboard')
+  const prefix = (max ? 'max74' : 'std74') + (noClipboard ? '-local' : '')
   const dir = resolve('docs/qa/gpui')
   await mkdir(dir, {recursive:true})
   const shot = name => resolve(dir, prefix + '-' + name + '.png')
   const capture = name => ' shot:' + prefix + '-' + name + ' '
   const boundary = 'a'.repeat(3999) + '👋'
-  const keys = 'sleep:2500 ctrl-a type:Thu ctrl-a ctrl-c end ctrl-v' + capture('login-copy') +
-    'ctrl-a ctrl-x' + capture('login-cut') + 'ctrl-v' + capture('login-paste') + 'ctrl-a type:' + reader.username + ' tab type:' + reader.password +
+  const loginClipboard = noClipboard ? '' : ' ctrl-a type:Thu ctrl-a ctrl-c end ctrl-v' + capture('login-copy') +
+    'ctrl-a ctrl-x' + capture('login-cut') + 'ctrl-v' + capture('login-paste')
+  const composerClipboard = noClipboard ? ' ' : ' type:Thu ctrl-a ctrl-c end ctrl-v' + capture('copy') +
+    'ctrl-a ctrl-x' + capture('cut') + 'ctrl-v' + capture('paste')
+  const keys = 'sleep:2500' + loginClipboard + ' ctrl-a type:' + reader.username + ' tab type:' + reader.password +
     ' enter sleep:3300 ctrl-k sleep:500 type:ghi sleep:500 enter sleep:1200' + capture('before') +
     'sleep:2900' + capture('renamed') + 'sleep:2900' + capture('moved') +
-    'click:720,' + (max ? 790 : 690) + ' type:Thu ctrl-a ctrl-c end ctrl-v' + capture('copy') +
-    'ctrl-a ctrl-x' + capture('cut') + 'ctrl-v' + capture('paste') +
+    'click:720,' + (max ? 790 : 690) + composerClipboard +
     'ctrl-a backspace mark:' + boundary + 'x unmark enter sleep:500' + capture('over') +
     'backspace enter sleep:1800' + capture('sent') + 'sleep:3200' + capture('private') + 'sleep:3100' + capture('revoked') +
     'sleep:3000' + capture('deleted') +
