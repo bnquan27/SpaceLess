@@ -885,7 +885,8 @@ async function verifyDrops({api,account,request,uploadSigned}) {
   const {body:room} = await request('POST','/channels/'+channel.channel_id+'/rooms',{
     token,status:201,body:{room_name:'Tài liệu',type:'TEXT',is_private:false}})
   const max = process.argv.includes('--maximized')
-  const media = process.argv.includes('--mp4') ? 'mp4' : process.argv.includes('--mp3') ? 'mp3' : null
+  const discard = process.argv.includes('--discard')
+  const media = discard || process.argv.includes('--mp4') ? 'mp4' : process.argv.includes('--mp3') ? 'mp3' : null
   const previews = process.argv.includes('--previews')
   const prefix = (max ? 'max' : 'std') + (media || (previews ? '87':'79'))
   const dir = resolve('docs/qa/gpui')
@@ -945,7 +946,15 @@ async function verifyDrops({api,account,request,uploadSigned}) {
   const iconTargets = new Set()
   let expectedIcon
   const grants = new Map()
+  const rejected = []
   const proxy = createServer(async (req,res) => {
+    if (discard && req.method === 'POST' && req.url.endsWith('/uploads/presign')) {
+      let body = ''
+      for await (const chunk of req) body += chunk
+      rejected.push(JSON.parse(body).mime_type)
+      res.writeHead(400, {'content-type':'application/json'})
+      return res.end(JSON.stringify({error:{code:'BAD_REQUEST',message:'Định dạng tệp không được hỗ trợ.'}}))
+    }
     if (icons && req.method==='POST' && req.url.endsWith('/channels')) creates++
     const save = icons && req.method==='PATCH' && /\/channels\/\d+$/.test(req.url)
     if (save) iconTargets.add(req.url)
@@ -1004,6 +1013,56 @@ async function verifyDrops({api,account,request,uploadSigned}) {
   const sockets = forwardSockets(proxy,api)
   await new Promise(r => proxy.listen(0,'127.0.0.1',r))
   const origin = 'http://127.0.0.1:'+proxy.address().port
+  if (discard) {
+    const label = max?'max78':'std78'
+    const start = Date.now()
+    const shot = name => ' shot:'+label+'-'+name+' '
+    const remove = max?'click:789,741 sleep:800 ':'click:550,642 sleep:800 '
+    const keep = max?'click:970,253 sleep:950 ':'click:667,243 sleep:950 '
+    const confirm = max?'click:1038,253 sleep:1200 ':'click:735,243 sleep:1200 '
+    const sequence = 'sleep:3000 ctrl-a type:'+reader.username+' tab type:'+reader.password+
+      ' enter sleep:3500 ctrl-k sleep:500 type:tai sleep:500 enter sleep:1800 '+
+      'hover:750,420 drop:clip.mp4 sleep:1150 enter sleep:3000'+shot('failed')+
+      remove+shot('confirm')+keep+shot('kept')+remove+confirm+shot('cleared')+
+      'sleep:850 type:AfterDiscard enter sleep:2600'
+    const env = {...process.env,USERNAME:label,SPACELESS_QA_SCALE:'100',SPACELESS_QA_DATA:data,
+      SPACELESS_QA_DEVICES:'440',SPACELESS_DESKTOP_LOCAL_API:origin+'/api/v1',
+      SPACELESS_SCREENSHOT:resolve(dir,label+'-sent.png'),SPACELESS_QA_KEYS:sequence,
+      RUST_BACKTRACE:'1'}
+    delete env.SPACELESS_QA_KEEP
+    const app = spawn(resolve('desktop/target/debug/spaceless.exe'),max?['--maximized']:[],{
+      env,timeout:45000,stdio:['ignore','ignore','pipe']})
+    let log = ''
+    app.stderr.setEncoding('utf8').on('data',chunk=>{ log+=chunk })
+    try {
+      const done = once(app,'close')
+      const queue = async () => {
+        const saved = JSON.parse(await readFile(resolve(data,'account-'+reader.id+'.json'),'utf8'))
+        return saved.outbox[room.room_id] || []
+      }
+      const states = []
+      for (const name of ['kept','cleared']) {
+        const path = resolve(dir,label+'-'+name+'.png')
+        while (app.exitCode === null && app.signalCode === null && !((await stat(path).catch(()=>null))?.mtimeMs>=start)) await wait(80)
+        if (app.exitCode === null) states.push((await queue()).length)
+      }
+      const [code] = await done
+      if (code !== 0) console.log(log.split(/\r?\n/).filter(row=>/panicked|already being updated|workspace::chat|workspace::act/.test(row)).slice(0,12).join('\n'))
+      assert.equal(code,0)
+      assert.deepEqual(rejected,['video/mp4'])
+      assert.deepEqual(states,[1,0])
+      for (const name of ['failed','confirm','kept','cleared','sent']) assert.ok((await stat(resolve(dir,label+'-'+name+'.png'))).mtimeMs>=start)
+      assert.equal((await queue()).length,0)
+      const {body} = await request('GET','/rooms/'+room.room_id+'/messages',{token})
+      assert.deepEqual(body.items.map(item=>item.content),['AfterDiscard'])
+      console.log('PASS rejected MP4, confirmed discard, empty outbox and subsequent send')
+      return
+    } finally {
+      for(const socket of sockets) socket.destroy()
+      proxy.close()
+      proxy.closeAllConnections()
+    }
+  }
   if (saveAs) {
     const label = max?'max92':'std92'
     const other = resolve(data,'other','chosen.txt')

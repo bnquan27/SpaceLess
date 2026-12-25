@@ -250,7 +250,10 @@ impl Chat {
                     "Bỏ tin",
                     move |_, w, cx| {
                         w.close_dialog(cx);
-                        chat.update(cx, |s, cx| s.drop_failed(&client, w, cx)).ok();
+                        let (chat, client) = (chat.clone(), client.clone());
+                        w.defer(cx, move |w, cx| {
+                            chat.update(cx, |s, cx| s.drop_failed(&client, w, cx)).ok();
+                        });
                     },
                     w,
                     cx,
