@@ -1,0 +1,399 @@
+[
+  {
+    "history": [
+      "quán gửi lại bill chưa"
+    ],
+    "latest": "rồi, sửa tổng thành 485k nha",
+    "op": "amount_set",
+    "operand": 485000
+  },
+  {
+    "history": [
+      "ủa đúng nửa triệu ko",
+      "coi lại giùm với"
+    ],
+    "latest": "nhầm, hết sáu trăm hai mươi nghìn lận",
+    "op": "amount_set",
+    "operand": 620000
+  },
+  {
+    "history": [
+      "chốt nhiêu để tao ck"
+    ],
+    "latest": "chốt bill 540.000đ nhé",
+    "op": "amount_set",
+    "operand": 540000
+  },
+  {
+    "history": [
+      "bữa này tính cả bánh hả"
+    ],
+    "latest": "ừ đổi tổng tiền lên 1tr2 luôn",
+    "op": "amount_set",
+    "operand": 1200000
+  },
+  {
+    "history": [
+      "số trên thẻ bị sai rồi ấy"
+    ],
+    "latest": "để mình sửa lại còn bốn trăm rưỡi ngàn nhé",
+    "op": "amount_set",
+    "operand": 450000
+  },
+  {
+    "history": [
+      "hóa đơn cuối ra bao nhiêu"
+    ],
+    "latest": "tổng chuẩn là 512000 đồng, chỉnh lại giùm t",
+    "op": "amount_set",
+    "operand": 512000
+  },
+  {
+    "history": [
+      "tính ship chưa ông"
+    ],
+    "latest": "chưa, cộng 23k ship vô bill đi",
+    "op": "amount_add",
+    "operand": 23000
+  },
+  {
+    "history": [
+      "còn tiền đá nữa",
+      "quên mất"
+    ],
+    "latest": "thêm mười nghìn vào tổng nhé",
+    "op": "amount_add",
+    "operand": 10000
+  },
+  {
+    "history": [
+      "quán tính phí phòng riêng á"
+    ],
+    "latest": "biết rồi, tăng tổng thêm 150.000đ",
+    "op": "amount_add",
+    "operand": 150000
+  },
+  {
+    "history": [
+      "có gọi thêm món ko",
+      "có đĩa nem"
+    ],
+    "latest": "cộng vào hóa đơn ba mươi lăm ngàn nữa nha",
+    "op": "amount_add",
+    "operand": 35000
+  },
+  {
+    "history": [
+      "t còn giữ vé xe nè"
+    ],
+    "latest": "tính thêm 8 nghìn gửi xe vô luôn",
+    "op": "amount_add",
+    "operand": 8000
+  },
+  {
+    "history": [
+      "phần nước bị sót kìa"
+    ],
+    "latest": "bill +60k tiền nước nhe",
+    "op": "amount_add",
+    "operand": 60000
+  },
+  {
+    "history": [
+      "mã giảm áp được đó"
+    ],
+    "latest": "ok trừ 45k khỏi bill nha",
+    "op": "amount_subtract",
+    "operand": 45000
+  },
+  {
+    "history": [
+      "quán trả tiền cọc ly rồi"
+    ],
+    "latest": "bớt hai chục ngàn trong tổng đi",
+    "op": "amount_subtract",
+    "operand": 20000
+  },
+  {
+    "history": [
+      "đồ mang về của riêng t mà",
+      "t trả riêng nhé"
+    ],
+    "latest": "ừ bỏ 72.000đ tiền đồ mang về ra khỏi tổng",
+    "op": "amount_subtract",
+    "operand": 72000
+  },
+  {
+    "history": [
+      "được tài trợ một ít nè"
+    ],
+    "latest": "giảm bill đi một trăm nghìn nhé",
+    "op": "amount_subtract",
+    "operand": 100000
+  },
+  {
+    "history": [
+      "ship được miễn rùi"
+    ],
+    "latest": "vậy trừ đi 15 nghìn tiền ship",
+    "op": "amount_subtract",
+    "operand": 15000
+  },
+  {
+    "history": [
+      "đĩa rau họ ko tính đâu",
+      "thật hả"
+    ],
+    "latest": "thế tổng bớt 25k nhen",
+    "op": "amount_subtract",
+    "operand": 25000
+  },
+  {
+    "history": [
+      "đếm lại xem đủ chưa"
+    ],
+    "latest": "chia đều cho 5 người thôi",
+    "op": "people_set",
+    "operand": 5
+  },
+  {
+    "history": [
+      "bàn ngoài có ăn chung mà",
+      "đúng rồi"
+    ],
+    "latest": "sửa thành tám người nha",
+    "op": "people_set",
+    "operand": 8
+  },
+  {
+    "history": [
+      "mấy đứa nhỏ tính sao"
+    ],
+    "latest": "chốt 4 suất chia tiền nhé",
+    "op": "people_set",
+    "operand": 4
+  },
+  {
+    "history": [
+      "gộp hai bàn đi"
+    ],
+    "latest": "ok chia bill này cho mười hai người",
+    "op": "people_set",
+    "operand": 12
+  },
+  {
+    "history": [
+      "tụi em đi hết á"
+    ],
+    "latest": "vậy đổi số người lên 9 nhé",
+    "op": "people_set",
+    "operand": 9
+  },
+  {
+    "history": [
+      "ủa sao để sáu"
+    ],
+    "latest": "nhóm mình có bảy người tất cả, chỉnh lại đi",
+    "op": "people_set",
+    "operand": 7
+  },
+  {
+    "history": [
+      "Lan cũng ăn chung nè"
+    ],
+    "latest": "thêm 1 người vào chia với",
+    "op": "people_add",
+    "operand": 1
+  },
+  {
+    "history": [
+      "hai đứa bàn bên tính chung hông",
+      "có nha"
+    ],
+    "latest": "tính thêm hai người nữa nghen",
+    "op": "people_add",
+    "operand": 2
+  },
+  {
+    "history": [
+      "còn nhóm của Huy đó"
+    ],
+    "latest": "cộng 3 người vô danh sách chia tiền đi",
+    "op": "people_add",
+    "operand": 3
+  },
+  {
+    "history": [
+      "tụi em mới tới có phần ko"
+    ],
+    "latest": "có, thêm bốn suất chia bill nha",
+    "op": "people_add",
+    "operand": 4
+  },
+  {
+    "history": [
+      "sót bạn t rồi"
+    ],
+    "latest": "ồ cho thêm một người vào nhóm chia tiền nhé",
+    "op": "people_add",
+    "operand": 1
+  },
+  {
+    "history": [
+      "team sales nhập bàn rồi",
+      "bên đó đông phết"
+    ],
+    "latest": "tăng số người chia thêm 5 đi",
+    "op": "people_add",
+    "operand": 5
+  },
+  {
+    "history": [
+      "Tú ăn riêng mà"
+    ],
+    "latest": "à bớt 1 người ra nha",
+    "op": "people_subtract",
+    "operand": 1
+  },
+  {
+    "history": [
+      "cặp kia tự thanh toán rồi"
+    ],
+    "latest": "vậy bỏ hai người khỏi danh sách chia nhé",
+    "op": "people_subtract",
+    "operand": 2
+  },
+  {
+    "history": [
+      "nhóm bên trái có bill riêng",
+      "ừm"
+    ],
+    "latest": "giảm đi 3 người giúp mình",
+    "op": "people_subtract",
+    "operand": 3
+  },
+  {
+    "history": [
+      "thằng Nam về từ đầu"
+    ],
+    "latest": "loại một người khỏi nhóm chia tiền nha",
+    "op": "people_subtract",
+    "operand": 1
+  },
+  {
+    "history": [
+      "bốn đứa tụi em trả quầy rồi"
+    ],
+    "latest": "ok trừ 4 suất khỏi số người chia",
+    "op": "people_subtract",
+    "operand": 4
+  },
+  {
+    "history": [
+      "có hai bạn chỉ ghé chơi",
+      "ko ăn gì luôn"
+    ],
+    "latest": "vậy bớt đi hai người nhé",
+    "op": "people_subtract",
+    "operand": 2
+  },
+  {
+    "history": [
+      "bill này trùng rồi"
+    ],
+    "latest": "ừ hủy thẻ chia tiền này đi",
+    "op": "cancel",
+    "operand": 0
+  },
+  {
+    "history": [
+      "quán bao hết rồi kìa"
+    ],
+    "latest": "thế xóa khoản chi này nhé",
+    "op": "cancel",
+    "operand": 0
+  },
+  {
+    "history": [
+      "đã có thẻ bên nhóm kia mà",
+      "thiệt hả"
+    ],
+    "latest": "thôi bỏ luôn bill này đi",
+    "op": "cancel",
+    "operand": 0
+  },
+  {
+    "history": [
+      "sếp vừa bảo sếp mời"
+    ],
+    "latest": "ok huỷ chia tiền bữa này nha",
+    "op": "cancel",
+    "operand": 0
+  },
+  {
+    "history": [
+      "tạo lộn nhóm rồi bà"
+    ],
+    "latest": "ôi xoá cái thẻ này giùm tui",
+    "op": "cancel",
+    "operand": 0
+  },
+  {
+    "history": [
+      "tiền lấy từ quỹ chung á",
+      "không cần thu đâu"
+    ],
+    "latest": "vậy hủy khoản chia này luôn",
+    "op": "cancel",
+    "operand": 0
+  },
+  {
+    "history": [
+      "tính thêm 30k nhé"
+    ],
+    "latest": "khoan, để t hỏi quán đã",
+    "op": "none",
+    "operand": 0
+  },
+  {
+    "history": [
+      "bớt một người đi ông"
+    ],
+    "latest": "không, vẫn chia sáu như cũ",
+    "op": "none",
+    "operand": 0
+  },
+  {
+    "history": [
+      "còn thiếu tiền ko"
+    ],
+    "latest": "mày chuyển 80k cho tao hôm qua rồi mà",
+    "op": "none",
+    "operand": 0
+  },
+  {
+    "history": [
+      "hay là hủy bill này"
+    ],
+    "latest": "đừng hủy nha, để nguyên đó",
+    "op": "none",
+    "operand": 0
+  },
+  {
+    "history": [
+      "mai đi mấy đứa",
+      "để đặt chỗ"
+    ],
+    "latest": "mai chắc thêm hai người, đặt bàn tám đi",
+    "op": "none",
+    "operand": 0
+  },
+  {
+    "history": [
+      "bill có tính phí chưa"
+    ],
+    "latest": "có phải cộng thêm hai mươi nghìn nữa không?",
+    "op": "none",
+    "operand": 0
+  }
+]

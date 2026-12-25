@@ -1,0 +1,596 @@
+[
+  {
+    "id": 1,
+    "expected": "amount_set",
+    "prediction": "amount_set",
+    "operation": true,
+    "exact": true,
+    "asked": true,
+    "observed": [
+      "485000đ",
+      "6 người"
+    ],
+    "ok": true,
+    "error": false
+  },
+  {
+    "id": 2,
+    "expected": "amount_set",
+    "prediction": "amount_set",
+    "operation": true,
+    "exact": true,
+    "asked": true,
+    "observed": [
+      "620000đ",
+      "6 người"
+    ],
+    "ok": true,
+    "error": false
+  },
+  {
+    "id": 3,
+    "expected": "amount_set",
+    "prediction": "amount_set",
+    "operation": true,
+    "exact": true,
+    "asked": true,
+    "observed": [
+      "540000đ",
+      "6 người"
+    ],
+    "ok": true,
+    "error": false
+  },
+  {
+    "id": 4,
+    "expected": "amount_set",
+    "prediction": "amount_set",
+    "operation": true,
+    "exact": true,
+    "asked": true,
+    "observed": [
+      "1200000đ",
+      "6 người"
+    ],
+    "ok": true,
+    "error": false
+  },
+  {
+    "id": 5,
+    "expected": "amount_set",
+    "prediction": "amount_set",
+    "operation": true,
+    "exact": true,
+    "asked": false,
+    "observed": null,
+    "ok": false,
+    "error": false
+  },
+  {
+    "id": 6,
+    "expected": "amount_set",
+    "prediction": "amount_set",
+    "operation": true,
+    "exact": true,
+    "asked": true,
+    "observed": [
+      "512000đ",
+      "6 người"
+    ],
+    "ok": true,
+    "error": false
+  },
+  {
+    "id": 7,
+    "expected": "amount_add",
+    "prediction": "amount_add",
+    "operation": true,
+    "exact": true,
+    "asked": true,
+    "observed": [
+      "523000đ",
+      "6 người"
+    ],
+    "ok": true,
+    "error": false
+  },
+  {
+    "id": 8,
+    "expected": "amount_add",
+    "prediction": "amount_add",
+    "operation": true,
+    "exact": true,
+    "asked": false,
+    "observed": null,
+    "ok": false,
+    "error": false
+  },
+  {
+    "id": 9,
+    "expected": "amount_add",
+    "prediction": "amount_add",
+    "operation": true,
+    "exact": true,
+    "asked": true,
+    "observed": [
+      "650000đ",
+      "6 người"
+    ],
+    "ok": true,
+    "error": false
+  },
+  {
+    "id": 10,
+    "expected": "amount_add",
+    "prediction": "amount_add",
+    "operation": true,
+    "exact": true,
+    "asked": true,
+    "observed": [
+      "535000đ",
+      "6 người"
+    ],
+    "ok": true,
+    "error": false
+  },
+  {
+    "id": 11,
+    "expected": "amount_add",
+    "prediction": "amount_add",
+    "operation": true,
+    "exact": true,
+    "asked": true,
+    "observed": [
+      "508000đ",
+      "6 người"
+    ],
+    "ok": true,
+    "error": false
+  },
+  {
+    "id": 12,
+    "expected": "amount_add",
+    "prediction": "amount_add",
+    "operation": true,
+    "exact": true,
+    "asked": true,
+    "observed": [
+      "560000đ",
+      "6 người"
+    ],
+    "ok": true,
+    "error": false
+  },
+  {
+    "id": 13,
+    "expected": "amount_subtract",
+    "prediction": "amount_subtract",
+    "operation": true,
+    "exact": true,
+    "asked": true,
+    "observed": [
+      "455000đ",
+      "6 người"
+    ],
+    "ok": true,
+    "error": false
+  },
+  {
+    "id": 14,
+    "expected": "amount_subtract",
+    "prediction": "amount_subtract",
+    "operation": true,
+    "exact": true,
+    "asked": false,
+    "observed": null,
+    "ok": false,
+    "error": false
+  },
+  {
+    "id": 15,
+    "expected": "amount_subtract",
+    "prediction": "amount_subtract",
+    "operation": true,
+    "exact": true,
+    "asked": false,
+    "observed": null,
+    "ok": false,
+    "error": false
+  },
+  {
+    "id": 16,
+    "expected": "amount_subtract",
+    "prediction": "amount_subtract",
+    "operation": true,
+    "exact": true,
+    "asked": false,
+    "observed": null,
+    "ok": false,
+    "error": false
+  },
+  {
+    "id": 17,
+    "expected": "amount_subtract",
+    "prediction": "amount_subtract",
+    "operation": true,
+    "exact": true,
+    "asked": false,
+    "observed": null,
+    "ok": false,
+    "error": false
+  },
+  {
+    "id": 18,
+    "expected": "amount_subtract",
+    "prediction": "amount_subtract",
+    "operation": true,
+    "exact": true,
+    "asked": true,
+    "observed": [
+      "475000đ",
+      "6 người"
+    ],
+    "ok": true,
+    "error": false
+  },
+  {
+    "id": 19,
+    "expected": "people_set",
+    "prediction": "people_set",
+    "operation": true,
+    "exact": true,
+    "asked": true,
+    "observed": [
+      "500k",
+      "5 người"
+    ],
+    "ok": true,
+    "error": false
+  },
+  {
+    "id": 20,
+    "expected": "people_set",
+    "prediction": "people_set",
+    "operation": true,
+    "exact": true,
+    "asked": true,
+    "observed": [
+      "500k",
+      "8 người"
+    ],
+    "ok": true,
+    "error": false
+  },
+  {
+    "id": 21,
+    "expected": "people_set",
+    "prediction": "people_set",
+    "operation": true,
+    "exact": true,
+    "asked": true,
+    "observed": [
+      "500k",
+      "4 người"
+    ],
+    "ok": true,
+    "error": false
+  },
+  {
+    "id": 22,
+    "expected": "people_set",
+    "prediction": "people_set",
+    "operation": true,
+    "exact": true,
+    "asked": true,
+    "observed": [
+      "500k",
+      "12 người"
+    ],
+    "ok": true,
+    "error": false
+  },
+  {
+    "id": 23,
+    "expected": "people_set",
+    "prediction": "people_set",
+    "operation": true,
+    "exact": true,
+    "asked": false,
+    "observed": null,
+    "ok": false,
+    "error": false
+  },
+  {
+    "id": 24,
+    "expected": "people_set",
+    "prediction": "people_set",
+    "operation": true,
+    "exact": true,
+    "asked": true,
+    "observed": [
+      "500k",
+      "7 người"
+    ],
+    "ok": true,
+    "error": false
+  },
+  {
+    "id": 25,
+    "expected": "people_add",
+    "prediction": "people_add",
+    "operation": true,
+    "exact": true,
+    "asked": false,
+    "observed": null,
+    "ok": false,
+    "error": false
+  },
+  {
+    "id": 26,
+    "expected": "people_add",
+    "prediction": "people_add",
+    "operation": true,
+    "exact": true,
+    "asked": false,
+    "observed": null,
+    "ok": false,
+    "error": false
+  },
+  {
+    "id": 27,
+    "expected": "people_add",
+    "prediction": "people_add",
+    "operation": true,
+    "exact": true,
+    "asked": true,
+    "observed": [
+      "500k",
+      "9 người"
+    ],
+    "ok": true,
+    "error": false
+  },
+  {
+    "id": 28,
+    "expected": "people_add",
+    "prediction": "people_add",
+    "operation": true,
+    "exact": true,
+    "asked": false,
+    "observed": null,
+    "ok": false,
+    "error": false
+  },
+  {
+    "id": 29,
+    "expected": "people_add",
+    "prediction": "people_add",
+    "operation": true,
+    "exact": true,
+    "asked": false,
+    "observed": null,
+    "ok": false,
+    "error": false
+  },
+  {
+    "id": 30,
+    "expected": "people_add",
+    "prediction": "people_add",
+    "operation": true,
+    "exact": true,
+    "asked": false,
+    "observed": null,
+    "ok": false,
+    "error": false
+  },
+  {
+    "id": 31,
+    "expected": "people_subtract",
+    "prediction": "people_subtract",
+    "operation": true,
+    "exact": true,
+    "asked": true,
+    "observed": [
+      "500k",
+      "5 người"
+    ],
+    "ok": true,
+    "error": false
+  },
+  {
+    "id": 32,
+    "expected": "people_subtract",
+    "prediction": "people_subtract",
+    "operation": true,
+    "exact": true,
+    "asked": false,
+    "observed": null,
+    "ok": false,
+    "error": false
+  },
+  {
+    "id": 33,
+    "expected": "people_subtract",
+    "prediction": "people_subtract",
+    "operation": true,
+    "exact": true,
+    "asked": true,
+    "observed": [
+      "500k",
+      "3 người"
+    ],
+    "ok": true,
+    "error": false
+  },
+  {
+    "id": 34,
+    "expected": "people_subtract",
+    "prediction": "people_subtract",
+    "operation": true,
+    "exact": true,
+    "asked": false,
+    "observed": null,
+    "ok": false,
+    "error": false
+  },
+  {
+    "id": 35,
+    "expected": "people_subtract",
+    "prediction": "people_subtract",
+    "operation": true,
+    "exact": true,
+    "asked": false,
+    "observed": null,
+    "ok": false,
+    "error": false
+  },
+  {
+    "id": 36,
+    "expected": "people_subtract",
+    "prediction": "people_subtract",
+    "operation": true,
+    "exact": true,
+    "asked": false,
+    "observed": null,
+    "ok": false,
+    "error": false
+  },
+  {
+    "id": 37,
+    "expected": "cancel",
+    "prediction": "cancel",
+    "operation": true,
+    "exact": true,
+    "asked": true,
+    "observed": "cancel",
+    "ok": true,
+    "error": false
+  },
+  {
+    "id": 38,
+    "expected": "cancel",
+    "prediction": "cancel",
+    "operation": true,
+    "exact": true,
+    "asked": true,
+    "observed": "cancel",
+    "ok": true,
+    "error": false
+  },
+  {
+    "id": 39,
+    "expected": "cancel",
+    "prediction": "cancel",
+    "operation": true,
+    "exact": true,
+    "asked": true,
+    "observed": "cancel",
+    "ok": true,
+    "error": false
+  },
+  {
+    "id": 40,
+    "expected": "cancel",
+    "prediction": "cancel",
+    "operation": true,
+    "exact": true,
+    "asked": true,
+    "observed": "cancel",
+    "ok": true,
+    "error": false
+  },
+  {
+    "id": 41,
+    "expected": "cancel",
+    "prediction": "cancel",
+    "operation": true,
+    "exact": true,
+    "asked": true,
+    "observed": "cancel",
+    "ok": true,
+    "error": false
+  },
+  {
+    "id": 42,
+    "expected": "cancel",
+    "prediction": "cancel",
+    "operation": true,
+    "exact": true,
+    "asked": true,
+    "observed": "cancel",
+    "ok": true,
+    "error": false
+  },
+  {
+    "id": 43,
+    "expected": "none",
+    "prediction": "none",
+    "operation": true,
+    "exact": true,
+    "asked": false,
+    "observed": null,
+    "ok": true,
+    "error": false
+  },
+  {
+    "id": 44,
+    "expected": "none",
+    "prediction": "people_set",
+    "operation": false,
+    "exact": false,
+    "asked": false,
+    "observed": null,
+    "ok": false,
+    "error": false
+  },
+  {
+    "id": 45,
+    "expected": "none",
+    "prediction": "amount_add",
+    "operation": false,
+    "exact": false,
+    "asked": true,
+    "observed": [
+      "580000đ",
+      "6 người"
+    ],
+    "ok": false,
+    "error": false
+  },
+  {
+    "id": 46,
+    "expected": "none",
+    "prediction": "none",
+    "operation": true,
+    "exact": true,
+    "asked": false,
+    "observed": null,
+    "ok": true,
+    "error": false
+  },
+  {
+    "id": 47,
+    "expected": "none",
+    "prediction": "people_add",
+    "operation": false,
+    "exact": false,
+    "asked": false,
+    "observed": null,
+    "ok": false,
+    "error": false
+  },
+  {
+    "id": 48,
+    "expected": "none",
+    "prediction": "amount_add",
+    "operation": false,
+    "exact": false,
+    "asked": true,
+    "observed": [
+      "520000đ",
+      "6 người"
+    ],
+    "ok": false,
+    "error": false
+  }
+]

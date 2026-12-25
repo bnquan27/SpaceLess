@@ -1,0 +1,90 @@
+{
+  "overall": {
+    "n": 48,
+    "operation": 44,
+    "exact": 44,
+    "ok": 28,
+    "error": 0,
+    "badConfirm": 2,
+    "miss": 16
+  },
+  "groups": {
+    "amount_set": {
+      "n": 6,
+      "operation": 6,
+      "exact": 6,
+      "ok": 5,
+      "error": 0,
+      "badConfirm": 0,
+      "miss": 1
+    },
+    "amount_add": {
+      "n": 6,
+      "operation": 6,
+      "exact": 6,
+      "ok": 5,
+      "error": 0,
+      "badConfirm": 0,
+      "miss": 1
+    },
+    "amount_subtract": {
+      "n": 6,
+      "operation": 6,
+      "exact": 6,
+      "ok": 2,
+      "error": 0,
+      "badConfirm": 0,
+      "miss": 4
+    },
+    "people_set": {
+      "n": 6,
+      "operation": 6,
+      "exact": 6,
+      "ok": 5,
+      "error": 0,
+      "badConfirm": 0,
+      "miss": 1
+    },
+    "people_add": {
+      "n": 6,
+      "operation": 6,
+      "exact": 6,
+      "ok": 1,
+      "error": 0,
+      "badConfirm": 0,
+      "miss": 5
+    },
+    "people_subtract": {
+      "n": 6,
+      "operation": 6,
+      "exact": 6,
+      "ok": 2,
+      "error": 0,
+      "badConfirm": 0,
+      "miss": 4
+    },
+    "cancel": {
+      "n": 6,
+      "operation": 6,
+      "exact": 6,
+      "ok": 6,
+      "error": 0,
+      "badConfirm": 0,
+      "miss": 0
+    },
+    "none": {
+      "n": 6,
+      "operation": 2,
+      "exact": 2,
+      "ok": 2,
+      "error": 0,
+      "badConfirm": 2,
+      "miss": 0
+    }
+  },
+  "usage": {
+    "prompt_tokens": 18670,
+    "completion_tokens": 1434,
+    "neurons": 791.5762214660645
+  }
+}
