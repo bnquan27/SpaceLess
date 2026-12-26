@@ -114,8 +114,8 @@ async fn snapshot(
     popular: bool,
 ) -> Result<Uuid> {
     let mut profile = Profile::default();
-    profile.learn(topics.clone().unwrap_or_default(), 0, 6);
     if !popular {
+        profile.learn(topics.clone().unwrap_or_default(), 0, 6);
         for row in tx
             .query_typed(
                 "SELECT labels,age,points FROM discovery_signals($1)",
