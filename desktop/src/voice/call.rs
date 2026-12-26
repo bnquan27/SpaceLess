@@ -35,7 +35,7 @@ use super::{
     Kind,
     audio::{self, Broken, Change, Microphone, Player, Told},
     camera::{self, Camera},
-    mix::{Mixer, RATE, Source},
+    mix::{JOIN, LEAVE, Mixer, RATE, Source},
     screen::Screen,
     share::{self, Offer, Step},
     talk::{self, Heard, Say},
@@ -391,6 +391,14 @@ impl Engine {
         if let Some(probe) = probe {
             probe.abort();
         }
+        if self.target.borrow().is_none() || matches!(end, End::Over(_)) {
+            live.mixer.leave();
+            let player = live.player.take();
+            tokio::spawn(async move {
+                tokio::time::sleep(Duration::from_millis(1100)).await;
+                drop(player);
+            });
+        }
         drop(live);
         tokio::spawn(async move { room.close().await });
         end
@@ -709,7 +717,7 @@ impl Live {
             live.switch_microphone(true);
         }
         live.refresh();
-        live.mixer.chime();
+        live.mixer.chime(JOIN);
         live
     }
 
@@ -737,8 +745,7 @@ impl Live {
 
     fn remember(&mut self) {
         let people = self.room.remote_participants();
-        self.known
-            .extend(people.keys().map(|identity| identity.to_string()))
+        self.known = people.keys().map(|identity| identity.to_string()).collect();
     }
 
     fn switch_microphone(&mut self, on: bool) {
@@ -1121,7 +1128,13 @@ impl Live {
             RoomEvent::ParticipantConnected(person) => {
                 let identity = person.identity().to_string();
                 if screen_owner(&identity).is_none() && self.known.insert(identity) {
-                    self.mixer.chime()
+                    self.mixer.chime(JOIN)
+                }
+            }
+            RoomEvent::ParticipantDisconnected(person) => {
+                let identity = person.identity().to_string();
+                if self.known.remove(&identity) && screen_owner(&identity).is_none() {
+                    self.mixer.chime(LEAVE)
                 }
             }
             RoomEvent::DataReceived {
