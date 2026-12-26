@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <title>SpaceLess</title>
+  <g transform="translate(24 30)">
+    <g fill="#ffc000">
+      <animateTransform attributeName="transform" type="scale" values=".7;1.1;.7" dur="1.6s" repeatCount="indefinite"/>
+      <path d="M0-9Q1-1 9 0Q1 1 0 9Q-1 1-9 0Q-1-1 0-9"/>
+    </g>
+  </g>
+  <g>
+    <animateTransform attributeName="transform" type="translate" values="0 3;0 -3;0 3" dur="2.4s" calcMode="spline" keySplines=".42 0 .58 1;.42 0 .58 1" repeatCount="indefinite"/>
+    <path fill="#ff6012" d="M21 84C15 106 33 110 44 100L56 102C59 117 76 115 83 100Q99 94 103 78Z"/>
+    <path fill="#ff831e" d="M14 71C15 44 38 24 67 28C87 31 91 22 73 21Q103 9 115 32Q101 25 89 39C119 66 103 106 61 103C31 101 13 89 14 71"/>
+    <path fill="#ff6012" d="M14 71C23 96 84 113 103 79Q95 109 51 102Q14 96 14 71"/>
+    <g transform="rotate(14 57 59)">
+      <g fill="#ff5843">
+        <ellipse cx="31" cy="72" rx="6" ry="3"/>
+        <ellipse cx="82" cy="72" rx="6" ry="3"/>
+      </g>
+      <g transform="translate(57 59)">
+        <g fill="#401132">
+          <animateTransform attributeName="transform" type="scale" values="1 1;1 1;1 .1;1 1;1 1" keyTimes="0;.72;.745;.77;1" dur="3.6s" repeatCount="indefinite"/>
+          <rect x="-19" y="-10" width="10" height="20" rx="5"/>
+          <rect x="9" y="-10" width="10" height="20" rx="5"/>
+        </g>
+      </g>
+    </g>
+  </g>
+</svg>

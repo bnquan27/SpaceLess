@@ -9,6 +9,20 @@ $env:SPACELESS_GOOGLE_CLIENT_ID = '<OAuth Client ID công khai của app Desktop
 
 Script build bản release rồi tạo `desktop\target\installer\SpaceLess-<phiên bản>-x64-Setup.exe` và in SHA-256. Phiên bản lấy từ `desktop/Cargo.toml`. Không đưa Client Secret vào lệnh build. Thêm `-WithoutGoogle` nếu chấp nhận bản tắt đăng nhập Google.
 
+## Kết nối Mochi
+
+Bạn có thể hỏi “Tôi đã tham gia các kênh nào?” hoặc “Kênh Studio có những phòng nào?”. Mochi chỉ tra cứu các kênh đã tham gia và phòng bạn được xem. Nói “Ngắt kết nối trợ lý” để kết thúc phiên. Vào phòng thoại hay bật, tắt mic phòng đều giữ nguyên kết nối và trạng thái mic của Mochi. Nói “Vào phòng chat Tài liệu trong kênh Studio” để mở phòng chữ mà không gửi tin hoặc rời phòng thoại. Có thể bỏ tên kênh nếu đang ở đúng kênh.
+
+Sau khi ngắt kết nối, SpaceLess lưu tên trợ lý và tối đa 100 lượt trò chuyện gần nhất trong bộ nhớ đệm riêng theo tài khoản, mã hóa bằng Windows DPAPI. Khi mở lại, phần văn bản này được gửi cho Gemini làm ngữ cảnh. Không lưu âm thanh. Trong cài đặt Mochi, chọn “Xóa lịch sử, đặt lại tên và ngắt kết nối” để xóa bộ nhớ này trên máy.
+
+Chọn giọng trong cài đặt của Mochi để đổi ngay trong cuộc gọi. Nếu đang chạy lệnh, Mochi hoàn tất lệnh trước. Mỗi lần đổi giọng cần một token mới. App dừng phát giọng cũ, giữ trạng thái mic và chuyển tối đa 100 lượt hiển thị trong khung chat Mochi sang kết nối Gemini mới làm ngữ cảnh. Chờ thông báo “Đang nghe…” trước khi nói tiếp.
+
+Staging dùng binding `GEMINI_API_KEY` trỏ đến secret cùng tên trong Cloudflare Secrets Store với phạm vi `Workers`. Chỉ cập nhật khóa trong Secrets Store. Worker cần quyền gọi `gemini-4-live`. Sau khi đăng nhập, desktop gọi `POST /api/v1/assistant/token` mỗi khi mở Mochi. Một tài khoản được yêu cầu tối đa 10 token trong 60 giây.
+
+Khi đang kết nối, Mochi dùng Gemini Live để nhận giọng nói. Nói “Nhắn cho Nam là mình đến sau năm phút” để gửi ngay. Mochi sẽ hỏi nếu còn thiếu nội dung. Nếu có nhiều người trùng tên, chọn người nhận trong khung chat để gửi. SpaceLess vẫn kiểm tra quyền nhắn tin và danh sách chặn.
+
+Khi bạn yêu cầu đọc tin, SpaceLess chuyển nội dung tin mới nhất của cuộc trò chuyện đang mở cho Gemini để đọc thành tiếng. Nếu mic phòng thoại hoặc âm thanh chia sẻ màn hình đang bật, người khác có thể nghe thấy cuộc trò chuyện với Mochi.
+
 ## Bộ cài làm gì
 
 - Cài vào `%LOCALAPPDATA%\Programs\SpaceLess`, không cần quyền quản trị. Chỉ chạy trên Windows x64 từ bản 10 2004.

@@ -1,8 +1,8 @@
 mod about;
 mod composer;
-mod forward;
+pub(super) mod forward;
 mod link;
-mod outbox;
+pub(super) mod outbox;
 mod plan;
 mod player;
 mod reactions;
@@ -904,7 +904,22 @@ impl Chat {
         .detach();
     }
 
-    fn delete(&mut self, id: Id, w: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn recall_target(&self, number: Option<u64>) -> Result<Id, &'static str> {
+        if !self.writable() || !self.visible {
+            return Err("not_allowed");
+        }
+        self.thread
+            .items
+            .iter()
+            .rev()
+            .find(|item| {
+                item.sender_id == self.me() && number.is_none_or(|n| item.room_sequence.0 == n)
+            })
+            .map(|item| item.message_id)
+            .ok_or("not_found")
+    }
+
+    pub(super) fn delete(&mut self, id: Id, w: &mut Window, cx: &mut Context<Self>) {
         let Some(item) = self.thread.find(id) else {
             return;
         };
@@ -1677,3 +1692,6 @@ impl Render for Chat {
             .child(self.composer(&name, w, cx))
     }
 }
+
+#[cfg(all(test, feature = "qa"))]
+mod mochi_tests;

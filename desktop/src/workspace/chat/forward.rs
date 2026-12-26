@@ -26,7 +26,7 @@ use crate::{
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-enum Target {
+pub(in crate::workspace) enum Target {
     Room(Id),
     Friend(Id),
 }
@@ -105,7 +105,7 @@ impl Chat {
     }
 }
 
-async fn send(auth: Auth, target: Target, mut body: Value, client: String) -> Result<(), Fault> {
+pub(in crate::workspace) async fn send(auth: Auth, target: Target, mut body: Value, client: String) -> Result<(), Fault> {
     let room = match target {
         Target::Room(room) => room,
         Target::Friend(person) => {

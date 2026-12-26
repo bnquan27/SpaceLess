@@ -19,6 +19,7 @@ const LOOKS: &str = "preferences.json";
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Saved {
+    pub mochi_cache: String,
     pub recent: Vec<Id>,
     pub drafts: BTreeMap<Id, String>,
     pub nicknames: BTreeMap<Id, String>,

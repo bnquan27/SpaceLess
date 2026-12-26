@@ -1283,6 +1283,16 @@ impl Workspace {
                             col()
                                 .max_w(px(REGISTER))
                                 .gap(px(L))
+                                .when(page == Page::Display && self.mochi.hidden, |d| {
+                                    d.child(
+                                        Button::new("restore-mochi")
+                                            .label("Hiện trợ lý Mochi")
+                                            .on_click(cx.listener(|s, _, _, cx| {
+                                                s.mochi.hidden = false;
+                                                cx.notify();
+                                            })),
+                                    )
+                                })
                                 .children(self.personal.clone()),
                         ),
                 )

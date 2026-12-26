@@ -244,7 +244,15 @@ impl Player {
             com();
             let mut state = State::Fine;
             while !stop.load(Relaxed) {
-                if play(wanted.as_deref(), &mixer, &echo, &mut state, &told, stop).is_err()
+                if play(
+                    wanted.as_deref(),
+                    |out| mixer.mix(out),
+                    &echo,
+                    &mut state,
+                    &told,
+                    stop,
+                )
+                .is_err()
                     && !state.broke(&told)
                 {
                     std::thread::sleep(RETRY)
@@ -280,7 +288,7 @@ impl State {
 
 fn play(
     wanted: Option<&str>,
-    mixer: &Mixer,
+    mix: impl Fn(&mut [i16]),
     echo: &Echo,
     state: &mut State,
     told: &Told,
@@ -301,7 +309,7 @@ fn play(
                 return Ok(());
             }
             while (space - stream.client.GetCurrentPadding()?) as usize >= FRAME {
-                mixer.mix(&mut frame);
+                mix(&mut frame);
                 let buffer = output.GetBuffer(FRAME as u32)?;
                 std::ptr::copy_nonoverlapping(frame.as_ptr(), buffer as *mut i16, frame.len());
                 output.ReleaseBuffer(FRAME as u32, 0)?;
@@ -372,6 +380,63 @@ impl Microphone {
         });
         opened.await.unwrap_or(Err(Broken::Failed))?;
         Ok(Self { worker, meter })
+    }
+}
+
+pub struct Duplex {
+    _input: Worker,
+    _output: Worker,
+}
+
+impl Duplex {
+    pub fn start(
+        wish: super::Wish,
+        capture: impl Fn(&[i16]) + Send + 'static,
+        render: impl Fn(&mut [i16]) + Send + 'static,
+        failed: impl Fn() + Clone + Send + 'static,
+    ) -> Self {
+        let input_echo = echo();
+        let output_echo = input_echo.clone();
+        let lost = failed.clone();
+        let input = Worker::start(move |stop| {
+            com();
+            while !stop.load(Relaxed) {
+                if listen(
+                    wish.microphone.as_deref(),
+                    &input_echo,
+                    &capture,
+                    &mut State::Fine,
+                    |_| {},
+                    stop,
+                )
+                .is_err()
+                {
+                    return lost();
+                }
+            }
+        });
+        let output = Worker::start(move |stop| {
+            com();
+            let told: Told = Arc::new(|_| {});
+            while !stop.load(Relaxed) {
+                if play(
+                    wish.speaker.as_deref(),
+                    &render,
+                    &output_echo,
+                    &mut State::Fine,
+                    &told,
+                    stop,
+                )
+                .is_err()
+                {
+                    return failed();
+                }
+            }
+        });
+        Self {
+            _input: input,
+            _output: output,
+        }
     }
 }
 

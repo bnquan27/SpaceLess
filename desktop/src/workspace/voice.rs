@@ -97,7 +97,7 @@ pub struct Voice {
     session: Option<Id>,
     departed: Option<Id>,
     pub(super) members: Vec<Member>,
-    microphone: Switch,
+    pub(super) microphone: Switch,
     camera: Switch,
     pub(super) share: Switch,
     pub(super) shares: Vec<Shared>,
@@ -1111,7 +1111,7 @@ impl Workspace {
         )
     }
 
-    fn toggle_microphone(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn toggle_microphone(&mut self, cx: &mut Context<Self>) {
         if !self.connected() {
             return;
         }
