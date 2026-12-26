@@ -1219,6 +1219,8 @@ impl Workspace {
                 .border_r_1()
                 .border_color(rgb(LINE))
                 .child(title_bar(L).child(heading("Cài đặt", TITLE, 1)))
+                .child(Button::new("privacy-discovery").ghost().large().h(px(AIR)).label("Quyền riêng tư · Khám phá")
+                    .on_click(cx.listener(|s, _, w, cx| s.interests(false, w, cx))))
                 .child(
                     col()
                         .p(px(S))
@@ -1283,12 +1285,12 @@ impl Workspace {
                             col()
                                 .max_w(px(REGISTER))
                                 .gap(px(L))
-                                .when(page == Page::Display && self.mochi.hidden, |d| {
+                                .when(page == Page::Display, |d| {
                                     d.child(
-                                        Button::new("restore-mochi")
-                                            .label("Hiện trợ lý Mochi")
-                                            .on_click(cx.listener(|s, _, _, cx| {
-                                                s.mochi.hidden = false;
+                                        tick("show-mochi", "Hiện trợ lý Mochi trên thanh bên")
+                                            .checked(!self.mochi.hidden)
+                                            .on_click(cx.listener(|s, on: &bool, _, cx| {
+                                                s.mochi.hidden = !on;
                                                 cx.notify();
                                             })),
                                     )

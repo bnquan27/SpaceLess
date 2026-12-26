@@ -1,0 +1,1440 @@
+{
+  "discord": {
+    "gpu": "NVIDIA RTX 3060 Laptop",
+    "codec": "H264",
+    "width": 1280,
+    "height": 720,
+    "encoderSamples": [
+      {
+        "fps": 30,
+        "latencyUs": 3457
+      },
+      {
+        "fps": 31,
+        "latencyUs": 4743
+      }
+    ],
+    "rtp": [
+      {
+        "time": 1797260637327,
+        "audio_bytesReceived": "187735",
+        "audio_concealedSamples": "2370",
+        "audio_jitter": "0.001",
+        "audio_jitterBufferDelay": "47164.8",
+        "audio_jitterBufferEmittedCount": "1651200",
+        "audio_packetsLost": "0",
+        "audio_packetsReceived": "1723",
+        "audio_totalAudioEnergy": "0",
+        "audio_totalSamplesReceived": "1653120",
+        "video_bytesReceived": "14782076",
+        "video_frameHeight": "720",
+        "video_frameWidth": "1280",
+        "video_framesDecoded": "1029",
+        "video_framesDropped": "0",
+        "video_framesPerSecond": "30",
+        "video_freezeCount": "0",
+        "video_jitter": "0.01",
+        "video_jitterBufferDelay": "89.045716",
+        "video_jitterBufferEmittedCount": "1029",
+        "video_keyFramesDecoded": "1",
+        "video_packetsLost": "15",
+        "video_packetsReceived": "13186",
+        "video_totalDecodeTime": "0.832341",
+        "video_totalFreezesDuration": "0"
+      },
+      {
+        "time": 1797260640647,
+        "audio_bytesReceived": "204194",
+        "audio_concealedSamples": "2850",
+        "audio_jitter": "0.001",
+        "audio_jitterBufferDelay": "48691.2",
+        "audio_jitterBufferEmittedCount": "1795200",
+        "audio_packetsLost": "0",
+        "audio_packetsReceived": "1874",
+        "audio_totalAudioEnergy": "0",
+        "audio_totalSamplesReceived": "1798080",
+        "video_bytesReceived": "16121972",
+        "video_frameHeight": "720",
+        "video_frameWidth": "1280",
+        "video_framesDecoded": "1120",
+        "video_framesDropped": "0",
+        "video_framesPerSecond": "30",
+        "video_freezeCount": "0",
+        "video_jitter": "0.022",
+        "video_jitterBufferDelay": "96.77707799999999",
+        "video_jitterBufferEmittedCount": "1120",
+        "video_keyFramesDecoded": "1",
+        "video_packetsLost": "16",
+        "video_packetsReceived": "14383",
+        "video_totalDecodeTime": "0.90387",
+        "video_totalFreezesDuration": "0"
+      },
+      {
+        "time": 1797260643916,
+        "audio_bytesReceived": "220653",
+        "audio_concealedSamples": "2850",
+        "audio_jitter": "0.002",
+        "audio_jitterBufferDelay": "50150.4",
+        "audio_jitterBufferEmittedCount": "1941120",
+        "audio_packetsLost": "0",
+        "audio_packetsReceived": "2025",
+        "audio_totalAudioEnergy": "0",
+        "audio_totalSamplesReceived": "1943520",
+        "video_bytesReceived": "17445985",
+        "video_frameHeight": "720",
+        "video_frameWidth": "1280",
+        "video_framesDecoded": "1212",
+        "video_framesDropped": "0",
+        "video_framesPerSecond": "31",
+        "video_freezeCount": "0",
+        "video_jitter": "0.012",
+        "video_jitterBufferDelay": "104.625061",
+        "video_jitterBufferEmittedCount": "1212",
+        "video_keyFramesDecoded": "1",
+        "video_packetsLost": "16",
+        "video_packetsReceived": "15567",
+        "video_totalDecodeTime": "0.980105",
+        "video_totalFreezesDuration": "0"
+      },
+      {
+        "time": 1797260647247,
+        "audio_bytesReceived": "237221",
+        "audio_concealedSamples": "2850",
+        "audio_jitter": "0.002",
+        "audio_jitterBufferDelay": "53472",
+        "audio_jitterBufferEmittedCount": "2135040",
+        "audio_packetsLost": "0",
+        "audio_packetsReceived": "2228",
+        "audio_totalAudioEnergy": "0",
+        "audio_totalSamplesReceived": "2137920",
+        "video_bytesReceived": "19241399",
+        "video_frameHeight": "720",
+        "video_frameWidth": "1280",
+        "video_framesDecoded": "1332",
+        "video_framesDropped": "0",
+        "video_framesPerSecond": "29",
+        "video_freezeCount": "0",
+        "video_jitter": "0.026",
+        "video_jitterBufferDelay": "113.821631",
+        "video_jitterBufferEmittedCount": "1332",
+        "video_keyFramesDecoded": "1",
+        "video_packetsLost": "17",
+        "video_packetsReceived": "17160",
+        "video_totalDecodeTime": "1.092007",
+        "video_totalFreezesDuration": "0"
+      },
+      {
+        "time": 1797260650746,
+        "audio_bytesReceived": "259239",
+        "audio_concealedSamples": "2850",
+        "audio_jitter": "0.003",
+        "audio_jitterBufferDelay": "56371.2",
+        "audio_jitterBufferEmittedCount": "2280000",
+        "audio_packetsLost": "0",
+        "audio_packetsReceived": "2379",
+        "audio_totalAudioEnergy": "0",
+        "audio_totalSamplesReceived": "2283360",
+        "video_bytesReceived": "20471778",
+        "video_frameHeight": "720",
+        "video_frameWidth": "1280",
+        "video_framesDecoded": "1423",
+        "video_framesDropped": "0",
+        "video_framesPerSecond": "30",
+        "video_freezeCount": "0",
+        "video_jitter": "0.016",
+        "video_jitterBufferDelay": "121.80572699999999",
+        "video_jitterBufferEmittedCount": "1423",
+        "video_keyFramesDecoded": "1",
+        "video_packetsLost": "21",
+        "video_packetsReceived": "18258",
+        "video_totalDecodeTime": "1.178883",
+        "video_totalFreezesDuration": "0"
+      },
+      {
+        "time": 1797260654036,
+        "audio_bytesReceived": "275589",
+        "audio_concealedSamples": "2850",
+        "audio_jitter": "0.001",
+        "audio_jitterBufferDelay": "59280",
+        "audio_jitterBufferEmittedCount": "2424960",
+        "audio_packetsLost": "0",
+        "audio_packetsReceived": "2529",
+        "audio_totalAudioEnergy": "0",
+        "audio_totalSamplesReceived": "2427840",
+        "video_bytesReceived": "21805246",
+        "video_frameHeight": "720",
+        "video_frameWidth": "1280",
+        "video_framesDecoded": "1514",
+        "video_framesDropped": "0",
+        "video_framesPerSecond": "31",
+        "video_freezeCount": "0",
+        "video_jitter": "0.015",
+        "video_jitterBufferDelay": "129.37149499999998",
+        "video_jitterBufferEmittedCount": "1514",
+        "video_keyFramesDecoded": "1",
+        "video_packetsLost": "21",
+        "video_packetsReceived": "19444",
+        "video_totalDecodeTime": "1.263016",
+        "video_totalFreezesDuration": "0"
+      }
+    ]
+  },
+  "spaceless": {
+    "sd": {
+      "hardware": "0      23      20760   H.264    1280     720      28        1946",
+      "samples": [
+        {
+          "fps": 28.597080437630176,
+          "p95Gap": 48.5,
+          "maxGap": 66.66400000000067,
+          "gapsOver100": 0,
+          "codec": "video/H264",
+          "size": [
+            1280,
+            720
+          ],
+          "decodeMs": 0.7918953488372092,
+          "jitterBufferMs": 8.65106976744186,
+          "lost": 0,
+          "nack": 0,
+          "freezes": 0,
+          "freezeSeconds": 0,
+          "packets": 1077,
+          "dropped": 0,
+          "qp": null,
+          "bitrate": 3212622.6182986647,
+          "native": {
+            "state": "sharing",
+            "width": 1280,
+            "height": 720,
+            "frames": 182,
+            "audio_failed": false,
+            "capture": {
+              "new_fps": 30.015405406825053,
+              "sent_fps": 30.015405406825053,
+              "nvenc": true,
+              "target_bps": 3500000,
+              "read_ms": 3.19009375,
+              "max_wait_ms": 3.4383999999999997,
+              "max_gap_ms": 36.0905
+            },
+            "transport": {
+              "packet_wait_ms": 0,
+              "available_bps": 6118538,
+              "video_bps": 3497755,
+              "audio_bps": 0,
+              "round_trip_ms": 1,
+              "fraction_lost": 0,
+              "source_fps": 30,
+              "layers": [
+                {
+                  "rid": "",
+                  "active": true,
+                  "width": 1280,
+                  "height": 720,
+                  "encoded_fps": 30.54339353037806,
+                  "target_bps": 3500000,
+                  "sent_bps": 3497755,
+                  "limitation": "none",
+                  "cpu_limited_ms": 0,
+                  "bandwidth_limited_ms": 0,
+                  "encode_ms": 0,
+                  "qp": 40.52173913043478,
+                  "key_frames": 0,
+                  "pli": 0,
+                  "nack": 0,
+                  "huge_frames": 0,
+                  "encoder": "LiveKit pre-encoded passthrough"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "fps": 29.60154327152812,
+          "p95Gap": 42.399999999999636,
+          "maxGap": 48.5,
+          "gapsOver100": 0,
+          "codec": "video/H264",
+          "size": [
+            1280,
+            720
+          ],
+          "decodeMs": 0.7277303370786515,
+          "jitterBufferMs": 8.994831460674158,
+          "lost": 0,
+          "nack": 0,
+          "freezes": 0,
+          "freezeSeconds": 0,
+          "packets": 1121,
+          "dropped": 0,
+          "qp": null,
+          "bitrate": 3359869.6201756224,
+          "native": {
+            "state": "sharing",
+            "width": 1280,
+            "height": 720,
+            "frames": 272,
+            "audio_failed": false,
+            "capture": {
+              "new_fps": 25.65101790145076,
+              "sent_fps": 25.65101790145076,
+              "nvenc": true,
+              "target_bps": 3500000,
+              "read_ms": 3.0415076923076922,
+              "max_wait_ms": 49.3492,
+              "max_gap_ms": 52.330099999999995
+            },
+            "transport": {
+              "packet_wait_ms": 0,
+              "available_bps": 6118538,
+              "video_bps": 3203067,
+              "audio_bps": 0,
+              "round_trip_ms": 0,
+              "fraction_lost": 0,
+              "source_fps": 29,
+              "layers": [
+                {
+                  "rid": "",
+                  "active": true,
+                  "width": 1280,
+                  "height": 720,
+                  "encoded_fps": 27.881114925955725,
+                  "target_bps": 3500000,
+                  "sent_bps": 3203067,
+                  "limitation": "none",
+                  "cpu_limited_ms": 0,
+                  "bandwidth_limited_ms": 0,
+                  "encode_ms": 0,
+                  "qp": 41.95238095238095,
+                  "key_frames": 0,
+                  "pli": 0,
+                  "nack": 0,
+                  "huge_frames": 0,
+                  "encoder": "LiveKit pre-encoded passthrough"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "fps": 27.92924591041577,
+          "p95Gap": 48.5,
+          "maxGap": 78.89999999999964,
+          "gapsOver100": 0,
+          "codec": "video/H264",
+          "size": [
+            1280,
+            720
+          ],
+          "decodeMs": 0.7042261904761906,
+          "jitterBufferMs": 9.01740476190476,
+          "lost": 0,
+          "nack": 0,
+          "freezes": 0,
+          "freezeSeconds": 0,
+          "packets": 1048,
+          "dropped": 0,
+          "qp": null,
+          "bitrate": 3131004.122894887,
+          "native": {
+            "state": "sharing",
+            "width": 1280,
+            "height": 720,
+            "frames": 359,
+            "audio_failed": false,
+            "capture": {
+              "new_fps": 26.84833528814784,
+              "sent_fps": 26.84833528814784,
+              "nvenc": true,
+              "target_bps": 3500000,
+              "read_ms": 3.133771428571429,
+              "max_wait_ms": 42.0792,
+              "max_gap_ms": 46.8037
+            },
+            "transport": {
+              "packet_wait_ms": 0,
+              "available_bps": 6118538,
+              "video_bps": 3006060,
+              "audio_bps": 0,
+              "round_trip_ms": 0,
+              "fraction_lost": 0,
+              "source_fps": 26,
+              "layers": [
+                {
+                  "rid": "",
+                  "active": true,
+                  "width": 1280,
+                  "height": 720,
+                  "encoded_fps": 26.512118689452947,
+                  "target_bps": 3500000,
+                  "sent_bps": 3006060,
+                  "limitation": "none",
+                  "cpu_limited_ms": 0,
+                  "bandwidth_limited_ms": 0,
+                  "encode_ms": 0,
+                  "qp": 41.4,
+                  "key_frames": 0,
+                  "pli": 0,
+                  "nack": 0,
+                  "huge_frames": 0,
+                  "encoder": "LiveKit pre-encoded passthrough"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "fps": 28.276779773785766,
+          "p95Gap": 42.5,
+          "maxGap": 42.60000000000218,
+          "gapsOver100": 0,
+          "codec": "video/H264",
+          "size": [
+            1280,
+            720
+          ],
+          "decodeMs": 0.6981294117647057,
+          "jitterBufferMs": 8.728694117647057,
+          "lost": 0,
+          "nack": 0,
+          "freezes": 0,
+          "freezeSeconds": 0,
+          "packets": 1065,
+          "dropped": 0,
+          "qp": null,
+          "bitrate": 3177836.32734531,
+          "native": {
+            "state": "sharing",
+            "width": 1280,
+            "height": 720,
+            "frames": 447,
+            "audio_failed": false,
+            "capture": {
+              "new_fps": 29.145755396773797,
+              "sent_fps": 29.145755396773797,
+              "nvenc": true,
+              "target_bps": 3500000,
+              "read_ms": 3.069933333333333,
+              "max_wait_ms": 29.7628,
+              "max_gap_ms": 47.449999999999996
+            },
+            "transport": {
+              "packet_wait_ms": 0.0033670033670044914,
+              "available_bps": 6118538,
+              "video_bps": 3559521,
+              "audio_bps": 0,
+              "round_trip_ms": 1,
+              "fraction_lost": 0,
+              "source_fps": 30,
+              "layers": [
+                {
+                  "rid": "",
+                  "active": true,
+                  "width": 1280,
+                  "height": 720,
+                  "encoded_fps": 30.55779941329025,
+                  "target_bps": 3500000,
+                  "sent_bps": 3559521,
+                  "limitation": "none",
+                  "cpu_limited_ms": 0,
+                  "bandwidth_limited_ms": 0,
+                  "encode_ms": 0,
+                  "qp": 41.78260869565217,
+                  "key_frames": 0,
+                  "pli": 0,
+                  "nack": 0,
+                  "huge_frames": 0,
+                  "encoder": "LiveKit pre-encoded passthrough"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "fps": 30.268759978727083,
+          "p95Gap": 36.400000000001455,
+          "maxGap": 42.5,
+          "gapsOver100": 0,
+          "codec": "video/H264",
+          "size": [
+            1280,
+            720
+          ],
+          "decodeMs": 0.6928351648351648,
+          "jitterBufferMs": 8.917846153846158,
+          "lost": 0,
+          "nack": 0,
+          "freezes": 0,
+          "freezeSeconds": 0,
+          "packets": 1177,
+          "dropped": 0,
+          "qp": null,
+          "bitrate": 3516718.999469545,
+          "native": {
+            "state": "sharing",
+            "width": 1280,
+            "height": 720,
+            "frames": 525,
+            "audio_failed": false,
+            "capture": {
+              "new_fps": 30.00028312767202,
+              "sent_fps": 30.00028312767202,
+              "nvenc": true,
+              "target_bps": 3500000,
+              "read_ms": 3.2487624999999998,
+              "max_wait_ms": 8.640699999999999,
+              "max_gap_ms": 40.2303
+            },
+            "transport": {
+              "packet_wait_ms": 0,
+              "available_bps": 6118538,
+              "video_bps": 3506982,
+              "audio_bps": 0,
+              "round_trip_ms": 0,
+              "fraction_lost": 0,
+              "source_fps": 30,
+              "layers": [
+                {
+                  "rid": "",
+                  "active": true,
+                  "width": 1280,
+                  "height": 720,
+                  "encoded_fps": 30.501592050489418,
+                  "target_bps": 3500000,
+                  "sent_bps": 3506982,
+                  "limitation": "none",
+                  "cpu_limited_ms": 0,
+                  "bandwidth_limited_ms": 0,
+                  "encode_ms": 0,
+                  "qp": 42.43478260869565,
+                  "key_frames": 0,
+                  "pli": 0,
+                  "nack": 0,
+                  "huge_frames": 0,
+                  "encoder": "LiveKit pre-encoded passthrough"
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "checks": {
+        "deletes": 0,
+        "errors": [],
+        "connected": true,
+        "micMuted": false
+      }
+    },
+    "qhd": {
+      "hardware": "0      25       8380   H.264    2560    1440      31        6906",
+      "samples": [
+        {
+          "fps": 31.590848629923467,
+          "p95Gap": 42.399999999999636,
+          "maxGap": 42.400000000001455,
+          "gapsOver100": 0,
+          "codec": "video/H264",
+          "size": [
+            2560,
+            1440
+          ],
+          "decodeMs": 0.6203473684210528,
+          "jitterBufferMs": 12.936273684210528,
+          "lost": 0,
+          "nack": 0,
+          "freezes": 0,
+          "freezeSeconds": 0,
+          "packets": 946,
+          "dropped": 0,
+          "qp": null,
+          "bitrate": 2797863.7935593445,
+          "native": {
+            "state": "sharing",
+            "width": 2560,
+            "height": 1440,
+            "frames": 190,
+            "audio_failed": false,
+            "capture": {
+              "new_fps": 32.59479909716241,
+              "sent_fps": 32.59479909716241,
+              "nvenc": true,
+              "target_bps": 5471000,
+              "read_ms": 8.942770588235293,
+              "max_wait_ms": 28.5076,
+              "max_gap_ms": 37.5926
+            },
+            "transport": {
+              "packet_wait_ms": 0,
+              "available_bps": 5676631,
+              "video_bps": 2865225,
+              "audio_bps": 0,
+              "round_trip_ms": 0,
+              "fraction_lost": 0,
+              "source_fps": 32,
+              "layers": [
+                {
+                  "rid": "",
+                  "active": true,
+                  "width": 2560,
+                  "height": 1440,
+                  "encoded_fps": 31.810747260962117,
+                  "target_bps": 5471000,
+                  "sent_bps": 2865225,
+                  "limitation": "none",
+                  "cpu_limited_ms": 0,
+                  "bandwidth_limited_ms": 0,
+                  "encode_ms": 0,
+                  "qp": 45,
+                  "key_frames": 0,
+                  "pli": 0,
+                  "nack": 0,
+                  "huge_frames": 0,
+                  "encoder": "LiveKit pre-encoded passthrough"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "fps": 29.218407596814888,
+          "p95Gap": 48.5,
+          "maxGap": 54.600000000000364,
+          "gapsOver100": 0,
+          "codec": "video/H264",
+          "size": [
+            2560,
+            1440
+          ],
+          "decodeMs": 0.5704431818181818,
+          "jitterBufferMs": 7.363295454545454,
+          "lost": 0,
+          "nack": 0,
+          "freezes": 0,
+          "freezeSeconds": 0,
+          "packets": 909,
+          "dropped": 0,
+          "qp": null,
+          "bitrate": 2687373.663592539,
+          "native": {
+            "state": "sharing",
+            "width": 2560,
+            "height": 1440,
+            "frames": 281,
+            "audio_failed": false,
+            "capture": {
+              "new_fps": 31.026169216339078,
+              "sent_fps": 31.026169216339078,
+              "nvenc": true,
+              "target_bps": 5471000,
+              "read_ms": 8.98009375,
+              "max_wait_ms": 38.8815,
+              "max_gap_ms": 47.9269
+            },
+            "transport": {
+              "packet_wait_ms": 0.004115226337438969,
+              "available_bps": 5676631,
+              "video_bps": 2887087,
+              "audio_bps": 0,
+              "round_trip_ms": 0,
+              "fraction_lost": 0,
+              "source_fps": 31,
+              "layers": [
+                {
+                  "rid": "",
+                  "active": true,
+                  "width": 2560,
+                  "height": 1440,
+                  "encoded_fps": 31.854826935379826,
+                  "target_bps": 5471000,
+                  "sent_bps": 2887087,
+                  "limitation": "none",
+                  "cpu_limited_ms": 0,
+                  "bandwidth_limited_ms": 0,
+                  "encode_ms": 0,
+                  "qp": 47.625,
+                  "key_frames": 0,
+                  "pli": 0,
+                  "nack": 0,
+                  "huge_frames": 0,
+                  "encoder": "LiveKit pre-encoded passthrough"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "fps": 30.263726761721244,
+          "p95Gap": 42.5,
+          "maxGap": 48.5,
+          "gapsOver100": 0,
+          "codec": "video/H264",
+          "size": [
+            2560,
+            1440
+          ],
+          "decodeMs": 0.6194835164835165,
+          "jitterBufferMs": 9.043340659340656,
+          "lost": 0,
+          "nack": 0,
+          "freezes": 0,
+          "freezeSeconds": 0,
+          "packets": 921,
+          "dropped": 0,
+          "qp": null,
+          "bitrate": 2722048.6214984786,
+          "native": {
+            "state": "sharing",
+            "width": 2560,
+            "height": 1440,
+            "frames": 372,
+            "audio_failed": false,
+            "capture": {
+              "new_fps": 33.70075749390858,
+              "sent_fps": 33.70075749390858,
+              "nvenc": true,
+              "target_bps": 5471000,
+              "read_ms": 9.064494117647058,
+              "max_wait_ms": 27.979400000000002,
+              "max_gap_ms": 36.9916
+            },
+            "transport": {
+              "packet_wait_ms": 0,
+              "available_bps": 5676631,
+              "video_bps": 2915175,
+              "audio_bps": 0,
+              "round_trip_ms": 0,
+              "fraction_lost": 0,
+              "source_fps": 32,
+              "layers": [
+                {
+                  "rid": "",
+                  "active": true,
+                  "width": 2560,
+                  "height": 1440,
+                  "encoded_fps": 31.860070570056312,
+                  "target_bps": 5471000,
+                  "sent_bps": 2915175,
+                  "limitation": "none",
+                  "cpu_limited_ms": 0,
+                  "bandwidth_limited_ms": 0,
+                  "encode_ms": 0,
+                  "qp": 44,
+                  "key_frames": 0,
+                  "pli": 0,
+                  "nack": 0,
+                  "huge_frames": 0,
+                  "encoder": "LiveKit pre-encoded passthrough"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "fps": 30.252659574468083,
+          "p95Gap": 48.400000000001455,
+          "maxGap": 48.60000000000218,
+          "gapsOver100": 0,
+          "codec": "video/H264",
+          "size": [
+            2560,
+            1440
+          ],
+          "decodeMs": 0.5736703296703294,
+          "jitterBufferMs": 9.248373626373631,
+          "lost": 0,
+          "nack": 0,
+          "freezes": 0,
+          "freezeSeconds": 0,
+          "packets": 935,
+          "dropped": 0,
+          "qp": null,
+          "bitrate": 2764856.3829787234,
+          "native": {
+            "state": "sharing",
+            "width": 2560,
+            "height": 1440,
+            "frames": 467,
+            "audio_failed": false,
+            "capture": {
+              "new_fps": 32.996849577261834,
+              "sent_fps": 32.996849577261834,
+              "nvenc": true,
+              "target_bps": 5471000,
+              "read_ms": 8.970858823529412,
+              "max_wait_ms": 28.192999999999998,
+              "max_gap_ms": 37.2228
+            },
+            "transport": {
+              "packet_wait_ms": 0.012765957446808994,
+              "available_bps": 5676631,
+              "video_bps": 2738831,
+              "audio_bps": 0,
+              "round_trip_ms": 0,
+              "fraction_lost": 0,
+              "source_fps": 29,
+              "layers": [
+                {
+                  "rid": "",
+                  "active": true,
+                  "width": 2560,
+                  "height": 1440,
+                  "encoded_fps": 30.505030677450414,
+                  "target_bps": 5471000,
+                  "sent_bps": 2738831,
+                  "limitation": "none",
+                  "cpu_limited_ms": 0,
+                  "bandwidth_limited_ms": 0,
+                  "encode_ms": 0,
+                  "qp": 45.17391304347826,
+                  "key_frames": 0,
+                  "pli": 0,
+                  "nack": 0,
+                  "huge_frames": 0,
+                  "encoder": "LiveKit pre-encoded passthrough"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "fps": 31.879918971904168,
+          "p95Gap": 36.5,
+          "maxGap": 48.60000000000218,
+          "gapsOver100": 0,
+          "codec": "video/H264",
+          "size": [
+            2560,
+            1440
+          ],
+          "decodeMs": 0.5590833333333333,
+          "jitterBufferMs": 9.175645833333329,
+          "lost": 0,
+          "nack": 0,
+          "freezes": 0,
+          "freezeSeconds": 0,
+          "packets": 970,
+          "dropped": 0,
+          "qp": null,
+          "bitrate": 2870829.2099785996,
+          "native": {
+            "state": "sharing",
+            "width": 2560,
+            "height": 1440,
+            "frames": 566,
+            "audio_failed": false,
+            "capture": {
+              "new_fps": 31.401426017259013,
+              "sent_fps": 31.401426017259013,
+              "nvenc": true,
+              "target_bps": 5471000,
+              "read_ms": 9.00745625,
+              "max_wait_ms": 39.2536,
+              "max_gap_ms": 48.2479
+            },
+            "transport": {
+              "packet_wait_ms": 0,
+              "available_bps": 5676631,
+              "video_bps": 2888286,
+              "audio_bps": 0,
+              "round_trip_ms": 0,
+              "fraction_lost": 0,
+              "source_fps": 32,
+              "layers": [
+                {
+                  "rid": "",
+                  "active": true,
+                  "width": 2560,
+                  "height": 1440,
+                  "encoded_fps": 31.87191738799013,
+                  "target_bps": 5471000,
+                  "sent_bps": 2888286,
+                  "limitation": "none",
+                  "cpu_limited_ms": 0,
+                  "bandwidth_limited_ms": 0,
+                  "encode_ms": 0,
+                  "qp": 47.208333333333336,
+                  "key_frames": 0,
+                  "pli": 0,
+                  "nack": 0,
+                  "huge_frames": 0,
+                  "encoder": "LiveKit pre-encoded passthrough"
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "checks": {
+        "deletes": 0,
+        "errors": [],
+        "connected": true,
+        "micMuted": false
+      }
+    },
+    "gpu-qhd": {
+      "hardware": "0      27      24908   H.264    2560    1440      60        5483",
+      "samples": [
+        {
+          "fps": 59.86231667168486,
+          "p95Gap": 18.300000000000182,
+          "maxGap": 24.19999999999891,
+          "gapsOver100": 0,
+          "codec": "video/H264",
+          "size": [
+            2560,
+            1440
+          ],
+          "decodeMs": 0.5469777777777777,
+          "jitterBufferMs": 0.9529222222222226,
+          "lost": 0,
+          "nack": 0,
+          "freezes": 0,
+          "freezeSeconds": 0,
+          "packets": 2349,
+          "dropped": 0,
+          "qp": null,
+          "bitrate": 7026747.813366082,
+          "native": {
+            "state": "sharing",
+            "width": 2560,
+            "height": 1440,
+            "frames": 400,
+            "audio_failed": false,
+            "capture": {
+              "new_fps": 59.97910018579977,
+              "sent_fps": 59.97910018579977,
+              "nvenc": true,
+              "target_bps": 8163927,
+              "read_ms": 7.0695258064516135,
+              "max_wait_ms": 0.5515,
+              "max_gap_ms": 17.2642
+            },
+            "transport": {
+              "packet_wait_ms": 0,
+              "available_bps": 8095082,
+              "video_bps": 7262727,
+              "audio_bps": 0,
+              "round_trip_ms": 0,
+              "fraction_lost": 0,
+              "source_fps": 60,
+              "layers": [
+                {
+                  "rid": "",
+                  "active": true,
+                  "width": 2560,
+                  "height": 1440,
+                  "encoded_fps": 59.58047402225132,
+                  "target_bps": 7662847,
+                  "sent_bps": 7262727,
+                  "limitation": "none",
+                  "cpu_limited_ms": 0,
+                  "bandwidth_limited_ms": 0,
+                  "encode_ms": 0.044444444444444446,
+                  "qp": 42.48888888888889,
+                  "key_frames": 0,
+                  "pli": 0,
+                  "nack": 0,
+                  "huge_frames": 0,
+                  "encoder": "LiveKit pre-encoded passthrough"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "fps": 60.51336613908427,
+          "p95Gap": 18.299999999999272,
+          "maxGap": 24.19999999999891,
+          "gapsOver100": 0,
+          "codec": "video/H264",
+          "size": [
+            2560,
+            1440
+          ],
+          "decodeMs": 0.5067307692307692,
+          "jitterBufferMs": 1.1935164835164833,
+          "lost": 0,
+          "nack": 0,
+          "freezes": 0,
+          "freezeSeconds": 0,
+          "packets": 2993,
+          "dropped": 0,
+          "qp": null,
+          "bitrate": 9013249.102269774,
+          "native": {
+            "state": "sharing",
+            "width": 2560,
+            "height": 1440,
+            "frames": 584,
+            "audio_failed": false,
+            "capture": {
+              "new_fps": 59.974378945314555,
+              "sent_fps": 59.974378945314555,
+              "nvenc": true,
+              "target_bps": 9699990,
+              "read_ms": 7.002453333333333,
+              "max_wait_ms": 0.5418000000000001,
+              "max_gap_ms": 17.043300000000002
+            },
+            "transport": {
+              "packet_wait_ms": 0.0026490066225103824,
+              "available_bps": 10223406,
+              "video_bps": 9071203,
+              "audio_bps": 0,
+              "round_trip_ms": 1,
+              "fraction_lost": 0,
+              "source_fps": 60,
+              "layers": [
+                {
+                  "rid": "",
+                  "active": true,
+                  "width": 2560,
+                  "height": 1440,
+                  "encoded_fps": 59.73549124476816,
+                  "target_bps": 9699990,
+                  "sent_bps": 9071203,
+                  "limitation": "none",
+                  "cpu_limited_ms": 0,
+                  "bandwidth_limited_ms": 0,
+                  "encode_ms": 0,
+                  "qp": 38,
+                  "key_frames": 0,
+                  "pli": 0,
+                  "nack": 0,
+                  "huge_frames": 0,
+                  "encoder": "LiveKit pre-encoded passthrough"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "fps": 60.2008913722844,
+          "p95Gap": 18.299999999999272,
+          "maxGap": 18.30000000000109,
+          "gapsOver100": 0,
+          "codec": "video/H264",
+          "size": [
+            2560,
+            1440
+          ],
+          "decodeMs": 0.49949723756906056,
+          "jitterBufferMs": 1.4058287292817684,
+          "lost": 0,
+          "nack": 0,
+          "freezes": 0,
+          "freezeSeconds": 0,
+          "packets": 3703,
+          "dropped": 0,
+          "qp": null,
+          "bitrate": 11209094.65841259,
+          "native": {
+            "state": "sharing",
+            "width": 2560,
+            "height": 1440,
+            "frames": 767,
+            "audio_failed": false,
+            "capture": {
+              "new_fps": 60.05275343811699,
+              "sent_fps": 60.05275343811699,
+              "nvenc": true,
+              "target_bps": 12843075,
+              "read_ms": 7.026516129032257,
+              "max_wait_ms": 0.5677,
+              "max_gap_ms": 17.0318
+            },
+            "transport": {
+              "packet_wait_ms": 0,
+              "available_bps": 12995035,
+              "video_bps": 11597155,
+              "audio_bps": 0,
+              "round_trip_ms": 1,
+              "fraction_lost": 0,
+              "source_fps": 60,
+              "layers": [
+                {
+                  "rid": "",
+                  "active": true,
+                  "width": 2560,
+                  "height": 1440,
+                  "encoded_fps": 59.75587732251177,
+                  "target_bps": 12270678,
+                  "sent_bps": 11597155,
+                  "limitation": "none",
+                  "cpu_limited_ms": 0,
+                  "bandwidth_limited_ms": 0,
+                  "encode_ms": 0,
+                  "qp": 34.8,
+                  "key_frames": 0,
+                  "pli": 0,
+                  "nack": 0,
+                  "huge_frames": 0,
+                  "encoder": "LiveKit pre-encoded passthrough"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "fps": 60.20689884581693,
+          "p95Gap": 18.299999999999272,
+          "maxGap": 18.599999999998545,
+          "gapsOver100": 0,
+          "codec": "video/H264",
+          "size": [
+            2560,
+            1440
+          ],
+          "decodeMs": 0.5211988950276243,
+          "jitterBufferMs": 1.830624309392265,
+          "lost": 0,
+          "nack": 0,
+          "freezes": 0,
+          "freezeSeconds": 0,
+          "packets": 4665,
+          "dropped": 0,
+          "qp": null,
+          "bitrate": 14217277.051539226,
+          "native": {
+            "state": "sharing",
+            "width": 2560,
+            "height": 1440,
+            "frames": 920,
+            "audio_failed": false,
+            "capture": {
+              "new_fps": 60.00010064533012,
+              "sent_fps": 60.00010064533012,
+              "nvenc": true,
+              "target_bps": 15313774,
+              "read_ms": 7.071667741935483,
+              "max_wait_ms": 0.6419,
+              "max_gap_ms": 17.2187
+            },
+            "transport": {
+              "packet_wait_ms": 0,
+              "available_bps": 16496473,
+              "video_bps": 14405193,
+              "audio_bps": 0,
+              "round_trip_ms": 1,
+              "fraction_lost": 0,
+              "source_fps": 60,
+              "layers": [
+                {
+                  "rid": "",
+                  "active": true,
+                  "width": 2560,
+                  "height": 1440,
+                  "encoded_fps": 59.77095769013141,
+                  "target_bps": 15630785,
+                  "sent_bps": 14405193,
+                  "limitation": "none",
+                  "cpu_limited_ms": 0,
+                  "bandwidth_limited_ms": 0,
+                  "encode_ms": 0.02222222222222224,
+                  "qp": 32.15555555555556,
+                  "key_frames": 0,
+                  "pli": 0,
+                  "nack": 0,
+                  "huge_frames": 0,
+                  "encoder": "LiveKit pre-encoded passthrough"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "fps": 59.52974824573105,
+          "p95Gap": 18.299999999999272,
+          "maxGap": 24.299999999999272,
+          "gapsOver100": 0,
+          "codec": "video/H264",
+          "size": [
+            2560,
+            1440
+          ],
+          "decodeMs": 0.5571173184357544,
+          "jitterBufferMs": 2.8159497206703916,
+          "lost": 0,
+          "nack": 0,
+          "freezes": 0,
+          "freezeSeconds": 0,
+          "packets": 5839,
+          "dropped": 0,
+          "qp": null,
+          "bitrate": 17861146.030804686,
+          "native": {
+            "state": "sharing",
+            "width": 2560,
+            "height": 1440,
+            "frames": 1102,
+            "audio_failed": false,
+            "capture": {
+              "new_fps": 59.96227173862205,
+              "sent_fps": 59.96227173862205,
+              "nvenc": true,
+              "target_bps": 19618858,
+              "read_ms": 7.344626666666667,
+              "max_wait_ms": 0.6845,
+              "max_gap_ms": 17.2926
+            },
+            "transport": {
+              "packet_wait_ms": 0,
+              "available_bps": 20755233,
+              "video_bps": 17995194,
+              "audio_bps": 0,
+              "round_trip_ms": 0,
+              "fraction_lost": 0,
+              "source_fps": 60,
+              "layers": [
+                {
+                  "rid": "",
+                  "active": true,
+                  "width": 2560,
+                  "height": 1440,
+                  "encoded_fps": 59.67188419941548,
+                  "target_bps": 19618858,
+                  "sent_bps": 17995194,
+                  "limitation": "none",
+                  "cpu_limited_ms": 0,
+                  "bandwidth_limited_ms": 0,
+                  "encode_ms": 0,
+                  "qp": 28.8,
+                  "key_frames": 0,
+                  "pli": 0,
+                  "nack": 0,
+                  "huge_frames": 0,
+                  "encoder": "LiveKit pre-encoded passthrough"
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "checks": {
+        "deletes": 0,
+        "errors": [],
+        "connected": true,
+        "micMuted": false
+      }
+    },
+    "audio-hd": {
+      "hardware": "0      29      10088   H.264    1920    1080      30        5632",
+      "audioContent": {
+        "250": -139.8251953125,
+        "370": -141.79432678222656,
+        "700": -121.95000457763672,
+        "1100": -36.90388870239258
+      },
+      "checks": {
+        "deletes": 0,
+        "errors": [],
+        "connected": true,
+        "micMuted": false
+      },
+      "samples": [
+        {
+          "fps": 30.26372676179623,
+          "p95Gap": 36.400000000001455,
+          "maxGap": 42.5,
+          "gapsOver100": 0,
+          "codec": "video/H264",
+          "size": [
+            1920,
+            1080
+          ],
+          "decodeMs": 0.6648461538461541,
+          "jitterBufferMs": 23.622549450549446,
+          "lost": 0,
+          "nack": 0,
+          "freezes": 0,
+          "freezeSeconds": 0,
+          "packets": 1195,
+          "dropped": 0,
+          "qp": null,
+          "bitrate": 3566586.185109353,
+          "native": {
+            "state": "sharing",
+            "width": 1920,
+            "height": 1080,
+            "frames": 220,
+            "audio_failed": false,
+            "capture": {
+              "new_fps": 30.04644617207337,
+              "sent_fps": 30.04644617207337,
+              "nvenc": true,
+              "target_bps": 5430058,
+              "read_ms": 7.928249999999999,
+              "max_wait_ms": 0.6201,
+              "max_gap_ms": 33.948899999999995
+            },
+            "transport": {
+              "packet_wait_ms": 3.313915857605178,
+              "available_bps": 6185451,
+              "video_bps": 3676843,
+              "audio_bps": 196411,
+              "round_trip_ms": 0,
+              "fraction_lost": 0,
+              "source_fps": 30,
+              "layers": [
+                {
+                  "rid": "",
+                  "active": true,
+                  "width": 1920,
+                  "height": 1080,
+                  "encoded_fps": 30.513529433615826,
+                  "target_bps": 5826659,
+                  "sent_bps": 3676843,
+                  "limitation": "none",
+                  "cpu_limited_ms": 0,
+                  "bandwidth_limited_ms": 0,
+                  "encode_ms": 0,
+                  "qp": 16.565217391304348,
+                  "key_frames": 0,
+                  "pli": 0,
+                  "nack": 0,
+                  "huge_frames": 0,
+                  "encoder": "LiveKit pre-encoded passthrough"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "fps": 29.931158335768266,
+          "p95Gap": 36.5,
+          "maxGap": 42.5,
+          "gapsOver100": 0,
+          "codec": "video/H264",
+          "size": [
+            1920,
+            1080
+          ],
+          "decodeMs": 0.6496888888888885,
+          "jitterBufferMs": 23.689877777777777,
+          "lost": 0,
+          "nack": 0,
+          "freezes": 0,
+          "freezeSeconds": 0,
+          "packets": 1099,
+          "dropped": 0,
+          "qp": null,
+          "bitrate": 3276966.975948807,
+          "native": {
+            "state": "sharing",
+            "width": 1920,
+            "height": 1080,
+            "frames": 313,
+            "audio_failed": false,
+            "capture": {
+              "new_fps": 29.998314094747876,
+              "sent_fps": 29.998314094747876,
+              "nvenc": true,
+              "target_bps": 5913796,
+              "read_ms": 8.201093333333334,
+              "max_wait_ms": 0.8176,
+              "max_gap_ms": 34.4034
+            },
+            "transport": {
+              "packet_wait_ms": 0,
+              "available_bps": 6281395,
+              "video_bps": 2741454,
+              "audio_bps": 196482,
+              "round_trip_ms": 0,
+              "fraction_lost": 0,
+              "source_fps": 31,
+              "layers": [
+                {
+                  "rid": "",
+                  "active": true,
+                  "width": 1920,
+                  "height": 1080,
+                  "encoded_fps": 30.524544387996155,
+                  "target_bps": 5903973,
+                  "sent_bps": 2741454,
+                  "limitation": "none",
+                  "cpu_limited_ms": 0,
+                  "bandwidth_limited_ms": 0,
+                  "encode_ms": 0,
+                  "qp": 14,
+                  "key_frames": 0,
+                  "pli": 0,
+                  "nack": 0,
+                  "huge_frames": 0,
+                  "encoder": "LiveKit pre-encoded passthrough"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "fps": 30.26976682303503,
+          "p95Gap": 36.400000000001455,
+          "maxGap": 36.5,
+          "gapsOver100": 0,
+          "codec": "video/H264",
+          "size": [
+            1920,
+            1080
+          ],
+          "decodeMs": 0.6572527472527476,
+          "jitterBufferMs": 22.458890109890106,
+          "lost": 0,
+          "nack": 0,
+          "freezes": 0,
+          "freezeSeconds": 0,
+          "packets": 1146,
+          "dropped": 0,
+          "qp": null,
+          "bitrate": 3429161.4276719624,
+          "native": {
+            "state": "sharing",
+            "width": 1920,
+            "height": 1080,
+            "frames": 408,
+            "audio_failed": false,
+            "capture": {
+              "new_fps": 30.002690866337076,
+              "sent_fps": 30.002690866337076,
+              "nvenc": true,
+              "target_bps": 5913796,
+              "read_ms": 8.13371875,
+              "max_wait_ms": 0.46549999999999997,
+              "max_gap_ms": 33.7335
+            },
+            "transport": {
+              "packet_wait_ms": 3.737012987012989,
+              "available_bps": 6344896,
+              "video_bps": 3681489,
+              "audio_bps": 196197,
+              "round_trip_ms": 1,
+              "fraction_lost": 0,
+              "source_fps": 31,
+              "layers": [
+                {
+                  "rid": "",
+                  "active": true,
+                  "width": 1920,
+                  "height": 1080,
+                  "encoded_fps": 30.480209067729675,
+                  "target_bps": 6000000,
+                  "sent_bps": 3681489,
+                  "limitation": "none",
+                  "cpu_limited_ms": 0,
+                  "bandwidth_limited_ms": 0,
+                  "encode_ms": 0,
+                  "qp": 15.434782608695652,
+                  "key_frames": 0,
+                  "pli": 0,
+                  "nack": 0,
+                  "huge_frames": 0,
+                  "encoder": "LiveKit pre-encoded passthrough"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  }
+}

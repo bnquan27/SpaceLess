@@ -1,10 +1,15 @@
-use std::hash::{DefaultHasher, Hash, Hasher};
+use std::{
+    collections::HashMap,
+    hash::{DefaultHasher, Hash, Hasher},
+    rc::Rc,
+};
 
 use chrono::NaiveDate;
 
 use super::{Chat, link};
 use crate::{
     clock,
+    markup::Rich,
     model::{Id, RoomKind},
     thread::same_run,
 };
@@ -30,6 +35,27 @@ pub struct Row {
     pub fresh: bool,
     pub status: Option<&'static str>,
     pub stamp: u64,
+    pub content: Rc<Content>,
+}
+
+pub struct Content {
+    source: String,
+    pub rich: Rich,
+}
+
+impl Content {
+    fn parse<'a>(cache: &mut HashMap<&'a str, Rc<Self>>, source: &'a str) -> Rc<Self> {
+        Rc::clone(cache.entry(source).or_insert_with(|| {
+            Rc::new(Self {
+                source: source.to_owned(),
+                rich: Rich::parse(source),
+            })
+        }))
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.source.is_empty()
+    }
 }
 
 fn stamp(value: impl Hash) -> u64 {
@@ -88,6 +114,11 @@ impl Chat {
             true => items.iter().rposition(|item| item.sender_id == me),
             false => None,
         };
+        let mut parsed: HashMap<_, _> = self
+            .rows
+            .iter()
+            .map(|row| (row.content.source.as_str(), Rc::clone(&row.content)))
+            .collect();
         let sent = items.iter().enumerate().map(|(at, item)| {
             let date = clock::day(item.time_created);
             let before = at.checked_sub(1).map(|at| &items[at]);
@@ -120,8 +151,12 @@ impl Chat {
                     )
                 })
                 .count();
-            let preview = link::first(&item.content)
-                .and_then(|url| self.previews.get(&url))
+            let content = Content::parse(&mut parsed, &item.content);
+            let preview = content
+                .rich
+                .links
+                .first()
+                .and_then(|(_, url)| self.previews.get(url.as_str()))
                 .map(|preview| preview.as_ref().map(link::Preview::shape));
             Row {
                 key: match item.sender_id == me {
@@ -137,8 +172,11 @@ impl Chat {
                     (&item.content, item.time_edited, &item.reaction_counts),
                     (leads, day, fresh, status, preview, pictures),
                 )),
+                content,
             }
         });
+        let mut rows = Vec::with_capacity(items.len() + self.waiting.len());
+        rows.extend(sent);
         let mut before = items.last().map(|item| (item.sender_id, item.time_created));
         let waiting = self.waiting.iter().enumerate().map(|(at, item)| {
             let next = (me, item.time);
@@ -156,10 +194,29 @@ impl Chat {
                 fresh: false,
                 status: None,
                 stamp: stamp((leads, date, &item.state)),
+                content: Content::parse(&mut parsed, &item.content),
             }
         });
-        sent.chain(waiting).collect()
+        rows.extend(waiting);
+        rows
     }
+}
+
+#[test]
+fn markup_is_reused_until_the_source_changes() {
+    let before = "[liên kết](https://example.com/old)";
+    let after = "[liên kết](https://example.com/new)";
+    let mut cache = HashMap::new();
+    let original = Content::parse(&mut cache, before);
+    let mut replanned = HashMap::from([(original.source.as_str(), Rc::clone(&original))]);
+    assert!(Rc::ptr_eq(
+        &original,
+        &Content::parse(&mut replanned, before)
+    ));
+
+    let edited = Content::parse(&mut replanned, after);
+    assert_eq!(original.rich.text, edited.rich.text);
+    assert_eq!(edited.rich.links[0].1.path(), "/new");
 }
 
 #[test]

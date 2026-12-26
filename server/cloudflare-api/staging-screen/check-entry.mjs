@@ -4,7 +4,7 @@ import { registerHooks } from 'node:module';
 import { test } from 'node:test';
 
 const worker = new URL('../.cloudflare/output/v1/workers/default/', import.meta.url);
-const { env, manifest } = JSON.parse(readFileSync(new URL('worker.config.json', worker)));
+const { exports, manifest, env } = JSON.parse(readFileSync(new URL('worker.config.json', worker)));
 const bundle = new URL('bundle/', worker);
 const hooks = registerHooks({
   resolve(specifier, context, next) {
@@ -32,4 +32,15 @@ test('assistant token requests reach Rust with authentication intact', async () 
     headers: { Authorization: 'Bearer ' + crypto.randomUUID(), 'X-SpaceLess-Staging-Token': crypto.randomUUID() },
   });
   assert.equal(await new entry.default().fetch(request), request);
+});
+
+test('staging preserves existing ScreenSession alarms without a second grant issuer', () => {
+  assert.equal(exports.ScreenSession?.type, 'durable-object', 'Restore the ScreenSession export in build.mjs');
+  assert.equal(typeof entry.ScreenSession?.prototype.alarm, 'function');
+  assert.equal(entry.ScreenSession.prototype.grant, undefined, 'Only Rust should issue screen grants');
+});
+
+test('the staging entry sends the original screen request to Rust', async () => {
+  const request = new Request('https://staging.invalid/api/v1/rooms/17/voice/screen?voice_session_id=23', { method: 'POST' });
+  assert.equal(await new entry.default().fetch(request), request, 'Delegate screen requests to super.fetch(request)');
 });

@@ -234,6 +234,13 @@ async function verify() {
     assert.equal(latest.revision, '2');
     assert.equal(latest.next_cursor, '2');
     assert.equal(latest.has_more, true);
+    const centered = await history(reader, textRoom, '?around_message_id=' + first.message_id + '&limit=1');
+    assert.deepEqual(centered.items, [first]);
+    assert.equal(centered.has_more, false);
+    assert.equal(centered.has_newer, true);
+    const tail = await history(reader, textRoom, '?around_message_id=' + second.message_id + '&limit=1');
+    assert.deepEqual(tail.items, [second]);
+    assert.equal(tail.has_newer, false);
     const older = await history(reader, textRoom, '?before_sequence=2&limit=1');
     assert.deepEqual(older.items, [first]);
     assert.equal(older.has_more, false);

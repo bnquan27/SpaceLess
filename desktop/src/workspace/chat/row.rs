@@ -1,4 +1,4 @@
-use std::{ops::Range, sync::Arc};
+use std::{ops::Range, rc::Rc, sync::Arc};
 
 use chrono::{DateTime, Utc};
 use gpui::{
@@ -15,7 +15,7 @@ use gpui_kit_assets::IconName;
 use super::{
     Chat, Goal,
     outbox::Delivery,
-    plan::{Key, Row, Source},
+    plan::{Content, Key, Row, Source},
 };
 use crate::{
     design::*,
@@ -40,7 +40,29 @@ pub fn clock(time: DateTime<Utc>) -> String {
     crate::clock::hour(time)
 }
 
+fn highlight_opacity(seconds: f32) -> Option<f32> {
+    if seconds < 3. {
+        Some(0.7 + 0.3 * (seconds * std::f32::consts::TAU).cos())
+    } else if seconds < 3.5 {
+        Some((3.5 - seconds) * 2.)
+    } else {
+        None
+    }
+}
+
+#[test]
+fn message_row_pulses_then_fades() {
+    assert_eq!(highlight_opacity(0.), Some(1.));
+    assert!(highlight_opacity(0.5).unwrap() < 0.5);
+    assert_eq!(highlight_opacity(3.), Some(1.));
+    assert_eq!(highlight_opacity(3.25), Some(0.5));
+    assert_eq!(highlight_opacity(3.5), None);
+}
+
 fn marked(rich: &Rich, query: Option<&str>) -> StyledText {
+    if query.is_none() && rich.styles.is_empty() && rich.links.is_empty() {
+        return StyledText::new(rich.text.clone());
+    }
     let hits = query
         .map(|q| crate::model::spans(q, &rich.text))
         .unwrap_or_default();
@@ -156,6 +178,7 @@ impl Chat {
     pub fn row(
         &mut self,
         at: usize,
+        reader: bool,
         menu_offset: gpui::Pixels,
         hide_reactions: bool,
         rest: Option<(bool, bool)>,
@@ -170,9 +193,9 @@ impl Chat {
             Source::Sent(at) => {
                 let item = self.thread.items[at].clone();
                 self.sent(
-                    at,
                     &row,
                     item,
+                    reader,
                     menu_offset,
                     hide_reactions,
                     rest.is_some_and(|(pinned, _)| pinned),
@@ -180,15 +203,14 @@ impl Chat {
                     cx,
                 )
             }
-            Source::Waiting(at) => self.outgoing_row(at, &row, w, cx),
+            Source::Waiting(at) => self.outgoing_row(at, &row, reader, w, cx),
         };
         col()
             .w_full()
             .max_w(px(THREAD))
-            .when(
-                rest.is_some_and(|(_, partial)| partial) && self.position() != Some(at),
-                |d| d.invisible(),
-            )
+            .when(rest.is_some_and(|(_, partial)| partial) && !reader, |d| {
+                d.invisible()
+            })
             .px(px(XL))
             .when(at == 0, |d| d.pt(px(L)))
             .when(at + 1 == self.rows.len(), |d| d.pb(px(XS)))
@@ -248,26 +270,32 @@ impl Chat {
     fn body(
         &self,
         key: &Key,
-        content: &str,
+        content: &Rc<Content>,
         query: Option<&str>,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
         if content.is_empty() {
             return None;
         }
-        let rich = Rich::parse(content);
-        let text = marked(&rich, query);
+        let text = marked(&content.rich, query);
         let id = format!("text-{key:?}");
-        let (ranges, urls): (Vec<_>, Vec<_>) = rich.links.into_iter().unzip();
-        let chat = cx.weak_entity();
-        let body = InteractiveText::new(gpui::ElementId::Name(id.into()), text).on_click(
-            ranges,
-            move |at, w, cx| {
-                let url = urls[at].clone();
+        let body = InteractiveText::new(gpui::ElementId::Name(id.into()), text);
+        let body = if content.rich.links.is_empty() {
+            body
+        } else {
+            let ranges = content
+                .rich
+                .links
+                .iter()
+                .map(|(range, _)| range.clone())
+                .collect();
+            let chat = cx.weak_entity();
+            let content = Rc::clone(content);
+            body.on_click(ranges, move |at, w, cx| {
+                let url = content.rich.links[at].1.clone();
                 chat.update(cx, |s, cx| s.open_link(url, w, cx)).ok();
-            },
-        );
-        let _ = cx;
+            })
+        };
         Some(
             div()
                 .w_full()
@@ -281,9 +309,9 @@ impl Chat {
 
     fn sent(
         &mut self,
-        at: usize,
         place: &Row,
         item: Message,
+        reader: bool,
         menu_offset: gpui::Pixels,
         hide_reactions: bool,
         pinned: bool,
@@ -299,13 +327,25 @@ impl Chat {
             edited: item.time_edited.is_some(),
             person,
         };
-        let reader = self.position() == Some(at);
         let editing = matches!(self.mode, super::Mode::Edit { id: target, .. } if target == id);
         let focused =
             !editing && reader && self.reading.contains_focused(w, cx) && !w.has_active_dialog(cx);
         let active = self.hover.as_ref() == Some(&place.key)
             || (reader && self.reading.contains_focused(w, cx));
-        let preview = self.preview(id, &item.content, w, cx);
+        let highlight =
+            self.highlight
+                .filter(|(target, _)| *target == id)
+                .and_then(|(_, start)| {
+                    let opacity = highlight_opacity(start.elapsed().as_secs_f32());
+                    if opacity.is_some() {
+                        w.request_animation_frame();
+                    } else {
+                        self.highlight = None;
+                    }
+                    opacity
+                });
+        let url = place.content.rich.links.first().map(|(_, url)| url);
+        let preview = self.preview(id, url, cx);
         let wide = w.viewport_size().width >= px(WIDE);
         let (side, content) = self.frame(&shown, pinned, cx);
         let content = content
@@ -324,7 +364,7 @@ impl Chat {
             .children(
                 self.body(
                     &place.key,
-                    &item.content,
+                    &place.content,
                     self.search
                         .as_ref()
                         .filter(|_| reader && self.reading.contains_focused(w, cx))
@@ -453,7 +493,7 @@ impl Chat {
                 d.child(
                     div()
                         .when(hide_reactions, |d| d.invisible())
-                        .child(self.reaction_row(&item, cx)),
+                        .child(self.reaction_row(&item, &place.content.rich.text, cx)),
                 )
             })
             .when(!shown.leads && shown.edited, |d| {
@@ -469,13 +509,13 @@ impl Chat {
             "{}, {}. {}",
             shown.person.full_name,
             clock(item.time_created),
-            self.spoken(&item)
+            self.spoken(&item, &place.content.rich.text)
         );
         if let Some(status) = place.status {
             spoken = format!("{spoken}. {status}")
         }
         let this = cx.weak_entity();
-        let menu = self.menu(&item, this);
+        let menu = self.menu(&item, &place.content, this);
         let key = place.key.clone();
         row()
             .id(("message", id.0))
@@ -496,6 +536,7 @@ impl Chat {
                     .when(!focused && !reader, |d| d.border_color(rgb(HOVER)))
                     .when(reader, |d| d.border_color(rgb(INK)))
             })
+            .when_some(highlight, |d, opacity| d.bg(rgb(0xffe69c).opacity(opacity)))
             .when(editing, |d| {
                 d.bg(rgb(PICK))
                     .border_0()
@@ -514,7 +555,7 @@ impl Chat {
                         .size(px(1.))
                         .track_focus(&self.reading)
                         .tab_index(0)
-                        .context_menu(self.menu(&item, cx.weak_entity())),
+                        .context_menu(self.menu(&item, &place.content, cx.weak_entity())),
                 )
             })
             .on_hover(cx.listener(move |s, over: &bool, _, cx| {
@@ -534,7 +575,7 @@ impl Chat {
             .into_any_element()
     }
 
-    fn spoken(&self, item: &Message) -> String {
+    fn spoken(&self, item: &Message, visible: &str) -> String {
         let mut parts = Vec::new();
         if let Some(reply) = &item.reply_context {
             parts.push(format!("Trả lời {}", reply.sender_name))
@@ -544,7 +585,7 @@ impl Chat {
             parts.push(format!("Chuyển tiếp từ {}: {text}", source.sender_name))
         }
         if !item.content.is_empty() {
-            parts.push(Rich::parse(&item.content).text)
+            parts.push(visible.to_owned())
         }
         parts.extend(
             item.attachments
@@ -638,12 +679,14 @@ impl Chat {
     fn menu(
         &self,
         item: &Message,
+        content: &Rc<Content>,
         this: WeakEntity<Self>,
     ) -> impl Fn(PopupMenu, &mut Window, &mut Context<PopupMenu>) -> PopupMenu + 'static {
         let writable = self.writable();
         let own = item.sender_id == self.me();
         let delete = writable && (own || self.moderates());
         let item = item.clone();
+        let content = Rc::clone(content);
         move |menu, _, _| {
             let id = item.message_id;
             let act =
@@ -663,7 +706,8 @@ impl Chat {
                         .ok();
                 })
             };
-            let excerpt = Rich::parse(&item.content)
+            let excerpt = content
+                .rich
                 .text
                 .split_whitespace()
                 .collect::<Vec<_>>()
@@ -708,7 +752,7 @@ impl Chat {
                     menu.item(copy(
                         "Sao chép nội dung",
                         IconName::Copy,
-                        Rich::parse(&item.content).text,
+                        content.rich.text.clone(),
                         "Đã sao chép nội dung tin.",
                     ))
                 })
@@ -723,9 +767,14 @@ impl Chat {
         }
     }
 
-    fn reaction_row(&self, item: &Message, cx: &mut Context<Self>) -> impl IntoElement {
+    fn reaction_row(
+        &self,
+        item: &Message,
+        visible: &str,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
         let id = item.message_id;
-        let context = super::reaction_context(&item.content, item.room_sequence);
+        let context = super::reaction_context(visible, item.room_sequence);
         row().gap(px(S)).pt(px(XS)).child(
             row()
                 .flex_wrap()
@@ -832,6 +881,7 @@ impl Chat {
         &self,
         at: usize,
         place: &Row,
+        reader: bool,
         w: &Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
@@ -851,7 +901,6 @@ impl Chat {
             Delivery::Failed(reason) => format!("Chưa gửi được. {reason} Bạn có thể gửi lại."),
         };
         let failed = matches!(item.state, Delivery::Failed(_));
-        let retry_selected = self.position() == Some(at + self.thread.items.len());
         let (again, drop) = (item.client.clone(), item.client.clone());
         let files = item.files.iter().enumerate().map(|(index, file)| {
             if file.mime.starts_with("video/") {
@@ -881,7 +930,7 @@ impl Chat {
                     .as_ref()
                     .map(|reply| quote(format!("Trả lời {}", reply.sender_name), reply)),
             )
-            .children(self.body(&shown.key, &item.content, None, cx))
+            .children(self.body(&shown.key, &place.content, None, cx))
             .children(files)
             .child(
                 row()
@@ -909,7 +958,7 @@ impl Chat {
                                 .h(px(MARK))
                                 .icon(icon(IconName::RotateCcw))
                                 .label("Gửi lại")
-                                .when(retry_selected, |b| b.track_focus(&self.retry_focus))
+                                .when(reader, |b| b.track_focus(&self.retry_focus))
                                 .on_click(cx.listener(move |s, _, w, cx| s.retry(&again, w, cx))),
                         )
                         .child(
@@ -922,17 +971,13 @@ impl Chat {
                         ),
                 )
             });
-        let reader = self.position() == Some(at + self.thread.items.len());
         let focused = reader && self.reading.is_focused(w);
         let this = cx.weak_entity();
         let client = item.client.clone();
         row()
             .id(gpui::ElementId::Name(format!("own-{}", item.client).into()))
             .role(gpui::Role::ListItem)
-            .aria_label(format!(
-                "Bạn. {}. {status}",
-                Rich::parse(&item.content).text
-            ))
+            .aria_label(format!("Bạn. {}. {status}", place.content.rich.text))
             .w_full()
             .min_h(px(if looks().condensed { PAD } else { MARK }))
             .items_start()

@@ -2,7 +2,7 @@ use gpui::{Anchor, Context, SharedString, div, prelude::*, px};
 use gpui_component::button::{Button, ButtonVariants};
 use gpui_kit_assets::IconName;
 
-use super::{Event, Place, Workspace, parts::*, personal::Page, unread};
+use super::{Event, Place, Workspace, mochi::Action, mochi_ui::avatar, parts::*, personal::Page, unread};
 use crate::{
     design::*,
     model::{RoomKind, Snapshot},
@@ -215,6 +215,42 @@ impl Workspace {
                 )
             })
             .child(div().mx(px(M)).my(px(XS)).h(px(1.)).bg(rgb(LINE)))
+            .when(self.saver.is_some() && !self.mochi.hidden, |d| {
+                d.child(
+                    entry(
+                        w,
+                        cx,
+                        "mochi-start",
+                        "Gọi Mochi",
+                        "Nói chuyện với Mochi bằng mic".into(),
+                        self.mochi.active,
+                        avatar("mochi-launcher", 36.),
+                        0,
+                    )
+                    .on_click(cx.listener(|s, _, w, cx| {
+                        if s.mochi.active {
+                            s.mochi.settings = false;
+                            s.mochi.mini = !s.mochi.mini;
+                            cx.notify();
+                        } else {
+                            s.mochi_action(Action::Start, w, cx);
+                        }
+                    })),
+                )
+            })
+            .child(
+                entry(
+                    w,
+                    cx,
+                    "discover",
+                    "Khám phá",
+                    "Khám phá kênh và bạn bè".into(),
+                    self.place == Place::Discover,
+                    icon(IconName::LayoutGrid),
+                    0,
+                )
+                .on_click(cx.listener(|s, _, w, cx| s.discover("discovery/feed".into(), 0, w, cx))),
+            )
             .child(
                 entry(
                     w,

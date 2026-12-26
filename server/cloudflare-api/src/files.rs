@@ -732,8 +732,8 @@ async fn authorize<C: GenericClient + Sync>(tx: &C, user: i64, id: i64) -> Resul
         "CHANNEL_ICON" | "CHANNEL_BACKGROUND" => {
             let channel: i64 = row.try_get("channel_id")?;
             tx.query_typed_opt(
-               "SELECT c.id FROM channels c JOIN channel_members m ON m.channel_id=c.id WHERE c.id=$1 AND c.is_available
-                AND m.user_id=$2 AND (c.icon_upload_id=$3 OR c.background_upload_id=$3) FOR SHARE OF c",
+               "SELECT c.id FROM channels c LEFT JOIN channel_members m ON m.channel_id=c.id AND m.user_id=$2 WHERE c.id=$1 AND c.is_available
+                AND (m.user_id IS NOT NULL OR discovery_visible($2,c.id)) AND (c.icon_upload_id=$3 OR c.background_upload_id=$3) FOR SHARE OF c",
                &[(&channel, Type::INT8), (&user, Type::INT8), (&id, Type::INT8)],
             ).await?.is_some()
         }

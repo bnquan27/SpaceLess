@@ -7,6 +7,7 @@ Behavioral guidelines to reduce common LLM coding mistakes. Merge with project-s
 **Don't assume. Don't hide confusion. Surface tradeoffs.**
 
 Before implementing:
+- For unfamiliar features, don't write from scratch. First review relevant open-source projects on GitHub, compare their approaches, then start implementing.
 - State your assumptions explicitly. If uncertain, ask.
 - If multiple interpretations exist, present them - don't pick silently.
 - If a simpler approach exists, say so. Push back when warranted.
@@ -63,6 +64,17 @@ Strong success criteria let you loop independently. Weak criteria ("make it work
 
 **These guidelines are working if:** fewer unnecessary changes in diffs, fewer rewrites due to overcomplication, and clarifying questions come before implementation rather than after mistakes.
 
+## Rust builds
+
+Before each Rust build, check the size of Cargo's target directory (by default, `target/`). If it exceeds 10 GB, remove stale build artifacts before continuing.
+
 ## GPUI review continuity
 
 Keep the same judge for each GPUI flow across review rounds. Record the judge's task name or ID. After reporting, the judge ends its turn and stays available. Once fixes and verification are complete, resume that judge with `followup_task` to check each prior finding against fresh evidence. Follow the reassignment and handoff rules in [Vòng giám khảo](docs/gpui-rewrite-prompt.md#vòng-giám-khảo).
+
+## Enforced rules
+
+| Rule | Enforcement |
+| --- | --- |
+| Generate per-test credentials instead of passing literal passwords to Rust login, recovery hashing or password field cases. | `node server/cloudflare-api/check-credentials.mjs` in `build-ci.sh` |
+| Route screen grants to the Rust Worker and preserve the legacy ScreenSession alarm in staging builds. | `node --test staging-screen/check-entry.mjs` after `node build.mjs` in `server/cloudflare-api` |

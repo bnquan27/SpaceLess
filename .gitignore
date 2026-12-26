@@ -27,9 +27,7 @@ BAO_CAO_HIEN_TRANG_MVP.md
 !.dev.vars.example
 .wrangler/
 
-.agents/
 .cursor/
-.impeccable/
 start_backend.ps1
 DESIGN.md
 PRODUCT.md
@@ -37,6 +35,10 @@ PRODUCT.md
 !/PRODUCT.md
 CHANGELOG.md.impeccable
 .wrangler
-.agents
 .curssor
 CHANGELOG.md
+
+/.harness/
+
+*.tsbuildinfo
+__pycache__/

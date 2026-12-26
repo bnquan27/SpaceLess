@@ -455,6 +455,8 @@ async fn retry_existing(
 
 #[derive(Default)]
 struct HistoryQuery {
+    message: Option<i64>,
+    sequence: Option<i64>,
     before: Option<i64>,
     after: Option<i64>,
     through: Option<i64>,
@@ -466,6 +468,8 @@ fn history_query(req: &Request) -> Result<HistoryQuery> {
     let mut query = HistoryQuery::default();
     for (name, value) in url.query_pairs() {
         let field = match name.as_ref() {
+            "around_message_id" => &mut query.message,
+            "around_sequence" => &mut query.sequence,
             "before_sequence" => &mut query.before,
             "after_sequence" => &mut query.after,
             "through_sequence" => &mut query.through,
@@ -478,10 +482,14 @@ fn history_query(req: &Request) -> Result<HistoryQuery> {
         *field = Some(if name == "limit" {
             value.parse().map_err(|_| bad("INVALID_QUERY"))?
         } else {
-            decimal(&value, true, "INVALID_SEQUENCE")?
+            decimal(&value, name != "around_message_id", "INVALID_SEQUENCE")?
         });
     }
-    if (query.before.is_some() && query.after.is_some())
+    if [query.before, query.after, query.message, query.sequence]
+        .into_iter()
+        .flatten()
+        .count()
+        > 1
         || (query.through.is_some() && query.after.is_none())
     {
         return Err(bad("INVALID_CURSOR"));
@@ -512,7 +520,7 @@ async fn history(
     env: &Env,
     state: &State,
 ) -> Result<MessageResponse> {
-    let query = history_query(&req)?;
+    let mut query = history_query(&req)?;
     let tx = client
         .build_transaction()
         .read_only(true)
@@ -530,6 +538,28 @@ async fn history(
     }
     let limit = query.limit.unwrap_or(50);
     let fetch_limit = limit + 1;
+    let anchored = query.message.is_some() || query.sequence.is_some();
+    if anchored {
+        let offset = match query.sequence {
+            Some(_) => (limit + 1) / 2,
+            None => (limit - 1) / 2,
+        };
+        query.before = tx
+            .query_typed(
+                "SELECT sequence FROM messages WHERE room_id=$1 AND sequence >
+             COALESCE($3::bigint, (SELECT sequence FROM messages WHERE room_id=$1 AND id=$2))
+             ORDER BY sequence LIMIT 1 OFFSET $4",
+                &[
+                    (&room, Type::INT8),
+                    (&query.message, Type::INT8),
+                    (&query.sequence, Type::INT8),
+                    (&offset, Type::INT8),
+                ],
+            )
+            .await?
+            .first()
+            .map(|row| row.get(0));
+    }
     let stream = format!("room:{room}");
     let revision = tx
         .query_typed(
@@ -578,6 +608,7 @@ async fn history(
     let response = Response::from_json(
         &json!({"items": items, "last_message_sequence": room_access.last_sequence.to_string(),
         "through_sequence": high.to_string(), "next_cursor": cursor, "has_more": has_more,
+        "has_newer": anchored && query.before.is_some(),
         "read_state": read_state, "revision": revision.to_string()}),
     )
     .map_err(|_| ApiError::internal())?;
@@ -732,6 +763,9 @@ async fn action(
             if wanted > last { return Err(bad("INVALID_SEQUENCE")); }
             let updated=tx.query_typed_opt("INSERT INTO message_reads(room_id,user_id,last_sequence,read_at) VALUES($1,$2,$3,CASE WHEN $3>0 THEN now() END) ON CONFLICT(room_id,user_id) DO UPDATE SET last_sequence=excluded.last_sequence,read_at=excluded.read_at WHERE message_reads.last_sequence<excluded.last_sequence RETURNING last_sequence,read_at", &[(&room,Type::INT8),(&actor.user_id,Type::INT8),(&wanted,Type::INT8)]).await?;
             let changed=updated.is_some() && wanted>0;
+            if changed {
+                tx.query_typed("SELECT discovery_read($1,$2)", &[(&actor.user_id,Type::INT8),(&room,Type::INT8)]).await?;
+            }
             let row=match updated {Some(row)=>row,None=>tx.query_typed_one("SELECT last_sequence,read_at FROM message_reads WHERE room_id=$1 AND user_id=$2", &[(&room,Type::INT8),(&actor.user_id,Type::INT8)]).await?};
             let sequence:i64=row.get(0);
             let at:Option<chrono::DateTime<chrono::Utc>>=row.get(1);

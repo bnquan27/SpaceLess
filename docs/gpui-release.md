@@ -1,6 +1,6 @@
 # Phát hành bản GPUI cho Windows
 
-Cần Rust theo `desktop/rust-toolchain.toml`, Visual Studio Build Tools và Inno Setup 6. Từ gốc repo:
+Cần Rust theo `desktop/rust-toolchain.toml`, Visual Studio Build Tools, Inno Setup 6 và Node.js. Từ gốc repo, chạy
 
 ```powershell
 $env:SPACELESS_GOOGLE_CLIENT_ID = '<OAuth Client ID công khai của app Desktop>'

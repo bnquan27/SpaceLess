@@ -51,4 +51,30 @@ CREATE POLICY spaceless_worker_access ON public.message_send_windows TO :"worker
 DROP POLICY IF EXISTS spaceless_worker_access ON public.message_notifications;
 CREATE POLICY spaceless_worker_access ON public.message_notifications TO :"worker_role" USING (true) WITH CHECK (true);
 
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.discovery_preferences TO :"worker_role";
+ALTER TABLE public.discovery_preferences ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS spaceless_worker_access ON public.discovery_preferences;
+CREATE POLICY spaceless_worker_access ON public.discovery_preferences TO :"worker_role" USING (true) WITH CHECK (true);
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.channel_discovery TO :"worker_role";
+ALTER TABLE public.channel_discovery ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS spaceless_worker_access ON public.channel_discovery;
+CREATE POLICY spaceless_worker_access ON public.channel_discovery TO :"worker_role" USING (true) WITH CHECK (true);
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.discovery_daily TO :"worker_role";
+ALTER TABLE public.discovery_daily ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS spaceless_worker_access ON public.discovery_daily;
+CREATE POLICY spaceless_worker_access ON public.discovery_daily TO :"worker_role" USING (true) WITH CHECK (true);
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.discovery_hidden TO :"worker_role";
+ALTER TABLE public.discovery_hidden ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS spaceless_worker_access ON public.discovery_hidden;
+CREATE POLICY spaceless_worker_access ON public.discovery_hidden TO :"worker_role" USING (true) WITH CHECK (true);
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.discovery_removals TO :"worker_role";
+ALTER TABLE public.discovery_removals ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS spaceless_worker_access ON public.discovery_removals;
+CREATE POLICY spaceless_worker_access ON public.discovery_removals TO :"worker_role" USING (true) WITH CHECK (true);
+
+GRANT SELECT, INSERT, DELETE ON public.discovery_pages TO :"worker_role";
+ALTER TABLE public.discovery_pages ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS spaceless_worker_access ON public.discovery_pages;
+CREATE POLICY spaceless_worker_access ON public.discovery_pages TO :"worker_role" USING (true) WITH CHECK (true);
+
 COMMIT;

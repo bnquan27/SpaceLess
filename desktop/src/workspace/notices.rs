@@ -1,15 +1,21 @@
-use std::collections::HashSet;
+use std::{
+    collections::{HashMap, HashSet},
+    rc::Rc,
+};
 
 use axum::http::Method;
 use chrono::{DateTime, Utc};
 use gpui::{
-    Context, Entity, FocusHandle, FontWeight, Render, ScrollHandle, Window, div, prelude::*, px,
+    Context, Entity, FocusHandle, FontWeight, Global, KeyBinding, ListAlignment,
+    ListSizingBehavior, ListState, Render, ScrollHandle, Window, actions, canvas, div, list,
+    prelude::*, px,
 };
 use gpui_component::{
     Sizable, WindowExt,
     button::{Button, ButtonVariants},
     checkbox::Checkbox,
     live_region::LiveRegion,
+    scroll::ScrollableElement,
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -46,7 +52,8 @@ struct Page {
 
 #[derive(Default)]
 pub struct Notices {
-    page: Option<Page>,
+    pub(super) jumping: bool,
+    page: Option<Rc<Page>>,
     asked: u64,
     busy: bool,
     problem: Option<&'static str>,
@@ -95,7 +102,7 @@ impl Workspace {
                 }
                 match result {
                     Ok(page) => {
-                        s.notices.page = Some(page);
+                        s.notices.page = Some(Rc::new(page));
                         s.notices.problem = None
                     }
                     Err(fault) => {
@@ -147,7 +154,9 @@ impl Workspace {
         let known = |data: &crate::model::Snapshot| data.room(notice.room_id).is_some();
         match self.data.as_deref().is_some_and(known) {
             true => {
+                self.notices.jumping = true;
                 self.open(Place::Room(notice.room_id), w, cx);
+                self.notices.jumping = false;
                 let goal = Goal::Message(notice.id);
                 if let Some(chat) = self.chats.get(&notice.room_id).cloned() {
                     w.defer(cx, move |w, cx| {
@@ -162,14 +171,7 @@ impl Workspace {
 
     pub fn inbox(&mut self, w: &mut Window, cx: &mut Context<Self>) {
         self.load_notices(cx);
-        let view = form(cx, |workspace, cx| Inbox {
-            workspace,
-            chosen: HashSet::new(),
-            invited: ScrollHandle::new(),
-            listed: ScrollHandle::new(),
-            stay: cx.focus_handle(),
-            said: None,
-        });
+        let view = form(cx, Inbox::new);
         let stay = view.read(cx).stay.clone();
         self.dialog("Thông báo", view.into(), w, cx);
         w.focus(&stay, cx)
@@ -180,23 +182,145 @@ struct Inbox {
     workspace: Entity<Workspace>,
     chosen: HashSet<Id>,
     invited: ScrollHandle,
-    listed: ScrollHandle,
+    listed: ListState,
+    page: Option<Rc<Page>>,
+    rows: Vec<(FocusHandle, FocusHandle)>,
+    drawn: Vec<usize>,
+    focused_row: Option<usize>,
+    bulk: FocusHandle,
+    before_rows: FocusHandle,
+    pending_focus: Option<(usize, bool, Option<FocusHandle>)>,
     stay: FocusHandle,
     said: Option<String>,
 }
 
+actions!(notice_inbox, [NextControl, PreviousControl]);
+
+struct InboxKeys;
+
+impl Global for InboxKeys {}
+
 impl Inbox {
-    fn bar(&self, page: &Page, busy: bool, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let ids: Vec<Id> = page.items.iter().map(|item| item.id).collect();
-        let chosen: Vec<Id> = ids
+    fn new(workspace: Entity<Workspace>, cx: &mut Context<Self>) -> Self {
+        if cx.try_global::<InboxKeys>().is_none() {
+            cx.set_global(InboxKeys);
+            cx.bind_keys([
+                KeyBinding::new("tab", NextControl, Some("NotificationInbox")),
+                KeyBinding::new("shift-tab", PreviousControl, Some("NotificationInbox")),
+            ]);
+        }
+        Self {
+            workspace,
+            chosen: HashSet::new(),
+            invited: ScrollHandle::new(),
+            listed: ListState::new(0, ListAlignment::Top, px(ENTRY * 6.)),
+            page: None,
+            rows: Vec::new(),
+            drawn: Vec::new(),
+            focused_row: None,
+            bulk: cx.focus_handle(),
+            before_rows: cx.focus_handle().tab_stop(false),
+            pending_focus: None,
+            stay: cx.focus_handle(),
+            said: None,
+        }
+    }
+
+    fn sync_rows(&mut self, page: Rc<Page>, w: &Window, cx: &mut Context<Self>) {
+        let focused = self
+            .drawn
+            .drain(..)
+            .find(|&ix| self.rows[ix].0.contains_focused(w, cx));
+        if self.page.as_ref().is_some_and(|old| Rc::ptr_eq(old, &page)) {
+            if focused != self.focused_row {
+                let top = self.listed.logical_scroll_top();
+                if let Some(ix) = self.focused_row {
+                    self.listed.splice(ix..ix + 1, 1);
+                }
+                if let Some(ix) = focused {
+                    self.listed
+                        .splice_focusable(ix..ix + 1, [Some(self.rows[ix].0.clone())]);
+                }
+                self.focused_row = focused;
+                self.listed.scroll_to(top);
+            }
+            return;
+        }
+        let focused_id = focused.map(|ix| self.page.as_ref().unwrap().items[ix].id);
+        let old = self.page.replace(page.clone());
+        let mut rows: HashMap<_, _> = old
             .iter()
-            .filter(|id| self.chosen.contains(id))
-            .copied()
+            .flat_map(|page| &page.items)
+            .map(|notice| notice.id)
+            .zip(self.rows.drain(..))
             .collect();
-        let all = chosen.len() == ids.len();
-        let count = chosen.len();
+        self.rows = page
+            .items
+            .iter()
+            .map(|notice| {
+                rows.remove(&notice.id)
+                    .unwrap_or_else(|| (cx.focus_handle().tab_stop(false), cx.focus_handle()))
+            })
+            .collect();
+        self.chosen.retain(|id| !rows.contains_key(id));
+        self.pending_focus = None;
+        let top = self.listed.logical_scroll_top();
+        self.focused_row =
+            focused_id.and_then(|id| page.items.iter().position(|item| item.id == id));
+        self.listed.splice_focusable(
+            0..self.listed.item_count(),
+            self.rows
+                .iter()
+                .enumerate()
+                .map(|(ix, (row, _))| (Some(ix) == self.focused_row).then(|| row.clone())),
+        );
+        self.listed
+            .clone()
+            .with_uniform_item_height(px(ENTRY + S + 1.));
+        self.listed.scroll_to(top);
+    }
+
+    fn tab_row(&mut self, ix: usize, back: bool, w: &mut Window, cx: &mut Context<Self>) {
+        if back == self.rows[ix].1.is_focused(w) {
+            cx.propagate();
+            return;
+        }
+        let next = if back {
+            ix.checked_sub(1)
+        } else {
+            Some(ix + 1)
+        };
+        if let Some(next) = next.filter(|next| *next < self.rows.len()) {
+            self.focus_row(next, back, w, cx);
+        } else if back {
+            w.focus(&self.before_rows, cx);
+            w.focus_prev(cx);
+        } else {
+            cx.propagate();
+        }
+    }
+
+    fn focus_row(&mut self, ix: usize, open: bool, w: &mut Window, cx: &mut Context<Self>) {
+        self.listed.scroll_to_reveal_item(ix);
+        self.pending_focus = Some((ix, open, w.focused(cx)));
+        w.prevent_default();
+        cx.stop_propagation();
+        cx.notify();
+    }
+
+    fn bar(&self, page: Rc<Page>, busy: bool, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let count = self.chosen.len();
+        let all = count == page.items.len();
         let through = page.through.clone().filter(|_| page.unread_count > 0);
+        let disabled = busy || (count == 0 && through.is_none());
         row()
+            .on_action(cx.listener(move |s, _: &NextControl, w, cx| {
+                if disabled || s.bulk.is_focused(w) {
+                    s.focus_row(0, false, w, cx);
+                } else {
+                    cx.propagate();
+                }
+            }))
             .justify_between()
             .gap(px(S))
             .child(
@@ -205,7 +329,7 @@ impl Inbox {
                     .indeterminate(count > 0 && !all)
                     .on_click(cx.listener(move |s, on: &bool, _, cx| {
                         s.chosen = match on {
-                            true => ids.iter().copied().collect(),
+                            true => page.items.iter().map(|notice| notice.id).collect(),
                             false => HashSet::new(),
                         };
                         cx.notify()
@@ -213,28 +337,33 @@ impl Inbox {
             )
             .child(match count {
                 0 => Button::new("read-all")
+                    .track_focus(&self.bulk)
                     .large()
                     .h(px(AIR))
                     .label("Đánh dấu tất cả đã đọc")
-                    .off(busy || through.is_none())
+                    .off(disabled)
                     .on_click(cx.listener(move |s, _, _, cx| {
                         let body = json!({ "action": "read_all", "through": through });
                         s.workspace.update(cx, |s, cx| s.change_notices(body, cx))
                     })),
                 count => Button::new("dismiss")
+                    .track_focus(&self.bulk)
                     .large()
                     .h(px(AIR))
                     .label(format!("Ẩn {count} thông báo"))
                     .off(busy)
                     .on_click(cx.listener(move |s, _, _, cx| {
+                        let chosen = std::mem::take(&mut s.chosen);
                         let body = json!({ "action": "dismiss", "ids": chosen });
-                        s.chosen.clear();
                         s.workspace.update(cx, |s, cx| s.change_notices(body, cx))
                     })),
             })
+            .child(div().absolute().track_focus(&self.before_rows))
     }
 
-    fn item(&self, notice: &Notice, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+    fn item(&self, ix: usize, notice: &Notice, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        #[cfg(all(test, feature = "qa"))]
+        super::ROWS_DRAWN.with_borrow_mut(|rows| rows.push(ix));
         let id = notice.id;
         let place = match notice.kind {
             RoomKind::Dm => "Tin nhắn riêng".to_owned(),
@@ -252,11 +381,16 @@ impl Inbox {
         let state = if notice.unread { "Chưa đọc. " } else { "" };
         let label = format!("{state}{}, {place}, {time}. {text}", notice.sender);
         let opened = notice.clone();
+        let (focus, open) = &self.rows[ix];
         let row = row()
+            .id(("keep", id.0))
             .w_full()
             .gap(px(S))
             .border_b_1()
             .border_color(rgb(LINE))
+            .track_focus(focus)
+            .on_action(cx.listener(move |s, _: &NextControl, w, cx| s.tab_row(ix, false, w, cx)))
+            .on_action(cx.listener(move |s, _: &PreviousControl, w, cx| s.tab_row(ix, true, w, cx)))
             .child(
                 Checkbox::new(("choose", id.0))
                     .large()
@@ -272,6 +406,7 @@ impl Inbox {
             )
             .child(
                 Button::new(("notice", id.0))
+                    .track_focus(open)
                     .ghost()
                     .flex_1()
                     .min_w_0()
@@ -319,7 +454,34 @@ impl Inbox {
                         s.workspace.update(cx, |s, cx| s.follow(&opened, w, cx))
                     })),
             );
-        kept(("keep", id.0), &self.listed, false, row)
+        row.when_some(
+            self.pending_focus
+                .clone()
+                .filter(|(target, _, _)| *target == ix),
+            |row, (_, open, previous)| {
+                row.child(
+                    canvas(
+                        cx.processor(move |s, _, w, _| {
+                            if s.pending_focus.take().is_none() {
+                                return;
+                            }
+                            let target = s.rows[ix].1.clone();
+                            let previous = previous.clone();
+                            w.on_next_frame(move |w, cx| {
+                                if w.focused(cx) == previous {
+                                    w.focus(&target, cx);
+                                    if !open {
+                                        w.focus_prev(cx);
+                                    }
+                                }
+                            });
+                        }),
+                        |_, _, _, _| {},
+                    )
+                    .absolute(),
+                )
+            },
+        )
     }
 
     fn invitations(&self, cx: &mut Context<Self>) -> Vec<impl IntoElement + use<>> {
@@ -399,7 +561,7 @@ impl Inbox {
 }
 
 impl Render for Inbox {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, w: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let invitations = self.invitations(cx);
         let workspace = self.workspace.clone();
         let workspace = workspace.read(cx);
@@ -409,7 +571,11 @@ impl Render for Inbox {
         let loading = workspace.notices.page.is_none() && trouble.is_none();
         let page = workspace.notices.page.clone();
         let items = page.as_ref().map_or(0, |page| page.items.len());
+        if let Some(page) = &page {
+            self.sync_rows(page.clone(), w, cx);
+        }
         col()
+            .key_context("NotificationInbox")
             .font_family(FONT)
             .gap(px(M))
             .when(loading, |d| {
@@ -447,19 +613,41 @@ impl Render for Inbox {
                 d.child(text("Chưa có thông báo tin nhắn nào.", BODY, DIM))
             })
             .children(page.filter(|page| !page.items.is_empty()).map(|page| {
-                col()
-                    .gap(px(S))
-                    .child(self.bar(&page, busy, cx))
-                    .child(pane(
-                        &self.listed,
-                        col()
-                            .id("notices")
-                            .pr(px(L))
-                            .role(gpui::Role::List)
-                            .aria_label("Tin nhắn mới")
-                            .max_h(px(ENTRY * 6.))
-                            .children(page.items.iter().map(|notice| self.item(notice, cx))),
-                    ))
+                let bar = self.bar(page.clone(), busy, cx);
+                let draw = cx.processor(move |s, ix, _, cx| {
+                    s.drawn.push(ix);
+                    s.item(ix, &page.items[ix], cx).into_any_element()
+                });
+                let state = self.listed.clone();
+                let width = state.viewport_bounds().size.width;
+                col().gap(px(S)).child(bar).child(
+                    div()
+                        .id("notices")
+                        .relative()
+                        .min_h_0()
+                        .role(gpui::Role::List)
+                        .aria_label("Tin nhắn mới")
+                        .child(
+                            list(self.listed.clone(), draw)
+                                .with_sizing_behavior(ListSizingBehavior::Infer)
+                                .w_full()
+                                .pr(px(L))
+                                .max_h(px(ENTRY * 6.)),
+                        )
+                        .child(
+                            canvas(
+                                move |_, w, _| {
+                                    if state.viewport_bounds().size.width != width {
+                                        state.clone().with_uniform_item_height(px(ENTRY + S + 1.));
+                                        w.on_next_frame(|w, _| w.refresh());
+                                    }
+                                },
+                                |_, _, _, _| {},
+                            )
+                            .absolute(),
+                        )
+                        .vertical_scrollbar(&self.listed),
+                )
             }))
             .children(
                 self.said
@@ -467,7 +655,18 @@ impl Render for Inbox {
                     .map(|said| LiveRegion::new("said", said).text_size(px(LABEL))),
             )
             .children(problem.map(alert))
-            .child(row().justify_end().child(close().track_focus(&self.stay)))
+            .child(
+                row()
+                    .justify_end()
+                    .on_action(cx.listener(move |s, _: &PreviousControl, w, cx| {
+                        if items > 0 {
+                            s.focus_row(items - 1, true, w, cx);
+                        } else {
+                            cx.propagate();
+                        }
+                    }))
+                    .child(close().track_focus(&self.stay)),
+            )
     }
 }
 
@@ -484,3 +683,6 @@ mod tests {
         assert_eq!(page.items[0].target, None);
     }
 }
+
+#[cfg(all(test, feature = "qa"))]
+mod perf;
