@@ -36,7 +36,7 @@ struct Profile {
 
 type Act = fn(&mut Workspace, &Person, &mut Window, &mut Context<Workspace>);
 
-fn nickname(raw: &str) -> String {
+pub(super) fn nickname(raw: &str) -> String {
     let name: String = raw.chars().filter(|c| !c.is_control()).collect();
     let nfc = icu_normalizer::ComposingNormalizerBorrowed::new_nfc();
     nfc.normalize(name.trim()).into_owned()
@@ -81,6 +81,34 @@ impl Workspace {
         })
     }
 
+    pub(super) fn save_nickname(
+        &mut self,
+        id: Id,
+        raw: &str,
+        w: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let name = nickname(raw);
+        if name.chars().count() > NICKNAME {
+            self.problem = Some("Rút biệt danh còn tối đa 50 ký tự.".into());
+            cx.notify();
+            return false;
+        }
+        let notice = match name.is_empty() {
+            true => "Đã dùng lại tên gốc.",
+            false => "Đã lưu biệt danh.",
+        };
+        match name.is_empty() {
+            true => self.saved.nicknames.remove(&id),
+            false => self.saved.nicknames.insert(id, name),
+        };
+        self.keep();
+        self.name_people(w, cx);
+        self.finish(notice.into(), w, cx);
+        cx.notify();
+        true
+    }
+
     fn rename_person(&mut self, person: &Person, w: &mut Window, cx: &mut Context<Self>) {
         let id = person.user_id;
         let real = person.original.as_ref().unwrap_or(&person.full_name);
@@ -98,23 +126,7 @@ impl Workspace {
             title,
             prompt,
             move |s, raw, w, cx| {
-                let name = nickname(&raw);
-                if name.chars().count() > NICKNAME {
-                    s.problem = Some("Rút biệt danh còn tối đa 50 ký tự.".into());
-                    return cx.notify();
-                }
-                let notice = match name.is_empty() {
-                    true => "Đã dùng lại tên gốc.",
-                    false => "Đã lưu biệt danh.",
-                };
-                match name.is_empty() {
-                    true => s.saved.nicknames.remove(&id),
-                    false => s.saved.nicknames.insert(id, name),
-                };
-                s.keep();
-                s.name_people(w, cx);
-                s.finish(notice.into(), w, cx);
-                cx.notify()
+                s.save_nickname(id, &raw, w, cx);
             },
             w,
             cx,

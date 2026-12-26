@@ -48,6 +48,7 @@ save(join(worker, 'worker.config.json'), {
   env: {
     PASSWORD_RESET_URL: { type: 'text', value: 'https://spaceless.whgaming200.workers.dev/reset-password/members' },
     SPACELESS_PUBLIC_API: { type: 'text', value: 'true' },
+    GEMINI_API_KEY: { type: 'secrets-store-secret', storeId: 'e8e57a55e0124e77818fe1a966796515', secretName: 'GEMINI_API_KEY' },
     DB: { type: 'hyperdrive', id: 'c641ba4a4eda487fb16178160eb9c2bf' },
     DB_CACHED: { type: 'hyperdrive', id: '0ecc51d213b3438daefc8d1110fe2ff2' },
     AUTH_API: { type: 'durable-object', worker: 'spaceless-staging-api', exportName: 'AuthApi' },

@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use livekit::webrtc::audio_source::{AudioSourceOptions, native::NativeAudioSource};
 
-mod audio;
+pub(crate) mod audio;
 mod call;
 mod camera;
 mod mix;

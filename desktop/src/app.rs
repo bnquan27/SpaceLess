@@ -1,6 +1,7 @@
 #![windows_subsystem = "windows"]
 
 mod account;
+mod assistant;
 mod clock;
 mod design;
 mod edit;

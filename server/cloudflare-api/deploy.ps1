@@ -15,6 +15,7 @@ if (!$DryRun -and ($env:STAGING_GATE_TOKEN.Length -lt 32 -or $env:APP_JWT_SECRET
 $workerName = 'spaceless-staging-api'
 $bindings = @{
     SPACELESS_PUBLIC_API = @{ type = 'text'; value = 'true' }
+    GEMINI_API_KEY = @{ type = 'secrets-store-secret'; storeId = 'e8e57a55e0124e77818fe1a966796515'; secretName = 'GEMINI_API_KEY' }
     DB = @{ type = 'hyperdrive'; id = $HyperdriveId }
     DB_CACHED = @{ type = 'hyperdrive'; id = '0ecc51d213b3438daefc8d1110fe2ff2' }
     AUTH_API = @{ type = 'durable-object'; worker = $workerName; exportName = 'AuthApi' }

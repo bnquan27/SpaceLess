@@ -7,6 +7,8 @@ mod find;
 mod home;
 mod join;
 mod manage;
+mod mochi;
+mod mochi_ui;
 mod notices;
 mod parts;
 mod people;
@@ -97,6 +99,10 @@ impl Picture {
 }
 
 pub struct Workspace {
+    mochi: mochi::Mochi,
+    mochi_speed: Option<Entity<gpui_component::slider::SliderState>>,
+    mochi_scroll: ScrollHandle,
+    mochi_lines: usize,
     auth: Auth,
     commands: UnboundedSender<Command>,
     data: Option<Arc<Snapshot>>,
@@ -196,6 +202,10 @@ impl Workspace {
         cx.observe(&filter, |_, _, cx| cx.notify()).detach();
         let voice = voice::Voice::new(auth.clone(), window, cx);
         Self {
+            mochi: Default::default(),
+            mochi_speed: None,
+            mochi_scroll: ScrollHandle::new(),
+            mochi_lines: 0,
             auth,
             commands,
             data: None,
@@ -967,6 +977,9 @@ impl Render for Workspace {
             .text_size(px(BODY))
             .children(self.banner(cx))
             .child(div().flex_1().min_h_0().child(body))
+            .when(self.data.is_some(), |d| {
+                d.children(self.mochi_overlay(window, cx))
+            })
     }
 }
 

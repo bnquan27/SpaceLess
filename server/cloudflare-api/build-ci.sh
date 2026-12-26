@@ -9,3 +9,4 @@ cargo install worker-build --version 0.9.0 --locked
 npm ci --prefix staging-screen --ignore-scripts
 node --test staging-screen/check-google-chat.mjs
 node build.mjs
+node --test staging-screen/check-entry.mjs

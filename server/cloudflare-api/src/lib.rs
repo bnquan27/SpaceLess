@@ -1,3 +1,4 @@
+mod assistant;
 mod auth;
 mod password_policy;
 mod gmail;
@@ -103,6 +104,7 @@ impl DurableObject for AuthApi {
 }
 
 enum ApiRoute {
+    AssistantToken,
     Recovery(recovery::Route),
     Status,
     Notifications,
@@ -118,6 +120,9 @@ enum ApiRoute {
 }
 
 fn route(req: &Request) -> std::result::Result<Option<ApiRoute>, auth::ApiError> {
+    if req.method() == Method::Post && req.path() == "/api/v1/assistant/token" {
+        return Ok(Some(ApiRoute::AssistantToken));
+    }
     if let Some(route) = recovery::route(&req.method(), &req.path()) { return Ok(Some(ApiRoute::Recovery(route))); }
     if matches!(req.method(), Method::Get | Method::Patch) && req.path() == "/api/v1/notifications"
     {
@@ -181,6 +186,11 @@ impl AuthApi {
         };
         let mutated = req.method() != Method::Get;
         match route {
+            ApiRoute::AssistantToken => {
+                assistant::handle(req, &client, secret.as_bytes(), &self.env, &self.state)
+                    .await
+                    .or_else(|error| error.response())
+            }
             ApiRoute::Recovery(route) => {
                 let result = recovery::handle(route,req,&mut client,secret.as_bytes(),&self.env,&self.state).await;
                 self.wake_if_mutated(result,true)
@@ -284,6 +294,7 @@ async fn dispatch(req: Request, env: Env) -> Result<Response> {
     } else {
         match route(&req) {
             Ok(Some(ApiRoute::Google)) => ("staging-google".to_string(), false),
+            Ok(Some(ApiRoute::AssistantToken)) => ("staging-assistant".to_string(), false),
             Ok(Some(ApiRoute::Voice(voice::VoiceRoute::Webhook))) => {
                 ("staging-livekit-webhook".to_string(), true)
             }
