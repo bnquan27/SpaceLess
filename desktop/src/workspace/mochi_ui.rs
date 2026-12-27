@@ -91,7 +91,7 @@ impl Workspace {
             .child(avatar("mochi-call", 34.))
             .child(
                 col()
-                    .max_w(px(196.))
+                    .w(px(224.))
                     .child(strong("Mochi", LABEL).text_color(rgb(PAPER)))
                     .child(
                         caption(
@@ -152,21 +152,18 @@ impl Workspace {
                     if muted { "Bật mic Mochi" } else { "Tắt mic Mochi" },
                     muted,
                 )
-                .w_auto()
-                .px(px(M))
-                .label(if muted { "Bật mic Mochi" } else { "Tắt mic Mochi" })
                 .on_click(cx.listener(|s, _, w, cx| s.mochi_action(Action::Mic, w, cx))),
             )
             .child(
                 tool("mochi-end", IconName::PhoneOff, "Ngắt Mochi")
-                    .w_auto()
-                    .px(px(M))
-                    .label("Ngắt Mochi")
-                    .custom(ButtonCustomVariant::new(cx)
-                        .color(rgb(PAPER).into())
-                        .foreground(rgb(INK).into())
-                        .hover(rgb(HOVER).into())
-                        .active(rgb(PICK).into()))
+                    .rounded(px(BOX))
+                    .bg(rgb(0xd32f2f))
+                    .custom(
+                        ButtonCustomVariant::new(cx)
+                            .foreground(rgb(PAPER).into())
+                            .hover(rgb(0xb91c1c).into())
+                            .active(rgb(0x991b1b).into()),
+                    )
                     .on_click(cx.listener(|s, _, w, cx| s.mochi_action(Action::Stop, w, cx))),
             );
         Some(
