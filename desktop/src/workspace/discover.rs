@@ -1,3 +1,4 @@
+use super::parts::Off;
 use super::*;
 use axum::http::Method;
 use gpui_component::input::Input;
@@ -18,7 +19,7 @@ impl Discovery {
         std::iter::once(&self.data)
             .chain(self.data["items"].as_array().into_iter().flatten())
             .flat_map(|item| {
-                ["background_url", "icon_url"]
+                ["background_url", "icon_url", "avatar_url"]
                     .into_iter()
                     .filter_map(move |key| item[key].as_str().map(str::to_owned))
             })
@@ -32,6 +33,10 @@ fn strings(v: &Value) -> Vec<String> {
         .filter_map(Value::as_str)
         .map(str::to_owned)
         .collect()
+}
+
+fn discovery_button(id: impl Into<gpui::ElementId>) -> Button {
+    Button::new(id).large().h(px(AIR))
 }
 
 fn row() -> Div {
@@ -111,9 +116,8 @@ impl Render for Interests {
         for (i, topic) in self.catalog.iter().cloned().enumerate() {
             let on = self.selected.contains(&topic);
             chips = chips.child(
-                Button::new(("interest", i))
+                discovery_button(("interest", i))
                     .w_full()
-                    .h(px(38.))
                     .rounded_full()
                     .label(if on {
                         format!("✓  {topic}")
@@ -170,7 +174,7 @@ impl Render for Interests {
                             .child("Gợi ý tôi cho người có chung kênh công khai"),
                     )
                     .child(
-                        Button::new("suggest-me")
+                        discovery_button("suggest-me")
                             .label(privacy)
                             .when(self.suggest_me, |b| b.primary())
                             .on_click(cx.listener(|s, _, _, cx| {
@@ -187,7 +191,7 @@ impl Render for Interests {
         let footer = row()
             .justify_between()
             .child(
-                Button::new("skip-interests")
+                discovery_button("skip-interests")
                     .ghost()
                     .label(if self.first { "Bỏ qua" } else { "Hủy" })
                     .on_click(cx.listener(|s, _, w, cx| {
@@ -199,9 +203,8 @@ impl Render for Interests {
                     })),
             )
             .child(
-                Button::new("save-interests")
+                discovery_button("save-interests")
                     .primary()
-                    .h(px(TARGET))
                     .loading(self.saving)
                     .label(if self.first {
                         "Khám phá kênh"
@@ -335,33 +338,63 @@ impl Workspace {
             if s.place != Place::Discover {
                 return;
             }
-            s.discovery.tags = path.starts_with("channels/").then(|| {
-                cx.new(|cx| {
-                    InputState::new(w, cx)
-                        .placeholder("Ví dụ: rust, thiết kế")
-                        .default_value(strings(&data["tags"]).join(", "))
-                })
-            });
-            s.discovery.data = data;
-            if let Some(data) = s.data.clone() {
-                s.load_images(&data, cx);
-            }
+            s.set_discovery_data(data, w, cx);
         });
     }
-    fn discovery_save(
-        &mut self,
-        path: String,
-        body: Value,
-        w: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let next = path.clone();
-        self.call(Method::PUT, path, Some(body), w, cx, move |s, _, w, cx| {
+
+    fn set_discovery_data(&mut self, data: Value, w: &mut Window, cx: &mut Context<Self>) {
+        self.discovery.tags = self.discovery.path.starts_with("channels/").then(|| {
+            cx.new(|cx| {
+                InputState::new(w, cx)
+                    .placeholder("Ví dụ: Rust, thiết kế")
+                    .default_value(strings(&data["tags"]).join(", "))
+            })
+        });
+        self.discovery.data = data;
+        if let Some(data) = self.data.clone() {
+            self.load_images(&data, cx);
+        }
+    }
+
+    fn save_listing(&mut self, enabled: bool, w: &mut Window, cx: &mut Context<Self>) {
+        let d = &self.discovery;
+        let Some(input) = &d.tags else { return };
+        let value = input.read(cx).value();
+        let tags: Vec<_> = value
+            .split(',')
+            .map(str::trim)
+            .filter(|t| !t.is_empty())
+            .collect();
+        if tags.len() > 5
+            || tags
+                .iter()
+                .any(|t| t.trim_start_matches('#').is_empty() || t.chars().count() > 32)
+        {
+            self.problem = Some("Nhập tối đa 5 thẻ, mỗi thẻ từ 1 đến 32 ký tự.".into());
+            cx.notify();
+            return;
+        }
+        let body = json!({"topics":d.data["topics"],"tags":tags,"enabled":enabled});
+        let path = d.path.clone();
+        let was_enabled = d.data["enabled"] == true;
+        let auth = self.auth.clone();
+        let work = async move { auth.call::<Value>(Method::PUT, &path, Some(body)).await };
+        self.act(false, work, w, cx, move |s, data, w, cx| {
             if s.place == Place::Discover {
-                s.discover(next, 0, w, cx);
+                s.set_discovery_data(data, w, cx);
+                s.notice = Some(
+                    match (was_enabled, enabled) {
+                        (false, true) => "Đã công bố kênh trong Khám phá.",
+                        (true, true) => "Đã lưu thay đổi.",
+                        (true, false) => "Đã tắt Khám phá và lưu lại chủ đề, thẻ.",
+                        (false, false) => "Đã lưu bản nháp.",
+                    }
+                    .into(),
+                );
             }
         });
     }
+
     fn toggle_hidden(&mut self, path: String, hide: bool, w: &mut Window, cx: &mut Context<Self>) {
         self.call(
             if hide { Method::PUT } else { Method::DELETE },
@@ -384,48 +417,143 @@ impl Workspace {
     fn discovery_form(&self, cx: &mut Context<Self>) -> Div {
         let d = &self.discovery;
         let v = &d.data;
-
         let selected = strings(&v["topics"]);
-        let mut chips = row();
-        for (i, label) in strings(&v["catalog"]).into_iter().enumerate() {
-            let on = selected.contains(&label);
-            let button = Button::new(("topic", i))
-                .label(label.clone())
-                .when(on, |b| b.primary());
-            chips = chips.child(button.on_click(cx.listener(move |s, _, _, cx| {
-                let mut values = strings(&s.discovery.data["topics"]);
-                if on {
-                    values.retain(|t| t != &label);
-                } else if values.len() < 3 {
-                    values.push(label.clone());
-                }
-                s.discovery.data["topics"] = json!(values);
-                cx.notify();
-            })));
-        }
-        let mut form = column()
-            .child(
-                div()
-                    .text_size(px(TITLE))
-                    .child(format!("Công bố {}", v["name"].as_str().unwrap_or(""))),
-            )
-            .child(small(
-                "Chọn 1–3 chủ đề và tối đa 5 thẻ, ngăn cách bằng dấu phẩy.".into(),
-            ))
-            .child(chips);
         let enabled = v["enabled"] == true;
-        for reason in strings(&v["reasons"]) {
-            form = form.child(small(reason));
+        let reasons = strings(&v["reasons"]);
+        let ready = reasons.is_empty();
+        let status = match (enabled, ready) {
+            (true, true) => "Đang hiển thị",
+            (true, false) => "Tạm ẩn",
+            (false, _) => "Chưa công bố",
+        };
+        let mut chips = div().grid().grid_cols(3).gap(px(S)).w_full();
+        for (i, topic) in strings(&v["catalog"]).into_iter().enumerate() {
+            let on = selected.contains(&topic);
+            chips = chips.child(
+                discovery_button(("topic", i))
+                    .w_full()
+                    .h(px(AIR))
+                    .label(if on {
+                        format!("✓  {topic}")
+                    } else {
+                        topic.clone()
+                    })
+                    .when(on, |b| b.primary())
+                    .off(self.working || (!on && selected.len() == 3))
+                    .on_click(cx.listener(move |s, _, _, cx| {
+                        let mut values = strings(&s.discovery.data["topics"]);
+                        if on {
+                            values.retain(|t| t != &topic);
+                        } else {
+                            values.push(topic.clone());
+                        }
+                        s.discovery.data["topics"] = json!(values);
+                        cx.notify();
+                    })),
+            );
         }
+        let mut header = row()
+            .gap(px(M))
+            .pb(px(L))
+            .border_b_1()
+            .border_color(rgb(LINE));
+        if let Ok(id) = serde_json::from_value::<Id>(v["channel_id"].clone())
+            && let Some(channel) = self.data.as_ref().and_then(|data| data.channel(id))
+        {
+            header = header
+                .child(self.mark(channel, TARGET))
+                .child(
+                    col()
+                        .flex_1()
+                        .min_w_0()
+                        .child(strong(channel.channel_name.clone(), TITLE).truncate())
+                        .child(caption(status, LABEL, DIM)),
+                )
+                .child(
+                    discovery_button("channel-settings")
+                        .label("Cài đặt kênh")
+                        .on_click(
+                            cx.listener(move |s, _, w, cx| s.manage(id, Section::General, w, cx)),
+                        ),
+                );
+        }
+        let mut form = col()
+            .w_full()
+            .max_w(px(REGISTER))
+            .gap(px(XL))
+            .child(header)
+            .when(!ready, |d| {
+                d.child(
+                    col()
+                        .gap(px(XS))
+                        .p(px(L))
+                        .rounded(px(BOX))
+                        .bg(rgb(PANEL))
+                        .child(strong("Điều kiện còn thiếu", LABEL))
+                        .children(
+                            reasons
+                                .into_iter()
+                                .map(|reason| caption(format!("•  {reason}"), LABEL, DIM)),
+                        ),
+                )
+            })
+            .child(
+                column()
+                    .child(
+                        row()
+                            .child(heading("Chủ đề", TITLE, 2).flex_1())
+                            .child(caption(format!("{}/3 đã chọn", selected.len()), LABEL, DIM)),
+                    )
+                    .child(caption(
+                        "Chọn từ 1 đến 3 chủ đề phù hợp với kênh.",
+                        LABEL,
+                        DIM,
+                    ))
+                    .child(chips),
+            );
         if let Some(tags) = &d.tags {
-            form = form.child(Input::new(tags));
+            form = form.child(
+                col()
+                    .gap(px(S))
+                    .child(heading("Thẻ chủ đề", TITLE, 2))
+                    .child(caption(
+                        "Tối đa 5 thẻ, cách nhau bằng dấu phẩy.",
+                        LABEL,
+                        DIM,
+                    ))
+                    .child(Input::new(tags).large().disabled(self.working)),
+            );
         }
-        return form.child(row().child(Button::new("publish-save").primary().label(if enabled{"Lưu chủ đề và thẻ"}else{"Bật Khám phá"}).on_click(cx.listener(|s,_,w,cx|{
- let tags=s.discovery.tags.as_ref().unwrap().read(cx).value().split(',').map(str::trim).filter(|t|!t.is_empty()).map(str::to_owned).collect::<Vec<_>>();
- s.discovery_save(s.discovery.path.clone(),json!({"topics":s.discovery.data["topics"],"tags":tags,"enabled":true}),w,cx);
- }))).when(enabled,|r|r.child(Button::new("unpublish").label("Tắt Khám phá").on_click(cx.listener(|s,_,w,cx|{
- s.discovery_save(s.discovery.path.clone(),json!({"topics":s.discovery.data["topics"],"enabled":false}),w,cx);
- })))));
+        if let Some(problem) = &self.problem {
+            form = form.child(LiveRegion::new("publish-error", problem.clone()).assertive());
+        }
+        form.child(
+            row()
+                .pt(px(L))
+                .border_t_1()
+                .border_color(rgb(LINE))
+                .child(
+                    discovery_button("publish-save")
+                        .primary()
+                        .label(if enabled {
+                            "Lưu thay đổi"
+                        } else {
+                            "Bật Khám phá"
+                        })
+                        .off(self.working || selected.is_empty() || !ready)
+                        .on_click(cx.listener(|s, _, w, cx| s.save_listing(true, w, cx))),
+                )
+                .child(
+                    discovery_button("publish-off")
+                        .label(if enabled {
+                            "Tắt Khám phá"
+                        } else {
+                            "Lưu bản nháp"
+                        })
+                        .off(self.working)
+                        .on_click(cx.listener(|s, _, w, cx| s.save_listing(false, w, cx))),
+                ),
+        )
     }
 
     fn channel_tile(&self, item: &Value) -> Div {
@@ -562,6 +690,50 @@ impl Workspace {
             )
     }
 
+    fn suggestion(&self, person: Person, cx: &mut Context<Self>) -> impl IntoElement {
+        let id = person.user_id;
+        let name = person.full_name.clone();
+        let who = self
+            .who(&person)
+            .on_click(cx.listener(move |s, _, w, cx| s.profile(person.clone(), w, cx)));
+        people::line(("suggestion", id.0), format!("Gợi ý kết bạn với {name}"))
+            .flex_wrap()
+            .gap(px(S))
+            .py(px(S))
+            .child(who)
+            .child(
+                discovery_button(("friend", id.0))
+                    .primary()
+                    .label("Kết bạn")
+                    .accessibility_label(format!("Kết bạn với {name}"))
+                    .off(self.working)
+                    .on_click(cx.listener(move |s, _, w, cx| {
+                        s.call(
+                            Method::POST,
+                            "friends/requests".into(),
+                            Some(json!({"target_user_id":id,"from_discovery":true})),
+                            w,
+                            cx,
+                            |s, _, w, cx| {
+                                s.notice = Some("Đã gửi lời mời kết bạn".into());
+                                if s.place == Place::Discover {
+                                    s.discover("discovery/people".into(), 0, w, cx);
+                                }
+                            },
+                        );
+                    })),
+            )
+            .child(
+                discovery_button(("remove-suggestion", id.0))
+                    .label("Xóa")
+                    .accessibility_label(format!("Xóa {name} khỏi gợi ý kết bạn"))
+                    .off(self.working)
+                    .on_click(cx.listener(move |s, _, w, cx| {
+                        s.toggle_hidden(format!("discovery/hidden/people/{id}"), true, w, cx)
+                    })),
+            )
+    }
+
     pub(super) fn discovery_page(
         &self,
         window: &Window,
@@ -575,21 +747,26 @@ impl Workspace {
             ("Gợi ý kết bạn", "discovery/people"),
         ] {
             tabs = tabs.child(
-                Button::new(name)
+                discovery_button(name)
                     .label(name)
                     .when(path == d.path, |b| b.primary())
                     .on_click(cx.listener(move |s, _, w, cx| s.discover(path.into(), 0, w, cx))),
             );
         }
         tabs = tabs.child(
-            Button::new("interests")
+            discovery_button("interests")
                 .label("Sở thích và quyền riêng tư")
                 .on_click(cx.listener(|s, _, w, cx| s.interests(false, w, cx))),
         );
+        let settings = d.path.starts_with("channels/");
         let mut body = column()
             .p(px(PAD))
-            .child(div().text_size(px(DISPLAY)).child("Khám phá"))
-            .child(tabs);
+            .child(div().text_size(px(DISPLAY)).child(if settings {
+                "Cài đặt Khám phá"
+            } else {
+                "Khám phá"
+            }))
+            .when(!settings, |d| d.child(tabs));
         if d.path == "discovery/popular" {
             body = body
                 .child(heading("Kênh phổ biến theo sở thích", TITLE, 2))
@@ -598,14 +775,14 @@ impl Workspace {
                     strings(&v["topics"]).join(" · ")
                 )));
         }
-        if let Some(path) = d.undo.clone() {
+        if let Some(path) = d.undo.clone().filter(|_| !settings) {
             body = body.child(row().child(small("Đã ẩn gợi ý".into())).child(
-                Button::new("undo").label("Hoàn tác").on_click(
+                discovery_button("undo").label("Hoàn tác").on_click(
                     cx.listener(move |s, _, w, cx| s.toggle_hidden(path.clone(), false, w, cx)),
                 ),
             ));
         }
-        if let Some(problem) = self.problem.clone() {
+        if let Some(problem) = self.problem.clone().filter(|_| !settings || v.is_null()) {
             body = body.child(problem);
         }
         if v.is_null() {
@@ -614,7 +791,7 @@ impl Workspace {
             } else {
                 "Chọn một mục để tải lại."
             });
-        } else if d.path.starts_with("channels/") {
+        } else if settings {
             body = body.child(self.discovery_form(cx));
         } else if let Some(items) = v["items"].as_array() {
             let people = d.path.ends_with("people");
@@ -631,45 +808,28 @@ impl Workspace {
             let width: f32 = window.viewport_size().width.into();
             let columns = (((width - RAIL - 2. * PAD + L) / (292. + L)).floor() as u16).clamp(1, 4);
             let mut grid = if people {
-                column()
+                col().w_full().max_w(px(THREAD))
             } else {
                 div().grid().grid_cols(columns).gap(px(L)).w_full()
             };
             for (i, item) in items.iter().enumerate() {
+                if people {
+                    if let Ok(user_id) = serde_json::from_value::<Id>(item["id"].clone()) {
+                        let person = Person {
+                            user_id,
+                            username: item["username"].as_str().unwrap_or_default().into(),
+                            full_name: item["name"].as_str().unwrap_or_default().into(),
+                            avatar_url: item["avatar_url"].as_str().map(str::to_owned),
+                            original: None,
+                        };
+                        grid = grid.child(self.suggestion(person, cx));
+                    }
+                    continue;
+                }
                 let id = item["id"].as_str().unwrap_or_default().to_owned();
-                let hide = format!(
-                    "discovery/hidden/{}/{id}",
-                    if people { "people" } else { "channels" }
-                );
-                let mut card = if people {
-                    column().p(px(L)).rounded_lg().bg(rgb(PANEL)).child(
-                        div()
-                            .text_size(px(TITLE))
-                            .child(item["name"].as_str().unwrap_or_default().to_owned()),
-                    )
-                } else {
-                    self.channel_tile(item)
-                };
-                let action = if people {
-                    card = card.child(small(format!("{} kênh công khai chung", item["shared"])));
-                    Button::new(("friend", i))
-                        .label("Kết bạn")
-                        .on_click(cx.listener(move |s, _, w, cx| {
-                            s.call(
-                                Method::POST,
-                                "friends/requests".into(),
-                                Some(json!({"target_user_id":id,"from_discovery":true})),
-                                w,
-                                cx,
-                                |s, _, w, cx| {
-                                    s.notice = Some("Đã gửi lời mời kết bạn".into());
-                                    if s.place == Place::Discover {
-                                        s.discover("discovery/people".into(), 0, w, cx);
-                                    }
-                                },
-                            );
-                        }))
-                } else {
+                let hide = format!("discovery/hidden/channels/{id}");
+                let mut card = self.channel_tile(item);
+                let action = {
                     let seen = d.seen.clone();
                     let channel = id.clone();
                     let auth = self.auth.clone();
@@ -683,33 +843,26 @@ impl Workspace {
                             }));
                         }
                     }, |_,_,_,_|{}).absolute().inset_0().size_full());
-                    Button::new(("preview", i))
+                    discovery_button(("preview", i))
                         .label("Xem trước")
                         .on_click(cx.listener(move |s, _, w, cx| {
                             s.discover(format!("discovery/channels/{id}"), 0, w, cx)
                         }))
                 };
-                grid = grid.child(
-                    card.child(
-                        row().when(!people, |r| r.p(px(L))).child(action).child(
-                            Button::new(("hide", i))
-                                .ghost()
-                                .label("Ẩn")
-                                .on_click(cx.listener(move |s, _, w, cx| {
-                                    s.toggle_hidden(hide.clone(), true, w, cx)
-                                })),
-                        ),
+                grid = grid.child(card.child(row().p(px(L)).child(action).child(
+                    discovery_button(("hide", i)).ghost().label("Ẩn").on_click(
+                        cx.listener(move |s, _, w, cx| s.toggle_hidden(hide.clone(), true, w, cx)),
                     ),
-                );
+                )));
             }
-            body = body.child(grid);
+            body = body.child(grid.id("discovery-results").role(gpui::Role::List));
             let mut pages = row();
             for (label, offset, show) in [
                 ("Trang trước", d.offset.saturating_sub(10), d.offset > 0),
                 ("Trang sau", d.offset + 10, v["more"] == true),
             ] {
                 if show {
-                    pages = pages.child(Button::new(label).label(label).on_click(
+                    pages = pages.child(discovery_button(label).label(label).on_click(
                         cx.listener(move |s, _, w, cx| s.discovery_page_at(offset, w, cx)),
                     ));
                 }
@@ -752,7 +905,7 @@ impl Workspace {
             }
             body = body.child(
                 row().child(
-                    Button::new("join-discovery")
+                    discovery_button("join-discovery")
                         .primary()
                         .label("Tham gia kênh")
                         .on_click(cx.listener(move |s, _, w, cx| {

@@ -343,7 +343,7 @@ impl Workspace {
             .collect()
     }
 
-    fn who(&self, person: &Person) -> Button {
+    pub(super) fn who(&self, person: &Person) -> Button {
         Button::new(("who", person.user_id.0))
             .ghost()
             .flex_1()

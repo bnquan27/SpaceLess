@@ -14,13 +14,16 @@ Run Doctor before each journey.
 
     node desktop/.agents/skills/verify/local.mjs discovery
     node desktop/.agents/skills/verify/local.mjs social
+    node desktop/.agents/skills/verify/local.mjs listing
 
 In discovery, compare viewer-home.png, interests.png, published.png, preview.png and joined.png. Check the image and avatar on Rust Viet Nam, the fallback covers on the other two cards, and descending membership counts of 4, 3 and 3. Require the Công nghệ match, a preview without chat history, and the new channel in the sidebar after joining. Check discovery.json for the matching channel ID, actual impression, preview, attributed join and current membership. The joined channel must disappear from the feed and Thanh Binh must rank first with two shared channels.
 
 Check returning-home.png for the absence of the onboarding dialog and grid.png for the regular discovery grid with the two remaining channels.
 
-In social, compare discover.png and feed.png. Check social.json for Công nghệ and suggestions.png for Thanh Binh with one shared public channel.
+In listing, compare listing.png and reopened.png. The owner changes Trò chơi to Học tập, saves and reopens Studio through Cài đặt kênh. Âm nhạc, Công nghệ and both tags should remain selected.
+
+In social, check suggestions.png for Thanh Binh, the username, a black Kết bạn button and a white Xóa button. Compare removed.png with restored.png after undo, then check invite.png and social.json for the sent request.
 
 ## Gotchas
 
-The two runs have independent accounts. Studio is public and unpublished. The discovery fixture uses the owner API to verify rejection before 24 hours, sets the creation time to 25 hours ago in isolated PostgreSQL and publishes through the API. This does not exercise the owner settings UI. In social, neither account has joined any other channel. An empty channel feed is expected there.
+Each run uses separate accounts. Only listing publishes Studio. The discovery fixture uses the owner API to verify rejection before 24 hours, sets the creation time to 25 hours ago in isolated PostgreSQL and publishes through the API. In social, neither account has joined any other channel. An empty channel feed is expected there.
