@@ -14,6 +14,9 @@ use crate::{
     db, events, files, messages, voice,
 };
 
+#[path = "discovery.rs"]
+mod discovery;
+
 type Result<T> = std::result::Result<T, ApiError>;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -47,6 +50,7 @@ impl Serialize for Id {
 
 #[derive(Debug, Eq, PartialEq)]
 pub(crate) enum ChannelRoute {
+    Discovery,
     Create,
     Update(Id),
     Delete(Id),
@@ -80,6 +84,7 @@ fn parse_route(method: Method, path: &str) -> Result<Option<ChannelRoute>> {
     use ChannelRoute::*;
     use Method::{Delete as DeleteMethod, Get, Patch, Post, Put};
     let route = match (method, parts.as_slice()) {
+        (_, ["discovery", ..] | ["channels", _, "discovery"]) => Discovery,
         (Post, ["channels"]) => Create,
         (Patch, ["channels", channel]) => Update(id(channel)?),
         (DeleteMethod, ["channels", channel]) => Delete(id(channel)?),
@@ -123,6 +128,7 @@ pub(crate) async fn handle(
     let actor = auth::actor(&req, jwt_secret)?;
     use ChannelRoute::*;
     match route {
+        Discovery => discovery::handle(client, env, &actor, req).await,
         Create => create_channel(client, &actor, auth::json_body(req).await?).await,
         Update(channel) => {
             update_channel(client, env, &actor, channel, auth::json_body(req).await?).await
@@ -889,6 +895,7 @@ async fn add_member(conn: &Transaction<'_>, channel: Id, user: Id) -> Result<()>
     if inserted.is_empty() {
         return Ok(());
     }
+    conn.query_typed("DELETE FROM discovery_removals WHERE channel_id=$1 AND user_id=$2", &[(&channel.0,Type::INT8),(&user.0,Type::INT8)]).await?;
     conn.query_typed(
         "INSERT INTO message_reads (room_id, user_id, last_sequence)
          SELECT id, $2, last_sequence FROM rooms
@@ -946,6 +953,9 @@ async fn remove_member(
         &[(&channel.0, Type::INT8), (&target.0, Type::INT8)],
     )
     .await?;
+    if user != "me" {
+        tx.query_typed("INSERT INTO discovery_removals(user_id,channel_id) VALUES($1,$2) ON CONFLICT DO NOTHING", &[(&target.0,Type::INT8),(&channel.0,Type::INT8)]).await?;
+    }
     cancel_ineligible_invitations(&tx, channel, Some(target)).await?;
     voice::revoke_invalid(&tx).await?;
     let event = json!({ "channel_id": channel, "user_id": target });

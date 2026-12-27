@@ -99,6 +99,12 @@ impl MessageOutbox {
         if voice::run_worker(&mut client, &self.env).await.is_err() {
             worker::console_warn!("LiveKit reconciliation will retry.");
         }
+        if include_files && client.query_typed(
+            "WITH expired AS (DELETE FROM discovery_pages WHERE created_at < now()-interval '30 minutes')
+             DELETE FROM discovery_daily WHERE ctid IN (SELECT ctid FROM discovery_daily WHERE day < (now() AT TIME ZONE 'UTC')::date-29 LIMIT 5000)", &[]
+        ).await.is_err() {
+            worker::console_warn!("Discovery cleanup will retry.");
+        }
         if include_files && files::cleanup(&self.env, &mut client).await.is_err() {
             worker::console_warn!("R2 cleanup will retry.");
         }

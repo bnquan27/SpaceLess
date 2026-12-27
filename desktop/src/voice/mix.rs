@@ -1,6 +1,5 @@
 use std::{
     collections::{HashMap, VecDeque},
-    f32::consts::TAU,
     sync::Mutex,
     sync::atomic::{AtomicU32, Ordering::Relaxed},
     time::{Duration, Instant},
@@ -12,8 +11,8 @@ const START: usize = FRAME * 2 * 4;
 const LONGEST: usize = FRAME * 2 * 16;
 const QUIET: f32 = 0.015;
 const HOLD: Duration = Duration::from_millis(180);
-const TONES: [(f32, f32); 2] = [(659.25, 0.), (880., 0.075)];
-const TONE: f32 = 0.2;
+pub const JOIN: &[u8] = include_bytes!("join.pcm");
+pub const LEAVE: &[u8] = include_bytes!("leave.pcm");
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Source {
@@ -59,31 +58,19 @@ struct Desk {
     lines: HashMap<Source, Line>,
     volumes: HashMap<Source, u32>,
     deaf: bool,
-    chime: Option<usize>,
+    chime: &'static [u8],
+    leaving: bool,
 }
 
 #[derive(Default)]
 pub struct Mixer(Mutex<Desk>);
 
-fn chime(at: usize) -> f32 {
-    let time = at as f32 / RATE as f32;
-    TONES
-        .iter()
-        .map(|(pitch, start)| {
-            let t = time - start;
-            let volume = match t {
-                _ if !(0. ..TONE).contains(&t) => return 0.,
-                _ if t < 0.012 => 0.065 * t / 0.012,
-                _ => 0.065 * (0.001f32 / 0.065).powf(((t - 0.012) / 0.178).min(1.)),
-            };
-            volume * (TAU * pitch * t).sin()
-        })
-        .sum()
-}
-
 impl Mixer {
     pub fn push(&self, source: &Source, samples: &[i16]) {
         let mut desk = self.0.lock().unwrap();
+        if desk.leaving {
+            return;
+        }
         let line = desk.lines.entry(source.clone()).or_default();
         line.meter.hear(samples);
         line.samples.extend(samples);
@@ -113,8 +100,15 @@ impl Mixer {
         self.0.lock().unwrap().deaf = deaf
     }
 
-    pub fn chime(&self) {
-        self.0.lock().unwrap().chime = Some(0)
+    pub fn chime(&self, sound: &'static [u8]) {
+        self.0.lock().unwrap().chime = sound;
+    }
+
+    pub fn leave(&self) {
+        let mut desk = self.0.lock().unwrap();
+        desk.leaving = true;
+        desk.lines.clear();
+        desk.chime = LEAVE;
     }
 
     pub fn mix(&self, out: &mut [i16]) {
@@ -123,7 +117,8 @@ impl Mixer {
             lines,
             volumes,
             deaf,
-            chime: sound,
+            chime,
+            ..
         } = &mut *desk;
         let mut sum = vec![0f32; out.len()];
         for (source, line) in lines.iter_mut() {
@@ -142,15 +137,11 @@ impl Mixer {
                 }
             }
         }
-        if let Some(at) = *sound {
-            for (index, pair) in sum.chunks_mut(2).enumerate() {
-                let sample = chime(at + index) * 32767.;
-                pair.iter_mut().for_each(|slot| *slot += sample)
-            }
-            let next = at + out.len() / 2;
-            let end = ((TONES[1].1 + TONE) * RATE as f32) as usize;
-            *sound = (next < end).then_some(next)
+        let (playing, rest) = chime.split_at(chime.len().min(out.len() * 2));
+        for (slot, bytes) in sum.iter_mut().zip(playing.chunks_exact(2)) {
+            *slot += i16::from_le_bytes([bytes[0], bytes[1]]) as f32;
         }
+        *chime = rest;
         for (slot, sample) in out.iter_mut().zip(sum) {
             *slot = if *deaf {
                 0
@@ -234,16 +225,40 @@ mod tests {
     }
 
     #[test]
-    fn the_join_sound_ends_and_respects_deafening() {
+    fn room_sounds_play_once_and_respect_deafening() {
         let mixer = Mixer::default();
-        mixer.chime();
-        let mut loud = 0;
-        let mut out = [0; FRAME * 2];
-        for _ in 0..40 {
+        assert_ne!(JOIN, LEAVE);
+        for sound in [JOIN, LEAVE] {
+            mixer.chime(sound);
+            let mut out = vec![0; RATE as usize * 2];
+            for frame in out.chunks_mut(FRAME * 2) {
+                mixer.mix(frame);
+            }
+            assert!(out.iter().any(|sample| *sample > 100));
+            assert_eq!(
+                out.iter().flat_map(|s| s.to_le_bytes()).collect::<Vec<_>>(),
+                sound
+            );
+            assert_eq!(played(&mixer), 0);
+            mixer.set_deaf(true);
+            mixer.chime(sound);
             mixer.mix(&mut out);
-            loud += out.iter().any(|sample| sample.abs() > 100) as usize;
+            assert!(out.iter().all(|s| *s == 0));
+            mixer.set_deaf(false);
         }
-        assert!((10..30).contains(&loud), "{loud}");
-        assert_eq!(played(&mixer), 0);
+    }
+
+    #[test]
+    fn leaving_stops_buffered_and_late_voice_audio() {
+        let mixer = Mixer::default();
+        mixer.push(&source("a"), &[500; START]);
+        mixer.leave();
+        mixer.push(&source("a"), &[500; START]);
+        let mut out = vec![0; RATE as usize * 2];
+        mixer.mix(&mut out);
+        assert_eq!(
+            out.iter().flat_map(|s| s.to_le_bytes()).collect::<Vec<_>>(),
+            LEAVE
+        );
     }
 }

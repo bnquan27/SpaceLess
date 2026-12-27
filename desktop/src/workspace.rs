@@ -5,6 +5,7 @@ mod chat;
 mod contacts;
 mod find;
 mod home;
+mod discover;
 mod join;
 mod manage;
 mod mochi;
@@ -61,6 +62,7 @@ pub enum Section {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Place {
+    Discover,
     Home,
     Channel(Id),
     Manage(Id, Section),
@@ -103,6 +105,7 @@ pub struct Workspace {
     mochi_speed: Option<Entity<gpui_component::slider::SliderState>>,
     mochi_scroll: ScrollHandle,
     mochi_lines: usize,
+    discovery: discover::Discovery,
     auth: Auth,
     commands: UnboundedSender<Command>,
     data: Option<Arc<Snapshot>>,
@@ -213,6 +216,7 @@ impl Workspace {
             failed: None,
             link: Link::Ready,
             ping: None,
+            discovery: Default::default(),
             place: Place::Home,
             rooms: HashMap::new(),
             saved: Saved::default(),
@@ -300,6 +304,7 @@ impl Workspace {
 
     fn load(&mut self, mut data: Arc<Snapshot>, w: &mut Window, cx: &mut Context<Self>) {
         if self.data.is_none() {
+            self.interests(true, w, cx);
             self.load_notices(cx);
             let user = data.profile.user_id;
             let task = net::spawn(saved::read(user));
@@ -345,7 +350,7 @@ impl Workspace {
         }
         let previous = self.data.replace(data.clone());
         let lost = match self.place {
-            Place::Home | Place::Settings(_) => false,
+            Place::Discover | Place::Home | Place::Settings(_) => false,
             Place::Channel(id) => data.channel(id).is_none(),
             Place::Manage(id, _) => !data.channel(id).is_some_and(|data| data.role.manages()),
             Place::Room(id) => data.room(id).is_none(),
@@ -434,6 +439,10 @@ impl Workspace {
             .filter_map(|channel| channel.icon_url.clone())
             .chain(people)
             .collect();
+        let mut wanted = wanted;
+        if self.place == Place::Discover {
+            wanted.extend(self.discovery.images());
+        }
         self.images.retain(|url, _| wanted.contains(url));
         for url in wanted {
             if self.images.contains_key(&url) {
@@ -541,7 +550,7 @@ impl Workspace {
                 chat
             }
         };
-        chat.update(cx, |chat, cx| chat.show(w, cx))
+        chat.update(cx, |chat, cx| chat.show(self.notices.jumping, w, cx))
     }
 
     fn open(&mut self, place: Place, w: &mut Window, cx: &mut Context<Self>) {
@@ -570,7 +579,7 @@ impl Workspace {
 
     fn current(&self) -> Option<Id> {
         match self.place {
-            Place::Home | Place::Settings(_) => None,
+            Place::Discover | Place::Home | Place::Settings(_) => None,
             Place::Channel(id) | Place::Manage(id, _) => Some(id),
             Place::Room(id) => self.channel_of(id),
         }
@@ -930,7 +939,7 @@ impl Render for Workspace {
                                             .flex_col()
                                             .child(
                                                 div().flex_1().min_h_0().child(
-                                                    self.page(&data, channel, room_toast, cx),
+                                                    self.page(&data, channel, room_toast, window, cx),
                                                 ),
                                             )
                                             .children(call_notice)
@@ -975,6 +984,9 @@ impl Render for Workspace {
             .bg(rgb(PAPER))
             .text_color(rgb(INK))
             .text_size(px(BODY))
+            .when(self.data.is_some() && self.mochi.active, |d| {
+                d.child(div().h(px(AIR + 4. * S)).flex_none())
+            })
             .children(self.banner(cx))
             .child(div().flex_1().min_h_0().child(body))
             .when(self.data.is_some(), |d| {
@@ -989,9 +1001,11 @@ impl Workspace {
         data: &Arc<Snapshot>,
         channel: Option<&Channel>,
         toast: Option<Div>,
+        window: &Window,
         cx: &mut Context<Self>,
     ) -> gpui::AnyElement {
         match (self.place, channel) {
+            (Place::Discover, _) => self.discovery_page(window, cx).into_any_element(),
             (Place::Channel(_), Some(channel)) => {
                 self.overview(data, channel, cx).into_any_element()
             }
@@ -1043,4 +1057,9 @@ fn images_are_recognised_by_their_bytes() {
     assert_eq!(image_format(b"<svg>"), None);
     assert_eq!(count(99), "99");
     assert_eq!(count(120), "99+");
+}
+
+#[cfg(all(test, feature = "qa"))]
+thread_local! {
+    static ROWS_DRAWN: std::cell::RefCell<Vec<usize>> = const { std::cell::RefCell::new(Vec::new()) };
 }

@@ -101,6 +101,8 @@ pub struct Chat {
     emoji_focus: [FocusHandle; composer::EMOJI.len()],
     mode: Mode,
     search: Option<about::Search>,
+    highlight: Option<(Id, std::time::Instant)>,
+    history_focus: FocusHandle,
     files: Vec<Attached>,
     problem: Option<String>,
     deletion: Option<(String, gpui::Task<()>)>,
@@ -120,6 +122,7 @@ pub struct Chat {
 #[derive(Clone, Copy, PartialEq)]
 pub enum Goal {
     After(Id),
+    RestoreReader(Id),
     Message(Id),
     Start,
 }
@@ -127,36 +130,41 @@ pub enum Goal {
 impl Goal {
     fn within(self, items: &[Message]) -> bool {
         match self {
-            Self::After(mark) => items.iter().any(|item| item.room_sequence <= mark),
-            Self::Message(id) => items.iter().any(|item| item.message_id == id),
+            Self::After(mark) => {
+                items.first().is_some_and(|item| item.room_sequence <= mark)
+                    && items.last().is_some_and(|item| item.room_sequence > mark)
+            }
+            Self::RestoreReader(id) | Self::Message(id) => {
+                items.iter().any(|item| item.message_id == id)
+            }
             Self::Start => false,
         }
     }
 }
 
-async fn history(auth: Auth, room: Id, goal: Option<Goal>) -> Result<Vec<Page>, Fault> {
-    let path = format!("rooms/{room}/messages");
-    let first = format!("{path}?limit=50");
-    let mut pages: Vec<Page> = vec![auth.call(Method::GET, &first, None).await?];
-    while pages.len() < 20 {
-        let page = &pages[pages.len() - 1];
-        let Some(oldest) = page.items.iter().map(|item| item.room_sequence).min() else {
-            break;
-        };
-        if !page.has_more || goal.is_none_or(|goal| goal.within(&page.items)) {
-            break;
+fn history_path(room: Id, goal: Option<Goal>) -> String {
+    let query = match goal {
+        Some(Goal::Message(id) | Goal::RestoreReader(id)) => {
+            format!("around_message_id={id}&limit=100")
         }
-        let next = format!("{path}?before_sequence={oldest}&limit=100");
-        pages.push(auth.call(Method::GET, &next, None).await?);
-    }
-    Ok(pages)
+        Some(Goal::After(mark)) => format!("around_sequence={mark}&limit=100"),
+        Some(Goal::Start) => "around_sequence=0&limit=100".into(),
+        None => "limit=50".into(),
+    };
+    format!("rooms/{room}/messages?{query}")
+}
+
+#[test]
+fn distant_messages_use_their_id_without_walking_the_tail() {
+    assert_eq!(
+        history_path(Id(3), Some(Goal::Message(Id(100023)))),
+        "rooms/3/messages?around_message_id=100023&limit=100"
+    );
+    assert_eq!(history_path(Id(3), None), "rooms/3/messages?limit=50");
 }
 
 fn reaction_context(content: &str, sequence: Id) -> String {
-    let text = markup::visible(content)
-        .split_whitespace()
-        .collect::<Vec<_>>()
-        .join(" ");
+    let text = content.split_whitespace().collect::<Vec<_>>().join(" ");
     if text.is_empty() {
         return format!("Tin #{sequence}");
     }
@@ -170,7 +178,8 @@ fn reaction_context(content: &str, sequence: Id) -> String {
 
 #[test]
 fn inline_reactions_identify_the_message() {
-    assert_eq!(reaction_context("**Chào**\nAn", Id(5)), "“Chào An”");
+    let rich = markup::Rich::parse("**Chào**\nAn");
+    assert_eq!(reaction_context(&rich.text, Id(5)), "“Chào An”");
     assert_eq!(reaction_context("", Id(5)), "Tin #5");
     assert!(reaction_context(&"a".repeat(60), Id(1)).ends_with("…”"));
 }
@@ -270,6 +279,8 @@ impl Chat {
             draft,
             mode: Mode::Write,
             search: None,
+            highlight: None,
+            history_focus: cx.focus_handle().tab_stop(false),
             files: Vec::new(),
             problem: None,
             deletion: None,
@@ -375,7 +386,7 @@ impl Chat {
         self.draft.update(cx, |draft, cx| draft.focus(w, cx))
     }
 
-    pub fn show(&mut self, w: &mut Window, cx: &mut Context<Self>) {
+    pub fn show(&mut self, jumping: bool, w: &mut Window, cx: &mut Context<Self>) {
         if !self.visible {
             self.visible = true;
             self.mark = self
@@ -383,6 +394,9 @@ impl Chat {
                 .filter(|room| room.unread_count > 0)
                 .map(|room| room.last_read_sequence);
             self.arrange();
+            if jumping {
+                return;
+            }
             if let Some(mark) = self.mark {
                 self.list.pause_following_tail();
                 self.seek(Goal::After(mark), w, cx)
@@ -406,6 +420,7 @@ impl Chat {
             self.mark = None;
             self.hover = None;
             self.goal = None;
+            self.highlight = None;
             self.pictures.clear();
             self.pending_movies.clear();
             self.thread.trim(KEPT);
@@ -434,6 +449,15 @@ impl Chat {
     }
 
     pub fn seek(&mut self, goal: Goal, w: &mut Window, cx: &mut Context<Self>) {
+        self.highlight = None;
+        if matches!(goal, Goal::Message(_)) {
+            self.cursor = None;
+            if self.writable() {
+                self.write(w, cx);
+            } else {
+                w.focus(&self.history_focus, cx);
+            }
+        }
         self.goal = Some((goal, false));
         self.aim(w, cx)
     }
@@ -449,35 +473,39 @@ impl Chat {
             return;
         }
         let items = &self.thread.items;
-        if !asked && self.thread.more && !goal.within(items) {
-            self.goal = Some((goal, true));
+        if !asked && (self.thread.more || self.thread.newer.is_some()) && !goal.within(items) {
             return self.load(w, cx);
         }
         self.goal = None;
         let found = match goal {
             Goal::After(mark) => items.iter().position(|item| item.room_sequence > mark),
-            Goal::Message(id) => items.iter().position(|item| item.message_id == id),
+            Goal::RestoreReader(id) | Goal::Message(id) => {
+                items.iter().position(|item| item.message_id == id)
+            }
             Goal::Start => (!items.is_empty()).then_some(0),
         };
         let Some(at) = found else {
             if matches!(goal, Goal::After(_)) {
                 self.end(w, cx)
             }
-            if matches!(goal, Goal::Message(_)) {
+            if matches!(goal, Goal::RestoreReader(_) | Goal::Message(_)) {
                 self.tell(
-                    |s, _| s.notice = Some("Tin này đã bị xóa hoặc quá cũ để mở.".into()),
+                    |s, _| s.notice = Some("Không tìm thấy tin nhắn này trong phòng.".into()),
                     cx,
                 )
             }
             return;
         };
-        let read = goal != Goal::After(self.mark.unwrap_or_default());
+        let read =
+            !matches!(goal, Goal::Message(_)) && goal != Goal::After(self.mark.unwrap_or_default());
         self.list.pause_following_tail();
         self.list.scroll_to(gpui::ListOffset {
             item_ix: at.saturating_sub(read as usize),
             offset_in_item: px(0.),
         });
-        if read {
+        if let Goal::Message(id) = goal {
+            self.highlight = Some((id, std::time::Instant::now()));
+        } else if read {
             self.cursor = self.rows.get(at).map(|row| row.key.clone());
             w.focus(&self.reading, cx)
         }
@@ -507,16 +535,18 @@ impl Chat {
         if first {
             self.stage = Stage::Loading
         }
-        let place = (!first && !self.list.is_following_tail())
-            .then(|| {
-                self.thread
-                    .items
-                    .get(self.list.logical_scroll_top().item_ix)
-            })
+        let offset = self.list.logical_scroll_top();
+        let place = (!first && self.goal.is_none() && !self.list.is_following_tail())
+            .then(|| self.thread.items.get(offset.item_ix))
             .flatten()
-            .map(|item| Goal::After(item.room_sequence));
-        let goal = self.goal.map(|(goal, _)| goal).or(place);
-        let task = net::spawn(history(self.auth.clone(), self.room, goal));
+            .map(|item| item.room_sequence);
+        let goal = self.goal.map(|(goal, _)| goal).or(place.map(Goal::After));
+        if let Some((_, asked)) = &mut self.goal {
+            *asked = true;
+        }
+        let path = history_path(self.room, goal);
+        let auth = self.auth.clone();
+        let task = net::spawn(async move { auth.call::<Page>(Method::GET, &path, None).await });
         cx.notify();
         cx.spawn_in(w, async move |this, cx| {
             let result = task.await.unwrap_or_else(|_| Err(Fault::network()));
@@ -526,15 +556,28 @@ impl Chat {
                 }
                 s.requesting = false;
                 match result {
-                    Ok(pages) => {
+                    Ok(page) => {
                         let before = s.thread.last;
-                        s.thread.refresh(pages);
+                        s.thread.refresh(vec![page]);
+                        if s.thread.newer.is_some() {
+                            s.list.set_follow_mode(FollowMode::Normal);
+                        }
                         s.stage = Stage::Ready;
                         if !first {
                             s.mark_new(before, w)
                         }
                         s.forget_sent();
                         s.arrange();
+                        if let Some(sequence) = place
+                            && s.goal.is_none()
+                            && !s.list.is_following_tail()
+                        {
+                            let item_ix = s
+                                .thread
+                                .items
+                                .partition_point(|item| item.room_sequence < sequence);
+                            s.list.scroll_to(gpui::ListOffset { item_ix, ..offset });
+                        }
                         s.aim(w, cx);
                         s.seen(w, cx);
                         s.catch_up(w, cx)
@@ -554,20 +597,34 @@ impl Chat {
     }
 
     fn load_older(&mut self, w: &mut Window, cx: &mut Context<Self>) {
-        let Some(oldest) = self.thread.items.first().map(|item| item.room_sequence) else {
-            return;
-        };
-        if !self.thread.more || self.requesting || !matches!(self.stage, Stage::Ready) {
+        if self.thread.more
+            && let Some(oldest) = self.thread.items.first()
+        {
+            self.extend_history(oldest.room_sequence, false, w, cx);
+        }
+    }
+
+    fn extend_history(
+        &mut self,
+        cursor: Id,
+        forward: bool,
+        w: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.requesting || !matches!(self.stage, Stage::Ready) {
             return;
         }
         self.asked += 1;
         self.requesting = true;
-        self.older = Older::Loading;
+        if !forward {
+            self.older = Older::Loading;
+        }
         self.thread.begin();
         let asked = self.asked;
         let auth = self.auth.clone();
+        let direction = if forward { "after" } else { "before" };
         let path = format!(
-            "rooms/{}/messages?before_sequence={oldest}&limit=50",
+            "rooms/{}/messages?{direction}_sequence={cursor}&limit=50",
             self.room
         );
         let task = net::spawn(async move { auth.call::<Page>(Method::GET, &path, None).await });
@@ -582,12 +639,18 @@ impl Chat {
                 match result {
                     Ok(page) => {
                         s.older = Older::Idle;
-                        s.thread.older(page);
+                        if forward {
+                            s.thread.append_newer(page);
+                        } else {
+                            s.thread.older(page);
+                        }
                         s.arrange();
                         s.aim(w, cx)
                     }
                     Err(fault) => {
-                        s.older = Older::Failed;
+                        if !forward {
+                            s.older = Older::Failed;
+                        }
                         s.report(&fault, cx)
                     }
                 }
@@ -608,7 +671,9 @@ impl Chat {
         if let Some((_, sequence)) = self.thread.partial(event) {
             self.renew(sequence, cx)
         }
-        if self.thread.last > before {
+        if self.thread.last > before && self.thread.newer.is_some() {
+            self.unseen = true;
+        } else if self.thread.last > before {
             self.mark_new(before, w);
             if let Some(item) = self.thread.items.last().filter(|_| self.visible)
                 && item.sender_id != self.me()
@@ -666,7 +731,15 @@ impl Chat {
 
     fn scrolled(&mut self, w: &mut Window, cx: &mut Context<Self>) {
         let top = self.list.logical_scroll_top().item_ix;
-        if top < NEAR_TOP && !matches!(self.older, Older::Failed) {
+        if let Some(cursor) = self.thread.newer
+            && self
+                .drawn
+                .borrow()
+                .iter()
+                .any(|(ix, _)| *ix + NEAR_TOP >= self.thread.items.len())
+        {
+            self.extend_history(cursor, true, w, cx);
+        } else if top < NEAR_TOP && !matches!(self.older, Older::Failed) {
             self.load_older(w, cx)
         }
         if self.reading.is_focused(w)
@@ -676,12 +749,15 @@ impl Chat {
         {
             self.cursor = self.rows.get(top).map(|row| row.key.clone());
         }
+        if !self.list.is_following_tail() && self.at_end() && !self.rows.is_empty() {
+            self.list.set_follow_mode(FollowMode::Tail);
+        }
         self.seen(w, cx);
         cx.notify()
     }
 
     fn seen(&mut self, w: &mut Window, cx: &mut Context<Self>) {
-        if !self.visible || !self.list.is_following_tail() {
+        if !self.visible || self.thread.newer.is_some() || !self.list.is_following_tail() {
             return;
         }
         self.unseen = false;
@@ -720,6 +796,11 @@ impl Chat {
     fn end(&mut self, w: &mut Window, cx: &mut Context<Self>) {
         self.list.set_follow_mode(FollowMode::Tail);
         self.cursor = None;
+        let pending = self.goal.take().is_some();
+        if self.thread.newer.is_some() || pending {
+            self.load(w, cx);
+            return;
+        }
         self.seen(w, cx);
         cx.notify()
     }
@@ -856,7 +937,7 @@ impl Chat {
                     .is_some_and(|s| s.id == id && s.index().is_some())
                     && self.visible
                 {
-                    self.seek(Goal::Message(id), w, cx)
+                    self.seek(Goal::RestoreReader(id), w, cx)
                 }
             }
             _ => self.write(w, cx),
@@ -907,6 +988,9 @@ impl Chat {
     pub(super) fn recall_target(&self, number: Option<u64>) -> Result<Id, &'static str> {
         if !self.writable() || !self.visible {
             return Err("not_allowed");
+        }
+        if number.is_none() && self.thread.newer.is_some() {
+            return Err("not_found");
         }
         self.thread
             .items
@@ -1168,7 +1252,7 @@ impl Chat {
     fn step(&mut self, to: usize, w: &mut Window, cx: &mut Context<Self>) {
         let Some(row) = self.rows.get(to) else { return };
         self.cursor = Some(row.key.clone());
-        if to + 1 == self.rows.len() {
+        if to + 1 == self.rows.len() && self.thread.newer.is_none() {
             self.list.set_follow_mode(FollowMode::Tail)
         } else {
             self.list.pause_following_tail();
@@ -1197,7 +1281,6 @@ impl Chat {
             && !mods.control
             && !mods.alt
             && !mods.platform
-            && self.reading.is_focused(w)
             && self.search.is_some()
         {
             self.next_result(mods.shift, w, cx);
@@ -1350,6 +1433,7 @@ impl Chat {
 
     fn strip(
         &self,
+        position: Option<usize>,
         w: &Window,
         cx: &Context<Self>,
     ) -> (impl IntoElement + use<>, impl IntoElement + use<>) {
@@ -1369,7 +1453,7 @@ impl Chat {
             if !self.reading.contains_focused(w, cx) {
                 return None;
             }
-            let Source::Sent(at) = self.rows.get(self.position()?)?.source else {
+            let Source::Sent(at) = self.rows.get(position?)?.source else {
                 return None;
             };
             let item = &self.thread.items[at];
@@ -1542,6 +1626,9 @@ impl Chat {
     }
 
     fn at_end(&self) -> bool {
+        if self.thread.newer.is_some() {
+            return false;
+        }
         let Some(last) = self.rows.len().checked_sub(1) else {
             return true;
         };
@@ -1601,8 +1688,8 @@ impl Render for Chat {
                     (self.pinned(*i, b.top(), edge), b.bottom() - edge < px(MARK)),
                 )
             });
-        let menu_offset = self
-            .position()
+        let position = self.position();
+        let menu_offset = position
             .and_then(|at| {
                 self.drawn
                     .borrow()
@@ -1615,11 +1702,14 @@ impl Render for Chat {
                     })
             })
             .unwrap_or(px(MARK));
-        let (strip, check) = reading.then(|| self.strip(w, cx)).unzip();
+        let (strip, check) = reading.then(|| self.strip(position, w, cx)).unzip();
         let history = notice.unwrap_or_else(|| {
             let draw = cx.processor(move |s: &mut Self, at, w, cx| {
+                #[cfg(all(test, feature = "qa"))]
+                super::ROWS_DRAWN.with_borrow_mut(|rows| rows.push(at));
                 s.row(
                     at,
+                    position == Some(at),
                     menu_offset,
                     clipped_row == Some(at),
                     cutoff.filter(|(i, _)| *i == at).map(|(_, rest)| rest),
@@ -1645,6 +1735,7 @@ impl Render for Chat {
             .child(
                 div()
                     .id("history")
+                    .track_focus(&self.history_focus)
                     .role(gpui::Role::List)
                     .aria_label(format!("Tin nhắn trong {name}"))
                     .relative()
@@ -1692,6 +1783,9 @@ impl Render for Chat {
             .child(self.composer(&name, w, cx))
     }
 }
+
+#[cfg(all(test, feature = "qa"))]
+mod perf;
 
 #[cfg(all(test, feature = "qa"))]
 mod mochi_tests;

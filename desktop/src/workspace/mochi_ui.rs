@@ -9,7 +9,7 @@ use gpui_kit_assets::IconName;
 
 use super::{mochi::Action, parts::tool, *};
 
-fn avatar(id: &'static str, size: f32) -> gpui::AnyElement {
+pub(super) fn avatar(id: &'static str, size: f32) -> gpui::AnyElement {
     static BODY: LazyLock<Arc<Image>> = LazyLock::new(|| {
         Arc::new(Image::from_bytes(
             ImageFormat::Svg,
@@ -55,8 +55,7 @@ fn card() -> Div {
         .bg(rgb(PAPER))
         .border_1()
         .border_color(rgb(LINE))
-        .rounded(px(XL))
-        .shadow_lg()
+        .rounded(px(BOX))
         .p(px(L))
         .gap(px(M))
 }
@@ -65,44 +64,14 @@ impl Workspace {
     pub(super) fn mochi_overlay(&mut self, w: &mut Window, cx: &mut Context<Self>) -> Option<Div> {
         if !self.mochi.active {
             self.mochi_speed = None;
-            return (self.saver.is_some() && !self.mochi.hidden && !self.magnified()).then(|| {
-                row()
-                    .absolute()
-                    .bottom(px(84.))
-                    .right(px(PAD))
-                    .items_start()
-                    .child(
-                        Button::new("mochi-start")
-                            .ghost()
-                            .size(px(48.))
-                            .rounded(px(32.))
-                            .accessibility_label("Nói chuyện với Mochi")
-                            .tooltip("Nói chuyện với Mochi")
-                            .child(avatar("mochi-launcher", 44.))
-                            .on_click(
-                                cx.listener(|s, _, w, cx| s.mochi_action(Action::Start, w, cx)),
-                            ),
-                    )
-                    .child(
-                        tool(
-                            "mochi-hide",
-                            IconName::X,
-                            "Ẩn Mochi • Bật lại trong cài đặt hiển thị",
-                        )
-                        .size(px(PAD))
-                        .on_click(cx.listener(|s, _, _, cx| {
-                            s.mochi.hidden = true;
-                            cx.notify();
-                        })),
-                    )
-            });
+            return None;
         }
         let mini = self.mochi.mini;
         let muted = self.mochi.muted;
         let control = |id: &'static str, icon, label: &'static str, active| {
-            tool(id, icon, label).rounded(px(XL)).custom(
+            tool(id, icon, label).rounded(px(BOX)).custom(
                 ButtonCustomVariant::new(cx)
-                    .color(rgb(if active { 0x655143 } else { 0x383838 }).into())
+                    .color(rgb(if active { DIM } else { 0x383838 }).into())
                     .foreground(rgb(PAPER).into())
                     .hover(rgb(0x595959).into())
                     .active(rgb(DIM).into()),
@@ -118,9 +87,21 @@ impl Workspace {
             .bg(rgb(0x242424))
             .p(px(S))
             .gap(px(S))
-            .rounded_full()
-            .shadow_lg()
+            .rounded(px(BOX))
             .child(avatar("mochi-call", 34.))
+            .child(
+                col()
+                    .max_w(px(196.))
+                    .child(strong("Mochi", LABEL).text_color(rgb(PAPER)))
+                    .child(
+                        caption(
+                            if muted { "Mic Mochi đã tắt".into() } else { self.mochi.status.clone() },
+                            SMALL,
+                            PAPER,
+                        )
+                        .truncate(),
+                    ),
+            )
             .child(row().gap(px(3.)).mx(px(S)).children(
                 [8., 16., 11., 24., 17., 27., 12., 18., 9.].map(|h| {
                     div()
@@ -134,7 +115,7 @@ impl Workspace {
                 control(
                     "mochi-settings",
                     IconName::Settings2,
-                    "Cài đặt giọng nói",
+                    "Cài đặt giọng nói Mochi",
                     self.mochi.settings,
                 )
                 .on_click(cx.listener(|s, _, _, cx| {
@@ -155,6 +136,7 @@ impl Workspace {
                 )
                 .on_click(cx.listener(|s, _, _, cx| {
                     s.mochi.mini = !s.mochi.mini;
+                    s.mochi.settings = false;
                     s.mochi_scroll.scroll_to_bottom();
                     cx.notify();
                 })),
@@ -167,15 +149,24 @@ impl Workspace {
                     } else {
                         IconName::Mic
                     },
-                    if muted { "Bật mic" } else { "Tắt mic" },
+                    if muted { "Bật mic Mochi" } else { "Tắt mic Mochi" },
                     muted,
                 )
+                .w_auto()
+                .px(px(M))
+                .label(if muted { "Bật mic Mochi" } else { "Tắt mic Mochi" })
                 .on_click(cx.listener(|s, _, w, cx| s.mochi_action(Action::Mic, w, cx))),
             )
             .child(
-                tool("mochi-end", IconName::PhoneOff, "Kết thúc")
-                    .danger()
-                    .rounded(px(XL))
+                tool("mochi-end", IconName::PhoneOff, "Ngắt Mochi")
+                    .w_auto()
+                    .px(px(M))
+                    .label("Ngắt Mochi")
+                    .custom(ButtonCustomVariant::new(cx)
+                        .color(rgb(PAPER).into())
+                        .foreground(rgb(INK).into())
+                        .hover(rgb(HOVER).into())
+                        .active(rgb(PICK).into()))
                     .on_click(cx.listener(|s, _, w, cx| s.mochi_action(Action::Stop, w, cx))),
             );
         Some(
@@ -185,9 +176,9 @@ impl Workspace {
                 .left_0()
                 .size_full()
                 .items_center()
-                .pt(px(M))
+                .pt(px(S))
                 .child(bar)
-                .child(self.mochi_panel(cx))
+                .when(!mini && !self.mochi.settings, |d| d.child(self.mochi_panel(cx)))
                 .when(self.mochi.settings, |d| d.child(self.mochi_settings(w, cx))),
         )
     }
@@ -212,7 +203,7 @@ impl Workspace {
         });
         card()
             .mt(px(S))
-            .w(px(330.))
+            .w(px(400.))
             .child(caption(
                 format!("Giọng của {}", self.mochi.name),
                 LABEL,
@@ -224,7 +215,8 @@ impl Workspace {
                         .into_iter()
                         .map(|voice| {
                             Button::new(voice)
-                                .small()
+                                .large()
+                                .h(px(AIR))
                                 .label(voice)
                                 .when(self.mochi.voice == voice, |b| b.primary())
                                 .on_click(cx.listener(move |s, _, w, cx| {
@@ -234,11 +226,20 @@ impl Workspace {
                 ),
             )
             .child(caption(format!("Tốc độ phát  {speed:.1}×"), LABEL, INK))
-            .child(Slider::new(slider).accessibility_label("Tốc độ phát"))
+            .child(
+                row()
+                    .relative()
+                    .h(px(AIR))
+                    .child(div().absolute().w_full().h_1p5().rounded_full().bg(rgb(BORDER)))
+                    .child(Slider::new(slider).accessibility_label("Tốc độ phát")),
+            )
+            .child(div().h(px(1.)).bg(rgb(LINE)))
             .child(
                 Button::new("mochi-forget")
                     .ghost()
-                    .label("Xóa lịch sử, đặt lại tên và ngắt kết nối")
+                    .large()
+                    .h(px(AIR))
+                    .label("Xóa lịch sử Mochi…")
                     .on_click(cx.listener(|s, _, w, cx| {
                         s.ask(
                             "Xóa lịch sử Mochi?".into(),
@@ -257,7 +258,6 @@ impl Workspace {
 
     fn mochi_panel(&mut self, cx: &mut Context<Self>) -> Div {
         let m = &self.mochi;
-        let mini = m.mini;
         let lines = m.messages.len() + m.choices.len() + usize::from(m.share);
         if self.mochi_lines != lines {
             self.mochi_lines = lines;
@@ -318,18 +318,18 @@ impl Workspace {
         card()
             .absolute()
             .right(px(L))
-            .bottom(px(L))
-            .w(px(if mini { 280. } else { 344. }))
-            .h(px(available.min(if mini { 294. } else { 610. })))
+            .top(px(AIR + 5. * S))
+            .w(px(344.))
+            .h(px(available.min(if lines == 0 { 224. } else { 610. })))
             .child(
                 col()
                     .relative()
                     .flex_none()
                     .items_center()
                     .w_full()
-                    .child(avatar("mochi-panel", if mini { 38. } else { 68. }))
+                    .child(avatar("mochi-panel", 48.))
                     .child(
-                        caption(m.name.clone(), if mini { BODY } else { TITLE }, INK)
+                        caption(m.name.clone(), TITLE, INK)
                             .font_weight(gpui::FontWeight::SEMIBOLD)
                             .max_w(px(200.))
                             .truncate()
@@ -343,18 +343,9 @@ impl Workspace {
                         div().absolute().right_0().top_0().child(
                             tool(
                                 "mochi-resize",
-                                if mini {
-                                    IconName::Maximize
-                                } else {
-                                    IconName::Minimize
-                                },
-                                if mini {
-                                    "Mở rộng trò chuyện"
-                                } else {
-                                    "Thu nhỏ trò chuyện"
-                                },
+                                IconName::Minimize,
+                                "Thu nhỏ trò chuyện",
                             )
-                            .size(px(32.))
                             .on_click(cx.listener(|s, _, _, cx| {
                                 s.mochi.mini = !s.mochi.mini;
                                 s.mochi_scroll.scroll_to_bottom();
@@ -364,6 +355,9 @@ impl Workspace {
                     ),
             )
             .child(div().h(px(1.)).flex_none().bg(rgb(LINE)))
+            .when(lines == 0, |d| {
+                d.child(caption("Nội dung trò chuyện sẽ hiện ở đây.", LABEL, DIM).text_center())
+            })
             .child(history)
     }
 }

@@ -11,7 +11,6 @@ use url::Url;
 use super::{Chat, Workspace};
 use crate::{
     design::*,
-    markup::Rich,
     net::{self, auth::Auth, workspace::Fault},
     workspace::{image_format, parts::*},
 };
@@ -70,11 +69,6 @@ impl Preview {
             }
         }
     }
-}
-
-pub fn first(content: &str) -> Option<String> {
-    let rich = Rich::parse(content);
-    rich.links.first().map(|(_, url)| url.to_string())
 }
 
 async fn check(auth: Auth, url: String) -> Result<Preview, Fault> {
@@ -227,15 +221,15 @@ impl Chat {
     pub fn preview(
         &mut self,
         id: crate::model::Id,
-        content: &str,
-        _: &mut Window,
+        url: Option<&Url>,
         cx: &mut Context<Self>,
     ) -> Option<impl IntoElement + use<>> {
-        let address = first(content)?;
-        let url = Url::parse(&address).ok()?;
-        self.look_up(&address, cx);
+        let url = url?;
+        let address = url.as_str();
+        self.look_up(address, cx);
         let host = url.host_str().unwrap_or_default().to_owned();
-        let preview = self.previews.get(&address).cloned().flatten();
+        let preview = self.previews.get(address).cloned().flatten();
+        let url = url.clone();
         let title = preview.as_ref().and_then(|preview| preview.title.clone());
         let image = preview.as_ref().and_then(|preview| preview.image.clone());
         let blocked = preview

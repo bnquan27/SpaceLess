@@ -64,6 +64,8 @@ pub struct Page {
     pub last_message_sequence: Id,
     pub has_more: bool,
     #[serde(default)]
+    pub has_newer: bool,
+    #[serde(default)]
     pub read_state: Vec<Reader>,
     pub revision: Id,
 }
@@ -72,6 +74,7 @@ pub struct Page {
 pub struct Thread {
     pub items: Vec<Message>,
     pub more: bool,
+    pub newer: Option<Id>,
     pub last: Id,
     pub reads: HashMap<Id, Id>,
     pub revision: Id,
@@ -131,7 +134,9 @@ impl Thread {
         self.revision = event.revision;
         self.journal.push(event.clone());
         self.observe(event);
-        replay(&mut self.items, event);
+        if self.newer.is_none() || event.kind != "MESSAGE_CREATE" {
+            replay(&mut self.items, event);
+        }
     }
 
     fn observe(&mut self, event: &Event) {
@@ -184,7 +189,9 @@ impl Thread {
     pub fn confirm(&mut self, message: Message) {
         if !self.gone.contains(&message.message_id) {
             self.last = self.last.max(message.room_sequence);
-            put(&mut self.items, message);
+            if self.newer.is_none() {
+                put(&mut self.items, message);
+            }
         }
     }
 
@@ -200,6 +207,10 @@ impl Thread {
         let base = newest.revision;
         let through = newest.last_message_sequence;
         self.more = oldest.has_more;
+        self.newer = newest
+            .has_newer
+            .then(|| newest.items.iter().map(|item| item.room_sequence).max())
+            .flatten();
         self.last = self.last.max(through);
         for reader in &newest.read_state {
             let entry = self.reads.entry(reader.user_id).or_default();
@@ -212,12 +223,14 @@ impl Thread {
         for message in known {
             let renewed = self.renewed.get(&message.message_id);
             let renewed = renewed.is_some_and(|revision| *revision > base);
-            if message.room_sequence > through || renewed {
+            if self.newer.is_none_or(|end| message.room_sequence <= end)
+                && (message.room_sequence > through || renewed)
+            {
                 put(&mut self.items, message)
             }
         }
         for event in &self.journal {
-            if event.revision > base {
+            if event.revision > base && (self.newer.is_none() || event.kind != "MESSAGE_CREATE") {
                 replay(&mut self.items, event)
             }
         }
@@ -228,6 +241,22 @@ impl Thread {
 
     pub fn older(&mut self, page: Page) {
         self.more = page.has_more;
+        self.starts
+            .extend(self.items.first().map(|item| item.message_id));
+        self.merge(page);
+    }
+
+    pub fn append_newer(&mut self, page: Page) {
+        self.last = self.last.max(page.last_message_sequence);
+        self.newer = if page.has_more {
+            page.items.iter().map(|item| item.room_sequence).max()
+        } else {
+            (self.last > page.last_message_sequence).then_some(page.last_message_sequence)
+        };
+        self.merge(page);
+    }
+
+    fn merge(&mut self, page: Page) {
         let mut items = Vec::new();
         for message in page.items {
             put(&mut items, message)
@@ -237,8 +266,6 @@ impl Thread {
                 replay(&mut items, event)
             }
         }
-        self.starts
-            .extend(self.items.first().map(|item| item.message_id));
         for message in items {
             if !self.gone.contains(&message.message_id) {
                 put(&mut self.items, message)
@@ -335,6 +362,36 @@ mod tests {
             (Id(7), at("2026-12-12T01:01:00Z"))
         ));
         assert!(!same_run((Id(7), early), (Id(8), late)));
+    }
+
+    #[test]
+    fn a_window_in_a_large_room_stays_contiguous_until_it_reaches_the_tail() {
+        let mut thread = Thread::default();
+        thread.refresh(vec![page(9951..=10000, 10000, 10)]);
+        let mut window = page(4950..=5049, 10000, 10);
+        window.has_newer = true;
+        thread.refresh(vec![window]);
+        assert_eq!(thread.items.len(), 100);
+        assert_eq!(thread.newer, Some(Id(5049)));
+        thread.apply(&event("MESSAGE_CREATE", 11, message(10001, "mới")));
+        assert_eq!(thread.last, Id(10001));
+        assert!(thread.find(Id(10101)).is_none());
+        thread.older(page(4900..=4949, 10001, 11));
+        thread.append_newer(page(5050..=5099, 10001, 11));
+        assert_eq!(sequences(&thread), (4900..=5099).collect::<Vec<_>>());
+        assert_eq!(thread.newer, Some(Id(5099)));
+        let mut tail = page(9952..=10000, 10000, 11);
+        tail.has_more = false;
+        let mut window = page(9852..=9951, 10000, 11);
+        window.has_newer = true;
+        thread.refresh(vec![window]);
+        thread.append_newer(tail);
+        assert_eq!(thread.newer, Some(Id(10000)));
+        let mut latest = page(10001..=10001, 10001, 11);
+        latest.has_more = false;
+        thread.append_newer(latest);
+        assert_eq!(thread.newer, None);
+        assert!(thread.find(Id(10101)).is_some());
     }
 
     #[test]

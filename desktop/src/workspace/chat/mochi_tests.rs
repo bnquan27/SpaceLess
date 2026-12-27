@@ -26,6 +26,7 @@ impl Chat {
         );
         let now = chrono::Utc::now();
         chat.thread.refresh(vec![Page {
+            has_newer: false,
             items: (1..=n)
                 .map(|i| Message {
                     message_id: Id(i),

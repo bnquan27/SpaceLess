@@ -224,6 +224,8 @@ struct DecisionInput {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Target {
+    #[serde(default)]
+    from_discovery: bool,
     target_user_id: Id,
 }
 
@@ -490,9 +492,16 @@ pub(crate) async fn handle(
             no_content()?
         }
         Route::Request | Route::Dm | Route::Block => {
-            let target = auth::json_body::<Target>(req).await?.target_user_id.0;
+            let input = auth::json_body::<Target>(req).await?;
+            let target = input.target_user_id.0;
             let pair = Pair::new(user, target)?;
             pair.lock(&tx).await?;
+            if input.from_discovery && tx.query_typed_opt(
+                "SELECT person FROM discovery_people($1) WHERE person=$2",
+                &[(&user,Type::INT8),(&target,Type::INT8)]
+            ).await?.is_none() {
+                return Err(conflict());
+            }
             match route {
                 Route::Request => request_friend(&tx, user, target, pair).await?,
                 Route::Dm => open_dm(&tx, pair, target).await?,

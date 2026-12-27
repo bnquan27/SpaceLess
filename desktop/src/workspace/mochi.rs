@@ -94,7 +94,7 @@ impl Default for Mochi {
             choices: vec![],
             share: false,
             settings: false,
-            mini: false,
+            mini: true,
             session: None,
             pending: VecDeque::new(),
             seen: HashSet::new(),
@@ -575,6 +575,8 @@ impl Workspace {
                     return Err("not_allowed");
                 }
                 m.share_room = Some(room);
+                m.mini = false;
+                m.settings = false;
                 m.share = true;
                 m.finish("ready");
             }
@@ -616,6 +618,8 @@ impl Workspace {
                 } else {
                     (m.people, m.choices) = people.into_iter().unzip();
                     m.step = Step::Choosing;
+                    m.mini = false;
+                    m.settings = false;
                     m.status = "Trùng tên. Chọn người nhận để gửi.".into();
                 }
             }
@@ -633,11 +637,11 @@ impl Workspace {
                 m.status = "Đang nghe…".into();
             }
             Event::DeviceLost | Event::Closed => {
-                self.problem = Some(
+                self.notice = Some(
                     if matches!(event, Event::DeviceLost) {
                         "Mochi không mở được mic hoặc loa."
                     } else {
-                        "Kết nối Mochi đã đóng. Kiểm tra mạng và cấu hình Gemini."
+                        "Mất kết nối với Mochi. Chọn Gọi Mochi để thử lại."
                     }
                     .into(),
                 );

@@ -20,7 +20,8 @@ const { Client } = require(`${tools}/pg`);
 const { WebSocket } = require(`${tools}/ws`);
 const serve = process.argv[2] === '--serve';
 const desktopImages = ['--desktop-images', '--desktop-rooms'].includes(process.argv[2]);
-const dbUrl = serve || desktopImages
+const discoveryOnly = process.argv[2] === '--discovery';
+const dbUrl = serve || desktopImages || discoveryOnly
   ? (await import('./local-postgres.mjs')).startPostgres(await fixturePort())
   : new URL(process.env.SPACELESS_TEST_POSTGRES ?? '');
 assert.notEqual(dbUrl.port, '55440', 'Never use the existing SpaceLess database');
@@ -313,6 +314,9 @@ async function verify(api, name, providerEnv) {
     const { verifyImages } = await import('../../desktop/verify-images.mjs');
     return run('Desktop image access', () => verifyImages({api,account,request,uploadSigned}));
   }
+  const { verifyDiscovery } = await import('./discovery-checks.mjs');
+  await verifyDiscovery(context);
+  if (discoveryOnly) return;
   await run('An idle WebSocket and completed cron release their PostgreSQL connections', async () => {
     const user = await account();
     const socket = await connect(user.token);

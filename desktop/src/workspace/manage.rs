@@ -271,7 +271,9 @@ impl Render for Settings {
                     }),
             ))
             .when(channel.role == Role::Creator, |d| {
-                d.child(kept(
+                d.child(button("publish", "Cài đặt Khám phá").on_click(cx.listener(move |s, _, w, cx| {
+                    s.workspace.update(cx, |s, cx| s.discover(format!("channels/{id}/discovery"), 0, w, cx))
+                }))).child(kept(
                     "keep-delete",
                     &scroll,
                     false,

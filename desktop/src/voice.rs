@@ -66,6 +66,6 @@ pub async fn try_camera(
 
 pub fn try_speaker(wanted: Option<String>) -> Player {
     let mixer = Arc::new(mix::Mixer::default());
-    mixer.chime();
+    mixer.chime(mix::JOIN);
     Player::start(wanted, mixer, audio::echo(), Arc::new(|_| {}))
 }
