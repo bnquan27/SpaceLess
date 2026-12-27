@@ -95,7 +95,11 @@ impl Workspace {
                     .child(strong("Mochi", LABEL).text_color(rgb(PAPER)))
                     .child(
                         caption(
-                            if muted { "Mic Mochi đã tắt".into() } else { self.mochi.status.clone() },
+                            if muted {
+                                "Mic Mochi đã tắt".into()
+                            } else {
+                                self.mochi.status.clone()
+                            },
                             SMALL,
                             PAPER,
                         )
@@ -149,7 +153,11 @@ impl Workspace {
                     } else {
                         IconName::Mic
                     },
-                    if muted { "Bật mic Mochi" } else { "Tắt mic Mochi" },
+                    if muted {
+                        "Bật mic Mochi"
+                    } else {
+                        "Tắt mic Mochi"
+                    },
                     muted,
                 )
                 .on_click(cx.listener(|s, _, w, cx| s.mochi_action(Action::Mic, w, cx))),
@@ -175,7 +183,9 @@ impl Workspace {
                 .items_center()
                 .pt(px(S))
                 .child(bar)
-                .when(!mini && !self.mochi.settings, |d| d.child(self.mochi_panel(cx)))
+                .when(!mini && !self.mochi.settings, |d| {
+                    d.child(self.mochi_panel(cx))
+                })
                 .when(self.mochi.settings, |d| d.child(self.mochi_settings(w, cx))),
         )
     }
@@ -222,12 +232,32 @@ impl Workspace {
                         }),
                 ),
             )
+            .child(
+                Button::new("mochi-review")
+                    .large()
+                    .h(px(AIR))
+                    .label(if self.saved.mochi_review {
+                        "Tin web và ảnh · Duyệt trước khi gửi"
+                    } else {
+                        "Tin web và ảnh · Tự gửi khi lệnh rõ"
+                    })
+                    .on_click(
+                        cx.listener(|s, _, w, cx| s.mochi_action(Action::ToggleReview, w, cx)),
+                    ),
+            )
             .child(caption(format!("Tốc độ phát  {speed:.1}×"), LABEL, INK))
             .child(
                 row()
                     .relative()
                     .h(px(AIR))
-                    .child(div().absolute().w_full().h_1p5().rounded_full().bg(rgb(BORDER)))
+                    .child(
+                        div()
+                            .absolute()
+                            .w_full()
+                            .h_1p5()
+                            .rounded_full()
+                            .bg(rgb(BORDER)),
+                    )
                     .child(Slider::new(slider).accessibility_label("Tốc độ phát")),
             )
             .child(div().h(px(1.)).bg(rgb(LINE)))
@@ -253,6 +283,49 @@ impl Workspace {
             )
     }
 
+    fn pick_mochi_photo(&mut self, w: &mut Window, cx: &mut Context<Self>) {
+        let epoch = self.mochi.epoch;
+        let chosen = cx.prompt_for_paths(gpui::PathPromptOptions {
+            files: true,
+            directories: false,
+            multiple: false,
+            prompt: None,
+        });
+        cx.spawn_in(w, async move |this, cx| {
+            let Ok(Ok(Some(mut paths))) = chosen.await else {
+                return;
+            };
+            let Some(path) = paths.pop() else { return };
+            let photo = net::spawn(async move {
+                let file = net::files::Attached::read(path).await.ok()?;
+                if !file.mime.starts_with("image/") {
+                    return None;
+                }
+                let data = tokio::fs::read(file.path).await.ok()?;
+                if data.len() as u64 != file.size {
+                    return None;
+                }
+                super::mochi::Photo::attachment(data)
+            })
+            .await
+            .unwrap_or_default();
+            this.update_in(cx, |s, _, cx| {
+                if s.mochi.active && s.mochi.epoch == epoch {
+                    s.mochi.status = if photo.is_some() {
+                        "Đã chọn ảnh. Bấm Cho Mochi xem để hỏi về ảnh."
+                    } else {
+                        "Hãy chọn ảnh PNG, JPEG hoặc WebP dưới 25 MB."
+                    }
+                    .into();
+                    s.mochi.attached = photo;
+                    cx.notify();
+                }
+            })
+            .ok();
+        })
+        .detach();
+    }
+
     fn mochi_panel(&mut self, cx: &mut Context<Self>) -> Div {
         let m = &self.mochi;
         let lines = m.messages.len() + m.choices.len() + usize::from(m.share);
@@ -267,7 +340,7 @@ impl Workspace {
             .overflow_y_scroll()
             .track_scroll(&self.mochi_scroll)
             .gap(px(M))
-            .children(m.messages.iter().map(|(user, message)| {
+            .children(m.messages.iter().enumerate().map(|(i, (user, message))| {
                 col()
                     .flex_none()
                     .gap(px(XS))
@@ -288,15 +361,47 @@ impl Workspace {
                             .text_size(px(speech()))
                             .child(message.clone()),
                     )
+                    .when_some(
+                        m.galleries.iter().find(|(index, _, _)| *index == i),
+                        |line, (_, images, _)| {
+                            line.children(images.iter().map(|image| {
+                                img(image.clone())
+                                    .w_full()
+                                    .h(px(186.))
+                                    .flex_none()
+                                    .rounded(px(BOX))
+                                    .object_fit(gpui::ObjectFit::Contain)
+                            }))
+                        },
+                    )
             }))
+            .when_some(m.browser_prompt.clone(), |d, prompt| {
+                d.child(div().flex_none().text_size(px(speech())).child(prompt))
+            })
+            .when_some(
+                m.prepared.as_ref().filter(|_| !m.choices.is_empty()),
+                |d, item| {
+                    d.child(
+                        row()
+                            .gap(px(XS))
+                            .flex_wrap()
+                            .children(item.photos.iter().map(|p| {
+                                img(p.preview.clone())
+                                    .size(px(78.))
+                                    .object_fit(gpui::ObjectFit::Contain)
+                            })),
+                    )
+                },
+            )
             .children(m.choices.iter().enumerate().map(|(i, label)| {
                 Button::new(("mochi-choice", i))
                     .label(label.clone())
+                    .when(m.prepared.is_some(), |b| b.primary())
                     .on_click(
                         cx.listener(move |s, _, w, cx| s.mochi_action(Action::Choose(i), w, cx)),
                     )
             }))
-            .when(!m.choices.is_empty(), |d| {
+            .when(!m.choices.is_empty() || m.prepared.is_some(), |d| {
                 d.child(
                     Button::new("mochi-cancel")
                         .ghost()
@@ -336,25 +441,59 @@ impl Workspace {
                             .aria_label(m.name.clone()),
                     )
                     .child(caption(m.status.clone(), SMALL, DIM).text_center())
-                    .child(
-                        div().absolute().right_0().top_0().child(
-                            tool(
-                                "mochi-resize",
-                                IconName::Minimize,
-                                "Thu nhỏ trò chuyện",
-                            )
-                            .on_click(cx.listener(|s, _, _, cx| {
+                    .child(div().absolute().right_0().top_0().child(
+                        tool("mochi-resize", IconName::Minimize, "Thu nhỏ trò chuyện").on_click(
+                            cx.listener(|s, _, _, cx| {
                                 s.mochi.mini = !s.mochi.mini;
                                 s.mochi_scroll.scroll_to_bottom();
                                 cx.notify();
-                            })),
+                            }),
                         ),
-                    ),
+                    )),
             )
             .child(div().h(px(1.)).flex_none().bg(rgb(LINE)))
             .when(lines == 0, |d| {
                 d.child(caption("Nội dung trò chuyện sẽ hiện ở đây.", LABEL, DIM).text_center())
             })
             .child(history)
+            .when(m.choices.is_empty() && m.prepared.is_none(), |d| {
+                d.child(
+                    row()
+                        .gap(px(S))
+                        .flex_none()
+                        .when_some(m.attached.as_ref(), |r, p| {
+                            r.child(
+                                img(p.preview.clone())
+                                    .size(px(54.))
+                                    .object_fit(gpui::ObjectFit::Contain),
+                            )
+                            .child(
+                                Button::new("mochi-view-photo")
+                                    .label("Cho Mochi xem")
+                                    .tooltip(
+                                        "Chia sẻ bản xem trước với Gemini Live trong cuộc gọi này",
+                                    )
+                                    .on_click(cx.listener(|s, _, w, cx| {
+                                        s.mochi_action(Action::ViewPhoto, w, cx)
+                                    })),
+                            )
+                        })
+                        .child(
+                            if m.attached.is_some() {
+                                tool("mochi-photo", IconName::X, "Bỏ ảnh")
+                            } else {
+                                tool("mochi-photo", IconName::ImagePlus, "Đính kèm ảnh")
+                            }
+                            .on_click(cx.listener(|s, _, w, cx| {
+                                if s.mochi.attached.take().is_none() {
+                                    s.pick_mochi_photo(w, cx)
+                                } else {
+                                    s.mochi.status = "Đã bỏ ảnh đính kèm.".into();
+                                    cx.notify()
+                                }
+                            })),
+                        ),
+                )
+            })
     }
 }

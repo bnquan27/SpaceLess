@@ -20,6 +20,7 @@ const LOOKS: &str = "preferences.json";
 #[serde(default)]
 pub struct Saved {
     pub mochi_cache: String,
+    pub mochi_review: bool,
     pub recent: Vec<Id>,
     pub drafts: BTreeMap<Id, String>,
     pub nicknames: BTreeMap<Id, String>,

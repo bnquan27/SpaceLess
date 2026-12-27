@@ -9,7 +9,7 @@ const bundle = new URL('bundle/', worker);
 const hooks = registerHooks({
   resolve(specifier, context, next) {
     if (specifier === 'cloudflare:workers') {
-      return { shortCircuit: true, url: 'data:text/javascript,export class DurableObject {}' };
+      return { shortCircuit: true, url: 'data:text/javascript,export const env = {}; export class DurableObject {}' };
     }
     return next(specifier, context);
   },
@@ -22,6 +22,15 @@ const hooks = registerHooks({
 });
 const entry = await import(new URL(manifest.mainModule, bundle));
 hooks.deregister();
+
+test('browser sessions use a dedicated SQLite object accessible only through Rust', async () => {
+  assert.equal(env.BROWSER.type, 'browser');
+  assert.equal(env.MOCHI_BROWSER.exportName, 'MochiBrowser');
+  assert.equal(exports.MochiBrowser.storage, 'sqlite');
+  assert.equal(typeof entry.MochiBrowser.prototype.alarm, 'function');
+  const request = new Request('https://staging.invalid/api/v1/assistant/browser', {method: 'POST'});
+  assert.equal(await new entry.default().fetch(request), request);
+});
 
 test('assistant token requests reach Rust with authentication intact', async () => {
   assert.equal(env.GEMINI_API_KEY.type, 'secrets-store-secret');

@@ -33,6 +33,38 @@ fn unavailable(code: &'static str) -> ApiError {
     ApiError::new(503, code, "Mochi chưa thể kết nối Gemini.")
 }
 
+pub(crate) async fn browser(
+    req: Request,
+    client: &Client,
+    secret: &[u8],
+    env: &Env,
+) -> Result<Response, ApiError> {
+    let actor = auth::actor(&req, secret)?;
+    auth::validate_session(client, &actor).await?;
+    let input: Value = auth::json_body(req).await?;
+    let body = input.to_string();
+    if body.len() > 8192 || (input["action"] == "open"
+        && !crate::link_preview::public_web_page(input["value"].as_str().unwrap_or_default()).await)
+    {
+        return Err(ApiError::new(400, "INVALID_BROWSER_ACTION", "Chỉ mở được trang HTTPS công khai."));
+    }
+    let request = Request::new_with_init(
+        "https://browser.internal/action",
+        RequestInit::new()
+            .with_method(Method::Post)
+            .with_body(Some(JsValue::from_str(&body))),
+    )
+    .map_err(|_| ApiError::internal())?;
+    let response = env.durable_object("MOCHI_BROWSER")
+        .and_then(|objects| objects.get_by_name(&actor.user_id.to_string()))
+        .map_err(|_| ApiError::unavailable())?
+        .fetch_with_request(request)
+        .await
+        .map_err(|_| ApiError::unavailable())?;
+    let headers = response.headers().clone();
+    Ok(response.with_headers(headers))
+}
+
 pub(crate) async fn handle(
     req: Request,
     client: &Client,

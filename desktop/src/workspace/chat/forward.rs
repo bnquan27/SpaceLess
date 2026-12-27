@@ -106,19 +106,23 @@ impl Chat {
 }
 
 pub(in crate::workspace) async fn send(auth: Auth, target: Target, mut body: Value, client: String) -> Result<(), Fault> {
-    let room = match target {
-        Target::Room(room) => room,
-        Target::Friend(person) => {
-            let peer = json!({ "target_user_id": person });
-            let dm: Value = auth.call(Method::POST, "dms", Some(peer)).await?;
-            serde_json::from_value(dm["room_id"].clone())
-                .map_err(|_| Fault::new(502, net::INVALID_RESPONSE))?
-        }
-    };
+    let room = destination(&auth, target).await?;
     body["client_id"] = json!(client);
     let path = format!("rooms/{room}/messages");
     auth.call::<Value>(Method::POST, &path, Some(body)).await?;
     Ok(())
+}
+
+pub(in crate::workspace) async fn destination(auth: &Auth, target: Target) -> Result<Id, Fault> {
+    match target {
+        Target::Room(room) => Ok(room),
+        Target::Friend(person) => {
+            let peer = json!({ "target_user_id": person });
+            let dm: Value = auth.call(Method::POST, "dms", Some(peer)).await?;
+            serde_json::from_value(dm["room_id"].clone())
+                .map_err(|_| Fault::new(502, net::INVALID_RESPONSE))
+        }
+    }
 }
 
 impl Forward {
