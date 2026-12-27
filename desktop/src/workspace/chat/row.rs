@@ -464,16 +464,19 @@ impl Chat {
                                         .min_w_0(),
                                 )
                                 .child(
-                                    Button::new("download-picture")
-                                        .icon(icon(IconName::Download))
-                                        .label("Tải ảnh")
-                                        .tooltip("Lưu ảnh vào Downloads")
-                                        .on_click(move |_, w, cx| {
+                                    tool(
+                                        "download-picture",
+                                        IconName::Download,
+                                        "Lưu ảnh vào Downloads",
+                                    )
+                                    .on_click(
+                                        move |_, w, cx| {
                                             chat.update(cx, |chat, cx| {
                                                 chat.save_file(&file, false, w, cx)
                                             })
                                             .ok();
-                                        }),
+                                        },
+                                    ),
                                 );
                             dialog.title(header).w(size.width * 0.9).child(
                                 img(full.clone())
@@ -650,13 +653,7 @@ impl Chat {
     fn tools(&self, item: &Message, cx: &mut Context<Self>) -> impl IntoElement {
         let id = item.message_id;
         let small = |name: &'static str, image, label: &'static str| {
-            Button::new((name, id.0))
-                .ghost()
-                .h(px(GUTTER - 2.))
-                .px(px(XS))
-                .icon(icon(image))
-                .label(label)
-                .tooltip(label)
+            tool((name, id.0), image, label).size(px(GUTTER))
         };
         row()
             .absolute()

@@ -17,6 +17,7 @@ use gpui_component::{
     live_region::LiveRegion,
     scroll::ScrollableElement,
 };
+use gpui_kit_assets::IconName;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -336,11 +337,8 @@ impl Inbox {
                     })),
             )
             .child(match count {
-                0 => Button::new("read-all")
+                0 => tool("read-all", IconName::CheckCheck, "Đánh dấu tất cả đã đọc")
                     .track_focus(&self.bulk)
-                    .large()
-                    .h(px(AIR))
-                    .label("Đánh dấu tất cả đã đọc")
                     .off(disabled)
                     .on_click(cx.listener(move |s, _, _, cx| {
                         let body = json!({ "action": "read_all", "through": through });
@@ -503,39 +501,39 @@ impl Inbox {
                 let name = invitation.channel_name.clone();
                 let answer = |accept: bool, label: &'static str| {
                     let shown = name.clone();
-                    Button::new((if accept { "accept" } else { "decline" }, id.0))
-                        .large()
-                        .h(px(AIR))
-                        .off(working)
-                        .label(label)
-                        .accessibility_label(format!("{label} lời mời vào {name}"))
-                        .on_click(cx.listener(move |s, _, w, cx| {
-                            let name = shown.clone();
-                            let decision = if accept { "ACCEPT" } else { "DECLINE" };
-                            let this = cx.entity();
-                            s.workspace.update(cx, |s, cx| {
-                                s.call(
-                                    Method::PATCH,
-                                    format!("invitations/{id}"),
-                                    Some(json!({ "decision": decision })),
-                                    w,
-                                    cx,
-                                    move |s, _, w, cx| {
-                                        if accept {
-                                            let notice = format!("Đã tham gia kênh {name}.");
-                                            s.finish(notice, w, cx);
-                                            s.go(Place::Channel(channel), w, cx)
-                                        } else {
-                                            this.update(cx, |s, cx| {
-                                                s.said =
-                                                    Some(format!("Đã từ chối lời mời vào {name}."));
-                                                cx.notify()
-                                            })
-                                        }
-                                    },
-                                )
-                            })
-                        }))
+                    tool(
+                        (if accept { "accept" } else { "decline" }, id.0),
+                        if accept { IconName::Check } else { IconName::X },
+                        format!("{label} lời mời vào {name}"),
+                    )
+                    .off(working)
+                    .on_click(cx.listener(move |s, _, w, cx| {
+                        let name = shown.clone();
+                        let decision = if accept { "ACCEPT" } else { "DECLINE" };
+                        let this = cx.entity();
+                        s.workspace.update(cx, |s, cx| {
+                            s.call(
+                                Method::PATCH,
+                                format!("invitations/{id}"),
+                                Some(json!({ "decision": decision })),
+                                w,
+                                cx,
+                                move |s, _, w, cx| {
+                                    if accept {
+                                        let notice = format!("Đã tham gia kênh {name}.");
+                                        s.finish(notice, w, cx);
+                                        s.go(Place::Channel(channel), w, cx)
+                                    } else {
+                                        this.update(cx, |s, cx| {
+                                            s.said =
+                                                Some(format!("Đã từ chối lời mời vào {name}."));
+                                            cx.notify()
+                                        })
+                                    }
+                                },
+                            )
+                        })
+                    }))
                 };
                 let from = inviter.map(|person| format!("{} mời bạn", person.full_name));
                 let row = line(

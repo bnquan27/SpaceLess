@@ -137,10 +137,6 @@ impl Chat {
                 .child(body.flex_1())
                 .child(
                     tool("cancel-context", IconName::X, label)
-                        .size(px(GUTTER))
-                        .when(matches!(self.mode, Mode::Edit { .. }), |b| {
-                            b.w(px(96.)).label("Hủy sửa")
-                        })
                         .on_click(cx.listener(|s, _, w, cx| s.cancel(w, cx))),
                 ),
         )
@@ -185,30 +181,29 @@ impl Chat {
     }
 
     fn emoji_button(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        Button::new("emoji-button")
-            .ghost()
-            .h(px(AIR))
-            .px(px(XS))
-            .icon(icon(IconName::FaceSlightlySmiling))
-            .label("Emoji")
-            .accessibility_label(if self.emoji_open {
+        tool(
+            "emoji-button",
+            IconName::FaceSlightlySmiling,
+            if self.emoji_open {
                 "Đóng bảng biểu tượng"
             } else {
                 "Chèn biểu tượng"
-            })
-            .when(self.emoji_open, |b| {
-                b.bg(rgb(PICK)).border_1().border_color(rgb(INK))
-            })
-            .on_click(cx.listener(|s, _, w, cx| {
-                s.emoji_open = !s.emoji_open;
-                if s.emoji_open {
-                    s.emoji_page = 0;
-                    w.focus(&s.emoji_focus[0], cx)
-                } else {
-                    s.write(w, cx)
-                }
-                cx.notify()
-            }))
+            },
+        )
+        .tooltip_placement(gpui_component::Placement::Left)
+        .when(self.emoji_open, |b| {
+            b.bg(rgb(PICK)).border_1().border_color(rgb(INK))
+        })
+        .on_click(cx.listener(|s, _, w, cx| {
+            s.emoji_open = !s.emoji_open;
+            if s.emoji_open {
+                s.emoji_page = 0;
+                w.focus(&s.emoji_focus[0], cx)
+            } else {
+                s.write(w, cx)
+            }
+            cx.notify()
+        }))
     }
 
     fn emojis(&self, selected: Option<usize>, cx: &mut Context<Self>) -> impl IntoElement {
@@ -254,18 +249,24 @@ impl Chat {
                     .gap(px(S))
                     .child(caption(format!("Trang {}/2", page + 1), TIME, DIM))
                     .child(
-                        Button::new("emoji-page")
-                            .h(px(MARK - S))
-                            .label(if page == 0 {
-                                "Trang sau"
+                        tool(
+                            "emoji-page",
+                            if page == 0 {
+                                IconName::ChevronRight
                             } else {
-                                "Trang trước"
-                            })
-                            .on_click(cx.listener(|s, _, w, cx| {
-                                s.emoji_page = 1 - s.emoji_page;
-                                w.focus(&s.emoji_focus[s.emoji_page * PAGE], cx);
-                                cx.notify();
-                            })),
+                                IconName::ChevronLeft
+                            },
+                            if page == 0 {
+                                "Trang biểu tượng sau"
+                            } else {
+                                "Trang biểu tượng trước"
+                            },
+                        )
+                        .on_click(cx.listener(|s, _, w, cx| {
+                            s.emoji_page = 1 - s.emoji_page;
+                            w.focus(&s.emoji_focus[s.emoji_page * PAGE], cx);
+                            cx.notify();
+                        })),
                     ),
             )
     }
@@ -326,24 +327,16 @@ impl Chat {
             && !over
             && !self.saving;
         let focused = self.draft.focus_handle(cx).is_focused(w);
-        let style = |id: &'static str, label: &'static str, style| {
-            Button::new(id)
-                .ghost()
-                .h(px(AIR))
-                .px(px(S))
-                .accessibility_label(label)
-                .child(
-                    caption(label, SMALL, INK)
-                        .when(id == "bold", |d| d.font_weight(gpui::FontWeight::BOLD))
-                        .when(id == "italic", |d| d.italic()),
-                )
+        let style = |id: &'static str, image, label: &'static str, style| {
+            tool(id, image, label)
+                .tooltip_placement(gpui_component::Placement::Right)
                 .on_click(cx.listener(move |s, _, w, cx| s.mark_up(style, w, cx)))
         };
-        let (bold, italic, code) = (
-            style("bold", "Đậm", Style::Bold),
-            style("italic", "Nghiêng", Style::Italic),
-            style("code", "Đoạn mã", Style::Code),
-        );
+        let styles = [
+            style("bold", IconName::Bold, "In đậm", Style::Bold),
+            style("italic", IconName::Italic, "In nghiêng", Style::Italic),
+            style("code", IconName::Code, "Đoạn mã", Style::Code),
+        ];
         let problem = match over {
             true => Some(format!(
                 "Tin dài {length} ký tự. Rút xuống còn 4000 để gửi."
@@ -382,7 +375,7 @@ impl Chat {
                             _ => "Đang đọc tin nhắn".to_owned(),
                         }, LABEL).truncate())
                         .child(clipped(preview,SMALL,DIM)))
-                    .when(pending || self.reading.is_focused(w), |d|d.child(Button::new("back-to-draft").h(px(AIR)).label(if empty {"Về ô soạn (Esc)"} else {"Về bản nháp (Esc)"}).tooltip("Quay lại ô soạn (Esc)").on_click(cx.listener(|s,_,w,cx|{s.cursor=None;s.write(w,cx);cx.notify()})))))
+                    .when(pending || self.reading.is_focused(w), |d|d.child(tool("back-to-draft", IconName::ArrowDown, if empty {"Về ô soạn (Esc)"} else {"Về bản nháp (Esc)"}).on_click(cx.listener(|s,_,w,cx|{s.cursor=None;s.write(w,cx);cx.notify()})))))
             })
             .when(reading.is_none(),|d|d.child(
                 col()
@@ -413,18 +406,21 @@ impl Chat {
                     )
                     .child(
                         row()
+                            .id("composer-tools")
+                            .role(gpui::Role::Toolbar)
+                            .aria_label("Công cụ soạn tin")
                             .w_full()
                             .pt(px(XS))
                             .when(!editing, |d| {
                                 d.child(
-                                    Button::new("attach").ghost().h(px(AIR)).px(px(XS)).icon(icon(IconName::Paperclip)).label("Tệp").accessibility_label("Đính kèm tệp")
+                                    tool("attach", IconName::Paperclip, "Đính kèm tệp")
+                                        .tooltip_placement(gpui_component::Placement::Left)
                                         .on_click(cx.listener(|s, _, w, cx| s.choose_files(w, cx))),
                                 )
                             })
                             .child(self.emoji_button(cx))
-                            .child(bold)
-                            .child(italic)
-                            .child(code)
+                            .child(div().w(px(1.)).h(px(XL)).mx(px(S)).bg(rgb(LINE)))
+                            .children(styles)
                             .child(div().flex_1())
                             .when(length > markup::LIMIT - 400, |d| {
                                 d.child(
@@ -433,15 +429,13 @@ impl Chat {
                                         .when(over, |d| d.text_color(rgb(INK))),
                                 )
                             })
-                            .when(self.emoji_open,|d|d.child(Button::new("close-emoji").label("Đóng").h(px(AIR)).on_click(cx.listener(|s,_,w,cx|{s.emoji_open=false;s.write(w,cx);cx.notify()}))))
+                            .when(self.emoji_open,|d|d.child(tool("close-emoji", IconName::X, "Đóng bảng biểu tượng (Esc)").on_click(cx.listener(|s,_,w,cx|{s.emoji_open=false;s.write(w,cx);cx.notify()}))))
                             .when(!self.emoji_open,|d|d.child(
                                 Button::new("send")
                                     .primary()
+                                    .large()
+                                    .p_0()
                                     .size(px(AIR))
-                                    .when(editing, |b| b.w(px(76.)).label("Lưu"))
-                                    .when(!editing && length <= markup::LIMIT - 400, |b| {
-                                        b.w(px(72.)).child(caption("Gửi", SMALL, if ready { PAPER } else { DIM }))
-                                    })
                                     .loading(self.saving)
                                     .icon(
                                         icon(match editing {
@@ -451,6 +445,7 @@ impl Chat {
                                         .text_color(rgb(if ready { PAPER } else { DIM })),
                                     )
                                     .tooltip(send)
+                                    .tooltip_placement(gpui_component::Placement::Left)
                                     .accessibility_label(send)
                                     .disabled(!ready)
                                     .on_click(cx.listener(|s, _, w, cx| s.submit(w, cx))),

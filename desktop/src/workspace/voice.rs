@@ -33,6 +33,7 @@ const LOST: &str = "Phòng thoại đã ngắt kết nối. Vui lòng tham gia l
 const SILENT: &str =
     "Bạn chỉ có thể đọc tin trong cuộc gọi này. Để nhắn ngay, hãy mở phòng chữ trong kênh.";
 const TILE: f32 = 352.;
+pub(super) const CONTROLS_HEIGHT: f32 = TARGET + 2. * S + 1.;
 
 fn share_caption(state: Switch, source: Option<&(String, bool)>) -> Option<String> {
     let status = match state {
@@ -947,11 +948,6 @@ impl Workspace {
         let Some(room) = self.voice.call.room() else {
             return;
         };
-        let left = self
-            .data
-            .as_ref()
-            .and_then(|data| data.room(room))
-            .map(|r| format!("Đã rời phòng thoại {}.", r.room_name));
         self.voice.line.leave();
         self.voice.reset(w, cx);
         self.voice.call = Call::Idle;
@@ -959,9 +955,6 @@ impl Workspace {
         if self.place == Place::Room(room) {
             let channel = self.channel_of(room);
             self.go(channel.map_or(Place::Home, Place::Channel), w, cx)
-        }
-        if left.is_some() {
-            self.notice = left;
         }
         cx.notify()
     }
@@ -1179,7 +1172,7 @@ impl Workspace {
 
     pub fn device_form(&self, page: bool, cx: &mut Context<Self>) -> Entity<Devices> {
         let scroll = match page {
-            true => self.page_scroll.clone(),
+            true => self.personal_scroll.clone(),
             false => ScrollHandle::new(),
         };
         let view = form(cx, |workspace, cx| Devices {
@@ -1454,40 +1447,6 @@ impl Workspace {
             .children(seats)
     }
 
-    fn control(
-        id: &'static str,
-        image: IconName,
-        label: impl Into<gpui::SharedString>,
-        tip: impl Into<gpui::SharedString>,
-    ) -> Button {
-        let label = label.into();
-        Button::new(id)
-            .ghost()
-            .w(px(CHOICE))
-            .px(px(XS))
-            .h(px(ENTRY))
-            .tooltip(tip.into())
-            .accessibility_label(label.clone())
-            .child(
-                col()
-                    .items_center()
-                    .gap(px(XS))
-                    .child(icon(image))
-                    .child(caption(label, SMALL, INK))
-                    .when(matches!(id, "mic" | "leave"), |d| {
-                        d.child(caption(
-                            if id == "mic" {
-                                "Ctrl+Shift+M"
-                            } else {
-                                "Ctrl+Shift+L"
-                            },
-                            TIME,
-                            DIM,
-                        ))
-                    }),
-            )
-    }
-
     pub(super) fn controls(
         &self,
         overlay: bool,
@@ -1527,7 +1486,7 @@ impl Workspace {
             div()
                 .flex_shrink_0()
                 .w_full()
-                .h(px(ENTRY + L + 1. + extra))
+                .h(px(CONTROLS_HEIGHT + extra))
                 .child(gpui::deferred(bar).with_priority(20))
                 .into_any_element()
         } else {
@@ -1539,22 +1498,18 @@ impl Workspace {
         let voice = &self.voice;
         let mic = match voice.microphone {
             Switch::On => (IconName::Mic, "Tắt mic"),
-            Switch::Starting => (IconName::Mic, "Đang bật…"),
+            Switch::Starting => (IconName::Mic, "Đang bật mic"),
             Switch::Off => (IconName::MicOff, "Bật mic"),
         };
         let camera = match voice.camera {
             Switch::On => (IconName::Video, "Tắt camera"),
-            Switch::Starting => (IconName::Video, "Đang bật…"),
+            Switch::Starting => (IconName::Video, "Đang bật camera"),
             Switch::Off => (IconName::VideoOff, "Bật camera"),
         };
         let share = match voice.share {
-            Switch::On => (
-                IconName::MonitorOff,
-                "Dừng chia sẻ",
-                "Dừng chia sẻ màn hình",
-            ),
-            Switch::Starting => (IconName::MonitorUp, "Hủy chia sẻ", "Hủy khi đang bắt đầu"),
-            Switch::Off => (IconName::MonitorUp, "Chia sẻ", "Chia sẻ màn hình"),
+            Switch::On => (IconName::MonitorOff, "Dừng chia sẻ màn hình"),
+            Switch::Starting => (IconName::MonitorUp, "Hủy chia sẻ màn hình"),
+            Switch::Off => (IconName::MonitorUp, "Chia sẻ màn hình"),
         };
         let deaf = match voice.deaf {
             true => (IconName::VolumeX, "Bật loa"),
@@ -1574,50 +1529,45 @@ impl Workspace {
             .border_t_1()
             .border_color(rgb(LINE))
             .child(
-                Self::control("mic", mic.0, mic.1, format!("{} (Ctrl+Shift+M)", mic.1))
+                tool("mic", mic.0, format!("{} (Ctrl+Shift+M)", mic.1))
+                    .size(px(TARGET))
                     .loading(voice.microphone == Switch::Starting)
                     .on_click(cx.listener(|s, _, _, cx| s.toggle_microphone(cx))),
             )
             .child(
-                Self::control("camera", camera.0, camera.1, camera.1)
+                tool("camera", camera.0, camera.1)
+                    .size(px(TARGET))
                     .loading(voice.camera == Switch::Starting)
                     .on_click(cx.listener(|s, _, _, cx| s.toggle_camera(cx))),
             )
             .child(
-                Self::control("share", share.0, share.1, share.2)
+                tool("share", share.0, share.1)
+                    .size(px(TARGET))
                     .when(voice.share != Switch::Off, |b| {
                         b.border_2().border_color(rgb(INK))
                     })
                     .on_click(cx.listener(|s, _, w, cx| s.toggle_share(w, cx))),
             )
             .child(
-                Self::control(
+                tool(
                     "deaf",
                     deaf.0,
-                    deaf.1,
                     format!("{} cuộc gọi, giữ nguyên mic", deaf.1),
                 )
+                .size(px(TARGET))
                 .on_click(cx.listener(|s, _, _, cx| s.toggle_deaf(cx))),
             )
             .child(
-                Self::control(
-                    "devices",
-                    IconName::Settings2,
-                    "Thiết bị",
-                    "Chọn mic, loa và camera",
-                )
-                .on_click(cx.listener(|s, _, w, cx| s.devices(w, cx))),
+                tool("devices", IconName::Settings2, "Chọn mic, loa và camera")
+                    .size(px(TARGET))
+                    .on_click(cx.listener(|s, _, w, cx| s.devices(w, cx))),
             )
             .child(
-                Self::control(
-                    "leave",
-                    IconName::PhoneOff,
-                    "Rời phòng",
-                    "Rời phòng thoại (Ctrl+Shift+L)",
-                )
-                .border_1()
-                .border_color(rgb(DIM))
-                .on_click(cx.listener(|s, _, w, cx| s.hang_up(w, cx))),
+                tool("leave", IconName::PhoneOff, "Rời phòng (Ctrl+Shift+L)")
+                    .size(px(TARGET))
+                    .border_1()
+                    .border_color(rgb(DIM))
+                    .on_click(cx.listener(|s, _, w, cx| s.hang_up(w, cx))),
             )
     }
 
@@ -1757,19 +1707,16 @@ impl Workspace {
                     )
                     .when(!self.wide, |d| {
                         d.child(
-                            Button::new("room-list")
-                                .ghost()
-                                .tab_stop(false)
-                                .icon(icon(IconName::ArrowLeft))
-                                .label(match voice.board_open {
-                                    true => "Về bảng",
-                                    false => "Các phòng",
-                                })
-                                .tooltip(match voice.board_open {
+                            tool(
+                                "room-list",
+                                IconName::ArrowLeft,
+                                match voice.board_open {
                                     true => "Đóng chat và trở lại bảng (Esc)",
                                     false => "Đóng chat và xem danh sách phòng (Esc)",
-                                })
-                                .on_click(cx.listener(|s, _, w, cx| s.toggle_talk(w, cx))),
+                                },
+                            )
+                            .tab_stop(false)
+                            .on_click(cx.listener(|s, _, w, cx| s.toggle_talk(w, cx))),
                         )
                     })
                     .when(self.wide, |d| d.child(caption("Esc để đóng", TIME, DIM))),
@@ -1848,20 +1795,8 @@ impl Workspace {
                                     Input::new(&voice.draft).aria_label("Tin nhắn phòng thoại"),
                                 )))
                                 .child(
-                                    Button::new("say")
+                                    tool("say", IconName::Send, "Gửi tin nhắn phòng thoại (Enter)")
                                         .primary()
-                                        .h(px(AIR))
-                                        .child(caption(
-                                            "Gửi",
-                                            SMALL,
-                                            if voice.draft.read(cx).value().trim().is_empty() {
-                                                DIM
-                                            } else {
-                                                PAPER
-                                            },
-                                        ))
-                                        .tooltip("Gửi tin nhắn phòng thoại (Enter)")
-                                        .accessibility_label("Gửi tin nhắn phòng thoại")
                                         .disabled(voice.draft.read(cx).value().trim().is_empty())
                                         .on_click(cx.listener(|s, _, w, cx| s.say(w, cx))),
                                 ),
@@ -1886,20 +1821,9 @@ impl Workspace {
                 false if unread > 0 => format!("Trò chuyện phòng thoại, {unread} tin mới"),
                 false => "Trò chuyện phòng thoại".to_owned(),
             };
-            Button::new("talk-toggle")
-                .ghost()
-                .icon(icon(IconName::MessageSquare))
-                .h(px(AIR))
-                .when(self.wide && unread == 0, |b| b.w(px(106.)))
-                .when(!self.wide, |b| b.px(px(S)))
-                .label(match (self.voice.panel, self.wide) {
-                    (true, true) => "Đóng chat",
-                    (_, true) => "Chat phòng",
-                    _ => "Chat",
-                })
+            tool("talk-toggle", IconName::MessageSquare, label)
+                .when(unread > 0, |b| b.w_auto().px(px(S)))
                 .children(badge(unread))
-                .accessibility_label(label.clone())
-                .tooltip(label)
                 .track_focus(&self.voice.panel_focus)
                 .when(self.voice.panel, |b| {
                     b.border_2().border_color(rgb(INK)).bg(rgb(PICK))

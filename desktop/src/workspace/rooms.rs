@@ -210,13 +210,6 @@ impl Workspace {
         let working = self.working;
         let list = categories(data, id);
         let count = list.len();
-        let action = |key: &'static str, label: &'static str, image| {
-            Button::new(key)
-                .large()
-                .h(px(TARGET))
-                .icon(icon(image))
-                .label(label)
-        };
         let move_tools = |key: u64, kind: &str, name: &str, at: usize, count: usize| {
             [
                 (IconName::ArrowUp, "lên", at > 0),
@@ -313,12 +306,12 @@ impl Workspace {
                 row()
                     .gap(px(S))
                     .child(
-                        action("new-room", "Tạo phòng", IconName::Plus)
+                        tool("new-room", IconName::Plus, "Tạo phòng")
                             .primary()
                             .on_click(cx.listener(move |s, _, w, cx| s.room_form(id, None, w, cx))),
                     )
                     .child(
-                        action("new-category", "Tạo danh mục", IconName::FolderPlus)
+                        tool("new-category", IconName::FolderPlus, "Tạo danh mục phòng")
                             .on_click(cx.listener(move |s, _, w, cx| s.add_category(id, w, cx))),
                     ),
             )

@@ -1260,36 +1260,21 @@ impl Board {
     }
 
     fn toolbar(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let one =
-            |id: &'static str, image: IconName, label: &'static str, tip: String, on: bool| {
-                Button::new(id)
-                    .ghost()
-                    .w(px(SWATCH))
-                    .h(px(TARGET))
-                    .px(px(0.))
-                    .selected(on)
-                    .when(on, |b| b.border_2().border_color(rgb(INK)))
-                    .tooltip(tip.clone())
-                    .accessibility_label(match on {
-                        true => format!("{tip}, đang dùng"),
-                        false => tip,
-                    })
-                    .child(
-                        col()
-                            .items_center()
-                            .gap(px(2.))
-                            .child(icon(image))
-                            .child(caption(label, TIME, INK)),
-                    )
-            };
-        let tools = TOOLS.into_iter().map(|(tool, key, image, label, about)| {
+        let tools = TOOLS.into_iter().map(|(kind, key, image, label, about)| {
             let tip = format!("{about} ({})", key.to_uppercase());
-            one(label, image, label, tip, self.tool == tool).on_click(cx.listener(
-                move |s, _, w, cx| {
-                    s.take(tool, w, cx);
+            let on = self.tool == kind;
+            tool(label, image, tip.clone())
+                .size(px(TARGET))
+                .selected(on)
+                .when(on, |b| {
+                    b.border_2()
+                        .border_color(rgb(INK))
+                        .accessibility_label(format!("{tip}, đang dùng"))
+                })
+                .on_click(cx.listener(move |s, _, w, cx| {
+                    s.take(kind, w, cx);
                     w.focus(&s.focus, cx)
-                },
-            ))
+                }))
         });
         let tools: Vec<_> = tools.collect();
         let picture = "Chèn ảnh PNG, JPEG hoặc WebP, tối đa 1 MB";
@@ -1305,7 +1290,8 @@ impl Board {
             .py(px(XS))
             .children(tools)
             .child(
-                one("picture", IconName::Image, "Ảnh", picture.into(), false)
+                tool("picture", IconName::Image, picture)
+                    .size(px(TARGET))
                     .on_click(cx.listener(|s, _, w, cx| s.browse(w, cx))),
             )
     }
@@ -1472,16 +1458,6 @@ impl Board {
 
     fn footer(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let chosen = self.chosen.len();
-        let button = |id: &'static str, image: IconName, label: &'static str, tip: &'static str| {
-            Button::new(id)
-                .ghost()
-                .h(px(MARK))
-                .px(px(S))
-                .icon(icon(image))
-                .label(label)
-                .accessibility_label(tip)
-                .tooltip(tip)
-        };
         row()
             .flex_shrink_0()
             .w_full()
@@ -1492,12 +1468,12 @@ impl Board {
             .border_t_1()
             .border_color(rgb(LINE))
             .child(
-                button("undo", IconName::Undo2, "Hoàn tác", "Hoàn tác (Ctrl+Z)")
+                tool("undo", IconName::Undo2, "Hoàn tác (Ctrl+Z)")
                     .off(self.undo.is_empty())
                     .on_click(cx.listener(|s, _, _, cx| s.travel(true, cx))),
             )
             .child(
-                button("redo", IconName::Redo2, "Làm lại", "Làm lại (Ctrl+Y)")
+                tool("redo", IconName::Redo2, "Làm lại (Ctrl+Y)")
                     .off(self.redo.is_empty())
                     .on_click(cx.listener(|s, _, _, cx| s.travel(false, cx))),
             )
@@ -1509,36 +1485,31 @@ impl Board {
                         .is_some_and(|item| item.kind == Kind::Text),
                 |d| {
                     d.child(
-                        button("edit-text", IconName::Pencil, "Sửa chữ", "Sửa chữ (Enter)")
-                            .on_click(cx.listener(|s, _, w, cx| {
+                        tool("edit-text", IconName::Pencil, "Sửa chữ (Enter)").on_click(
+                            cx.listener(|s, _, w, cx| {
                                 s.tool = Tool::Choose;
                                 s.by_key(w, cx)
-                            })),
+                            }),
+                        ),
                     )
                 },
             )
             .when(chosen > 0, |d| {
                 d.child(
-                    button(
+                    tool(
                         "send-back",
-                        IconName::ArrowDown,
-                        "Ra sau",
+                        IconName::SendToBack,
                         "Đưa xuống lớp cuối (Ctrl+[)",
                     )
                     .on_click(cx.listener(|s, _, _, cx| s.send_back(cx))),
                 )
                 .child(
-                    button("double", IconName::Copy, "Nhân đôi", "Nhân đôi (Ctrl+D)")
+                    tool("double", IconName::Copy, "Nhân đôi (Ctrl+D)")
                         .on_click(cx.listener(|s, _, _, cx| s.duplicate(cx))),
                 )
                 .child(
-                    button(
-                        "delete",
-                        IconName::Trash,
-                        "Xóa",
-                        "Xóa đối tượng đã chọn (Delete)",
-                    )
-                    .on_click(cx.listener(|s, _, _, cx| s.delete(cx))),
+                    tool("delete", IconName::Trash, "Xóa đối tượng đã chọn (Delete)")
+                        .on_click(cx.listener(|s, _, _, cx| s.delete(cx))),
                 )
             })
             .child(div().flex_1())
@@ -1562,13 +1533,8 @@ impl Board {
                     .on_click(cx.listener(|s, _, _, cx| s.zoom(s.lens.zoom * 1.25, cx))),
             )
             .child(
-                button(
-                    "all",
-                    IconName::Scan,
-                    "Xem hết",
-                    "Thu phóng để thấy mọi đối tượng",
-                )
-                .on_click(cx.listener(|s, _, _, cx| s.see_all(cx))),
+                tool("all", IconName::Scan, "Thu phóng để thấy mọi đối tượng")
+                    .on_click(cx.listener(|s, _, _, cx| s.see_all(cx))),
             )
     }
 
@@ -1676,8 +1642,6 @@ impl Board {
         }))
     }
 }
-
-const SWATCH: f32 = 50.;
 
 impl Render for Board {
     fn render(&mut self, w: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -1999,19 +1963,7 @@ impl Workspace {
             (_, None) => "Mở bảng trắng và mời mọi người cùng vẽ",
             (_, Some(_)) => "Vào bảng trắng đang mở của phòng",
         };
-        Button::new("board-toggle")
-            .ghost()
-            .when(!on || self.wide, |b| b.icon(icon(IconName::Presentation)))
-            .h(px(AIR))
-            .px(px(S))
-            .label(match (on, self.wide) {
-                (true, _) => "Ẩn bảng",
-                (_, true) if self.voice.talk.sheet.starter.is_some() => "Mở lại bảng",
-                (_, true) => "Bảng trắng",
-                _ => "Bảng",
-            })
-            .accessibility_label(tip)
-            .tooltip(tip)
+        tool("board-toggle", IconName::Presentation, tip)
             .track_focus(&self.voice.board_focus)
             .when(on, |b| b.border_2().border_color(rgb(INK)).bg(rgb(PICK)))
             .on_click(cx.listener(|s, _, w, cx| s.toggle_board(w, cx)))

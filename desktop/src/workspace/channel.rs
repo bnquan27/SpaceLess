@@ -484,18 +484,20 @@ impl Workspace {
     }
 
     fn members_button(&self, cx: &mut Context<Self>) -> Button {
-        Button::new("members")
-            .ghost()
-            .large()
-            .track_focus(&self.members_focus)
-            .h(px(AIR))
-            .icon(icon(IconName::Users))
-            .label(if self.members {
-                "Ẩn thành viên"
+        tool(
+            "members",
+            IconName::Users,
+            if self.members {
+                "Ẩn thành viên kênh (Esc)"
             } else {
-                "Thành viên"
-            })
-            .on_click(cx.listener(|s, _, w, cx| s.toggle_members(w, cx)))
+                "Xem thành viên kênh"
+            },
+        )
+        .track_focus(&self.members_focus)
+        .when(self.members, |b| {
+            b.bg(rgb(PICK)).border_1().border_color(rgb(INK))
+        })
+        .on_click(cx.listener(|s, _, w, cx| s.toggle_members(w, cx)))
     }
 
     pub fn room(
@@ -571,7 +573,7 @@ impl Workspace {
                     .when_some(peer.cloned(), |d, person| {
                         let id = room.room_id;
                         d.child(
-                            tool("about", IconName::Search, "Tìm tin nhắn và tệp")
+                            tool("about", IconName::Search, "Tìm tin nhắn và tệp (Ctrl+F)")
                                 .on_click(cx.listener(move |s, _, w, cx| s.about(id, w, cx))),
                         )
                         .child(
@@ -588,17 +590,8 @@ impl Workspace {
                     .when(!voice && peer.is_none(), |d| {
                         let id = room.room_id;
                         d.child(
-                            if self.wide {
-                                Button::new("find-in-room")
-                                    .ghost()
-                                    .h(px(AIR))
-                                    .icon(icon(IconName::Search))
-                                    .label("Tìm tin")
-                                    .tooltip("Tìm trong phòng (Ctrl+F)")
-                            } else {
-                                tool("find-in-room", IconName::Search, "Tìm trong phòng (Ctrl+F)")
-                            }
-                            .on_click(cx.listener(move |s, _, w, cx| s.about(id, w, cx))),
+                            tool("find-in-room", IconName::Search, "Tìm trong phòng (Ctrl+F)")
+                                .on_click(cx.listener(move |s, _, w, cx| s.about(id, w, cx))),
                         )
                     })
                     .children(
@@ -607,12 +600,7 @@ impl Workspace {
                     )
                     .children(self.talk_toggle(room.room_id, cx))
                     .when(room.channel_id.is_some(), |d| {
-                        d.child(match !self.wide {
-                            true => tool("members", IconName::Users, "Thành viên kênh")
-                                .track_focus(&self.members_focus)
-                                .on_click(cx.listener(|s, _, w, cx| s.toggle_members(w, cx))),
-                            false => self.members_button(cx),
-                        })
+                        d.child(self.members_button(cx))
                     }),
             )
             .children(toast)
