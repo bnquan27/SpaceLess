@@ -10,12 +10,15 @@ use gpui_component::{
 };
 use gpui_kit_assets::IconName;
 
+mod filters;
+use filters::Filters;
+
 use super::{Chat, Goal, Older, Workspace, row::clock};
 use crate::{
     clock,
     design::*,
-    edit, markup,
-    model::{Id, matches, spans},
+    edit,
+    model::{Id, spans},
     thread::{Attachment, Message, day_name},
     workspace::{act::form, find::close, parts::*},
 };
@@ -31,6 +34,7 @@ enum Kind {
 pub(super) struct Search {
     pub(super) query: String,
     kind: Kind,
+    filters: Filters,
     pub(super) id: Id,
     hits: Vec<Id>,
 }
@@ -50,14 +54,8 @@ impl Search {
                 .iter()
                 .rev()
                 .filter(|item| match self.kind {
-                    Kind::Messages => {
-                        !item.content.is_empty()
-                            && matches(&self.query, &markup::visible(&item.content))
-                    }
-                    kind => item.attachments.iter().any(|file| {
-                        file.mime_type.starts_with("image/") == (kind == Kind::Media)
-                            && matches(&self.query, &file.file_name)
-                    }),
+                    Kind::Messages => self.filters.line(item, &self.query).is_some(),
+                    kind => self.filters.files(item, kind, &self.query).next().is_some(),
                 })
                 .map(|item| item.message_id),
         );
@@ -85,6 +83,7 @@ fn search_navigation_wraps_and_does_not_jump_after_deletion() {
     let mut search = Search {
         query: "tối".into(),
         kind: Kind::Messages,
+        filters: Filters::default(),
         id: Id(9),
         hits: vec![Id(9), Id(7), Id(5)],
     };
@@ -108,6 +107,7 @@ struct About {
     chat: Entity<Chat>,
     query: Entity<InputState>,
     kind: Kind,
+    filters: Filters,
     scroll: ScrollHandle,
     hunting: bool,
     selected: usize,
@@ -145,6 +145,10 @@ impl Workspace {
                 chat,
                 query,
                 kind: saved.as_ref().map_or(Kind::Messages, |s| s.kind),
+                filters: saved
+                    .as_ref()
+                    .map(|s| s.filters.clone())
+                    .unwrap_or_default(),
                 scroll: ScrollHandle::new(),
                 hunting: false,
                 selected: 0,
@@ -162,7 +166,7 @@ impl Workspace {
         let query = view.read(cx).query.clone();
 
         let name = view.read(cx).chat.read(cx).conversation();
-        self.dialog(format!("Tìm trong {name}"), view.into(), w, cx);
+        self.wide_dialog(format!("Tìm trong {name}"), view.into(), 640., w, cx);
         self.dialog_call = true;
         crate::workspace::act::begin(&query, w, cx)
     }
@@ -171,7 +175,7 @@ impl Workspace {
 impl About {
     fn seek(&mut self, w: &mut Window, cx: &mut Context<Self>) {
         self.selected = 0;
-        self.hunting = !self.query.read(cx).value().trim().is_empty();
+        self.hunting = self.filters.active() || !self.query.read(cx).value().trim().is_empty();
         self.hunt(w, cx)
     }
 
@@ -205,10 +209,8 @@ impl About {
             .iter()
             .enumerate()
             .rev()
-            .filter(|(_, item)| !item.content.is_empty())
             .filter_map(|(index, item)| {
-                let text = markup::visible(&item.content);
-                matches(&query, &text).then(|| {
+                self.filters.line(item, &query).map(|text| {
                     let name = chat.person(item.sender_id).full_name;
                     let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
                     (
@@ -241,10 +243,10 @@ impl About {
         }
         let items = chat.thread.items.iter().rev();
         items
-            .flat_map(|item| item.attachments.iter().map(move |file| (item, file)))
-            .filter(|(_, file)| {
-                file.mime_type.starts_with("image/") == (self.kind == Kind::Media)
-                    && matches(&query, &file.file_name)
+            .flat_map(|item| {
+                self.filters
+                    .files(item, self.kind, &query)
+                    .map(move |file| (item, file))
             })
             .map(|(item, file)| {
                 let name = chat.person(item.sender_id).full_name;
@@ -274,6 +276,7 @@ impl About {
             chat.search = Some(Search {
                 query,
                 kind: self.kind,
+                filters: self.filters.clone(),
                 id,
                 hits,
             })
@@ -447,6 +450,7 @@ impl Render for About {
                     })
                     .aria_label("Tìm trong hội thoại"),
             ))
+            .child(self.filter_bar(cx))
             .child(row().gap(px(XS)).children(tabs))
             .child(pane(
                 &self.scroll,
@@ -454,7 +458,7 @@ impl Render for About {
                     .id("results")
                     .role(gpui::Role::List)
                     .aria_label("Kết quả")
-                    .max_h(px(if call.is_some() { 236. } else { FORM }))
+                    .max_h(px(if call.is_some() { 236. } else { FORM } - AIR - M))
                     .p(px(XS))
                     .pr(px(L))
                     .children(rows),
