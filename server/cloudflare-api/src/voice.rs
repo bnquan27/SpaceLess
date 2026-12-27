@@ -1,3 +1,4 @@
+pub(crate) mod direct;
 mod provider;
 
 use std::collections::{BTreeSet, HashMap};
@@ -19,12 +20,13 @@ use provider::{
 
 type Result<T> = std::result::Result<T, ApiError>;
 
-const SESSION_FIELDS: &str = "id,user_id,room_id,session_id,participant_identity,participant_sid,state,screen_video_sid,screen_audio_sid,join_token_expires_at";
+const SESSION_FIELDS: &str = "id,user_id,room_id,media_id,session_id,participant_identity,participant_sid,state,screen_video_sid,screen_audio_sid,join_token_expires_at";
 const RETRY_BATCH: i64 = 8;
 const RECONCILE_BATCH: usize = 8;
 
 #[derive(Clone, Copy)]
 pub(crate) enum VoiceRoute {
+    Direct(i64),
     Join(i64),
     Screen(i64),
     Leave(i64),
@@ -43,6 +45,11 @@ pub(crate) fn route(request: &Request) -> Result<Option<VoiceRoute>> {
         return Ok(None);
     };
     let route = match (request.method(), endpoint) {
+        (
+            Method::Post,
+            "calls/audio" | "calls/video" | "calls/accept" | "calls/decline" | "calls/end"
+            | "calls/expire",
+        ) => VoiceRoute::Direct,
         (Method::Post, "voice/join") => VoiceRoute::Join,
         (Method::Post, "voice/screen") => VoiceRoute::Screen,
         (Method::Delete, "voice/leave") => VoiceRoute::Leave,
@@ -60,9 +67,21 @@ pub(crate) async fn handle(
 ) -> Result<Response> {
     let actor = auth::actor(&request, jwt_secret)?;
     match route {
+        VoiceRoute::Direct(room) => {
+            let path = request.path();
+            let action = path.rsplit('/').next().ok_or_else(invalid_path)?;
+            let tx = client.transaction().await?;
+            auth::lock_session(&tx, &actor, false).await?;
+            direct::expire(&tx).await?;
+            tx.commit().await?;
+            if action == "expire" {
+                return Response::from_json(&json!({})).map_err(|_| ApiError::internal());
+            }
+            direct::action(client, &actor, room, action, call_id(&request)?, env).await
+        }
         VoiceRoute::Join(room) => {
             let provider = Provider::configured(env)?.ok_or_else(ApiError::unavailable)?;
-            join(client, &provider, &actor, room).await
+            join(client, &provider, &actor, room, call_id(&request)?).await
         }
         VoiceRoute::Screen(room) => {
             let id = parse_voice_id(&request)?;
@@ -95,6 +114,18 @@ fn positive_id(value: &str) -> Option<i64> {
 
 fn invalid_path() -> ApiError {
     ApiError::new(400, "INVALID_PATH", "Đường dẫn không hợp lệ.")
+}
+
+fn call_id(request: &Request) -> Result<Option<i64>> {
+    let url = request.url().map_err(|_| invalid_path())?;
+    let mut params = url.query_pairs();
+    let Some((key, value)) = params.next() else {
+        return Ok(None);
+    };
+    if key != "call_id" || params.next().is_some() {
+        return Err(invalid_path());
+    }
+    positive_id(&value).map(Some).ok_or_else(invalid_path)
 }
 
 fn parse_voice_id(request: &Request) -> Result<i64> {
@@ -131,6 +162,7 @@ struct VoiceSession {
     id: i64,
     user: i64,
     room: i64,
+    media: i64,
     session: Uuid,
     identity: String,
     participant_sid: Option<String>,
@@ -152,6 +184,7 @@ impl VoiceSession {
             id: row.try_get("id")?,
             user: row.try_get("user_id")?,
             room: row.try_get("room_id")?,
+            media: row.try_get("media_id")?,
             session: row.try_get("session_id")?,
             identity: row.try_get("participant_identity")?,
             participant_sid: row.try_get("participant_sid")?,
@@ -211,7 +244,12 @@ async fn room_access<C: GenericClient + Sync>(tx: &C, user: i64, room: i64) -> R
     ).await?.ok_or_else(not_found)?)
 }
 
-async fn lock_join<C: GenericClient + Sync>(tx: &C, actor: &Actor, room: i64) -> Result<()> {
+async fn lock_join<C: GenericClient + Sync>(
+    tx: &C,
+    actor: &Actor,
+    room: i64,
+    call: Option<i64>,
+) -> Result<()> {
     auth::lock_session(tx, actor, false).await?;
     if let Some(channel) = room_access(tx, actor.user_id, room)
         .await?
@@ -230,19 +268,33 @@ async fn lock_join<C: GenericClient + Sync>(tx: &C, actor: &Actor, room: i64) ->
     )
     .await?
     .ok_or_else(not_found)?;
+    tx.query_typed_one(
+        "SELECT pg_advisory_xact_lock($1)",
+        &[(&actor.user_id, Type::INT8)],
+    )
+    .await?;
     let row = room_access(tx, actor.user_id, room).await?;
-    if row.try_get::<_, &str>(0)? != "VOICE" {
+    if let Some(id) = call {
+        tx.query_typed_opt("SELECT c.id FROM dm_calls c JOIN callable_pairs p ON p.room_id=c.room_id WHERE c.id=$1 AND c.room_id=$2 AND c.ended_at IS NULL AND c.accepted_at IS NOT NULL AND ($3,$4) IN ((c.caller,c.caller_sid),(c.callee,c.callee_sid)) FOR UPDATE OF c",
+            &[(&id,Type::INT8),(&room,Type::INT8),(&actor.user_id,Type::INT8),(&actor.sid,Type::UUID)]).await?.ok_or_else(not_found)?;
+    } else if row.try_get::<_, &str>(0)? != "VOICE" {
         return Err(ApiError::new(
             400,
             "VOICE_ROOM_REQUIRED",
             "Cần một phòng thoại.",
         ));
     }
-    tx.query_typed_one(
-        "SELECT pg_advisory_xact_lock($1)",
-        &[(&actor.user_id, Type::INT8)],
-    )
-    .await?;
+    if call.is_none()
+        && tx
+            .query_typed_opt(
+                "SELECT id FROM dm_calls WHERE ended_at IS NULL AND $1 IN (caller,callee) LIMIT 1",
+                &[(&actor.user_id, Type::INT8)],
+            )
+            .await?
+            .is_some()
+    {
+        return Err(direct::busy());
+    }
     Ok(())
 }
 
@@ -251,9 +303,10 @@ async fn join(
     provider: &Provider,
     actor: &Actor,
     room: i64,
+    call: Option<i64>,
 ) -> Result<Response> {
     let mut tx = client.transaction().await?;
-    lock_join(&tx, actor, room).await?;
+    lock_join(&tx, actor, room, call).await?;
     let previous = tx
         .query_typed_opt(
             &format!("SELECT {SESSION_FIELDS} FROM voice_sessions WHERE user_id=$1 FOR UPDATE"),
@@ -279,7 +332,7 @@ async fn join(
         tx.commit().await?;
         process_revocation(client, provider, previous.id).await?;
         tx = client.transaction().await?;
-        lock_join(&tx, actor, room).await?;
+        lock_join(&tx, actor, room, call).await?;
         if tx
             .query_typed_opt(
                 "SELECT id FROM voice_sessions WHERE user_id=$1",
@@ -299,13 +352,13 @@ async fn join(
     let issued = Utc::now().timestamp();
     let expires =
         DateTime::<Utc>::from_timestamp(issued + JOIN_SECONDS, 0).ok_or_else(ApiError::internal)?;
-    let token = provider.issue(room, id, issued)?;
+    let token = provider.issue(call.unwrap_or(room), id, issued)?;
     let identity = format!("voice-{id}");
     tx.query_typed(
-        "INSERT INTO voice_sessions(id,user_id,room_id,session_id,participant_identity,state,join_token_expires_at)
-         VALUES($1,$2,$3,$4,$5,'ISSUED',$6)",
+        "INSERT INTO voice_sessions(id,user_id,room_id,session_id,participant_identity,state,join_token_expires_at,call_id)
+         VALUES($1,$2,$3,$4,$5,'ISSUED',$6,$7)",
         &[(&id, Type::INT8), (&actor.user_id, Type::INT8), (&room, Type::INT8), (&actor.sid, Type::UUID),
-          (&identity, Type::TEXT), (&expires, Type::TIMESTAMPTZ)],
+          (&identity, Type::TEXT), (&expires, Type::TIMESTAMPTZ),(&call,Type::INT8)],
     ).await?;
     events::emit(&tx, Scope::Room(room), "VOICE_STATE_UPDATE", json!({"room_id": room.to_string(),
         "user_id": actor.user_id.to_string(), "voice_session_id": id.to_string(), "state": "PENDING"})).await?;
@@ -328,7 +381,7 @@ async fn issue_screen(
     auth::lock_session(&tx, actor, false).await?;
     let matched = tx
         .query_typed_opt(
-            "SELECT id FROM voice_sessions WHERE id=$1 AND user_id=$2 AND room_id=$3
+            "SELECT media_id FROM voice_sessions WHERE id=$1 AND user_id=$2 AND room_id=$3
          AND session_id=$4 AND state IN ('ISSUED','CONNECTED') FOR UPDATE",
             &[
                 (&id, Type::INT8),
@@ -341,7 +394,11 @@ async fn issue_screen(
     if matched.is_none() || !authorized(&tx, id).await? {
         return Err(not_found());
     }
-    let token = provider.issue_screen(room, id, Utc::now().timestamp())?;
+    let token = provider.issue_screen(
+        matched.ok_or_else(not_found)?.get(0),
+        id,
+        Utc::now().timestamp(),
+    )?;
     tx.commit().await?;
     Response::from_json(&json!({"livekit_url": provider.url, "livekit_token": token}))
         .map_err(|_| ApiError::internal())
@@ -354,7 +411,7 @@ fn screen_owner(identity: &str) -> Option<i64> {
 async fn permitted_screen<C: GenericClient + Sync>(tx: &C, room: i64, id: i64) -> Result<bool> {
     let parent = tx
         .query_typed_opt(
-            "SELECT id FROM voice_sessions WHERE id=$1 AND room_id=$2
+            "SELECT id FROM voice_sessions WHERE id=$1 AND media_id=$2
          AND state IN ('ISSUED','CONNECTED') FOR SHARE",
             &[(&id, Type::INT8), (&room, Type::INT8)],
         )
@@ -371,6 +428,7 @@ async fn leave(client: &mut Client, env: &Env, actor: &Actor, room: i64, id: i64
     ).await?.is_some();
     if owned {
         queue_revoke(&tx, id).await?;
+        direct::expire(&tx).await?;
     }
     tx.commit().await?;
     if owned {
@@ -383,7 +441,7 @@ async fn leave(client: &mut Client, env: &Env, actor: &Actor, room: i64, id: i64
 async fn queue_revoke<C: GenericClient + Sync>(tx: &C, id: i64) -> Result<()> {
     tx.query_typed(
         "WITH marked AS (
-           UPDATE voice_sessions SET state='REVOKE_PENDING' WHERE id=$1 RETURNING id,room_id,participant_identity
+           UPDATE voice_sessions SET state='REVOKE_PENDING' WHERE id=$1 RETURNING id,media_id AS room_id,participant_identity
          ) INSERT INTO media_jobs(voice_session_id,room_id,identity)
            SELECT id,room_id,participant_identity FROM marked ON CONFLICT(voice_session_id) DO NOTHING",
         &[(&id, Type::INT8)],
@@ -399,7 +457,7 @@ pub(crate) async fn revoke_invalid<C: GenericClient + Sync>(tx: &C) -> Result<()
            ORDER BY v.id FOR UPDATE OF v
          ), marked AS (
            UPDATE voice_sessions v SET state='REVOKE_PENDING' FROM invalid
-           WHERE v.id=invalid.id RETURNING v.id,v.room_id,v.participant_identity
+           WHERE v.id=invalid.id RETURNING v.id,v.media_id AS room_id,v.participant_identity
          ) INSERT INTO media_jobs(voice_session_id,room_id,identity)
            SELECT id,room_id,participant_identity FROM marked ON CONFLICT(voice_session_id) DO NOTHING",
         &[],
@@ -522,7 +580,7 @@ async fn webhook(client: &mut Client, provider: &Provider, event: LiveKitEvent) 
             &[(&participant.identity, Type::TEXT)],
         ).await?.map(VoiceSession::from_row).transpose()?;
         if let Some(mut session) = session {
-            if room.name == room_name(session.room) {
+            if room.name == room_name(session.media) {
                 revoke = apply_event(
                     &tx,
                     &mut session,
@@ -535,7 +593,7 @@ async fn webhook(client: &mut Client, provider: &Provider, event: LiveKitEvent) 
         } else if let Some(mut session) = native_screen_session(&tx, &participant.identity).await? {
             // The Windows app publishes from its own `voice-<id>-screen` participant; its tracks
             // belong to the voice session it was granted for.
-            if room.name == room_name(session.room) {
+            if room.name == room_name(session.media) {
                 revoke = apply_screen_event(
                     &tx,
                     &mut session,
@@ -556,6 +614,9 @@ async fn webhook(client: &mut Client, provider: &Provider, event: LiveKitEvent) 
                 }
             }
         }
+    }
+    if revoke.is_some() {
+        direct::expire(&tx).await?;
     }
     tx.commit().await?;
     if let Some(id) = revoke {
@@ -748,11 +809,14 @@ pub(crate) async fn run_worker(client: &mut Client, env: &Env) -> Result<()> {
     let Some(provider) = Provider::configured(env)? else {
         return Ok(());
     };
+    let tx = client.transaction().await?;
+    direct::expire(&tx).await?;
+    tx.commit().await?;
     revoke_invalid(client).await?;
     flush(client, &provider).await?;
     let mut observed: HashMap<i64, HashMap<i64, ProviderState>> = HashMap::new();
     for row in client.query_typed(
-        "SELECT id,room_id,participant_sid,screen_video_sid,screen_audio_sid FROM voice_sessions", &[],
+        "SELECT id,media_id AS room_id,participant_sid,screen_video_sid,screen_audio_sid FROM voice_sessions", &[],
     ).await? {
         observed.entry(row.try_get("room_id")?).or_default()
             .insert(row.try_get("id")?, ProviderState {
@@ -813,7 +877,7 @@ async fn reconcile_room(
         .collect();
     let tx = client.transaction().await?;
     let rows = tx.query_typed(
-        &format!("SELECT {SESSION_FIELDS} FROM voice_sessions WHERE room_id=$1 ORDER BY id FOR UPDATE"),
+        &format!("SELECT {SESSION_FIELDS} FROM voice_sessions WHERE media_id=$1 ORDER BY id FOR UPDATE"),
         &[(&room, Type::INT8)],
     ).await?;
     for row in rows {
@@ -913,7 +977,13 @@ mod tests {
     fn native_screen_participant_maps_only_to_its_parent_session() {
         let id = 9_007_199_254_740_993;
         assert_eq!(screen_owner(&screen_identity(id)), Some(id));
-        for identity in ["voice-9007199254740993", "voice--screen", "voice-0-screen", "screen-1", "voice-1-screen-screen"] {
+        for identity in [
+            "voice-9007199254740993",
+            "voice--screen",
+            "voice-0-screen",
+            "screen-1",
+            "voice-1-screen-screen",
+        ] {
             assert_eq!(screen_owner(identity), None, "{identity}");
         }
     }
