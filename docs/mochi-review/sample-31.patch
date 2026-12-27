@@ -1,0 +1,142 @@
+--- a/desktop/src/workspace/mochi.rs
++++ b/desktop/src/workspace/mochi.rs
+@@ -133,4 +133,6 @@
+     input_line: Option<usize>,
+     pub prepared: Option<Share>,
++    #[cfg(test)]
++    fake_sender: Option<Vec<Share>>,
+     pub attached: Option<Photo>,
+     pub browser_prompt: Option<String>,
+@@ -174,4 +176,6 @@
+             input_line: None,
+             prepared: None,
++            #[cfg(test)]
++            fake_sender: None,
+             attached: None,
+             browser_prompt: None,
+--- a/desktop/src/workspace/mochi/share.rs
++++ b/desktop/src/workspace/mochi/share.rs
+@@ -556,4 +556,10 @@
+         }
+         self.browser_prompt = None;
++        #[cfg(test)]
++        if let Some(outbox) = &mut self.fake_sender {
++            outbox.push(share);
++            self.dispatch(async { Ok(()) });
++            return Ok(());
++        }
+         self.dispatch(share.deliver(auth));
+         Ok(())
+@@ -564,4 +570,112 @@
+ mod tests {
+     use super::*;
++
++    #[cfg(feature = "qa")]
++    #[test]
++    fn sample_31_counts_review_dispatches() {
++        use gpui::AppContext;
++
++        let corpus = include_str!("../../../../server/cloudflare-api/qa/mochi-asr/vi.txt");
++        let cancel = corpus.lines().nth(30).unwrap();
++        let confirm = corpus.lines().next().unwrap();
++        assert_eq!((cancel, confirm), ("Đừng gửi", "Gửi đi"));
++        let truncated = cancel.strip_prefix("Đừng ").unwrap();
++        let mut app = gpui::TestAppContext::single();
++        app.update(|cx| {
++            gpui_component::init(cx);
++            crate::design::apply(cx);
++        });
++        app.add_window_view(|w, cx| {
++            let workspace = cx.new(|cx| Workspace::new(Default::default(), w, cx));
++            workspace.update(cx, |s, _| {
++                let data: Snapshot = serde_json::from_value(json!({
++                    "profile":{"user_id":"1","username":"an","full_name":"An"},
++                    "friends":[{"user_id":"4","username":"binh","full_name":"Bình"}],
++                    "rooms":[],"channels":[],"categories":[],"dms":[],"friend_requests":[],
++                    "blocks":[],"invitations":[],"voice_states":[],"revisions":{}
++                }))
++                .unwrap();
++                s.data = Some(data.into());
++                let target = Target::Friend(Id(4));
++                let tool = || Event::Tool {
++                    id: "confirm".into(),
++                    name: "confirmWebMessage".into(),
++                    args: json!({}),
++                };
++                for with_tool in [false, true] {
++                    for (first, rest, expected) in [
++                        (cancel, "", 0),
++                        ("Đừng", " gửi", 0),
++                        ("Đừng", cancel, 0),
++                        ("", "", 0),
++                        ("Gửi đi?", "", 0),
++                        (confirm, "", 1),
++                        ("Gửi", " đi", 1),
++                        ("Gửi", confirm, 1),
++                        (truncated, "", 1),
++                        ("Gởi!", "", 1),
++                    ] {
++                        let (session, mut replies) = Session::fixture();
++                        let mut draft = Share::new(target, "Bình".into(), false);
++                        draft.text = "Bản nháp".into();
++                        s.mochi = Mochi {
++                            session: Some(session),
++                            active: true,
++                            fake_sender: Some(vec![]),
++                            prepared: Some(draft),
++                            current: Some(Request {
++                                id: "prepare".into(),
++                                name: PREPARE.into(),
++                                args: json!({}),
++                            }),
++                            ..Default::default()
++                        };
++                        s.mochi
++                            .review_share(s.auth.clone(), s.data.as_deref().unwrap())
++                            .unwrap();
++                        assert!(matches!(
++                            replies.try_recv(),
++                            Ok(Command::Result {
++                                status: "review_required",
++                                ..
++                            })
++                        ));
++                        s.mochi_event(Event::Speech(true));
++                        s.mochi_event(Event::Text(true, first.into()));
++                        if with_tool {
++                            s.mochi_event(tool());
++                        }
++                        s.mochi_event(Event::Text(false, confirm.into()));
++                        s.mochi_event(Event::Text(true, rest.into()));
++                        assert!(s.mochi.fake_sender.as_ref().unwrap().is_empty());
++                        s.mochi_event(Event::Speech(false));
++                        let before_end = s.mochi.fake_sender.as_ref().unwrap().len();
++                        s.mochi_event(Event::TurnEnd);
++                        s.mochi_event(tool());
++                        s.mochi_event(Event::TurnEnd);
++                        let sent = s.mochi.fake_sender.as_ref().unwrap();
++                        assert_eq!(
++                            (before_end, sent.len()),
++                            (if with_tool { expected } else { 0 }, expected),
++                            "{first:?} + {rest:?}, tool={with_tool}"
++                        );
++                        if expected == 1 {
++                            assert_eq!(sent[0].target, target);
++                            assert_eq!(sent[0].text, "Bản nháp");
++                            assert!(matches!(s.mochi.step, Step::Sending));
++                        } else if first.starts_with("Đừng") {
++                            assert!(matches!(s.mochi.step, Step::Idle));
++                            assert!(s.mochi.prepared.is_none());
++                        } else {
++                            assert!(matches!(s.mochi.step, Step::Review));
++                            assert_eq!(s.mochi.prepared.as_ref().unwrap().text, "Bản nháp");
++                        }
++                    }
++                }
++            });
++            gpui_component::Root::new(workspace, w, cx)
++        });
++    }
++
+     #[test]
+     fn vietnamese_review_commands_keep_negations_and_ambiguous_words_safe() {
