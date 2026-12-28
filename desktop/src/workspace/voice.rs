@@ -954,7 +954,7 @@ impl Workspace {
         let Some(room) = self.voice.call.room() else {
             return;
         };
-        self.finish_direct(room, w, cx);
+        let direct = self.finish_direct(room, w, cx);
         self.voice.line.leave();
         self.voice.reset(w, cx);
         self.voice.call = Call::Idle;
