@@ -39,10 +39,15 @@ for arg in sys.argv[1:]:
             colors = shot.crop((x-35, y-35, x+35, y+35)).getcolors(4900)
             return sum(count for count, (r, g, b) in colors
                        if r > 225 and 65 < g < 185 and b < 90) > 120
-        check(mascot("hide-home", 1028, 682) and not mascot("hidden", 1028, 682), "launcher visibility")
-        check(mascot("expanded", 912, 215), "expanded avatar")
-        check(mascot("compact", 944, 516), "compact avatar")
-        check(not mascot("unavailable", 415, 40), "call survived rejected token")
+        check(mascot("hide-home", 45, 507) and not mascot("hidden", 45, 507), "launcher visibility")
+        check(mascot("expanded", 912, 122), "expanded avatar")
+        check(not mascot("unavailable", 300, 38), "call survived rejected token")
+        home = frame("mochi-home")
+        for state in ["compact", "expanded", "settings"]:
+            check(mascot(state, 300, 38), f"{state} missing call bar")
+            shot = frame(state)
+            for region in [(0, 80, 92, 300), (100, 10, 260, 220)]:
+                check(shot.crop(region) == home.crop(region), f"{state} moved the workspace")
     elif (folder / "host.json").exists():
         clients = ["host", "guest"]
         for name in ["live", "watch", "motion"]:
@@ -53,6 +58,13 @@ for arg in sys.argv[1:]:
         check(stroke("board") < 10, "board already marked")
         for name in ["drawn", "received"]:
             check(stroke(name) >= 300, f"{name} missing stroke")
+    elif (folder / "listing.png").exists():
+        clients = ["owner"]
+        for name, first, fourth in [("listing", True, False), ("reopened", False, True)]:
+            shot = frame(name)
+            for x, y, selected in [(136, 274, first), (339, 274, True), (541, 274, True), (136, 322, fourth)]:
+                check((max(shot.getpixel((x, y))) < 80) == selected, f"{name} topic {x},{y}")
+        check(min(frame("back").getpixel((136, 274))) > 180, "channel settings did not reopen")
     elif (folder / "viewer.json").exists():
         clients = ["viewer"]
         state = json.loads((folder / "discovery.json").read_text(encoding="utf8"))
@@ -81,6 +93,11 @@ for arg in sys.argv[1:]:
         state = json.loads((folder / "social.json").read_text(encoding="utf8"))
         check(state["name"] == "Quan QA" and "Công nghệ" in state["topics"], "profile or interests")
         check(state["requests"] == len(state["blocks"]) == 1 and not state["friends"], "social state")
+        for name in ["suggestions", "restored"]:
+            shot = frame(name)
+            check(max(shot.getpixel((904, 176))) < 80, f"{name} add friend")
+            check(min(shot.getpixel((980, 176))) > 220, f"{name} delete")
+        check(min(frame("removed").getpixel((904, 176))) > 220, "suggestion still shown")
     for client in clients:
         run = json.loads((folder / f"{client}.json").read_text(encoding="utf8"))
         check(run["exit"] == 0 and not Path(run["data"]).exists(), client)

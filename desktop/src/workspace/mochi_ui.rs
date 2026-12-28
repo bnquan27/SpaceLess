@@ -168,10 +168,10 @@ impl Workspace {
             );
         Some(
             col()
-                .absolute()
-                .top_0()
-                .left_0()
-                .size_full()
+                .relative()
+                .w_full()
+                .flex_1()
+                .min_h_0()
                 .items_center()
                 .pt(px(S))
                 .child(bar)
