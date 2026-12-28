@@ -52,6 +52,13 @@ SELECT jsonb_build_object(
   'invitations',coalesce((SELECT jsonb_agg(jsonb_build_object('invitation_id',i.id::text,'channel_id',i.channel_id::text,
     'channel_name',c.name,'inviter_id',i.inviter_id::text,'invitee_id',i.invitee_id::text,'status',i.status,'created_at',i.created_at) ORDER BY i.id)
     FROM channel_invitations i JOIN channels c ON c.id=i.channel_id AND c.is_available WHERE $1 IN(i.inviter_id,i.invitee_id) AND i.status='PENDING'),'[]'),
+  'dm_calls',coalesce((SELECT jsonb_agg(jsonb_build_object(
+      'id',c.id::text,'room',c.room_id::text,'caller',c.caller::text,'video',c.video,
+      'accepted',c.accepted_at IS NOT NULL,'outcome',c.outcome,'started',c.started_at,
+      'seconds',greatest(0,floor(extract(epoch FROM coalesce(c.ended_at,now())-coalesce(c.accepted_at,c.started_at))))::bigint
+      ) ORDER BY c.started_at DESC) FROM visible r CROSS JOIN LATERAL (
+        SELECT * FROM dm_calls WHERE room_id=r.id ORDER BY started_at DESC LIMIT 10
+      ) c WHERE r.kind='DM'),'[]'),
   'voice_states',coalesce((SELECT jsonb_agg(jsonb_build_object('room_id',v.room_id::text,'user_id',v.user_id::text,
     'voice_session_id',v.id::text,'state',CASE WHEN v.state='ISSUED' THEN 'PENDING' ELSE v.state END,
     'screen_video_sid',v.screen_video_sid,'screen_audio_sid',v.screen_audio_sid) ORDER BY v.id)

@@ -153,6 +153,7 @@ pub enum News {
 #[derive(Clone)]
 struct Target {
     ticket: u64,
+    direct: Option<Id>,
     room: Id,
     microphone: bool,
     wish: Wish,
@@ -169,10 +170,11 @@ impl Line {
         self.ticket
     }
 
-    pub fn join(&mut self, room: Id, microphone: bool, wish: Wish) {
+    pub fn join(&mut self, room: Id, microphone: bool, wish: Wish, direct: Option<Id>) {
         self.ticket += 1;
         self.target.send_replace(Some(Target {
             ticket: self.ticket,
+            direct,
             room,
             microphone,
             wish,
@@ -303,7 +305,10 @@ impl Engine {
     }
 
     async fn call(&mut self, target: Target, held: &mut Option<(Id, Id)>) -> End {
-        let path = format!("rooms/{}/voice/join", target.room);
+        let mut path = format!("rooms/{}/voice/join", target.room);
+        if let Some(call) = target.direct {
+            path.push_str(&format!("?call_id={call}"));
+        }
         let grant: Grant = match self.auth.call(Method::POST, &path, None).await {
             Ok(grant) => grant,
             Err(fault) => return End::Over(Some(refused(fault))),

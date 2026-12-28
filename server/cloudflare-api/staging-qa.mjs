@@ -157,7 +157,8 @@ export async function removeUsers(db, ids) {
     await run('DELETE FROM message_notifications WHERE user_id = ANY($1::bigint[])', [ids]);
     await run('DELETE FROM message_reactions WHERE user_id = ANY($1::bigint[])', [ids]);
     await run('DELETE FROM message_attachments WHERE message_id IN (SELECT id FROM messages WHERE room_id = ANY($1::bigint[]))', [rooms]);
-    for (const table of ['media_jobs', 'voice_sessions', 'message_reads', 'message_send_receipts', 'deleted_message_keys', 'messages', 'room_members', 'dm_pairs']) {
+    await run('DELETE FROM media_jobs WHERE voice_session_id = ANY($1::bigint[])', [sessions]);
+    for (const table of ['media_jobs', 'voice_sessions', 'dm_calls', 'message_reads', 'message_send_receipts', 'deleted_message_keys', 'messages', 'room_members', 'dm_pairs']) {
       await run(`DELETE FROM ${table} WHERE room_id = ANY($1::bigint[])`, [rooms]);
     }
     await run('DELETE FROM file_uploads WHERE owner_id = ANY($1::bigint[])', [ids]);
