@@ -1,7 +1,8 @@
-use super::parts::Off;
+use super::parts::{Off, icon, tab, title_bar, tool};
 use super::*;
 use axum::http::Method;
 use gpui_component::input::Input;
+use gpui_kit_assets::IconName;
 use serde_json::{Value, json};
 
 #[derive(Default)]
@@ -89,7 +90,10 @@ impl Interests {
                 }
                 w.close_dialog(cx);
                 workspace.update(cx, |ws, cx| {
-                    if popular {
+                    if ws.personal_page.is_some() && ws.place != Place::Discover {
+                        ws.notice = Some("Đã lưu sở thích và quyền riêng tư.".into());
+                        cx.notify();
+                    } else if popular {
                         ws.discover("discovery/popular".into(), 0, w, cx);
                     } else if ws.place == Place::Discover {
                         ws.discover("discovery/feed".into(), 0, w, cx);
@@ -682,7 +686,7 @@ impl Workspace {
                     .child(
                         row()
                             .gap(px(XS))
-                            .child(div().size(px(7.)).rounded_full().bg(rgb(DIM)))
+                            .child(icon(IconName::Users).size(px(LABEL)))
                             .child(small(format!(
                                 "{members} thành viên · {active} hoạt động trong 7 ngày"
                             ))),
@@ -702,35 +706,39 @@ impl Workspace {
             .py(px(S))
             .child(who)
             .child(
-                discovery_button(("friend", id.0))
-                    .primary()
-                    .label("Kết bạn")
-                    .accessibility_label(format!("Kết bạn với {name}"))
-                    .off(self.working)
-                    .on_click(cx.listener(move |s, _, w, cx| {
-                        s.call(
-                            Method::POST,
-                            "friends/requests".into(),
-                            Some(json!({"target_user_id":id,"from_discovery":true})),
-                            w,
-                            cx,
-                            |s, _, w, cx| {
-                                s.notice = Some("Đã gửi lời mời kết bạn".into());
-                                if s.place == Place::Discover {
-                                    s.discover("discovery/people".into(), 0, w, cx);
-                                }
-                            },
-                        );
-                    })),
+                tool(
+                    ("friend", id.0),
+                    IconName::UserPlus,
+                    format!("Kết bạn với {name}"),
+                )
+                .primary()
+                .off(self.working)
+                .on_click(cx.listener(move |s, _, w, cx| {
+                    s.call(
+                        Method::POST,
+                        "friends/requests".into(),
+                        Some(json!({"target_user_id":id,"from_discovery":true})),
+                        w,
+                        cx,
+                        |s, _, w, cx| {
+                            s.notice = Some("Đã gửi lời mời kết bạn".into());
+                            if s.place == Place::Discover {
+                                s.discover("discovery/people".into(), 0, w, cx);
+                            }
+                        },
+                    );
+                })),
             )
             .child(
-                discovery_button(("remove-suggestion", id.0))
-                    .label("Xóa")
-                    .accessibility_label(format!("Xóa {name} khỏi gợi ý kết bạn"))
-                    .off(self.working)
-                    .on_click(cx.listener(move |s, _, w, cx| {
-                        s.toggle_hidden(format!("discovery/hidden/people/{id}"), true, w, cx)
-                    })),
+                tool(
+                    ("remove-suggestion", id.0),
+                    IconName::X,
+                    format!("Ẩn gợi ý kết bạn với {name}"),
+                )
+                .off(self.working)
+                .on_click(cx.listener(move |s, _, w, cx| {
+                    s.toggle_hidden(format!("discovery/hidden/people/{id}"), true, w, cx)
+                })),
             )
     }
 
@@ -742,31 +750,41 @@ impl Workspace {
         let d = &self.discovery;
         let v = &d.data;
         let mut tabs = row();
-        for (name, path) in [
-            ("Kênh", "discovery/feed"),
-            ("Gợi ý kết bạn", "discovery/people"),
+        let people = d.path == "discovery/people";
+        for (name, path, selected) in [
+            ("Kênh", "discovery/feed", !people),
+            ("Gợi ý kết bạn", "discovery/people", people),
         ] {
             tabs = tabs.child(
-                discovery_button(name)
-                    .label(name)
-                    .when(path == d.path, |b| b.primary())
+                tab(name, name, selected)
                     .on_click(cx.listener(move |s, _, w, cx| s.discover(path.into(), 0, w, cx))),
             );
         }
-        tabs = tabs.child(
-            discovery_button("interests")
-                .label("Sở thích và quyền riêng tư")
-                .on_click(cx.listener(|s, _, w, cx| s.interests(false, w, cx))),
-        );
         let settings = d.path.starts_with("channels/");
-        let mut body = column()
-            .p(px(PAD))
-            .child(div().text_size(px(DISPLAY)).child(if settings {
-                "Cài đặt Khám phá"
-            } else {
-                "Khám phá"
-            }))
-            .when(!settings, |d| d.child(tabs));
+        let header = title_bar(PAD)
+            .child(
+                heading(
+                    if settings {
+                        "Cài đặt Khám phá"
+                    } else {
+                        "Khám phá"
+                    },
+                    TITLE,
+                    1,
+                )
+                .flex_1(),
+            )
+            .when(!settings, |d| {
+                d.child(
+                    tool(
+                        "interests",
+                        IconName::SlidersHorizontal,
+                        "Sở thích và quyền riêng tư",
+                    )
+                    .on_click(cx.listener(|s, _, w, cx| s.interests(false, w, cx))),
+                )
+            });
+        let mut body = column().p(px(PAD)).when(!settings, |d| d.child(tabs));
         if d.path == "discovery/popular" {
             body = body
                 .child(heading("Kênh phổ biến theo sở thích", TITLE, 2))
@@ -794,7 +812,6 @@ impl Workspace {
         } else if settings {
             body = body.child(self.discovery_form(cx));
         } else if let Some(items) = v["items"].as_array() {
-            let people = d.path.ends_with("people");
             if items.is_empty() {
                 body = body.child(small(
                     if people {
@@ -827,6 +844,7 @@ impl Workspace {
                     continue;
                 }
                 let id = item["id"].as_str().unwrap_or_default().to_owned();
+                let name = item["name"].as_str().unwrap_or_default();
                 let hide = format!("discovery/hidden/channels/{id}");
                 let mut card = self.channel_tile(item);
                 let action = {
@@ -843,26 +861,43 @@ impl Workspace {
                             }));
                         }
                     }, |_,_,_,_|{}).absolute().inset_0().size_full());
-                    discovery_button(("preview", i))
-                        .label("Xem trước")
-                        .on_click(cx.listener(move |s, _, w, cx| {
-                            s.discover(format!("discovery/channels/{id}"), 0, w, cx)
-                        }))
+                    tool(
+                        ("preview", i),
+                        IconName::Eye,
+                        format!("Xem trước kênh {name}"),
+                    )
+                    .on_click(cx.listener(move |s, _, w, cx| {
+                        s.discover(format!("discovery/channels/{id}"), 0, w, cx)
+                    }))
                 };
-                grid = grid.child(card.child(row().p(px(L)).child(action).child(
-                    discovery_button(("hide", i)).ghost().label("Ẩn").on_click(
-                        cx.listener(move |s, _, w, cx| s.toggle_hidden(hide.clone(), true, w, cx)),
+                grid = grid.child(card.child(div().flex_1()).child(
+                    row().justify_end().p(px(S)).child(action).child(
+                        tool(("hide", i), IconName::X, format!("Ẩn gợi ý kênh {name}")).on_click(
+                            cx.listener(move |s, _, w, cx| {
+                                s.toggle_hidden(hide.clone(), true, w, cx)
+                            }),
+                        ),
                     ),
-                )));
+                ));
             }
             body = body.child(grid.id("discovery-results").role(gpui::Role::List));
             let mut pages = row();
-            for (label, offset, show) in [
-                ("Trang trước", d.offset.saturating_sub(10), d.offset > 0),
-                ("Trang sau", d.offset + 10, v["more"] == true),
+            for (label, image, offset, show) in [
+                (
+                    "Trang trước",
+                    IconName::ChevronLeft,
+                    d.offset.saturating_sub(10),
+                    d.offset > 0,
+                ),
+                (
+                    "Trang sau",
+                    IconName::ChevronRight,
+                    d.offset + 10,
+                    v["more"] == true,
+                ),
             ] {
                 if show {
-                    pages = pages.child(discovery_button(label).label(label).on_click(
+                    pages = pages.child(tool(label, image, label).on_click(
                         cx.listener(move |s, _, w, cx| s.discovery_page_at(offset, w, cx)),
                     ));
                 }
@@ -927,11 +962,14 @@ impl Workspace {
                 ),
             );
         }
-        div()
-            .id("discovery-scroll")
-            .size_full()
-            .overflow_y_scroll()
-            .child(body)
+        col().size_full().child(header).child(
+            div()
+                .id("discovery-scroll")
+                .flex_1()
+                .min_h_0()
+                .overflow_y_scroll()
+                .child(body),
+        )
     }
 }
 fn summary(v: &Value) -> Div {

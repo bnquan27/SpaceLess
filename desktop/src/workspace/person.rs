@@ -290,11 +290,7 @@ impl Profile {
         let room = self.workspace.read(cx).open_room();
         let mentions = known && room.is_some_and(|chat| chat.read(cx).mentionable());
         opens(
-            Button::new("more")
-                .large()
-                .h(px(TARGET))
-                .icon(icon(IconName::Ellipsis))
-                .label("Thao tác khác"),
+            tool("more", IconName::Ellipsis, "Thao tác khác"),
             Anchor::BottomLeft,
             move |menu, _, _| {
                 let item = |label: &'static str, image, act: Act| {
@@ -479,16 +475,16 @@ impl Render for Profile {
                         .child(caption(format!("{level}%"), LABEL, INK).w(px(AIR + S))),
                 )
                 .child(
-                    Button::new("mute")
-                        .large()
-                        .h(px(TARGET))
-                        .icon(icon(if level == 0 {
+                    tool(
+                        "mute",
+                        if level == 0 {
                             IconName::Volume2
                         } else {
                             IconName::VolumeX
-                        }))
-                        .label(if level == 0 { "Bật âm" } else { "Tắt âm" })
-                        .on_click(cx.listener(|s, _, w, cx| s.mute(w, cx))),
+                        },
+                        if level == 0 { "Bật âm" } else { "Tắt âm" },
+                    )
+                    .on_click(cx.listener(|s, _, w, cx| s.mute(w, cx))),
                 )
         });
         col()
@@ -541,11 +537,7 @@ impl Render for Profile {
                     .child(div().flex_1())
                     .when(own, |d| {
                         d.child(
-                            Button::new("copy-id")
-                                .large()
-                                .h(px(TARGET))
-                                .icon(icon(IconName::Copy))
-                                .label("Sao chép mã người dùng")
+                            tool("copy-id", IconName::Copy, "Sao chép mã người dùng")
                                 .on_click(Self::on(Workspace::copy_person, cx)),
                         )
                     })

@@ -68,7 +68,6 @@ pub enum Place {
     Channel(Id),
     Manage(Id, Section),
     Room(Id),
-    Settings(personal::Page),
 }
 
 use chat::{Chat, Goal};
@@ -142,6 +141,9 @@ pub struct Workspace {
     invite: Option<String>,
     settings: HashMap<Id, Entity<manage::Settings>>,
     personal: Option<Entity<personal::Personal>>,
+    personal_page: Option<personal::Page>,
+    personal_focus: FocusHandle,
+    personal_scroll: ScrollHandle,
     ticket: u64,
     waiting: Vec<(u64, Waiting)>,
     main: FocusHandle,
@@ -247,6 +249,9 @@ impl Workspace {
             invite: None,
             settings: HashMap::new(),
             personal: None,
+            personal_page: None,
+            personal_focus: cx.focus_handle().tab_stop(false),
+            personal_scroll: ScrollHandle::new(),
             ticket: 0,
             waiting: Vec::new(),
             main: cx.focus_handle().tab_stop(false),
@@ -260,12 +265,21 @@ impl Workspace {
     }
 
     pub fn focus(&self, w: &mut Window, cx: &mut Context<Self>) {
-        w.focus(&self.main, cx)
+        w.focus(
+            if self.personal_page.is_some() {
+                &self.personal_focus
+            } else {
+                &self.main
+            },
+            cx,
+        )
     }
 
     fn rest(&mut self, w: &mut Window, cx: &mut Context<Self>) {
-        self.focus(w, cx);
-        self.open_chat(w, cx);
+        if self.personal_page.is_none() {
+            self.focus(w, cx);
+            self.open_chat(w, cx);
+        }
         cx.notify()
     }
 
@@ -296,7 +310,8 @@ impl Workspace {
                 if link == Link::Ready {
                     self.load_notices(cx)
                 }
-                if link == Link::Ready && matches!(self.place, Place::Settings(_)) {
+                if link == Link::Ready && self.personal_page.is_some() {
+                    self.retry_profile(w, cx);
                     self.problem = None
                 }
                 self.link = link
@@ -356,7 +371,7 @@ impl Workspace {
         }
         let previous = self.data.replace(data.clone());
         let lost = match self.place {
-            Place::Discover | Place::Home | Place::Settings(_) => false,
+            Place::Discover | Place::Home => false,
             Place::Channel(id) => data.channel(id).is_none(),
             Place::Manage(id, _) => !data.channel(id).is_some_and(|data| data.role.manages()),
             Place::Room(id) => data.room(id).is_none(),
@@ -567,10 +582,7 @@ impl Workspace {
         }
         self.opening = None;
         self.notice = match (self.place, place) {
-            (Place::Manage(..), Place::Manage(..)) | (Place::Settings(_), Place::Settings(_)) => {
-                None
-            }
-            (Place::Settings(_), _) if self.personal_edited(cx) => Some(DRAFT.into()),
+            (Place::Manage(..), Place::Manage(..)) => None,
             (Place::Manage(id, _), _) if self.unsaved(id, cx) => {
                 Some("Cài đặt kênh còn thay đổi chưa lưu. Mở lại cài đặt để lưu hoặc bỏ.".into())
             }
@@ -585,7 +597,7 @@ impl Workspace {
 
     fn current(&self) -> Option<Id> {
         match self.place {
-            Place::Discover | Place::Home | Place::Settings(_) => None,
+            Place::Discover | Place::Home => None,
             Place::Channel(id) | Place::Manage(id, _) => Some(id),
             Place::Room(id) => self.channel_of(id),
         }
@@ -616,6 +628,9 @@ impl Workspace {
     }
 
     fn key_down(&mut self, e: &gpui::KeyDownEvent, w: &mut Window, cx: &mut Context<Self>) {
+        if self.personal_page.is_some() {
+            return;
+        }
         let mods = e.keystroke.modifiers;
         let plain = !(mods.control || mods.alt || mods.shift || mods.platform);
         match e.keystroke.key.as_str() {
@@ -640,11 +655,6 @@ impl Workspace {
             "escape" if plain && let Place::Manage(channel, _) = self.place => {
                 self.open(Place::Channel(channel), w, cx)
             }
-            "escape" if plain && matches!(self.place, Place::Settings(_)) => {
-                if !self.clear_settings_search(w, cx) {
-                    self.leave_settings(w, cx)
-                }
-            }
             _ => return,
         }
         cx.stop_propagation()
@@ -663,8 +673,14 @@ impl Workspace {
         Some(
             row()
                 .occlude()
-                .flex_shrink_0()
-                .w_full()
+                .absolute()
+                .map(|d| match self.place {
+                    Place::Home | Place::Discover => d.top(px(M)).right(px(HEADER + L)),
+                    _ => d.top(px(HEADER + S)).right(px(L)),
+                })
+                .max_w(px(DIALOG))
+                .rounded(px(BOX))
+                .shadow_md()
                 .justify_center()
                 .gap(px(M))
                 .px(px(L))
@@ -805,8 +821,11 @@ impl Workspace {
                         })
                         .child(
                             Button::new("close-notice")
-                                .label("Đóng")
-                                .h(px(MARK))
+                                .size(px(AIR))
+                                .p_0()
+                                .tooltip("Đóng thông báo")
+                                .accessibility_label("Đóng thông báo")
+                                .child(parts::icon(gpui_kit_assets::IconName::X))
                                 .on_click(cx.listener(|s, _, w, cx| {
                                     s.notice = None;
                                     s.rest(w, cx)
@@ -865,6 +884,14 @@ impl Render for Workspace {
         self.wide = wide;
         self.viewport_height = window.viewport_size().height.into();
         let mut toast = self.toast(cx);
+        let settings = self
+            .personal_page
+            .map(|page| self.settings_dialog(page, toast.take(), window, cx));
+        let controls = if settings.is_none() {
+            self.controls(window.has_active_dialog(cx) && self.dialog_call, cx)
+        } else {
+            None
+        };
         let call_notice = if self
             .room_notice
             .as_ref()
@@ -895,7 +922,7 @@ impl Render for Workspace {
                 .track_focus(&self.main)
                 .children(self.watched_share(cx))
                 .children(self.trouble_line(cx))
-                .children(self.controls(window.has_active_dialog(cx) && self.dialog_call, cx))
+                .children(controls)
                 .into_any_element(),
             Some(data) => {
                 let channel = self.current().and_then(|id| data.channel(id));
@@ -916,10 +943,6 @@ impl Render for Workspace {
                                     .items_stretch()
                                     .when(self.direct(&data), |d| {
                                         d.child(self.contacts_bar(&data, cx))
-                                    })
-                                    .children(match self.place {
-                                        Place::Settings(page) => self.settings_bar(page, cx),
-                                        _ => None,
                                     })
                                     .when_some(
                                         channel.filter(|_| {
@@ -955,10 +978,11 @@ impl Render for Workspace {
                                                 |d| d.children(self.call_bar(&data, cx)),
                                             )
                                             .children(toast.map(|toast| {
-                                                let low = matches!(
-                                                    self.place,
-                                                    Place::Settings(_) | Place::Home | Place::Discover
-                                                );
+                                                let low = self.link != Link::Ready
+                                                    || matches!(
+                                                        self.place,
+                                                        Place::Home | Place::Discover | Place::Channel(_)
+                                                    );
                                                 toast.absolute().left_0().w_full().map(
                                                     |d| match low {
                                                         true => d.bottom(px(S)),
@@ -975,9 +999,7 @@ impl Render for Workspace {
                                     ),
                             )
                             .children(self.board_invite(cx))
-                            .children(
-                                self.controls(window.has_active_dialog(cx) && self.dialog_call, cx),
-                            ),
+                            .children(controls),
                     )
                     .into_any_element()
             }
@@ -986,9 +1008,10 @@ impl Render for Workspace {
             .size_full()
             .children(self.banner(cx))
             .children(self.direct_banner(cx))
-            .when(self.data.is_some(), |d| {
+            .when(self.data.is_some() && settings.is_none(), |d| {
                 d.children(self.mochi_overlay(window, cx))
-            });
+            })
+            .children(settings);
         div()
             .id("workspace")
             .on_key_down(cx.listener(Self::key_down))
@@ -1023,7 +1046,6 @@ impl Workspace {
             (Place::Room(id), _) if data.room(id).is_some() => self
                 .room(data, data.room(id).unwrap(), toast, cx)
                 .into_any_element(),
-            (Place::Settings(page), _) => self.settings_page(page, cx).into_any_element(),
             _ => self.home(data, cx).into_any_element(),
         }
     }
