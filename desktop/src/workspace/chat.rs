@@ -1,4 +1,5 @@
 mod about;
+pub(super) use about::{About, search_control};
 mod composer;
 pub(super) mod forward;
 mod link;
@@ -101,6 +102,7 @@ pub struct Chat {
     emoji_focus: [FocusHandle; composer::EMOJI.len()],
     mode: Mode,
     search: Option<about::Search>,
+    search_history: Vec<about::Recent>,
     highlight: Option<(Id, std::time::Instant)>,
     history_focus: FocusHandle,
     files: Vec<Attached>,
@@ -279,6 +281,7 @@ impl Chat {
             draft,
             mode: Mode::Write,
             search: None,
+            search_history: Vec::new(),
             highlight: None,
             history_focus: cx.focus_handle().tab_stop(false),
             files: Vec::new(),

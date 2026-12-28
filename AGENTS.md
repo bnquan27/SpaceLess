@@ -64,6 +64,12 @@ Strong success criteria let you loop independently. Weak criteria ("make it work
 
 **These guidelines are working if:** fewer unnecessary changes in diffs, fewer rewrites due to overcomplication, and clarifying questions come before implementation rather than after mistakes.
 
+## Real app verification
+
+Before claiming a user-facing change works, run the app built from the changed code and perform the affected flow through its real UI with ordinary user actions such as clicks, typing and keyboard shortcuts. Use real records created through the application or its API. An isolated local backend and disposable accounts are fine. Exercise the expected path and relevant edge cases, inspect what appears on screen and report the actions, observed results and evidence. A passing build, unit tests or a successful automation exit alone are insufficient. If blocked, state the blocker and exactly what remains unverified.
+
+Verify desktop UI at the app's default launch size and the user's normal display scale first. Launch without window-size flags or a forced QA scale, including overrides inherited from test helpers. Inspect the original screenshots at full size and report their dimensions. Small windows, resized previews and alternate DPI runs are supplementary checks. For dialogs, check label readability, clipping and click targets, then exercise the primary and cancel actions.
+
 ## Rust builds
 
 Before each Rust build, check the size of Cargo's target directory (by default, `target/`). If it exceeds 10 GB, remove stale build artifacts before continuing.

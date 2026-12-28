@@ -509,6 +509,10 @@ impl Workspace {
     ) -> impl IntoElement {
         let voice = room.kind == RoomKind::Voice;
         let peer = data.dm_peer(room);
+        let results = self.results.as_ref().filter(|v| {
+            let search = v.read(cx);
+            search.docked() && search.visible(self.place, cx)
+        });
         col()
             .size_full()
             .child(
@@ -570,13 +574,36 @@ impl Workspace {
                                 DIM,
                             )),
                     )
-                    .when_some(peer.cloned(), |d, person| {
+                    .when_some(results, |d, view| {
+                        d.child(super::chat::About::header(view.clone(), cx))
+                    })
+                    .when(!voice && results.is_none(), |d| {
                         let id = room.room_id;
+                        let label = format!(
+                            "Tìm kiếm {}",
+                            peer.map_or(&room.room_name, |p| &p.full_name)
+                        );
                         d.child(
-                            tool("about", IconName::Search, "Tìm tin nhắn và tệp (Ctrl+F)")
-                                .on_click(cx.listener(move |s, _, w, cx| s.about(id, w, cx))),
+                            super::chat::search_control(Button::new("find-in-room"), cx)
+                                .h(px(MARK))
+                                .when(self.wide, |b| {
+                                    let hint = peer.map_or_else(
+                                        || label.clone(),
+                                        |p| super::chat::About::dm_label(&p.full_name),
+                                    );
+                                    b.w(px(190.))
+                                        .flex_none()
+                                        .child(clipped(hint, LABEL, DIM).flex_1())
+                                })
+                                .child(icon(IconName::Search))
+                                .accessibility_label(format!("{label} (Ctrl+F)"))
+                                .on_click(
+                                    cx.listener(move |s, _, w, cx| s.room_search(id, false, w, cx)),
+                                ),
                         )
-                        .child(
+                    })
+                    .when_some(peer.cloned(), |d, person| {
+                        d.child(
                             tool(
                                 "peer",
                                 IconName::User,
@@ -585,13 +612,6 @@ impl Workspace {
                             .on_click(
                                 cx.listener(move |s, _, w, cx| s.profile(person.clone(), w, cx)),
                             ),
-                        )
-                    })
-                    .when(!voice && peer.is_none(), |d| {
-                        let id = room.room_id;
-                        d.child(
-                            tool("find-in-room", IconName::Search, "Tìm trong phòng (Ctrl+F)")
-                                .on_click(cx.listener(move |s, _, w, cx| s.about(id, w, cx))),
                         )
                     })
                     .children(
@@ -603,8 +623,23 @@ impl Workspace {
                         d.child(self.members_button(cx))
                     }),
             )
-            .children(toast)
-            .children(self.chats.get(&room.room_id).cloned())
+            .child({
+                let chat = col()
+                    .flex_1()
+                    .min_w_0()
+                    .min_h_0()
+                    .children(toast)
+                    .children(self.chats.get(&room.room_id).cloned());
+                match results {
+                    Some(view) => row()
+                        .flex_1()
+                        .min_h_0()
+                        .items_stretch()
+                        .child(chat)
+                        .child(view.clone()),
+                    None => chat,
+                }
+            })
             .when(voice, |d| d.child(self.stage(data, room, cx)))
     }
 

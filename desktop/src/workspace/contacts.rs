@@ -10,7 +10,6 @@ use serde_json::{Value, json};
 
 use super::{Place, Workspace, count, parts::*, people::line};
 use crate::{
-    clock,
     design::*,
     markup,
     model::{FriendRequest, Id, Person, Preview, Room, RoomKind, Snapshot},
@@ -202,8 +201,12 @@ impl Workspace {
         let people = contacts(data);
         let online = |person: &Person| data.online(person.user_id) == Some(true);
         let known = data.friends.is_empty() || !data.presence.is_empty();
-        let here = people.iter().filter(|c| online(c.person)).count();
+        let here = people
+            .iter()
+            .filter(|c| !c.room.is_some_and(|r| r.is_read_only) && online(c.person))
+            .count();
         let total = people.len();
+        let incoming = data.askers().count();
         let requests = data.friend_requests.len() + self.answered.len();
         let blocked = data.blocks.len();
         let me = data.profile.user_id;
@@ -225,7 +228,7 @@ impl Workspace {
             (
                 Contacts::Requests,
                 "requests",
-                invitations(data.askers().count(), sent.count()),
+                invitations(incoming, sent.count()),
             ),
             (Contacts::Blocked, "blocked", format!("Đã chặn ({blocked})")),
         ]
@@ -262,7 +265,7 @@ impl Workspace {
         };
         let (current, past) = (list(current), list(past));
         let empty = match self.contacts {
-            Contacts::All if total == 0 => {
+            Contacts::All if total == 0 && incoming == 0 => {
                 Some("Chưa có bạn bè. Tìm theo tên đăng nhập để gửi lời mời kết bạn.")
             }
             Contacts::Online if !known => Some("Đang đồng bộ trạng thái trực tuyến…"),
@@ -278,12 +281,14 @@ impl Workspace {
                     .justify_between()
                     .child(heading("Bạn bè và tin nhắn riêng", LABEL, 2))
                     .child(
-                        tool(
-                            "find-friend",
-                            IconName::UserPlus,
-                            "Tìm bạn theo tên đăng nhập",
-                        )
-                        .on_click(cx.listener(|s, _, w, cx| s.find_friend(w, cx))),
+                        Button::new("find-friend")
+                            .ghost()
+                            .large()
+                            .h(px(AIR))
+                            .child(icon(IconName::UserPlus))
+                            .label("Tìm bạn")
+                            .tooltip("Tìm bạn theo tên đăng nhập")
+                            .on_click(cx.listener(|s, _, w, cx| s.find_friend(w, cx))),
                     ),
             )
             .child(
@@ -424,20 +429,26 @@ impl Workspace {
             false => presence(data, id),
         };
         let detail = match last {
+            Some(last) if closed && narrow => {
+                format!("Chỉ đọc · {}", latest(last, data.profile.user_id))
+            }
             Some(last) => latest(last, data.profile.user_id),
             None => state.to_owned(),
         };
-        let time = last.map(|last| {
-            let day = clock::day(last.time_created);
-            let time = match day == clock::today() {
-                true => clock::hour(last.time_created),
-                false => clock::short(day),
-            };
-            caption(time, TIME, DIM)
-        });
-        let action = if closed { "Xem tin nhắn" } else { "Nhắn tin" };
-        let tip = format!("{action} với {}", person.full_name);
-        let mut label = format!("{tip}, {state}");
+        let action = if closed {
+            "Xem tin nhắn"
+        } else {
+            "Nhắn tin"
+        };
+        let mut tip = format!("{action} với {}", person.full_name);
+        if !person.username.is_empty() {
+            tip = format!("{tip} (@{})", person.username);
+        }
+        let mut label = tip.clone();
+        if last.is_some() && !(closed && narrow) {
+            label = format!("{label}, {state}");
+        }
+        label = format!("{label}, {detail}");
         if unread > 0 {
             label = format!("{label}, {} tin chưa đọc", count(unread))
         }
@@ -455,27 +466,31 @@ impl Workspace {
             .h(px(ENTRY - S))
             .px(px(S))
             .loading(self.opening == Some(id))
-            .when(narrow, |b| b.tooltip(tip))
+            .tooltip(tip)
             .accessibility_label(label)
             .child(
                 row()
                     .w_full()
                     .gap(px(M))
-                    .child(self.face(person, MARK))
+                    .child(self.face(person, MARK).children(badge(unread).map(|badge| {
+                        badge
+                            .absolute()
+                            .top(px(-S))
+                            .right(px(-S))
+                            .px(px(XS))
+                            .border_1()
+                            .border_color(gpui::rgb(PAPER))
+                    })))
                     .child(
                         col()
                             .flex_1()
                             .min_w_0()
                             .child(
-                                row()
+                                clipped(person.full_name.clone(), LABEL, INK)
                                     .w_full()
-                                    .gap(px(S))
-                                    .child(
-                                        clipped(person.full_name.clone(), LABEL, INK)
-                                            .flex_1()
-                                            .font_weight(gpui::FontWeight::SEMIBOLD),
-                                    )
-                                    .children(time),
+                                    .when(chosen || unread > 0, |name| {
+                                        name.font_weight(gpui::FontWeight::SEMIBOLD)
+                                    }),
                             )
                             .child(
                                 row()
@@ -485,8 +500,7 @@ impl Workspace {
                                         clipped(detail, SMALL, if unread > 0 { INK } else { DIM })
                                             .flex_1(),
                                     )
-                                    .children(pending.map(|label| caption(label, TIME, DIM)))
-                                    .children(badge(unread)),
+                                    .children(pending.map(|label| caption(label, TIME, DIM))),
                             ),
                     )
                     .when(!narrow, |d| {
