@@ -560,7 +560,7 @@ async fn authenticated(
                 let id: i64 = row.get(0);
                 tx.query_typed(
                     "WITH marked AS (UPDATE voice_sessions SET state='REVOKE_PENDING' WHERE id=$1
-                     RETURNING id,room_id,participant_identity)
+                     RETURNING id,media_id AS room_id,participant_identity)
                      INSERT INTO media_jobs(voice_session_id,room_id,identity)
                      SELECT id,room_id,participant_identity FROM marked
                      ON CONFLICT(voice_session_id) DO NOTHING",

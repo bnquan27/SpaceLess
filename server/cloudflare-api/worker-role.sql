@@ -1,5 +1,9 @@
 BEGIN;
 
+GRANT SELECT,INSERT,UPDATE ON public.dm_calls TO :"worker_role";
+GRANT SELECT ON public.callable_pairs TO :"worker_role";
+DROP POLICY IF EXISTS spaceless_worker_access ON public.dm_calls;
+CREATE POLICY spaceless_worker_access ON public.dm_calls TO :"worker_role" USING (true) WITH CHECK (true);
 GRANT USAGE ON SCHEMA public TO :"worker_role";
 GRANT EXECUTE ON FUNCTION public.identity_key(text) TO :"worker_role";
 

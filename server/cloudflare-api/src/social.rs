@@ -512,6 +512,7 @@ pub(crate) async fn handle(
             }
         }
     };
+    crate::voice::direct::expire(&tx).await?;
     tx.commit().await?;
     Ok(response)
 }
