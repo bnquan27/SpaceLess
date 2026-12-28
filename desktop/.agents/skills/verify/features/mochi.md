@@ -1,6 +1,6 @@
 # Mochi voice assistant
 
-Use [launch and doctor](../SKILL.md). Run `node desktop/.agents/skills/verify/local.mjs mochi` to check the launcher, hiding and the chat surface against a disposable local account. The proxy rejects the token request after the controls appear. Run `python desktop/.agents/skills/verify/proof.py <evidence-directory>` on the printed directory. Require no token on hide, one on start, the centered avatar in both panel sizes and a return to the launcher on rejection. Run the Rust checks in the skill for the local tool dispatcher.
+Use [launch and doctor](../SKILL.md). Run `node desktop/.agents/skills/verify/local.mjs mochi` to check the launcher, hiding and the chat surface against a disposable local account. The proxy rejects the token request after the controls appear. Run `python desktop/.agents/skills/verify/proof.py <evidence-directory>` on the printed directory. Require no token on hide, one on start, a fixed sidebar and page header in compact, expanded and settings views, and a return to the launcher on rejection. Run the Rust checks in the skill for the local tool dispatcher.
 
 For live speech use an isolated staging account with a working Gemini binding, mic and speakers. Use only disposable peers, synthetic sentences and a test channel. Never capture credentials, audio, message text or transcripts as evidence. Record only tool status, UI state and counts. Stop on unexpected recipients. Remove test records and end the call.
 

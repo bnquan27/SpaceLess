@@ -86,8 +86,8 @@ async fn settings(tx: &Transaction<'_>, id: Id, user: i64, input: Option<Input>)
         if topics.len() > 3 || enabled && topics.is_empty() {
             return Err(bad("INVALID_TOPICS"));
         }
-        if enabled && !reasons.is_empty() {
-            return Err(conflict("NOT_ELIGIBLE"));
+        if enabled && let Some(&reason) = reasons.first() {
+            return Err(ApiError::new(409, "NOT_ELIGIBLE", reason));
         }
         let changed=tx.query_typed_opt("INSERT INTO channel_discovery AS d(channel_id,enabled,topics,tags,first_listed) VALUES($1,$2,$3,$4,CASE WHEN $2 THEN now() END)
  ON CONFLICT(channel_id) DO UPDATE SET enabled=$2,topics=$3,tags=$4,generation=d.generation+1,
@@ -103,7 +103,7 @@ async fn settings(tx: &Transaction<'_>, id: Id, user: i64, input: Option<Input>)
     }
     let d=tx.query_typed_one("SELECT coalesce(enabled,false),coalesce(topics,'{}'),coalesce(tags,'{}') FROM (SELECT $1 AS id) x LEFT JOIN channel_discovery ON channel_id=x.id",&[(&id.0,Type::INT8)]).await?;
     Ok(
-        json!({"catalog":TOPICS,"enabled":d.get::<_,bool>(0),"topics":d.get::<_,Vec<String>>(1),"tags":d.get::<_,Vec<String>>(2),"missing":missing,"eligible_at":row.get::<_,chrono::DateTime<chrono::Utc>>(1),"reasons":reasons,"name":c.name}),
+        json!({"channel_id":id,"catalog":TOPICS,"enabled":d.get::<_,bool>(0),"topics":d.get::<_,Vec<String>>(1),"tags":d.get::<_,Vec<String>>(2),"missing":missing,"eligible_at":row.get::<_,chrono::DateTime<chrono::Utc>>(1),"reasons":reasons,"name":c.name}),
     )
 }
 
@@ -280,8 +280,21 @@ pub(super) async fn handle(
             }
         }
         (Get, ["discovery", "people"]) => {
-            let rows=tx.query_typed("SELECT person,coalesce(nullif(u.full_name,''),u.username),shared FROM discovery_people($1) JOIN users u ON u.id=person ORDER BY shared DESC,smallest,person LIMIT 11 OFFSET $2",&[(&user,Type::INT8),(&(offset as i64),Type::INT8)]).await?;
-            let items:Vec<_>=rows.iter().take(10).map(|r|json!({"id":Id(r.get(0)),"name":r.get::<_,String>(1),"shared":r.get::<_,i64>(2)})).collect();
+            let rows = tx.query_typed(
+                "SELECT person, coalesce(nullif(u.full_name,''),u.username), shared, u.username, d.avatar_upload_id
+                 FROM discovery_people($1) JOIN users u ON u.id=person
+                 LEFT JOIN user_details d ON d.user_id=person
+                 ORDER BY shared DESC,smallest,person LIMIT 11 OFFSET $2",
+                &[(&user, Type::INT8), (&(offset as i64), Type::INT8)],
+            ).await?;
+            let items: Vec<_> = rows.iter().take(10).map(|r| {
+                let avatar: Option<i64> = r.get(4);
+                json!({
+                    "id": Id(r.get(0)), "name": r.get::<_,String>(1), "shared": r.get::<_,i64>(2),
+                    "username": r.get::<_,String>(3),
+                    "avatar_url": avatar.map(|id| format!("/api/v1/images/{id}/url"))
+                })
+            }).collect();
             json!({"items":items,"more":rows.len()>10})
         }
         (

@@ -76,5 +76,6 @@ Keep the same judge for each GPUI flow across review rounds. Record the judge's 
 
 | Rule | Enforcement |
 | --- | --- |
+| Keep the workspace body pinned to the viewport. Put screen-wide components in the overlay layer. | `node --test desktop/check-workspace-layout.mjs` in `build-ci.sh` |
 | Generate per-test credentials instead of passing literal passwords to Rust login, recovery hashing or password field cases. | `node server/cloudflare-api/check-credentials.mjs` in `build-ci.sh` |
 | Route screen grants to the Rust Worker and preserve the legacy ScreenSession alarm in staging builds. | `node --test staging-screen/check-entry.mjs` after `node build.mjs` in `server/cloudflare-api` |

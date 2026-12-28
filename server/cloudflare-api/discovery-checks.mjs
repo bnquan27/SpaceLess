@@ -11,10 +11,21 @@ export async function verifyDiscovery({run, request, account, query}) {
     const pref = '/discovery/preferences', people = '/discovery/people', feed = '/discovery/feed';
     const detail = '/discovery/channels/' + id;
     const config = {enabled:true,topics:['Công nghệ'],tags:['Rust','rust']};
+    const draft = {...config,enabled:false,topics:['Âm nhạc','Công nghệ','Trò chơi']};
+    await api(owner,settings,'PUT',draft);
+    const saved = await api(owner,settings);
+    assert.equal(saved.channel_id,id);
+    assert.equal(saved.enabled,false);
+    assert.ok(saved.reasons.includes('Thêm mô tả'));
+    assert.deepEqual(new Set(saved.topics),new Set(draft.topics));
+    assert.deepEqual(saved.tags,['rust']);
     await api(owner, path, 'PATCH', {join_mode:'PUBLIC_LINK',description:'Rust GPUI'});
     const join = user => api(user, '/channel-links/' + channel.invite_code + '/join', 'POST');
     await join(peer);
-    assert.equal((await api(owner,people)).items[0].id,peer.id);
+    const [suggestion] = (await api(owner,people)).items;
+    assert.equal(suggestion.id,peer.id);
+    assert.equal(suggestion.username,peer.username);
+    assert.equal(suggestion.avatar_url,null);
     await api(peer,pref,'PUT',{topics:['Công nghệ']});
     const privateUser = await api(peer,pref,'PUT',{suggest_me:false});
     assert.deepEqual(privateUser.topics,config.topics);
@@ -31,9 +42,14 @@ export async function verifyDiscovery({run, request, account, query}) {
     await api(owner,settings,'PUT',config,409);
     await join(third);
     await api(owner,settings,'PUT',config,409);
+    assert.deepEqual((await api(owner,settings)).topics,saved.topics);
     await query("UPDATE channels SET created_at=now()-interval '25 hours' WHERE id=$1",[id]);
     await api(peer,settings,'PUT',config,403);
-    assert.deepEqual((await api(owner,settings,'PUT',config)).tags,['rust']);
+    const published = await api(owner,settings,'PUT',config);
+    assert.equal(published.enabled,true);
+    assert.deepEqual(published.tags,['rust']);
+    assert.deepEqual(published.topics,config.topics);
+    assert.deepEqual(await api(owner,settings),published);
     for (const restricted of [true,false]) {
       const room = await api(owner,path+'/rooms','POST',{
         room_name:restricted?'Nhóm riêng':'Công khai',type:'TEXT',

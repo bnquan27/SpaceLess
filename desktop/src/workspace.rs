@@ -656,6 +656,7 @@ impl Workspace {
         };
         Some(
             row()
+                .occlude()
                 .flex_shrink_0()
                 .w_full()
                 .justify_center()
@@ -950,7 +951,7 @@ impl Render for Workspace {
                                             .children(toast.map(|toast| {
                                                 let low = matches!(
                                                     self.place,
-                                                    Place::Settings(_) | Place::Home
+                                                    Place::Settings(_) | Place::Home | Place::Discover
                                                 );
                                                 toast.absolute().left_0().w_full().map(
                                                     |d| match low {
@@ -975,7 +976,13 @@ impl Render for Workspace {
                     .into_any_element()
             }
         };
-        col()
+        let overlays = col()
+            .size_full()
+            .children(self.banner(cx))
+            .when(self.data.is_some(), |d| {
+                d.children(self.mochi_overlay(window, cx))
+            });
+        div()
             .id("workspace")
             .on_key_down(cx.listener(Self::key_down))
             .relative()
@@ -984,14 +991,8 @@ impl Render for Workspace {
             .bg(rgb(PAPER))
             .text_color(rgb(INK))
             .text_size(px(BODY))
-            .when(self.data.is_some() && self.mochi.active, |d| {
-                d.child(div().h(px(AIR + 4. * S)).flex_none())
-            })
-            .children(self.banner(cx))
-            .child(div().flex_1().min_h_0().child(body))
-            .when(self.data.is_some(), |d| {
-                d.children(self.mochi_overlay(window, cx))
-            })
+            .child(div().absolute().inset_0().child(body))
+            .child(div().absolute().inset_0().child(overlays))
     }
 }
 

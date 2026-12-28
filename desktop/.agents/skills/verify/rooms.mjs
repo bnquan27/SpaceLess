@@ -62,9 +62,9 @@ export async function verifyRooms({api,account,request,uploadSigned,query}) {
       await once(proxy,'listening')
       const origin='http://127.0.0.1:'+proxy.address().port
       assert.equal((await fetch(origin+'/api/v1/status')).status,200)
-      await drive(a,'click:1064,670 sleep:600 shot:hidden','hide',{},origin)
+      await drive(a,'click:45,710 sleep:500 click:76,571 sleep:650 shot:profile click:168,235 sleep:600 shot:display click:368,105 sleep:600 shot:hidden','hide',{},origin)
       assert.equal(starts,0)
-      await drive(a,'click:1027,680 sleep:700 shot:expanded click:584,40 sleep:600 shot:compact sleep:4200 shot:unavailable','mochi',{},origin)
+      await drive(a,'click:45,507 sleep:700 shot:compact click:696,35 sleep:500 shot:expanded click:649,35 sleep:500 shot:settings sleep:4000 shot:unavailable','mochi',{},origin)
       assert.equal(starts,1)
       writeFileSync(join(dir,'mochi-starts.json'),JSON.stringify({starts}))
     } finally {
@@ -114,7 +114,7 @@ $timer.Start()
   }
   async function social(){
     const profile='click:45,710 sleep:500 click:76,571 sleep:700 shot:profile click:480,335 ctrl-a type:Quan%20QA sleep:400 click:392,632 sleep:1200 shot:saved escape sleep:500'
-    const discover='click:45,575 sleep:900 shot:discover sleep:500 shot:feed click:205,103 sleep:1300 shot:suggestions click:155,230 sleep:1200 shot:invite'
+    const discover='click:45,575 sleep:900 shot:discover sleep:500 shot:feed click:205,103 sleep:1300 shot:suggestions click:995,175 sleep:1200 shot:removed click:225,158 sleep:1200 shot:restored click:930,175 sleep:1200 shot:invite'
     await drive(a,profile+' '+discover,'sender')
     const state=await call(a,'/bootstrap')
     const prefs=await call(a,'/discovery/preferences')
@@ -160,7 +160,7 @@ $timer.Start()
     await call(b,base+'/discovery','PUT',config)
     const before=await call(a,'/discovery/feed')
     assert.deepEqual(new Set(before.items.map(i=>i.id)),new Set([id,...samples]))
-    const steps='click:728,215 sleep:400 shot:interests click:761,434 sleep:2800 shot:published click:166,548 sleep:1800 shot:preview click:175,555 sleep:2600 shot:joined'
+    const steps='click:728,215 sleep:400 shot:interests click:761,450 sleep:2800 shot:published click:166,572 sleep:1800 shot:preview click:175,574 sleep:2600 shot:joined'
     await drive(a,steps,'viewer')
     const {rows}=await query(`SELECT d.user_id,d.channel_id,p.topics,d.shown IS NOT NULL AS shown,
       d.preview,d.joined IS NOT NULL AS joined,d.via_feed,
@@ -176,7 +176,22 @@ $timer.Start()
     assert.equal(people[0].id,b.id)
     assert.equal(people[0].shared,2)
   }
-  if(process.env.VERIFY_FLOW==='mochi') await mochi()
+  async function listing(){
+    const third=await account({full_name:'Hà My'})
+    await call(third,'/channel-links/'+channel.invite_code+'/join','POST')
+    await call(a,path,'PATCH',{description:'Cùng học Rust'})
+    await query("UPDATE channels SET created_at=now()-interval '25 hours' WHERE id=$1",[channel.channel_id])
+    const settings=path+'/discovery', tags=['gpui','rust']
+    await call(a,settings,'PUT',{enabled:true,topics:['Âm nhạc','Công nghệ','Trò chơi'],tags})
+    const open='click:436,598 sleep:1100'
+    await drive(a,'click:45,255 sleep:600 click:177,36 sleep:600 click:202,259 sleep:800 '+open+' shot:listing click:204,275 sleep:400 click:205,324 sleep:400 click:169,572 sleep:1400 shot:saved click:663,117 sleep:900 shot:back '+open+' shot:reopened click:169,572 sleep:1200','owner')
+    const saved=await call(a,settings)
+    assert.equal(saved.enabled,true)
+    assert.deepEqual(saved.topics,['Công nghệ','Học tập','Âm nhạc'])
+    assert.deepEqual(saved.tags,tags)
+  }
+  if(process.env.VERIFY_FLOW==='listing') await listing()
+  else if(process.env.VERIFY_FLOW==='mochi') await mochi()
   else if(process.env.VERIFY_FLOW==='discovery') await discovery()
   else if(process.env.VERIFY_FLOW==='social') await social()
   else if(process.env.VERIFY_FLOW==='media') await media()

@@ -6,6 +6,7 @@ import {mkdir,writeFile} from 'node:fs/promises';
 import {once} from 'node:events';
 import {join,isAbsolute} from 'node:path';
 import {setTimeout as delay} from 'node:timers/promises';
+import {strongPassword} from './staging-qa.mjs';
 const require=createRequire(import.meta.url);
 const modules=process.env.SPACELESS_TEST_TOOLS;
 assert(modules&&isAbsolute(modules));
@@ -16,7 +17,7 @@ const url=new URL(process.env.DATABASE_URL);
 assert.equal(url.hostname,'aws-0-ap-southeast-1.pooler.supabase.com');
 const db=new Client({host:url.hostname,port:Number(url.port),user:decodeURIComponent(url.username),password:decodeURIComponent(url.password),database:url.pathname.slice(1),ssl:{ca:readFileSync(process.env.SPACELESS_STAGING_CA,'utf8'),rejectUnauthorized:true},connectionTimeoutMillis:15000});
 const mark='publicqa_'+randomBytes(6).toString('hex');
-const users=[0,1,2].map(n=>({username:mark+'_'+n,password:randomBytes(24).toString('base64url'),full_name:'Kiểm thử Cloud '+n,date_of_birth:'2000-01-01',phone:'+84900000000',email:mark+'_'+n+'@example.invalid'}));
+const users=[0,1,2].map(n=>({username:mark+'_'+n,password:strongPassword(),full_name:'Kiểm thử Cloud '+n,date_of_birth:'2000-01-01',phone:'+84900000000',email:mark+'_'+n+'@example.invalid'}));
 const checks=[],roomIds=[],voiceSessions=[];
 const cacheRole=process.env.SPACELESS_VERIFY_HISTORY_CACHE_ROLE;
 async function cacheCalls(){return Number((await db.query("SELECT COALESCE(sum(calls),0)::bigint calls FROM extensions.pg_stat_statements WHERE userid=(SELECT oid FROM pg_roles WHERE rolname=$1) AND query LIKE 'WITH version AS%'",[cacheRole])).rows[0].calls);}
@@ -48,6 +49,10 @@ try{
  for(const user of users){user.token=(await request('/auth/login','POST',{username:user.username,password:user.password})).access_token;}
  await request('/auth/login','POST',{username:users[0].username,password:'wrong-password'},undefined,401);
  assert.equal((await own('/users/me')).user_id,users[0].id);check('password_login_and_profile');
+ step='discovery';
+ assert.ok((await own('/discovery/preferences')).catalog.length);
+ for(const tab of ['feed','popular','people'])assert.ok(Array.isArray((await own('/discovery/'+tab+'?offset=0')).items));
+ check('discovery_preferences_feed_popular_and_people');
  step='channel';
  const created=await request('/channels','POST',{channel_name:mark},users[0].token,201);
  channelId=created.channel.channel_id;
