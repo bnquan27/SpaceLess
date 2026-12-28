@@ -171,8 +171,7 @@ test('research accepts bounded DuckDuckGo lookups and one validated HTTPS page',
   const f=fixture(), agent=f.create();
   const acquire=f.binding.acquire;
   f.binding.acquire=({guardrails,keepAlive})=>{
-    assert.ok(guardrails.allowedDomains.includes('duckduckgo.com'));
-    assert.ok(!guardrails.allowedDomains.includes('*'));
+    assert.deepEqual(guardrails.allowedDomains, ['duckduckgo.com','external-content.duckduckgo.com']);
     return acquire({guardrails:{allowedDomains:['example.com']},keepAlive});
   };
   agent.execute=async()=>({error:{code:'IMAGES_UNAVAILABLE',message:'Không tìm được ảnh.'}});
