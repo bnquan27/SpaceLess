@@ -373,125 +373,11 @@ impl Chat {
                 ),
             )
             .children(preview)
-            .children(item.attachments.iter().map(|file| {
-                if let Some((_, mime)) = crate::net::files::media(&file.mime_type) {
-                    let audio = file.mime_type == "audio/mpeg";
-                    let name = file.file_name.clone();
-                    let path = format!("attachments/{}/url", file.attachment_id);
-                    let auth = self.auth.clone();
-                    if !audio {
-                        let picture = self.picture(file, cx);
-                        return movie(picture)
-                            .id(("movie", file.attachment_id.0))
-                            .role(gpui::Role::Button)
-                            .aria_label(format!("Phát video {}", name))
-                            .cursor_pointer()
-                            .on_click(move |_, w, cx| {
-                                super::player::open(
-                                    auth.clone(),
-                                    path.clone(),
-                                    name.clone(),
-                                    mime,
-                                    false,
-                                    w,
-                                    cx,
-                                )
-                            })
-                            .into_any_element();
-                    }
-                    return Button::new(("media", file.attachment_id.0))
-                        .h(px(72.))
-                        .max_w(px(FORM))
-                        .child(
-                            col()
-                                .items_start()
-                                .gap(px(XS))
-                                .child(strong("▶ Nghe MP3", LABEL))
-                                .child(clipped(
-                                    format!(
-                                        "{} · {}",
-                                        file.file_name,
-                                        files::size(file.file_size_bytes)
-                                    ),
-                                    SMALL,
-                                    DIM,
-                                )),
-                        )
-                        .on_click(move |_, w, cx| {
-                            super::player::open(
-                                auth.clone(),
-                                path.clone(),
-                                name.clone(),
-                                mime,
-                                false,
-                                w,
-                                cx,
-                            )
-                        })
-                        .into_any_element();
-                }
-                let Some(picture) = self.picture(file, cx) else {
-                    if matches!(
-                        self.pictures.get(&file.attachment_id),
-                        Some(Picture::Loading(_))
-                    ) {
-                        return caption("Đang tải ảnh…", SMALL, DIM).into_any_element();
-                    }
-                    return self.file(file, cx).into_any_element();
-                };
-                let attachment = file.clone();
-                let this = cx.weak_entity();
-                img(picture.clone())
-                    .id(("picture", file.attachment_id.0))
-                    .role(gpui::Role::Button)
-                    .cursor_pointer()
-                    .on_click(move |_, w, cx| {
-                        let full = picture.clone();
-                        let attachment = attachment.clone();
-                        let this = this.clone();
-                        w.open_dialog(cx, move |dialog, w, _| {
-                            let size = w.viewport_size();
-                            let file = attachment.clone();
-                            let chat = this.clone();
-                            let header = row()
-                                .w_full()
-                                .min_w_0()
-                                .pr(px(TARGET))
-                                .gap(px(M))
-                                .child(
-                                    clipped(file.file_name.clone(), LABEL, INK)
-                                        .flex_1()
-                                        .min_w_0(),
-                                )
-                                .child(
-                                    tool(
-                                        "download-picture",
-                                        IconName::Download,
-                                        "Lưu ảnh vào Downloads",
-                                    )
-                                    .on_click(
-                                        move |_, w, cx| {
-                                            chat.update(cx, |chat, cx| {
-                                                chat.save_file(&file, false, w, cx)
-                                            })
-                                            .ok();
-                                        },
-                                    ),
-                                );
-                            dialog.title(header).w(size.width * 0.9).child(
-                                img(full.clone())
-                                    .w_full()
-                                    .h(size.height * 0.72)
-                                    .object_fit(gpui::ObjectFit::Contain),
-                            )
-                        });
-                    })
-                    .aria_label(format!("Ảnh {}", file.file_name))
-                    .max_w(px(FORM))
-                    .max_h(px(SIDE))
-                    .rounded(px(RADIUS))
-                    .into_any_element()
-            }))
+            .children(
+                item.attachments
+                    .iter()
+                    .map(|file| self.attachment(file, false, cx)),
+            )
             .when(!item.reaction_counts.is_empty(), |d| {
                 d.child(
                     div()
@@ -599,6 +485,130 @@ impl Chat {
             parts.push("Đã sửa".into())
         }
         parts.join(". ")
+    }
+
+    pub(super) fn attachment(
+        &mut self,
+        file: &Attachment,
+        compact: bool,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        if let Some((_, mime)) = crate::net::files::media(&file.mime_type) {
+            let audio = file.mime_type == "audio/mpeg";
+            let name = file.file_name.clone();
+            let path = format!("attachments/{}/url", file.attachment_id);
+            let auth = self.auth.clone();
+            if !audio {
+                let picture = self.picture(file, cx);
+                return movie(picture)
+                    .when(compact, |d| d.w_full().h(px(140.)))
+                    .id(("movie", file.attachment_id.0))
+                    .role(gpui::Role::Button)
+                    .aria_label(format!("Phát video {}", name))
+                    .cursor_pointer()
+                    .on_click(move |_, w, cx| {
+                        super::player::open(
+                            auth.clone(),
+                            path.clone(),
+                            name.clone(),
+                            mime,
+                            false,
+                            w,
+                            cx,
+                        )
+                    })
+                    .into_any_element();
+            }
+            return Button::new(("media", file.attachment_id.0))
+                .h(px(72.))
+                .max_w(px(FORM))
+                .child(
+                    col()
+                        .items_start()
+                        .gap(px(XS))
+                        .child(strong("▶ Nghe MP3", LABEL))
+                        .child(clipped(
+                            format!("{} · {}", file.file_name, files::size(file.file_size_bytes)),
+                            SMALL,
+                            DIM,
+                        )),
+                )
+                .on_click(move |_, w, cx| {
+                    super::player::open(
+                        auth.clone(),
+                        path.clone(),
+                        name.clone(),
+                        mime,
+                        false,
+                        w,
+                        cx,
+                    )
+                })
+                .into_any_element();
+        }
+        let Some(picture) = self.picture(file, cx) else {
+            if matches!(
+                self.pictures.get(&file.attachment_id),
+                Some(Picture::Loading(_))
+            ) {
+                return caption("Đang tải ảnh…", SMALL, DIM).into_any_element();
+            }
+            return self.file(file, cx).into_any_element();
+        };
+        let attachment = file.clone();
+        let this = cx.weak_entity();
+        img(picture.clone())
+            .id(("picture", file.attachment_id.0))
+            .role(gpui::Role::Button)
+            .cursor_pointer()
+            .on_click(move |_, w, cx| {
+                let full = picture.clone();
+                let attachment = attachment.clone();
+                let this = this.clone();
+                w.open_dialog(cx, move |dialog, w, _| {
+                    let size = w.viewport_size();
+                    let file = attachment.clone();
+                    let chat = this.clone();
+                    let header = row()
+                        .w_full()
+                        .min_w_0()
+                        .pr(px(TARGET))
+                        .gap(px(M))
+                        .child(
+                            clipped(file.file_name.clone(), LABEL, INK)
+                                .flex_1()
+                                .min_w_0(),
+                        )
+                        .child(
+                            tool(
+                                "download-picture",
+                                IconName::Download,
+                                "Lưu ảnh vào Downloads",
+                            )
+                            .on_click(move |_, w, cx| {
+                                chat.update(cx, |chat, cx| chat.save_file(&file, false, w, cx))
+                                    .ok();
+                            }),
+                        );
+                    dialog.title(header).w(size.width * 0.9).child(
+                        img(full.clone())
+                            .w_full()
+                            .h(size.height * 0.72)
+                            .object_fit(gpui::ObjectFit::Contain),
+                    )
+                });
+            })
+            .aria_label(format!("Ảnh {}", file.file_name))
+            .max_w(px(FORM))
+            .max_h(px(SIDE))
+            .when(compact, |d| {
+                d.w_full()
+                    .max_w_full()
+                    .h(px(150.))
+                    .object_fit(gpui::ObjectFit::Contain)
+            })
+            .rounded(px(RADIUS))
+            .into_any_element()
     }
 
     fn picture(&mut self, file: &Attachment, cx: &mut Context<Self>) -> Option<Arc<Image>> {

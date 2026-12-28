@@ -509,6 +509,10 @@ impl Workspace {
     ) -> impl IntoElement {
         let voice = room.kind == RoomKind::Voice;
         let peer = data.dm_peer(room);
+        let results = self.results.as_ref().filter(|v| {
+            let search = v.read(cx);
+            search.docked() && search.visible(self.place, cx)
+        });
         col()
             .size_full()
             .child(
@@ -570,13 +574,36 @@ impl Workspace {
                                 DIM,
                             )),
                     )
-                    .when_some(peer.cloned(), |d, person| {
+                    .when_some(results, |d, view| {
+                        d.child(super::chat::About::header(view.clone(), cx))
+                    })
+                    .when(!voice && results.is_none(), |d| {
                         let id = room.room_id;
-                        d.child(self.direct_tools(room, cx))
-                        .child(
-                            tool("about", IconName::Search, "Tìm tin nhắn và tệp (Ctrl+F)")
-                                .on_click(cx.listener(move |s, _, w, cx| s.about(id, w, cx))),
+                        let label = format!(
+                            "Tìm kiếm {}",
+                            peer.map_or(&room.room_name, |p| &p.full_name)
+                        );
+                        d.child(
+                            super::chat::search_control(Button::new("find-in-room"), cx)
+                                .h(px(MARK))
+                                .when(self.wide, |b| {
+                                    let hint = peer.map_or_else(
+                                        || label.clone(),
+                                        |p| super::chat::About::dm_label(&p.full_name),
+                                    );
+                                    b.w(px(190.))
+                                        .flex_none()
+                                        .child(clipped(hint, LABEL, DIM).flex_1())
+                                })
+                                .child(icon(IconName::Search))
+                                .accessibility_label(format!("{label} (Ctrl+F)"))
+                                .on_click(
+                                    cx.listener(move |s, _, w, cx| s.room_search(id, false, w, cx)),
+                                ),
                         )
+                    })
+                    .when_some(peer.cloned(), |d, person| {
+                        d.child(self.direct_tools(room, cx))
                         .child(
                             tool(
                                 "peer",
@@ -588,13 +615,6 @@ impl Workspace {
                             ),
                         )
                     })
-                    .when(!voice && peer.is_none(), |d| {
-                        let id = room.room_id;
-                        d.child(
-                            tool("find-in-room", IconName::Search, "Tìm trong phòng (Ctrl+F)")
-                                .on_click(cx.listener(move |s, _, w, cx| s.about(id, w, cx))),
-                        )
-                    })
                     .children(
                         self.talk_toggle(room.room_id, cx)
                             .map(|_| self.board_toggle(cx)),
@@ -604,12 +624,33 @@ impl Workspace {
                         d.child(self.members_button(cx))
                     }),
             )
-            .children(toast)
-            .children(self.direct_history(room, cx))
-            .map(|d| if voice || (self.direct_call.active.is_some() && self.voice.call.is_in(room.room_id) && !self.direct_call.small) {
-                d.child(self.stage(data, room, cx))
-            } else {
-                d.children(self.chats.get(&room.room_id).cloned())
+            .child({
+                let chat = col()
+                    .flex_1()
+                    .min_w_0()
+                    .min_h_0()
+                    .children(toast)
+                    .children(self.direct_history(room, cx))
+                    .map(|d| {
+                        if voice
+                            || (self.direct_call.active.is_some()
+                                && self.voice.call.is_in(room.room_id)
+                                && !self.direct_call.small)
+                        {
+                            d.child(self.stage(data, room, cx))
+                        } else {
+                            d.children(self.chats.get(&room.room_id).cloned())
+                        }
+                    });
+                match results {
+                    Some(view) => row()
+                        .flex_1()
+                        .min_h_0()
+                        .items_stretch()
+                        .child(chat)
+                        .child(view.clone()),
+                    None => chat,
+                }
             })
     }
 

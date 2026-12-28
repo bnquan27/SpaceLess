@@ -120,6 +120,7 @@ pub struct Workspace {
     saver: Option<UnboundedSender<Saved>>,
     images: HashMap<String, Picture>,
     chats: HashMap<Id, Entity<Chat>>,
+    results: Option<Entity<chat::About>>,
     dialog_call: bool,
     notices: notices::Notices,
     contacts: contacts::Contacts,
@@ -228,6 +229,7 @@ impl Workspace {
             saver: None,
             images: HashMap::new(),
             chats: HashMap::new(),
+            results: None,
             dialog_call: false,
             notices: Default::default(),
             contacts: Default::default(),
@@ -513,6 +515,7 @@ impl Workspace {
 
     fn go(&mut self, place: Place, w: &mut Window, cx: &mut Context<Self>) {
         if self.place != place {
+            self.results = None;
             self.page_scroll.set_offset(Default::default());
             self.answered.clear();
             self.filter
@@ -619,6 +622,7 @@ impl Workspace {
         if !self.wide && self.showing_talk() {
             self.toggle_talk(w, cx);
         }
+        self.results = None;
         self.members = !self.members;
         if self.members && self.showing_board() {
             self.voice.panel = false
@@ -651,6 +655,10 @@ impl Workspace {
             }
             "escape" if plain && self.magnified() => self.shrink(w, cx),
             "escape" if plain && self.showing_talk() => self.toggle_talk(w, cx),
+            "escape" if plain && self.results.is_some() && !w.has_active_dialog(cx) => {
+                self.results = None;
+                self.rest(w, cx)
+            }
             "escape" if plain && self.members => self.toggle_members(w, cx),
             "escape" if plain && let Place::Manage(channel, _) = self.place => {
                 self.open(Place::Channel(channel), w, cx)
@@ -914,7 +922,16 @@ impl Render for Workspace {
             _ => None,
         };
         self.hide_films(cx);
-        let members = self.members && !matches!(self.place, Place::Manage(..));
+        let results = self
+            .results
+            .clone()
+            .filter(|view| view.read(cx).visible(self.place, cx));
+        let (results, suggestions) = match results {
+            Some(view) if !view.read(cx).docked() => (None, Some(chat::About::suggestions(view, window, cx))),
+            other => (other, None),
+        };
+        let navigation = wide || results.is_none();
+        let members = results.is_none() && self.members && !matches!(self.place, Place::Manage(..));
         let body = match self.data.clone() {
             None => self.loading(cx),
             Some(_) if self.magnified() => col()
@@ -941,13 +958,13 @@ impl Render for Workspace {
                                     .min_h_0()
                                     .w_full()
                                     .items_stretch()
-                                    .when(self.direct(&data), |d| {
+                                    .when(navigation && self.direct(&data), |d| {
                                         d.child(self.contacts_bar(&data, cx))
                                     })
                                     .when_some(
                                         channel.filter(|_| {
-                                            wide || members
-                                                || !(self.showing_talk() || self.showing_board())
+                                            navigation && (wide || members
+                                                || !(self.showing_talk() || self.showing_board()))
                                         }),
                                         |d, channel| {
                                             d.child(if members && !wide {
@@ -1011,6 +1028,7 @@ impl Render for Workspace {
             .when(self.data.is_some() && settings.is_none(), |d| {
                 d.children(self.mochi_overlay(window, cx))
             })
+            .children(suggestions)
             .children(settings);
         div()
             .id("workspace")
