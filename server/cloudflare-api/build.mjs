@@ -34,6 +34,15 @@ buildSync({
   format: 'esm',
   outfile: join(bundle, 'google-chat.js'),
 });
+buildSync({
+  entryPoints: [join(root, 'staging-screen/browser.mjs')],
+  bundle: true,
+  platform: 'node',
+  format: 'esm',
+  external: ['cloudflare:workers'],
+  minify: true,
+  outfile: join(bundle, 'browser.js'),
+});
 const save = (path, value) => writeFileSync(path, JSON.stringify(value, null, 2) + '\n');
 save(join(output, 'config.json'), { buildContext: { isPreview: false } });
 save(join(worker, 'worker.config.json'), {
@@ -51,6 +60,8 @@ save(join(worker, 'worker.config.json'), {
     GEMINI_API_KEY: { type: 'secrets-store-secret', storeId: 'e8e57a55e0124e77818fe1a966796515', secretName: 'GEMINI_API_KEY' },
     DB: { type: 'hyperdrive', id: 'c641ba4a4eda487fb16178160eb9c2bf' },
     DB_CACHED: { type: 'hyperdrive', id: '0ecc51d213b3438daefc8d1110fe2ff2' },
+    BROWSER: { type: 'browser' },
+    MOCHI_BROWSER: { type: 'durable-object', worker: 'spaceless-staging-api', exportName: 'MochiBrowser' },
     AUTH_API: { type: 'durable-object', worker: 'spaceless-staging-api', exportName: 'AuthApi' },
     USER_SOCKETS: { type: 'durable-object', worker: 'spaceless-staging-api', exportName: 'UserSockets' },
     MESSAGE_OUTBOX: { type: 'durable-object', worker: 'spaceless-staging-api', exportName: 'MessageOutbox' },
@@ -66,6 +77,6 @@ save(join(worker, 'worker.config.json'), {
       'GMAIL_USERNAME', 'GMAIL_APP_PASSWORD',
     ].map(name => [name, { type: 'secret' }])),
   },
-  exports: Object.fromEntries(['AuthApi', 'UserSockets', 'MessageOutbox', 'ScreenSession'].map(name => [name, { type: 'durable-object', storage: 'sqlite' }])),
-  manifest: { type: 'complete', mainModule: 'main-entry.js', modules: { 'google-chat.js': { type: 'esm' }, 'main-entry.js': { type: 'esm' }, 'screen-authorization.js': { type: 'esm' }, 'index.js': { type: 'esm' }, 'index_bg.wasm': { type: 'wasm' } } },
+  exports: Object.fromEntries(['AuthApi', 'UserSockets', 'MessageOutbox', 'ScreenSession', 'MochiBrowser'].map(name => [name, { type: 'durable-object', storage: 'sqlite' }])),
+  manifest: { type: 'complete', mainModule: 'main-entry.js', modules: { 'browser.js': { type: 'esm' }, 'google-chat.js': { type: 'esm' }, 'main-entry.js': { type: 'esm' }, 'screen-authorization.js': { type: 'esm' }, 'index.js': { type: 'esm' }, 'index_bg.wasm': { type: 'wasm' } } },
 });

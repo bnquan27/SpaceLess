@@ -140,6 +140,15 @@ struct DnsAnswer {
     data: String,
 }
 
+pub(super) async fn public_web_page(url: &str) -> bool {
+    let Ok(url) = Url::parse(url) else { return false };
+    if url.scheme() != "https" || !allowed_url(&url) {
+        return false;
+    }
+    let signal = AbortSignal::from(web_sys::AbortSignal::timeout_with_u32(4_000));
+    public_host(url.host_str().unwrap_or_default(), &signal).await.is_some()
+}
+
 async fn public_host(host: &str, signal: &AbortSignal) -> Option<()> {
     let mut addresses = 0;
     for kind in ["A", "AAAA"] {

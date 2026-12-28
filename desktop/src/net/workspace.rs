@@ -90,6 +90,9 @@ pub(super) async fn attempt<T: DeserializeOwned>(
         .api
         .request(method, path)
         .bearer_auth(&session.token);
+    if path == "assistant/browser" {
+        request = request.timeout(Duration::from_secs(40));
+    }
     if let Some(body) = body {
         request = request.json(body);
     }
@@ -196,11 +199,15 @@ impl Auth {
         let bytes = tokio::fs::read(&file.path)
             .await
             .map_err(|_| Fault::new(422, "Không đọc được tệp. Hãy chọn lại."))?;
+        self.upload_bytes(room, &file.name, &file.mime, bytes).await
+    }
+
+    pub async fn upload_bytes(&self, room: Id, name: &str, mime: &str, bytes: Vec<u8>) -> Result<Id, Fault> {
         let grant: Value = self
             .call(
                 Method::POST,
                 &format!("rooms/{room}/uploads/presign"),
-                Some(json!({"file_name": file.name, "mime_type": file.mime,
+                Some(json!({"file_name": name, "mime_type": mime,
                     "file_size_bytes": bytes.len()})),
             )
             .await?;

@@ -105,6 +105,7 @@ impl DurableObject for AuthApi {
 
 enum ApiRoute {
     AssistantToken,
+    AssistantBrowser,
     Recovery(recovery::Route),
     Status,
     Notifications,
@@ -120,6 +121,9 @@ enum ApiRoute {
 }
 
 fn route(req: &Request) -> std::result::Result<Option<ApiRoute>, auth::ApiError> {
+    if req.method() == Method::Post && req.path() == "/api/v1/assistant/browser" {
+        return Ok(Some(ApiRoute::AssistantBrowser));
+    }
     if req.method() == Method::Post && req.path() == "/api/v1/assistant/token" {
         return Ok(Some(ApiRoute::AssistantToken));
     }
@@ -186,6 +190,9 @@ impl AuthApi {
         };
         let mutated = req.method() != Method::Get;
         match route {
+            ApiRoute::AssistantBrowser => assistant::browser(req, &client, secret.as_bytes(), &self.env)
+                .await
+                .or_else(|error| error.response()),
             ApiRoute::AssistantToken => {
                 assistant::handle(req, &client, secret.as_bytes(), &self.env, &self.state)
                     .await

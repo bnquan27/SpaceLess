@@ -9,6 +9,6 @@ source "$HOME/.cargo/env"
 rustup target add wasm32-unknown-unknown
 cargo install worker-build --version 0.9.0 --locked
 npm ci --prefix staging-screen --ignore-scripts
-node --test staging-screen/check-google-chat.mjs
+node --test staging-screen/check-google-chat.mjs staging-screen/check-browser.mjs staging-screen/check-sqlite-cache.mjs
 node build.mjs
 node --test staging-screen/check-entry.mjs
