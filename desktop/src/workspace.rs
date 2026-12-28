@@ -6,6 +6,7 @@ mod contacts;
 mod find;
 mod home;
 mod discover;
+mod direct;
 mod join;
 mod manage;
 mod mochi;
@@ -105,6 +106,7 @@ pub struct Workspace {
     mochi_scroll: ScrollHandle,
     mochi_lines: usize,
     discovery: discover::Discovery,
+    direct_call: direct::State,
     auth: Auth,
     commands: UnboundedSender<Command>,
     data: Option<Arc<Snapshot>>,
@@ -208,6 +210,7 @@ impl Workspace {
         cx.observe(&filter, |_, _, cx| cx.notify()).detach();
         let voice = voice::Voice::new(auth.clone(), window, cx);
         Self {
+            direct_call: Default::default(),
             mochi: Default::default(),
             mochi_speed: None,
             mochi_scroll: ScrollHandle::new(),
@@ -284,7 +287,10 @@ impl Workspace {
 
     fn receive(&mut self, update: Update, w: &mut Window, cx: &mut Context<Self>) {
         match update {
-            Update::Snapshot(data) => self.load(data, w, cx),
+            Update::Snapshot(data) => {
+                self.load(data, w, cx);
+                self.sync_direct(w, cx);
+            }
             Update::Settled(ticket) => {
                 let waiting = std::mem::take(&mut self.waiting);
                 for (asked, then) in waiting {
@@ -1018,6 +1024,7 @@ impl Render for Workspace {
         let overlays = col()
             .size_full()
             .children(self.banner(cx))
+            .children(self.direct_banner(cx))
             .when(self.data.is_some() && settings.is_none(), |d| {
                 d.children(self.mochi_overlay(window, cx))
             })

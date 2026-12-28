@@ -189,6 +189,18 @@ pub struct Presence {
 }
 
 #[derive(Clone, Debug, Deserialize)]
+pub struct DirectCall {
+    pub id: Id,
+    pub room: Id,
+    pub caller: Id,
+    pub video: bool,
+    pub accepted: bool,
+    pub outcome: Option<String>,
+    pub started: DateTime<Utc>,
+    pub seconds: u64,
+}
+
+#[derive(Clone, Debug, Deserialize)]
 pub struct Snapshot {
     pub profile: Person,
     pub channels: Vec<Channel>,
@@ -202,6 +214,8 @@ pub struct Snapshot {
     pub blocks: Vec<Id>,
     pub invitations: Vec<Invitation>,
     pub voice_states: Vec<VoiceState>,
+    #[serde(default)]
+    pub dm_calls: Vec<DirectCall>,
     revisions: HashMap<String, Id>,
     #[serde(skip)]
     strangers: Vec<Person>,

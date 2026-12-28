@@ -603,7 +603,8 @@ impl Workspace {
                         )
                     })
                     .when_some(peer.cloned(), |d, person| {
-                        d.child(
+                        d.child(self.direct_tools(room, cx))
+                        .child(
                             tool(
                                 "peer",
                                 IconName::User,
@@ -629,7 +630,18 @@ impl Workspace {
                     .min_w_0()
                     .min_h_0()
                     .children(toast)
-                    .children(self.chats.get(&room.room_id).cloned());
+                    .children(self.direct_history(room, cx))
+                    .map(|d| {
+                        if voice
+                            || (self.direct_call.active.is_some()
+                                && self.voice.call.is_in(room.room_id)
+                                && !self.direct_call.small)
+                        {
+                            d.child(self.stage(data, room, cx))
+                        } else {
+                            d.children(self.chats.get(&room.room_id).cloned())
+                        }
+                    });
                 match results {
                     Some(view) => row()
                         .flex_1()
@@ -640,7 +652,6 @@ impl Workspace {
                     None => chat,
                 }
             })
-            .when(voice, |d| d.child(self.stage(data, room, cx)))
     }
 
     pub fn people(
