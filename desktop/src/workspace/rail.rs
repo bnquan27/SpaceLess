@@ -13,7 +13,7 @@ fn entry(
     w: &mut gpui::Window,
     cx: &mut Context<Workspace>,
     id: impl Into<gpui::ElementId>,
-    caption: impl Into<SharedString>,
+    caption: Option<String>,
     label: String,
     selected: bool,
     mark: impl IntoElement,
@@ -29,10 +29,11 @@ fn entry(
     Button::new(id)
         .track_focus(&focus)
         .ghost()
+        .tooltip_placement(gpui_component::Placement::Right)
         .when(!hint, |button| button.tooltip(label.clone()))
         .when(hint, |button| {
             button.child(
-                div().absolute().left(px(RAIL)).top(px(M)).child(
+                div().absolute().left(px(RAIL)).top(px(S)).child(
                     gpui::deferred(
                         text(label.clone(), SMALL, PANEL)
                             .bg(rgb(INK))
@@ -52,11 +53,11 @@ fn entry(
             label
         })
         .w_full()
-        .h(px(ENTRY))
+        .h(px(if caption.is_some() { ENTRY } else { AIR + S }))
         .p_0()
         .child(
             col()
-                .w(px(RAIL - 2. * S))
+                .w(px(RAIL - M))
                 .items_center()
                 .gap(px(XS))
                 .child(
@@ -74,11 +75,11 @@ fn entry(
                             badge(unread).map(|badge| badge.absolute().top(px(XS)).right(px(-M))),
                         ),
                 )
-                .child(
-                    clipped(caption, TIME, if selected { INK } else { DIM })
+                .children(caption.map(|name| {
+                    clipped(name, TIME, if selected { INK } else { DIM })
                         .max_w_full()
-                        .when(selected, |d| d.font_weight(gpui::FontWeight::SEMIBOLD)),
-                ),
+                        .when(selected, |d| d.font_weight(gpui::FontWeight::SEMIBOLD))
+                })),
         )
 }
 
@@ -122,8 +123,10 @@ impl Workspace {
                     w,
                     cx,
                     ("channel", id.0),
-                    code.cloned()
-                        .unwrap_or_else(|| channel.channel_name.clone()),
+                    Some(
+                        code.cloned()
+                            .unwrap_or_else(|| channel.channel_name.clone()),
+                    ),
                     label,
                     selected,
                     self.mark(channel, MARK),
@@ -156,7 +159,7 @@ impl Workspace {
                     w,
                     cx,
                     "home",
-                    "Tổng quan",
+                    None,
                     home,
                     self.place == Place::Home || self.direct(data),
                     icon(IconName::House),
@@ -169,7 +172,7 @@ impl Workspace {
                     w,
                     cx,
                     "find",
-                    "Tìm chung",
+                    None,
                     "Tìm kênh, phòng hoặc bạn bè (Ctrl+K)".into(),
                     false,
                     icon(IconName::Search),
@@ -182,7 +185,7 @@ impl Workspace {
                     w,
                     cx,
                     "inbox",
-                    "Thông báo",
+                    None,
                     match notices {
                         0 => "Thông báo và lời mời".into(),
                         count => format!("Thông báo và lời mời, {} mục mới", super::count(count)),
@@ -221,8 +224,13 @@ impl Workspace {
                         w,
                         cx,
                         "mochi-start",
-                        "Gọi Mochi",
-                        "Nói chuyện với Mochi bằng mic".into(),
+                        None,
+                        match (self.mochi.active, self.mochi.mini) {
+                            (false, _) => "Gọi Mochi bằng mic",
+                            (true, true) => "Mở rộng Mochi",
+                            (true, false) => "Thu nhỏ Mochi",
+                        }
+                        .into(),
                         self.mochi.active,
                         avatar("mochi-launcher", 36.),
                         0,
@@ -243,7 +251,7 @@ impl Workspace {
                     w,
                     cx,
                     "discover",
-                    "Khám phá",
+                    None,
                     "Khám phá kênh và bạn bè".into(),
                     self.place == Place::Discover,
                     icon(IconName::LayoutGrid),
@@ -256,7 +264,7 @@ impl Workspace {
                     w,
                     cx,
                     "add",
-                    "Thêm kênh",
+                    None,
                     "Tạo hoặc tham gia kênh".into(),
                     false,
                     icon(IconName::Plus),
@@ -282,7 +290,7 @@ impl Workspace {
                 w,
                 cx,
                 "account",
-                "Tài khoản",
+                None,
                 if self.link == Link::Ready {
                     format!("Tài khoản của {name}, đang trực tuyến")
                 } else {
@@ -345,6 +353,7 @@ impl Workspace {
             .aria_label(label.clone())
             .tooltip(move |w, cx| gpui_component::tooltip::Tooltip::new(label.clone()).build(w, cx))
             .h(px(XL))
+            .mx(px(-S))
             .justify_center()
             .gap(px(XS))
             .child(
@@ -360,7 +369,7 @@ impl Workspace {
                     (true, Some(0)) => "<1 ms".into(),
                     (true, Some(SLOW..)) => "Mạng chậm".into(),
                     (true, Some(ping)) => format!("{ping} ms"),
-                    (true, None) => "…".into(),
+                    (true, None) => "Đã kết nối".into(),
                     (false, _) => "Mất kết nối".into(),
                 },
                 TIME,

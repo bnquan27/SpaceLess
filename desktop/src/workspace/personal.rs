@@ -15,7 +15,7 @@ use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
 use super::{
-    Event, Link, Place, Workspace,
+    DRAFT, Event, Workspace,
     act::*,
     join::{Picked, pick, picker},
     parts::*,
@@ -31,6 +31,7 @@ use crate::{
 };
 
 const PHONE: usize = 15;
+const PRIVACY: &str = "Sở thích và quyền riêng tư trong Khám phá";
 const SHOWN: std::time::Duration = std::time::Duration::from_secs(3);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -68,6 +69,7 @@ const PAGES: [Entry; 5] = [
         IconName::Monitor,
         "Hiển thị",
         &[
+            ("Hiện trợ lý Mochi trên thanh bên", "trợ lý giọng nói"),
             ("Tin nhắn gọn hơn", "giao diện thu gọn khoảng cách"),
             (
                 "Chữ trò chuyện lớn",
@@ -269,7 +271,6 @@ pub struct Personal {
     errors: [Option<&'static str>; 4],
     asked: Part,
     devices: Option<Entity<Devices>>,
-    back: Place,
 }
 
 fn faults(name: &str, email: &str, phone: &str, had_phone: bool) -> [Option<&'static str>; 3] {
@@ -517,11 +518,8 @@ impl Personal {
     }
 
     fn heard(&mut self, w: &mut Window, cx: &mut Context<Self>) {
-        if self.workspace.read(cx).place != Place::Settings(Page::Devices) {
+        if self.workspace.read(cx).personal_page != Some(Page::Devices) {
             self.devices = None
-        }
-        if matches!(self.load, Load::Failed) && self.workspace.read(cx).link == Link::Ready {
-            self.fetch(w, cx)
         }
         if self.workspace.read(cx).problem.as_deref() == Some(TAKEN) {
             self.workspace.update(cx, |s, _| s.problem = None);
@@ -598,7 +596,7 @@ impl Personal {
         let face = workspace
             .portrait(&data.profile, ENTRY, false)
             .into_any_element();
-        let scroll = workspace.page_scroll.clone();
+        let scroll = workspace.personal_scroll.clone();
         let sought_name = workspace.sought_name();
         let busy = |part| working && self.asked == part;
         let problem = |part| {
@@ -620,12 +618,14 @@ impl Personal {
                 face,
                 ENTRY,
                 ENTRY / 2.,
-                button("pick-face", "Chọn ảnh đại diện").on_click(cx.listener(|_, _, w, cx| {
-                    pick(w, cx, |s: &mut Self, picked, _| match picked {
-                        Ok(picked) => (s.picked, s.wrong) = (Some(picked), None),
-                        Err(message) => s.wrong = Some(message),
-                    })
-                })),
+                tool("pick-face", IconName::ImagePlus, "Chọn ảnh đại diện")
+                    .off(working)
+                    .on_click(cx.listener(|_, _, w, cx| {
+                        pick(w, cx, |s: &mut Self, picked, _| match picked {
+                            Ok(picked) => (s.picked, s.wrong) = (Some(picked), None),
+                            Err(message) => s.wrong = Some(message),
+                        })
+                    })),
             ))
             .children(self.wrong.clone().map(alert))
             .children(face_problem)
@@ -656,13 +656,15 @@ impl Personal {
                             .primary()
                             .on_click(cx.listener(|s, _, w, cx| s.save_face(w, cx))),
                         )
-                        .child(button("drop-face", "Bỏ ảnh đã chọn").on_click(cx.listener(
-                            |s, _, _, cx| {
-                                s.picked = None;
-                                s.workspace.update(cx, |s, _| s.problem = None);
-                                cx.notify()
-                            },
-                        ))),
+                        .child(
+                            tool("drop-face", IconName::X, "Bỏ ảnh đã chọn")
+                                .off(working)
+                                .on_click(cx.listener(|s, _, _, cx| {
+                                    s.picked = None;
+                                    s.workspace.update(cx, |s, _| s.problem = None);
+                                    cx.notify()
+                                })),
+                        ),
                 )
             });
         let details = match &self.load {
@@ -754,6 +756,7 @@ impl Personal {
                                         },
                                     )
                                     .primary()
+                                    .icon(icon(IconName::Check))
                                     .off(working || !dirty)
                                     .on_click(cx.listener(|s, _, w, cx| s.save(false, w, cx))),
                                 )
@@ -830,6 +833,16 @@ impl Personal {
         col()
             .gap(px(L))
             .child(text("Áp dụng ngay và lưu trên thiết bị này.", LABEL, DIM))
+            .child(
+                tick("show-mochi", "Hiện trợ lý Mochi trên thanh bên")
+                    .checked(!self.workspace.read(cx).mochi.hidden)
+                    .on_click(cx.listener(|s, on: &bool, _, cx| {
+                        s.workspace.update(cx, |s, cx| {
+                            s.mochi.hidden = !on;
+                            cx.notify();
+                        })
+                    })),
+            )
             .child(self.toggle(
                 "condensed",
                 "Tin nhắn gọn hơn",
@@ -934,7 +947,7 @@ impl Personal {
     }
 
     fn language(&self, cx: &mut Context<Self>) -> Div {
-        let scroll = self.workspace.read(cx).page_scroll.clone();
+        let scroll = self.workspace.read(cx).personal_scroll.clone();
         let sought_name = self.workspace.read(cx).sought_name();
         let (looks, now) = (looks(), Utc::now());
         let choices = [
@@ -1016,19 +1029,17 @@ impl Personal {
 
 impl Render for Personal {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        match self.workspace.read(cx).place {
-            Place::Settings(Page::Profile) => self.profile(cx),
-            Place::Settings(Page::Display) => self.display(cx),
-            Place::Settings(Page::Messages) => {
-                col().gap(px(L)).child(self.spelling_toggle(cx)).child(text(
-                    "Lựa chọn này cũng áp dụng trong mục Chính tả và thời gian.",
-                    LABEL,
-                    DIM,
-                ))
-            }
-            Place::Settings(Page::Language) => self.language(cx),
-            Place::Settings(Page::Devices) => div().children(self.devices.clone()),
-            _ => div(),
+        match self.workspace.read(cx).personal_page {
+            Some(Page::Profile) => self.profile(cx),
+            Some(Page::Display) => self.display(cx),
+            Some(Page::Messages) => col().gap(px(L)).child(self.spelling_toggle(cx)).child(text(
+                "Lựa chọn này cũng áp dụng trong mục Chính tả và thời gian.",
+                LABEL,
+                DIM,
+            )),
+            Some(Page::Language) => self.language(cx),
+            Some(Page::Devices) => div().children(self.devices.clone()),
+            None => div(),
         }
     }
 }
@@ -1072,18 +1083,19 @@ impl Workspace {
                 errors: [None; 4],
                 asked: Part::Details,
                 devices: None,
-                back: Place::Home,
             }
         });
         let search = view.read(cx).search.clone();
         cx.observe(&search, |_, _, cx| cx.notify()).detach();
         cx.subscribe_in(&search, w, |s, search, e: &InputEvent, w, cx| {
             let query = search.read(cx).value();
-            if let InputEvent::PressEnter { .. } = e
-                && let Some((entry, hit)) = found(&query).next()
-            {
-                s.seek(hit, cx);
-                s.personalize(entry.0, w, cx)
+            if let InputEvent::PressEnter { .. } = e {
+                if let Some((entry, hit)) = found(&query).next() {
+                    s.seek(hit, cx);
+                    s.personalize(entry.0, w, cx)
+                } else if matches(&query, PRIVACY) {
+                    s.interests(false, w, cx)
+                }
             }
         })
         .detach();
@@ -1110,26 +1122,43 @@ impl Workspace {
         cx.notify()
     }
 
+    pub(super) fn retry_profile(&self, w: &mut Window, cx: &mut Context<Self>) {
+        if let Some(view) = &self.personal
+            && matches!(view.read(cx).load, Load::Failed)
+        {
+            let view = view.clone();
+            w.defer(cx, move |w, cx| {
+                view.update(cx, |view, cx| view.fetch(w, cx))
+            })
+        }
+    }
+
     pub fn personalize(&mut self, page: Page, w: &mut Window, cx: &mut Context<Self>) {
         let view = self.personal(w, cx);
-        if !matches!(self.place, Place::Settings(_)) {
-            let back = self.place;
+        if self.personal_page.is_none() {
             let search = view.read(cx).search.clone();
-            search.update(cx, |search, cx| search.set_value("", w, cx));
-            view.update(cx, |view, _| view.back = back);
+            search.update(cx, |search, cx| {
+                search.set_value("", w, cx);
+                search.focus(w, cx)
+            });
             if !view.read(cx).edited(cx) {
+                let view = view.clone();
                 w.defer(cx, move |w, cx| {
                     view.update(cx, |view, cx| view.fetch(w, cx))
                 })
             }
         }
-        if page == Page::Devices && self.place != Place::Settings(page) {
-            let devices = self.device_form(true, cx);
-            self.personal(w, cx)
-                .update(cx, |view, _| view.devices = Some(devices))
+        if self.personal_page != Some(page) {
+            self.personal_scroll.set_offset(Default::default());
+            if page == Page::Devices {
+                let devices = self.device_form(true, cx);
+                view.update(cx, |view, _| view.devices = Some(devices))
+            }
         }
+        self.personal_page = Some(page);
+        self.notice = None;
         self.problem = None;
-        self.open(Place::Settings(page), w, cx)
+        cx.notify()
     }
 
     pub fn personal_edited(&self, cx: &gpui::App) -> bool {
@@ -1137,7 +1166,7 @@ impl Workspace {
         view.is_some_and(|view| view.read(cx).edited(cx))
     }
 
-    pub fn clear_settings_search(&mut self, w: &mut Window, cx: &mut Context<Self>) -> bool {
+    fn clear_settings_search(&mut self, w: &mut Window, cx: &mut Context<Self>) -> bool {
         let search = self
             .personal
             .as_ref()
@@ -1149,19 +1178,82 @@ impl Workspace {
         true
     }
 
-    pub fn leave_settings(&mut self, w: &mut Window, cx: &mut Context<Self>) {
-        let back = self.personal.as_ref().map(|view| view.read(cx).back);
-        let place = back.filter(|place| match (place, &self.data) {
-            (Place::Room(id), Some(data)) => data.room(*id).is_some() && !self.dials(*id),
-            (Place::Channel(id) | Place::Manage(id, _), Some(data)) => data.channel(*id).is_some(),
-            _ => true,
-        });
-        self.open(place.unwrap_or(Place::Home), w, cx)
+    fn leave_settings(&mut self, w: &mut Window, cx: &mut Context<Self>) {
+        self.personal_page = None;
+        self.sought = None;
+        self.problem = None;
+        if self.personal_edited(cx) {
+            self.notice = Some(DRAFT.into());
+        }
+        self.rest(w, cx)
     }
 
-    pub fn settings_bar(&self, page: Page, cx: &mut Context<Self>) -> Option<impl IntoElement> {
+    pub(super) fn settings_dialog(
+        &self,
+        page: Page,
+        toast: Option<Div>,
+        w: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> gpui_base::Dialog {
+        let workspace = cx.weak_entity();
+        let nested = w.has_active_dialog(cx);
+        let panel = row()
+            .size_full()
+            .max_w(px(SIDE + REGISTER + 2. * PAD))
+            .max_h(px(MIN_H + PAD))
+            .items_stretch()
+            .occlude()
+            .bg(rgb(PAPER))
+            .border_1()
+            .border_color(rgb(BORDER))
+            .rounded(px(BOX))
+            .shadow_lg()
+            .overflow_hidden()
+            .children(self.settings_bar(page, cx))
+            .child(
+                col()
+                    .flex_1()
+                    .min_w_0()
+                    .child(self.settings_page(page, cx))
+                    .children(toast),
+            );
+        gpui_base::Dialog::new(cx)
+            .accessibility_label("Cài đặt người dùng")
+            .focus_handle(self.personal_focus.clone())
+            .layer(0, !nested)
+            .flex_col()
+            .backdrop(div().size_full().occlude().bg(rgb(INK).opacity(0.36)))
+            .popup(
+                col()
+                    .flex_1()
+                    .min_h_0()
+                    .w_full()
+                    .items_center()
+                    .justify_center()
+                    .p(px(L))
+                    .child(panel),
+            )
+            .children(self.controls(nested && self.dialog_call, cx))
+            .on_ok(|_, _, _| false)
+            .on_open_change(move |_, reason, w, cx| {
+                workspace
+                    .update(cx, |s, cx| {
+                        if reason == gpui_base::DialogChangeReason::Cancel
+                            && (s.notice.take().is_some() || s.clear_settings_search(w, cx))
+                        {
+                            cx.notify()
+                        } else {
+                            s.leave_settings(w, cx)
+                        }
+                    })
+                    .ok();
+            })
+    }
+
+    fn settings_bar(&self, page: Page, cx: &mut Context<Self>) -> Option<impl IntoElement> {
         let search = self.personal.as_ref()?.read(cx).search.clone();
         let query = search.read(cx).value().to_string();
+        let privacy = matches(&query, PRIVACY);
         let entries: Vec<_> = found(&query)
             .map(|((target, image, name, _), options)| {
                 let (target, selected) = (*target, *target == page);
@@ -1210,19 +1302,23 @@ impl Workspace {
                 )
             })
             .collect();
+        let empty = entries.is_empty() && !privacy;
         Some(
             col()
                 .w(px(SIDE))
                 .flex_shrink_0()
                 .h_full()
                 .bg(rgb(PANEL))
+                .rounded_l(px(BOX - 1.))
                 .border_r_1()
                 .border_color(rgb(LINE))
                 .child(title_bar(L).child(heading("Cài đặt", TITLE, 1)))
-                .child(Button::new("privacy-discovery").ghost().large().h(px(AIR)).label("Quyền riêng tư · Khám phá")
-                    .on_click(cx.listener(|s, _, w, cx| s.interests(false, w, cx))))
                 .child(
                     col()
+                        .id("settings-navigation")
+                        .flex_1()
+                        .min_h_0()
+                        .overflow_y_scroll()
                         .p(px(S))
                         .gap(px(XS))
                         .child(
@@ -1235,9 +1331,9 @@ impl Workspace {
                             )),
                         )
                         .when(!query.is_empty(), |d| {
-                            d.child(caption(if entries.is_empty() { "Esc để xóa" } else { "Enter để mở · Esc để xóa" }, SMALL, DIM))
+                            d.child(caption(if empty { "Esc để xóa" } else { "Enter để mở · Esc để xóa" }, SMALL, DIM))
                         })
-                        .when(entries.is_empty(), |d| {
+                        .when(empty, |d| {
                             d.child(
                                 LiveRegion::new("no-settings", "Không có cài đặt phù hợp. Thử từ khác, ví dụ: micro, cỡ chữ, múi giờ.")
                                     .px(px(M))
@@ -1245,10 +1341,23 @@ impl Workspace {
                                     .text_color(rgb(DIM)),
                             )
                         })
-                        .children(entries),
+                        .children(entries)
+                        .when(privacy, |d| d.child(
+                            Button::new("privacy-discovery")
+                                .ghost()
+                                .w_full()
+                                .h(px(AIR))
+                                .px(px(S))
+                                .accessibility_label(PRIVACY)
+                                .tooltip(PRIVACY)
+                                .child(row().w_full().gap(px(S))
+                                    .child(icon(IconName::SlidersHorizontal))
+                                    .child(clipped("Sở thích và riêng tư", LABEL, INK).flex_1())
+                                    .child(icon(IconName::ChevronRight)))
+                                .on_click(cx.listener(|s, _, w, cx| s.interests(false, w, cx))),
+                        )),
                 )
-                .child(div().flex_1())
-                .child(div().p(px(S)).child(
+                .child(div().border_t_1().border_color(rgb(LINE)).p(px(S)).child(
                     Button::new("settings-sign-out")
                         .ghost()
                         .w_full()
@@ -1260,12 +1369,13 @@ impl Workspace {
         )
     }
 
-    pub fn settings_page(&self, page: Page, cx: &mut Context<Self>) -> Div {
+    fn settings_page(&self, page: Page, cx: &mut Context<Self>) -> Div {
         let title = PAGES.iter().find(|(target, ..)| *target == page).unwrap().2;
         col()
-            .size_full()
+            .flex_1()
+            .min_h_0()
             .child(
-                title_bar(GUTTER)
+                title_bar(PAD)
                     .child(heading(title, TITLE, 2).flex_1())
                     .child(
                         tool("close-personal", IconName::X, "Đóng cài đặt (Esc)")
@@ -1274,33 +1384,65 @@ impl Workspace {
             )
             .child(
                 pane(
-                    &self.page_scroll,
-                    div()
-                        .id("personal")
-                        .size_full()
-                        .px(px(GUTTER))
-                        .pt(px(PAD))
-                        .pb(px(PAD + ENTRY))
-                        .child(
-                            col()
-                                .max_w(px(REGISTER))
-                                .gap(px(L))
-                                .when(page == Page::Display, |d| {
-                                    d.child(
-                                        tick("show-mochi", "Hiện trợ lý Mochi trên thanh bên")
-                                            .checked(!self.mochi.hidden)
-                                            .on_click(cx.listener(|s, on: &bool, _, cx| {
-                                                s.mochi.hidden = !on;
-                                                cx.notify();
-                                            })),
-                                    )
-                                })
-                                .children(self.personal.clone()),
-                        ),
+                    &self.personal_scroll,
+                    div().id("personal").size_full().p(px(PAD)).child(
+                        col()
+                            .max_w(px(REGISTER))
+                            .gap(px(L))
+                            .children(self.personal.clone()),
+                    ),
                 )
                 .flex_1(),
             )
     }
+}
+
+#[cfg(feature = "qa")]
+#[test]
+fn settings_keep_the_current_page_and_unsaved_profile() {
+    let mut app = gpui::TestAppContext::single();
+    app.update(|cx| {
+        gpui_component::init(cx);
+        crate::design::apply(cx);
+    });
+    app.add_window_view(|w, cx| {
+        let workspace = cx.new(|cx| Workspace::new(Default::default(), w, cx));
+        workspace.update(cx, |s, cx| {
+            s.place = super::Place::Discover;
+            s.filter
+                .update(cx, |field, cx| field.set_value("Rust", w, cx));
+            let view = s.personal(w, cx);
+            view.update(cx, |view, cx| {
+                view.fill(
+                    Details {
+                        email_verification: None,
+                        username: "minhan".into(),
+                        full_name: "Minh An".into(),
+                        email: "an@example.test".into(),
+                        phone: None,
+                    },
+                    w,
+                    cx,
+                );
+                view.name.update(cx, |name, cx| name.set_value("An", w, cx));
+            });
+            s.personalize(Page::Profile, w, cx);
+            let search = view.read(cx).search.clone();
+            search.update(cx, |field, cx| field.set_value("mochi", w, cx));
+            s.personalize(Page::Display, w, cx);
+            assert!(s.clear_settings_search(w, cx));
+            assert!(!s.clear_settings_search(w, cx));
+            assert_eq!(s.personal_page, Some(Page::Display));
+            assert_eq!(s.place, super::Place::Discover);
+            s.leave_settings(w, cx);
+            assert_eq!(s.personal_page, None);
+            assert_eq!(s.notice.as_deref(), Some(DRAFT));
+            assert_eq!(s.filter.read(cx).value().as_ref(), "Rust");
+            s.personalize(Page::Profile, w, cx);
+            assert_eq!(view.read(cx).changes(cx)["full_name"], "An");
+        });
+        gpui_component::Root::new(workspace, w, cx)
+    });
 }
 
 #[test]
@@ -1315,6 +1457,7 @@ fn a_setting_is_found_by_its_name_or_by_what_it_holds() {
     assert_eq!(names("English"), [Page::Language]);
     for (query, page) in [
         ("cỡ chữ", Page::Display),
+        ("mochi", Page::Display),
         ("giao diện", Page::Display),
         ("âm thanh", Page::Devices),
         ("avatar", Page::Profile),

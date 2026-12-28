@@ -402,11 +402,7 @@ impl Render for About {
                         .gap(px(S))
                         .child(clipped(from, SMALL, DIM).flex_1())
                         .child(
-                            Button::new(("reach", at))
-                                .large()
-                                .h(px(MARK))
-                                .label("Tới tin")
-                                .accessibility_label(label)
+                            tool(("reach", at), IconName::MessageSquare, label)
                                 .on_click(self.reach(id, cx)),
                         ),
                 )

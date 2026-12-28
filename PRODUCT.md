@@ -83,7 +83,7 @@ Ràng buộc và quy ước:
 ## Accessibility & Inclusion
 
 - **Tương phản và kích thước:** chữ đạt tương phản ít nhất 4.5:1; icon và viền điều khiển ít nhất 3:1; chữ giao diện không nhỏ hơn 12 px; focus có đường bao rõ ràng và không phụ thuộc riêng vào màu.
-- **Bàn phím:** Tab đúng thứ tự đọc; Esc đóng lớp trên cùng và khôi phục focus; F6 chuyển sang đọc tin; mũi tên/PageUp/PageDown/Home/End điều hướng trong hội thoại; Ctrl+Shift+M tắt mic và Ctrl+Shift+L rời phòng khi đang gọi; phím tắt được ghi ngay dưới điều khiển.
+- **Bàn phím:** Tab đúng thứ tự đọc; Esc đóng lớp trên cùng và khôi phục focus; F6 chuyển sang đọc tin; mũi tên/PageUp/PageDown/Home/End điều hướng trong hội thoại; Ctrl+Shift+M bật hoặc tắt mic và Ctrl+Shift+L rời phòng khi đang gọi. Mỗi nút chỉ hiện icon, kèm tooltip và tên truy cập ghi rõ hành động cùng phím tắt.
 - **Windows UI Automation:** danh sách tin và thành viên có tên, thời gian, nội dung; lời nhắc và lỗi gắn với từng ô nhập; nút chỉ có icon có tên truy cập và tooltip tiếng Việt; trạng thái tĩnh/đang tải/lỗi có vai trò phù hợp; trạng thái tự đổi dùng LiveRegion.
 - **Chuyển động và tương phản:** tôn trọng tùy chọn giảm chuyển động (giữ phản hồi bằng nét và độ đậm) và tương phản cao; không dùng chuyển động làm cách duy nhất để truyền tin.
 - **Tiếng Việt:** bộ gõ Telex, VNI và IME Windows phải ghép dấu đúng; không gửi tin khi còn ghép chữ; tìm kiếm hỗ trợ không dấu; giao diện dùng tiếng Việt.

@@ -1,7 +1,7 @@
 use axum::http::Method;
 use gpui::{Context, Entity, ScrollHandle, WeakEntity, Window, div, prelude::*, px};
 use gpui_component::{
-    Sizable, WindowExt,
+    WindowExt,
     button::{Button, ButtonVariants},
     input::{Input, InputEvent, InputState},
     live_region::LiveRegion,
@@ -337,11 +337,7 @@ impl Render for Find {
 }
 
 pub fn close() -> Button {
-    Button::new("close-dialog")
-        .large()
-        .h(px(TARGET))
-        .label("Đóng")
-        .on_click(|_, w, cx| w.close_dialog(cx))
+    tool("close-dialog", IconName::X, "Đóng (Esc)").on_click(|_, w, cx| w.close_dialog(cx))
 }
 
 struct Help(Entity<Workspace>);

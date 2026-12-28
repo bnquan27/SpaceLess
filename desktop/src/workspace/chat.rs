@@ -1524,46 +1524,33 @@ impl Chat {
                         .child(clipped(author, TIME, DIM)),
                 )
                 .child(
-                    Button::new("list-results")
-                        .h(px(AIR - M))
-                        .px(px(S))
-                        .label("Danh sách kết quả")
-                        .tooltip("Danh sách kết quả (Ctrl+F)")
-                        .on_click(cx.listener(|s, _, w, cx| {
+                    tool("list-results", IconName::List, "Danh sách kết quả (Ctrl+F)").on_click(
+                        cx.listener(|s, _, w, cx| {
                             let workspace = s.workspace.clone();
                             let room = s.room;
                             w.defer(cx, move |w, cx| {
                                 workspace.update(cx, |s, cx| s.about(room, w, cx)).ok();
                             });
-                        })),
+                        }),
+                    ),
                 )
                 .when(total > 1, |d| {
                     d.children(
                         [
-                            ("Mới hơn", true, "Tin mới hơn (Shift+F3)"),
-                            ("Cũ hơn", false, "Tin cũ hơn (F3)"),
+                            (IconName::ChevronDown, true, "Tin mới hơn (Shift+F3)"),
+                            (IconName::ChevronUp, false, "Tin cũ hơn (F3)"),
                         ]
-                        .map(|(name, back, tip)| {
-                            Button::new(name)
-                                .h(px(AIR - M))
-                                .px(px(S))
-                                .label(name)
-                                .tooltip(tip)
-                                .on_click(
-                                    cx.listener(move |s, _, w, cx| s.next_result(back, w, cx)),
-                                )
+                        .map(|(image, back, tip)| {
+                            tool(tip, image, tip).on_click(
+                                cx.listener(move |s, _, w, cx| s.next_result(back, w, cx)),
+                            )
                         }),
                     )
                 })
                 .when(!self.writable(), |d| {
                     d.child(
-                        Button::new("exit-search")
-                            .h(px(AIR - M))
-                            .px(px(S))
-                            .icon(icon(IconName::X))
-                            .label("Đóng tìm")
-                            .tooltip("Đóng tìm kiếm và về ô soạn (Esc)")
-                            .on_click(cx.listener(|s, _, w, cx| {
+                        tool("exit-search", IconName::X, "Đóng tìm kiếm (Esc)").on_click(
+                            cx.listener(|s, _, w, cx| {
                                 s.cursor = None;
                                 if s.writable() {
                                     s.write(w, cx)
@@ -1571,7 +1558,8 @@ impl Chat {
                                     s.search = None;
                                 }
                                 cx.notify()
-                            })),
+                            }),
+                        ),
                     )
                 })
             });
@@ -1769,14 +1757,12 @@ impl Render for Chat {
                                 .flex_1(),
                         )
                         .child(
-                            Button::new("dismiss-deletion")
-                                .ghost()
-                                .label("Ẩn")
-                                .accessibility_label("Ẩn xác nhận xóa tin")
-                                .on_click(cx.listener(|s, _, _, cx| {
+                            tool("dismiss-deletion", IconName::X, "Ẩn xác nhận xóa tin").on_click(
+                                cx.listener(|s, _, _, cx| {
                                     s.deletion = None;
                                     cx.notify()
-                                })),
+                                }),
+                            ),
                         ),
                 )
             })

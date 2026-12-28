@@ -235,7 +235,8 @@ pub fn tool(
     let label = label.into();
     Button::new(id)
         .ghost()
-        .icon(icon(name))
+        .p_0()
+        .child(icon(name))
         .tooltip(label.clone())
         .accessibility_label(label)
         .size(px(AIR))

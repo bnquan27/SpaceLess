@@ -278,12 +278,12 @@ impl Workspace {
                     .justify_between()
                     .child(heading("Bạn bè và tin nhắn riêng", LABEL, 2))
                     .child(
-                        Button::new("find-friend")
-                            .large()
-                            .h(px(AIR))
-                            .icon(icon(IconName::UserPlus))
-                            .label("Tìm bạn")
-                            .on_click(cx.listener(|s, _, w, cx| s.find_friend(w, cx))),
+                        tool(
+                            "find-friend",
+                            IconName::UserPlus,
+                            "Tìm bạn theo tên đăng nhập",
+                        )
+                        .on_click(cx.listener(|s, _, w, cx| s.find_friend(w, cx))),
                     ),
             )
             .child(
@@ -435,7 +435,9 @@ impl Workspace {
             };
             caption(time, TIME, DIM)
         });
-        let mut label = format!("Nhắn tin với {}, {state}", person.full_name);
+        let action = if closed { "Xem tin nhắn" } else { "Nhắn tin" };
+        let tip = format!("{action} với {}", person.full_name);
+        let mut label = format!("{tip}, {state}");
         if unread > 0 {
             label = format!("{label}, {} tin chưa đọc", count(unread))
         }
@@ -453,6 +455,7 @@ impl Workspace {
             .h(px(ENTRY - S))
             .px(px(S))
             .loading(self.opening == Some(id))
+            .when(narrow, |b| b.tooltip(tip))
             .accessibility_label(label)
             .child(
                 row()
@@ -485,7 +488,17 @@ impl Workspace {
                                     .children(pending.map(|label| caption(label, TIME, DIM)))
                                     .children(badge(unread)),
                             ),
-                    ),
+                    )
+                    .when(!narrow, |d| {
+                        d.child(
+                            div()
+                                .id(("message", id.0))
+                                .child(icon(IconName::MessageCircle))
+                                .tooltip(move |w, cx| {
+                                    gpui_component::tooltip::Tooltip::new(action).build(w, cx)
+                                }),
+                        )
+                    }),
             )
             .on_click(cx.listener(move |s, _, w, cx| s.message(id, w, cx)));
         let person = Person::clone(person);
@@ -532,13 +545,13 @@ impl Workspace {
             .pr(px(S));
         let mut shown = vec![said.into_any_element()];
         if decision == Decision::Accept {
-            let button = Button::new(("greet", person.0))
-                .large()
-                .h(px(AIR))
-                .label("Nhắn tin")
-                .accessibility_label(format!("Nhắn tin với {}", request.user.full_name))
-                .loading(self.opening == Some(person))
-                .on_click(cx.listener(move |s, _, w, cx| s.message(person, w, cx)));
+            let button = tool(
+                ("greet", person.0),
+                IconName::MessageCircle,
+                format!("Nhắn tin với {}", request.user.full_name),
+            )
+            .loading(self.opening == Some(person))
+            .on_click(cx.listener(move |s, _, w, cx| s.message(person, w, cx)));
             shown.push(button.into_any_element())
         }
         shown
@@ -553,24 +566,27 @@ impl Workspace {
         let id = request.request_id;
         let name = &request.user.full_name;
         let chosen = self.resolving.get(&id).copied();
-        let answer = |key: &'static str, label: &'static str, decision| {
-            Button::new((key, id.0))
-                .large()
-                .h(px(AIR))
-                .label(label)
-                .off(chosen.is_some())
-                .loading(chosen == Some(decision))
-                .accessibility_label(format!("{label} lời mời kết bạn với {name}"))
-                .on_click(cx.listener(move |s, _, w, cx| s.resolve(id, decision, w, cx)))
+        let answer = |key: &'static str, image, label: &'static str, decision| {
+            tool(
+                (key, id.0),
+                image,
+                format!("{label} lời mời kết bạn với {name}"),
+            )
+            .off(chosen.is_some())
+            .loading(chosen == Some(decision))
+            .on_click(cx.listener(move |s, _, w, cx| s.resolve(id, decision, w, cx)))
         };
         match incoming {
             true => vec![
-                answer("decline", "Từ chối", Decision::Decline).into_any_element(),
-                answer("accept", "Chấp nhận", Decision::Accept)
+                answer("decline", IconName::X, "Từ chối", Decision::Decline).into_any_element(),
+                answer("accept", IconName::Check, "Chấp nhận", Decision::Accept)
                     .primary()
                     .into_any_element(),
             ],
-            false => vec![answer("withdraw", "Thu hồi", Decision::Withdraw).into_any_element()],
+            false => vec![
+                answer("withdraw", IconName::Undo2, "Thu hồi", Decision::Withdraw)
+                    .into_any_element(),
+            ],
         }
     }
 

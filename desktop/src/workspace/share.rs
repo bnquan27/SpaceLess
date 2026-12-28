@@ -35,11 +35,10 @@ const MAX_VIDEO_WIDTH: f32 = 960.;
 const MIN_VIDEO_HEIGHT: f32 = 180.;
 
 fn viewer_width(height: f32, sharing: bool, alone: bool) -> f32 {
-    let controls = ENTRY + L + 1.;
     let seats = SEAT * 9. / 16. + GUTTER;
     let footer = AIR + 2. * XS + 2.;
     let reserved = HEADER
-        + controls
+        + super::voice::CONTROLS_HEIGHT
         + seats
         + footer
         + 2. * PAD
@@ -353,14 +352,13 @@ impl Render for Picker {
                     .child(self.tab(true, cx))
                     .child(div().flex_1())
                     .child(
-                        Button::new("reload")
-                            .ghost()
-                            .h(px(TARGET))
-                            .icon(icon(IconName::RefreshCw))
-                            .label("Tải lại")
-                            .tooltip("Tìm lại cửa sổ và màn hình đang mở")
-                            .disabled(matches!(self.found, Found::Looking))
-                            .on_click(cx.listener(|s, _, w, cx| s.look(w, cx))),
+                        tool(
+                            "reload",
+                            IconName::RefreshCw,
+                            "Tìm lại cửa sổ và màn hình đang mở",
+                        )
+                        .disabled(matches!(self.found, Found::Looking))
+                        .on_click(cx.listener(|s, _, w, cx| s.look(w, cx))),
                     ),
             )
             .child(body)

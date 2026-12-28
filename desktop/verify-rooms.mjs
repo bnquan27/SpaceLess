@@ -55,7 +55,7 @@ async function verifyLinks({api, account, request}) {
     return
   }
   for (const [scale,max,x] of (process.argv.includes('--layout') ?
-    [['100',false,1020],['125',false,1020],['100',true,1640],['125',true,1640],['150',true,1640]] : [['100',false,1020]])) {
+    [['100',false,1048],['125',false,1048],['100',true,1655],['125',true,1655],['150',true,1655]] : [['100',false,1048]])) {
     const prefix = (max?'max':'std')+'29-'+scale
     const start = Date.now()
     const end = resolve(dir,prefix+'-members.png')
@@ -78,12 +78,12 @@ export async function verifyRooms({api, account, request, connect: openSocket, u
     const {channel} = await post('/channels',{channel_name:'QA'})
     await post('/channels/'+channel.channel_id+'/rooms',{room_name:'Ghi chú',type:'TEXT',is_private:false})
     const shot = name => ' sleep:850 shot:std134-'+name+' '
-    const settings = 'click:45,710 sleep:550 click:76,571 sleep:1000 '
+    const settings = 'click:38,731 sleep:550 click:76,588 sleep:1000 '
     const keys = 'sleep:3000 ctrl-a type:'+reader.username+' tab type:'+reader.password+
       ' enter sleep:3300 ctrl-k sleep:500 type:ghi sleep:500 enter sleep:2400 type:Thisss%20example%20has%20erorrs.'+
-      shot('before')+settings+shot('profile')+'click:170,326'+shot('messages')+
-      'click:366,108'+shot('off')+'click:170,240'+shot('language')+'escape'+shot('draft')+
-      settings+'click:170,240 sleep:700 click:366,108'+shot('on')+'click:170,326'+shot('shared')+'escape sleep:1000'
+      shot('before')+settings+shot('profile')+'click:170,361'+shot('messages')+
+      'click:375,136'+shot('off')+'click:170,274'+shot('language')+'escape'+shot('draft')+
+      settings+'click:170,274 sleep:700 click:375,136'+shot('on')+'click:170,361'+shot('shared')+'escape sleep:1000'
     const child = spawn(resolve('desktop/target/debug/spaceless.exe'),[],{
       env:{...process.env,USERNAME:'std134',SPACELESS_QA_DATA:resolve('desktop/target/spell-'+Date.now()),SPACELESS_QA_SCALE:'100',
         SPACELESS_DESKTOP_LOCAL_API:new URL('/api/v1',api).href,SPACELESS_SCREENSHOT:resolve('docs/qa/gpui/std134-end.png'),SPACELESS_QA_KEYS:keys},
@@ -350,7 +350,7 @@ async function verifyBoard({api, account, request, query, providerLines}) {
     const change = max?' click:646,479 ':' click:343,469 '
     const keys = 'sleep:2800 ctrl-a type:'+reader.username+' tab type:'+reader.password+
       ' enter sleep:3500 ctrl-k sleep:500 type:nhom sleep:500 enter sleep:3100 '+
-      (max?'click:1055,831':'click:752,735')+' sleep:1000'+bottom+'sleep:800 '+shot('devices')+
+      (max?'click:973,859':'click:670,759')+' sleep:1000'+bottom+'sleep:800 '+shot('devices')+
       preview+'sleep:300'+change+'sleep:300'+preview+'sleep:1500'+shot('opening')+
       'sleep:900'+bottom+'sleep:300'+shot('on')+'sleep:2100'+shot('lost')+'escape sleep:400 ctrl-shift-l sleep:1000'
     const child = stagedCall('preview',label,keys)
@@ -370,7 +370,7 @@ async function verifyBoard({api, account, request, query, providerLines}) {
     const windows = click(260,163), screens = click(385,163)
     const keys = 'sleep:2800 ctrl-a type:'+reader.username+' tab type:'+reader.password+
       ' enter sleep:3500 ctrl-k sleep:500 type:nhom sleep:500 enter sleep:3100 '+
-      (max?'click:850,841':'click:544,745')+shot('windows')+pick+shot('chosen')+
+      (max?'click:869,859':'click:566,759')+shot('windows')+pick+shot('chosen')+
       click(233,540)+shot('audio')+screens+shot('screens')+pick+shot('screen')+
       reload+shot('no-screens')+windows+shot('no-windows')+reload+shot('new-windows')+
       pick+shot('new-window')+screens+shot('new-screens')+pick+shot('new-screen')+
@@ -569,7 +569,7 @@ async function verifyBoard({api, account, request, query, providerLines}) {
     const click=(x,y)=>' click:'+(x+(max?303:0))+','+(y+(max?10:0))+' '
     const reload=click(825,163)
     const keys='sleep:3000 ctrl-a type:'+reader.username+' tab type:'+reader.password+
-      ' enter sleep:3500 ctrl-k sleep:500 type:nhom sleep:500 enter sleep:3000 click:'+(max?'850,841':'544,745')+
+      ' enter sleep:3500 ctrl-k sleep:500 type:nhom sleep:500 enter sleep:3000 click:'+(max?'869,859':'566,759')+
       shot('blue')+reload+shot('gold')+reload+' sleep:1400 '+click(310,260)+shot('denied')+reload+shot('again')+'escape sleep:450 ctrl-shift-l sleep:500'
     const start=Date.now()
     const app=spawn(resolve('desktop/target/debug/spaceless.exe'),max?['--maximized']:[],{
@@ -618,8 +618,8 @@ async function verifyBoard({api, account, request, query, providerLines}) {
     const label = (max?'max':'std')+'110'
     const shot = name=>' shot:'+label+'-'+name+' '
     const click = (x,y)=>' click:'+x+','+y+' sleep:950 '
-    const controls = click(max?1055:752,max?831:735)
-    const toggle = ' ctrl-shift-m sleep:1000 '+click(max?744:440,max?831:735)
+    const controls = click(max?973:670,max?859:759)
+    const toggle = ' ctrl-shift-m sleep:1000 '+click(max?817:514,max?859:759)
     const login = 'sleep:3000 ctrl-a type:'+reader.username+' tab type:'+reader.password+
       ' enter sleep:3500 ctrl-k sleep:500 type:nhom sleep:500 enter sleep:3200 '
     async function run(keys,name) {
@@ -634,7 +634,7 @@ async function verifyBoard({api, account, request, query, providerLines}) {
     await run(toggle+shot('on')+controls+shot('settings')+block+shot('off')+'escape sleep:1300'+shot('stopped')+'ctrl-shift-l sleep:1200','left')
     const saved = JSON.parse(await readFile(resolve(data,'account-'+reader.id+'.json'),'utf8'))
     assert.ok(saved.no_camera && saved.no_microphone)
-    await run(controls+shot('reopened')+'escape sleep:900 ctrl-shift-m sleep:900'+shot('mic')+click(max?744:440,max?831:735)+shot('camera')+'ctrl-shift-l sleep:1000','end')
+    await run(controls+shot('reopened')+'escape sleep:900 ctrl-shift-m sleep:900'+shot('mic')+click(max?817:514,max?859:759)+shot('camera')+'ctrl-shift-l sleep:1000','end')
     return
   }
   if (process.argv.includes('--board-paste')) {
@@ -663,7 +663,7 @@ async function verifyBoard({api, account, request, query, providerLines}) {
       assert.equal((await once(fixture,'exit'))[0],0)
     }
     const keys = 'sleep:2700 ctrl-a type:'+reader.username+' tab type:'+reader.password+
-      ' enter sleep:3200 ctrl-k sleep:500 type:nhom sleep:500 enter sleep:3000 click:'+(max?1368:770)+',33 sleep:1300 shot:'+name+'-empty ctrl-v sleep:1800 shot:'+name+'-paste ctrl-v sleep:1300 ctrl-shift-l sleep:1000'
+      ' enter sleep:3200 ctrl-k sleep:500 type:nhom sleep:500 enter sleep:3000 click:'+(max?1551:944)+',33 sleep:1300 shot:'+name+'-empty ctrl-v sleep:1800 shot:'+name+'-paste ctrl-v sleep:1300 ctrl-shift-l sleep:1000'
     const app = spawn(resolve('desktop/target/debug/spaceless.exe'),max?['--maximized']:[],{
       env:{...process.env,USERNAME:name,TMP:data,TEMP:data,SPACELESS_QA_SCALE:'100',SPACELESS_QA_CALL:'board',
         SPACELESS_QA_DEVICES:'440',SPACELESS_DESKTOP_LOCAL_API:new URL('/api/v1',api).href,SPACELESS_QA_DATA:data,
@@ -685,8 +685,8 @@ async function verifyBoard({api, account, request, query, providerLines}) {
   const capture = name => ' shot:' + prefix + '-' + name + ' '
   const keys = 'sleep:2700 ctrl-a type:' + reader.username + ' tab type:' + reader.password +
     ' enter sleep:3200 ctrl-k sleep:500 type:nhom sleep:500 enter ' + (delayed ? 'sleep:450'+capture('joining')+'ctrl-shift-l sleep:450'+capture('cancel')+'ctrl-k sleep:500 type:nhom sleep:500 enter sleep:4700'+capture('ready')+'ctrl-shift-l sleep:400' : 'sleep:2600' + capture('call') +
-    'sleep:5000 click:' + (max ? 1490 : 880) + ',34 sleep:850' + capture('chat') +
-    'click:45,' + (max ? 810 : 710) + ' sleep:550 click:76,' + (max ? 670 : 571) + ' sleep:1000' + capture('settings') +
+    'sleep:5000 click:' + (max ? 1603 : 996) + ',34 sleep:850' + capture('chat') +
+    'click:38,' + (max ? 830 : 731) + ' sleep:550 click:76,' + (max ? 687 : 588) + ' sleep:1000' + capture('settings') +
     'ctrl-shift-m sleep:1200' + capture('mic') + 'ctrl-shift-m sleep:750' + capture('muted') +
     'escape sleep:750' + capture('returned') + 'sleep:10000 ctrl-shift-l sleep:1400')
   const child = spawn(resolve('desktop/target/debug/spaceless.exe'), max ? ['--maximized'] : [], {
@@ -813,7 +813,7 @@ async function verifyInvite({api,account,request}) {
   const shot = name => resolve(dir, prefix + '-' + name + '.png')
   const capture = name => ' shot:' + prefix + '-' + name + ' '
   const center = (x,y) => ' click:' + (x + (max ? 303 : 0)) + ',' + (y + (max ? 10 : 0)) + ' '
-  const add = ' click:45,' + (max ? 742 : 640) + ' sleep:600 '
+  const add = ' click:38,' + (max ? 777 : 678) + ' sleep:600 '
   const keys = 'sleep:2800 ctrl-a type:' + reader.username + ' tab type:' + reader.password +
     ' enter sleep:3000' + capture('error') + 'sleep:500 click:' + (max ? '805,488' : '500,438') + ' sleep:2500' + capture('home') +
     'hover:45,' + (max ? 742 : 640) + ' sleep:1200' + capture('hover') + add + capture('add') +
@@ -1047,7 +1047,7 @@ async function verifyDrops({api,account,request,uploadSigned}) {
         expectedIcon = await readFile(file)
         const pick = click(495,281)
         const before = creates
-        const keys='sleep:2800 ctrl-a type:'+reader.username+' tab type:'+reader.password+' enter sleep:3500 click:45,'+(max?742:640)+' sleep:800 type:Icon'+ext+
+        const keys='sleep:2800 ctrl-a type:'+reader.username+' tab type:'+reader.password+' enter sleep:3500 click:38,'+(max?777:678)+' sleep:800 type:Icon'+ext+
           pick+shot('picked')+(ext==='large'?'escape':pick+shot('clear')+pick+click(720,392)+'sleep:1500'+shot('result')+
             (ext==='jpg'?click(700,405)+'sleep:1800':''))+' sleep:600'
         const app = spawn(resolve('desktop/target/debug/spaceless.exe'),max?['--maximized']:[],{
@@ -1104,7 +1104,7 @@ async function verifyClipboard({api,account,request}) {
   await mkdir(dir,{recursive:true})
   const start = Date.now()
   const keys = 'sleep:3100 ctrl-a type:' + reader.username + ' tab type:' + reader.password +
-    ' enter sleep:3600 click:44,255 sleep:650 click:295,32 sleep:550 shot:std86-menu sleep:4200 click:194,172 sleep:600 shot:std86-error' +
+    ' enter sleep:3600 click:38,209 sleep:650 click:291,32 sleep:550 shot:std86-menu sleep:4200 click:194,172 sleep:600 shot:std86-error' +
     ' sleep:5500 click:295,32 sleep:550 click:194,172 sleep:750 shot:std86-ok sleep:550'
   const child = spawn(resolve('desktop/target/debug/spaceless.exe'),[],{
     env:{...process.env, USERNAME:'Clipboard85', SPACELESS_QA_SCALE:'100',
