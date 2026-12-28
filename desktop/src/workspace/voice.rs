@@ -80,7 +80,7 @@ impl Call {
     pub fn lost_access(&self, data: &Snapshot) -> bool {
         self.room().is_some_and(|id| {
             data.room(id)
-                .is_none_or(|room| room.kind != RoomKind::Voice)
+                .is_none_or(|room| room.kind != RoomKind::Voice && !(room.kind == RoomKind::Dm && !room.is_read_only))
         })
     }
 
@@ -912,6 +912,11 @@ impl Workspace {
     }
 
     pub fn dial(&mut self, room: Id, w: &mut Window, cx: &mut Context<Self>) {
+        if self.direct_call.busy || self.direct_call.active.is_some() || self.direct_call.local.is_some() {
+            self.notice = Some("Hãy kết thúc cuộc gọi riêng trước khi vào phòng thoại.".into());
+            cx.notify();
+            return;
+        }
         if !self.voice.call.asks(room, self.saved.skip_switch) {
             return self.enter(room, w, cx);
         }
@@ -929,9 +934,10 @@ impl Workspace {
         w.focus(&stay, cx)
     }
 
-    fn enter(&mut self, room: Id, w: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn enter(&mut self, room: Id, w: &mut Window, cx: &mut Context<Self>) {
         self.voice.reset(w, cx);
-        self.voice.line.join(room, false, self.saved.wish.clone());
+        let direct = self.direct_call.active.filter(|_| self.data.as_ref().and_then(|d| d.room(room)).is_some_and(|r| r.kind == RoomKind::Dm));
+        self.voice.line.join(room, direct.is_some() && !self.saved.no_microphone, self.saved.wish.clone(), direct);
         self.voice.call = Call::In(room, Phase::Joining);
         self.voice.members.push(Member {
             identity: String::new(),
@@ -947,6 +953,7 @@ impl Workspace {
         let Some(room) = self.voice.call.room() else {
             return;
         };
+        let direct = self.finish_direct(room, w, cx);
         let left = self
             .data
             .as_ref()
@@ -956,11 +963,11 @@ impl Workspace {
         self.voice.reset(w, cx);
         self.voice.call = Call::Idle;
         self.rooms.retain(|_, other| *other != room);
-        if self.place == Place::Room(room) {
+        if !direct && self.place == Place::Room(room) {
             let channel = self.channel_of(room);
             self.go(channel.map_or(Place::Home, Place::Channel), w, cx)
         }
-        if left.is_some() {
+        if !direct && left.is_some() {
             self.notice = left;
         }
         cx.notify()
@@ -987,7 +994,15 @@ impl Workspace {
         };
         match news {
             News::Session(id) => voice.session = Some(id),
-            News::Phase(phase) => voice.call = Call::In(room, phase),
+            News::Phase(phase) => {
+                voice.call = Call::In(room, phase);
+                if phase == Phase::Connected
+                    && self.direct_call.active.is_some()
+                    && std::mem::take(&mut self.direct_call.camera)
+                {
+                    self.toggle_camera(cx);
+                }
+            }
             News::Members(members) => voice.seat(members, cx),
             News::Microphone(switch) => voice.microphone = switch,
             News::Camera(switch) => voice.camera = switch,
@@ -1040,7 +1055,13 @@ impl Workspace {
             News::Ended(message) => {
                 let message = message.unwrap_or_else(|| LOST.into());
                 voice.reset(w, cx);
-                voice.call = Call::Failed(room, message.clone());
+                if self.finish_direct(room, w, cx) {
+                    self.voice.call = Call::Idle;
+                    self.notice = Some(message);
+                    cx.notify();
+                    return;
+                }
+                self.voice.call = Call::Failed(room, message.clone());
                 if self.place != Place::Room(room) {
                     self.notice = Some(message)
                 }
@@ -1877,7 +1898,7 @@ impl Workspace {
     }
 
     pub fn talk_toggle(&self, room: Id, cx: &mut Context<Self>) -> Option<Button> {
-        (self.connected() && self.voice.call.is_in(room)).then(|| {
+        (self.direct_call.active.is_none() && self.connected() && self.voice.call.is_in(room)).then(|| {
             let unread = self.voice.unread;
             let label = match self.voice.panel {
                 true if self.voice.board_open && !self.wide => "Đóng chat để trở lại bảng".into(),

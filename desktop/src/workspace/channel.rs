@@ -571,6 +571,9 @@ impl Workspace {
                     .when_some(peer.cloned(), |d, person| {
                         let id = room.room_id;
                         d.child(
+                            self.direct_tools(room, cx)
+                        )
+                        .child(
                             tool("about", IconName::Search, "Tìm tin nhắn và tệp")
                                 .on_click(cx.listener(move |s, _, w, cx| s.about(id, w, cx))),
                         )
@@ -616,8 +619,12 @@ impl Workspace {
                     }),
             )
             .children(toast)
-            .children(self.chats.get(&room.room_id).cloned())
-            .when(voice, |d| d.child(self.stage(data, room, cx)))
+            .children(self.direct_history(room, cx))
+            .map(|d| if voice || (self.direct_call.active.is_some() && self.voice.call.is_in(room.room_id) && !self.direct_call.small) {
+                d.child(self.stage(data, room, cx))
+            } else {
+                d.children(self.chats.get(&room.room_id).cloned())
+            })
     }
 
     pub fn people(
