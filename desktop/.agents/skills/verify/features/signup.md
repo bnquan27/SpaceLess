@@ -12,7 +12,7 @@ Choose Tạo tài khoản on Đăng nhập, then submit without filling the form
 
     node desktop/.agents/skills/verify/drive.mjs signup
 
-From username focus, Shift+Tab and Enter open registration. Check form.png for Tạo tài khoản and Họ và tên. After the second Enter, require missing username, full name and email feedback. No registration request should appear in run.json.
+From username focus, Shift+Tab and Enter open registration. Check form.png for Tạo tài khoản and Họ và tên. After the second Enter, require errors for username, full name, email, phone, birth date, password and confirmation in after.png. No registration request should appear in run.json.
 
 ## Gotchas
 

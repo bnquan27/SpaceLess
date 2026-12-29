@@ -12,7 +12,7 @@ In Studio → Tài liệu click the image sent by Thanh Binh. Press Escape.
 
     node desktop/.agents/skills/verify/local.mjs media
 
-Compare room.png and image.png. Require poster.png, the full loop logo and Tải ảnh. The composer must accept the next message in link.png.
+Compare room.png and image.png. Require poster.png, the full loop logo and the download icon in the top right of the viewer. The composer must accept the next message in link.png.
 
 ## Gotchas
 

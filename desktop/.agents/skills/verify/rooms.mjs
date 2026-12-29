@@ -30,7 +30,7 @@ export async function verifyRooms({api,account,request,uploadSigned,query}) {
       for(const k of Object.keys(env)) if(/^SPACELESS_/i.test(k)) delete env[k]
       const keys='sleep:1800 ctrl-a type:'+user.username+' tab type:'+user.password+' enter sleep:3000 shot:'+name+'-home '+actions+' sleep:700'
       const child=spawn(binary,[],{stdio:'inherit',timeout:180000,env:{...env,
-        USERNAME:'verify-'+process.pid+name,SPACELESS_QA_SCALE:'100',SPACELESS_QA_DATA:data,
+        USERNAME:'verify-'+process.pid+name,SPACELESS_QA_DATA:data,
         SPACELESS_DESKTOP_LOCAL_API:new URL('/api/v1',origin).href,SPACELESS_QA_DEVICES:'440',
         SPACELESS_SCREENSHOT:join(dir,name+'-end.png'),SPACELESS_QA_KEYS:keys,...extra}})
       const [exit]=await once(child,'exit')
@@ -62,9 +62,9 @@ export async function verifyRooms({api,account,request,uploadSigned,query}) {
       await once(proxy,'listening')
       const origin='http://127.0.0.1:'+proxy.address().port
       assert.equal((await fetch(origin+'/api/v1/status')).status,200)
-      await drive(a,'click:45,710 sleep:500 click:76,571 sleep:650 shot:profile click:168,235 sleep:600 shot:display click:368,105 sleep:600 shot:hidden','hide',{},origin)
+      await drive(a,'click:45,710 sleep:500 click:76,571 sleep:650 shot:profile click:168,235 sleep:600 shot:display click:375,174 sleep:500 shot:unchecked click:945,67 sleep:600 shot:hidden','hide',{},origin)
       assert.equal(starts,0)
-      await drive(a,'click:45,507 sleep:700 shot:compact click:696,35 sleep:500 shot:expanded click:649,35 sleep:500 shot:settings sleep:4000 shot:unavailable','mochi',{},origin)
+      await drive(a,'click:45,574 sleep:700 shot:compact click:696,35 sleep:500 shot:expanded click:649,35 sleep:500 shot:settings sleep:4000 shot:unavailable','mochi',{},origin)
       assert.equal(starts,1)
       writeFileSync(join(dir,'mochi-starts.json'),JSON.stringify({starts}))
     } finally {
@@ -79,7 +79,7 @@ export async function verifyRooms({api,account,request,uploadSigned,query}) {
     const grant=await call(b,url+'/uploads/presign','POST',{file_name:'poster.png',mime_type:'image/png',file_size_bytes:image.length})
     assert.equal((await uploadSigned(grant,image)).status,200)
     await call(b,url+'/messages','POST',{client_id:'preview-image',content:'',upload_ids:[grant.upload_id]},201)
-    await drive(a,'ctrl-k sleep:500 type:tai sleep:500 enter sleep:2000 shot:room click:515,480 sleep:1000 shot:image escape sleep:650 click:450,692 type:https%3A%2F%2Fexample.org%2Fvideo enter sleep:4100 shot:link click:485,592 sleep:3200 shot:video sleep:1500 shot:later escape sleep:750 click:480,518 sleep:900 shot:visit escape sleep:700 click:462,692 type:https%3A%2F%2Fexample.org%2Fbroken enter sleep:2600 shot:ordinary click:490,618 sleep:1150 shot:browser','media')
+    await drive(a,'ctrl-k sleep:500 type:tai sleep:500 enter sleep:2000 shot:room click:515,480 sleep:1000 shot:image escape sleep:650 click:450,692 type:https%3A%2F%2Fexample.org%2Fvideo enter sleep:4100 shot:link click:485,592 sleep:3200 shot:video sleep:1500 shot:later escape sleep:750 shot:dismissed click:480,518 sleep:900 shot:visit escape sleep:700 click:462,692 type:https%3A%2F%2Fexample.org%2Fbroken enter sleep:2600 shot:ordinary click:490,618 sleep:1150 shot:browser','media')
     const messages=(await call(b,url+'/messages')).items
     assert(messages.some(m=>m.content==='https://example.org/broken'))
     assert(messages.some(m=>m.content==='https://example.org/video'))
@@ -106,24 +106,25 @@ $timer.Start()
       const fixture={SPACELESS_QA_CAPTURE_WINDOW:title,SPACELESS_QA_CAPTURE_PID:String(window.pid)}
       const join='ctrl-k sleep:500 type:nhom sleep:500 enter sleep:7500 '
       const leave=' ctrl-shift-l sleep:1600'
-      const first=join+'shot:joined click:544,745 sleep:2100 shot:picker click:310,260 sleep:700 click:649,380 sleep:500 click:839,450 sleep:9000 shot:live sleep:7500 click:544,745 sleep:3200 shot:stopped click:770,33 sleep:1700 shot:board drag:420,390,740 sleep:1500 shot:drawn sleep:10000'+leave
-      const second=join+'shot:peer sleep:15500 shot:watch sleep:2000 shot:motion sleep:15000 shot:invited click:770,33 sleep:1900 shot:received sleep:4200'+leave
+      const first=join+'shot:joined click:544,745 sleep:2100 shot:picker click:310,260 sleep:700 click:649,380 sleep:500 click:839,450 sleep:9000 shot:live sleep:7500 click:544,745 sleep:3200 shot:stopped click:944,33 sleep:1700 shot:board drag:420,600,740 sleep:1500 shot:drawn sleep:10000'+leave
+      const second=join+'shot:peer sleep:15500 shot:watch sleep:1100 shot:motion sleep:14000 shot:guestStopped sleep:1000 shot:invited click:944,33 sleep:1900 shot:received sleep:4200'+leave
       const results=await Promise.allSettled([drive(a,first,'host',fixture),drive(b,second,'guest',fixture)])
       for(const r of results) if(r.status==='rejected') throw r.reason
     } finally {window.kill()}
   }
   async function social(){
-    const profile='click:45,710 sleep:500 click:76,571 sleep:700 shot:profile click:480,335 ctrl-a type:Quan%20QA sleep:400 click:392,632 sleep:1200 shot:saved escape sleep:500'
-    const discover='click:45,575 sleep:900 shot:discover sleep:500 shot:feed click:205,103 sleep:1300 shot:suggestions click:995,175 sleep:1200 shot:removed click:225,158 sleep:1200 shot:restored click:930,175 sleep:1200 shot:invite'
+    const profile='click:45,710 sleep:500 click:76,571 sleep:700 shot:profile click:480,366 ctrl-a type:Quan%20QA sleep:400 click:416,659 sleep:1200 shot:saved click:945,67 sleep:500'
+    const discover='click:45,626 sleep:900 shot:discover sleep:500 shot:feed click:205,103 sleep:1300 shot:suggestions click:995,175 sleep:1200 shot:removed click:225,158 sleep:1200 shot:restored click:930,175 sleep:1200 shot:invite'
     await drive(a,profile+' '+discover,'sender')
     const state=await call(a,'/bootstrap')
     const prefs=await call(a,'/discovery/preferences')
     assert.equal(state.profile.full_name,'Quan QA')
     assert(prefs.topics.includes('Công nghệ'))
+    assert.equal(state.friend_requests.length,1,'expected one outgoing request after invite')
     assert.equal(state.friend_requests[0].user.user_id,b.id)
-    await drive(b,'click:370,160 sleep:850 shot:requests click:630,256 sleep:1300 shot:accepted click:157,161 sleep:650 shot:friends','recipient')
-    assert.equal((await call(a,'/bootstrap')).friends[0].user_id,b.id)
-    await drive(b,'click:652,216 sleep:750 shot:card click:480,326 sleep:650 shot:options up sleep:450 shot:choice enter sleep:650 shot:confirm tab enter sleep:1300 shot:blocked','block')
+    await drive(b,'click:370,160 sleep:850 shot:requests click:652,257 sleep:1300 shot:accepted click:157,161 sleep:650 shot:friends','recipient')
+    assert.deepEqual((await call(a,'/bootstrap')).friends.map(friend=>friend.user_id),[b.id])
+    await drive(b,'click:652,216 sleep:750 shot:card click:437,326 sleep:650 shot:options up sleep:450 shot:choice enter sleep:650 shot:confirm tab enter sleep:1300 shot:blocked','block')
     const end=await call(b,'/bootstrap')
     writeFileSync(join(dir,'social.json'),JSON.stringify({name:state.profile.full_name,topics:prefs.topics,requests:state.friend_requests.length,blocks:end.blocks,friends:end.friends}))
     assert.deepEqual(end.blocks,[a.id])
@@ -160,7 +161,7 @@ $timer.Start()
     await call(b,base+'/discovery','PUT',config)
     const before=await call(a,'/discovery/feed')
     assert.deepEqual(new Set(before.items.map(i=>i.id)),new Set([id,...samples]))
-    const steps='click:728,215 sleep:400 shot:interests click:761,450 sleep:2800 shot:published click:166,572 sleep:1800 shot:preview click:175,574 sleep:2600 shot:joined'
+    const steps='click:728,215 sleep:400 shot:interests click:761,450 sleep:2800 shot:published click:343,569 sleep:1800 shot:preview click:175,574 sleep:2600 shot:joined'
     await drive(a,steps,'viewer')
     const {rows}=await query(`SELECT d.user_id,d.channel_id,p.topics,d.shown IS NOT NULL AS shown,
       d.preview,d.joined IS NOT NULL AS joined,d.via_feed,
@@ -172,7 +173,7 @@ $timer.Start()
     assert.deepEqual(rows,[{user_id:a.id,channel_id:id,topics:['Công nghệ'],shown:true,preview:true,joined:true,via_feed:true,member:true}])
     assert.deepEqual(new Set(after),new Set(samples))
     assert.deepEqual((await call(a,'/discovery/popular')).items.map(i=>i.members),[3,3])
-    await drive(a,'click:45,575 sleep:1900 shot:grid','returning')
+    await drive(a,'click:45,626 sleep:1900 shot:grid','returning')
     assert.equal(people[0].id,b.id)
     assert.equal(people[0].shared,2)
   }
@@ -184,7 +185,7 @@ $timer.Start()
     const settings=path+'/discovery', tags=['gpui','rust']
     await call(a,settings,'PUT',{enabled:true,topics:['Âm nhạc','Công nghệ','Trò chơi'],tags})
     const open='click:436,598 sleep:1100'
-    await drive(a,'click:45,255 sleep:600 click:177,36 sleep:600 click:202,259 sleep:800 '+open+' shot:listing click:204,275 sleep:400 click:205,324 sleep:400 click:169,572 sleep:1400 shot:saved click:663,117 sleep:900 shot:back '+open+' shot:reopened click:169,572 sleep:1200','owner')
+    await drive(a,'click:40,205 sleep:600 click:177,36 sleep:600 shot:menu click:202,259 sleep:800 shot:manage '+open+' shot:listing click:204,275 sleep:400 click:205,324 sleep:400 click:169,572 sleep:1400 shot:saved click:663,117 sleep:900 shot:back '+open+' shot:reopened click:169,572 sleep:1200','owner')
     const saved=await call(a,settings)
     assert.equal(saved.enabled,true)
     assert.deepEqual(saved.topics,['Công nghệ','Học tập','Âm nhạc'])

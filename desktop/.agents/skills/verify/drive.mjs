@@ -11,9 +11,9 @@ const token = 'ab'.repeat(32)
 const email = 'type:ban shot:input enter'
 const strength = 'type:Qa' + randomBytes(2).toString('hex') + '7!'
 const flows = {
-  login: ['--small', 'enter'],
-  signup: ['--small', 'shift-tab enter sleep:500 shot:form enter'],
-  forgot: ['--small', 'tab tab tab enter sleep:500 shot:form ' + email],
+  login: [null, 'enter'],
+  signup: [null, 'shift-tab enter sleep:500 shot:form enter'],
+  forgot: [null, 'tab tab tab enter sleep:500 shot:form ' + email],
   'forgot-link': ['spacelessapp://forgot-password', email],
   'forgot-legacy': ['spacelessmembers://forgot-password', email],
   reset: ['spacelessapp://reset-password/' + token, strength],
@@ -52,9 +52,9 @@ try {
   report.api = 'http://127.0.0.1:' + server.address().port + '/api/v1'
   const env = {...process.env}
   for (const name of Object.keys(env)) if (/^SPACELESS_/i.test(name)) delete env[name]
-  const child = spawn(binary, [arg], {timeout:30000, stdio:'inherit', env:{
+  const child = spawn(binary, arg ? [arg] : [], {timeout:30000, stdio:'inherit', env:{
     ...env, USERNAME:'verify-' + process.pid, SPACELESS_QA_DATA:data,
-    SPACELESS_DESKTOP_LOCAL_API:report.api, SPACELESS_QA_SCALE:'100',
+    SPACELESS_DESKTOP_LOCAL_API:report.api,
     SPACELESS_SCREENSHOT:join(dir,'after.png'), SPACELESS_QA_KEYS:keys
   }})
   report.pid = child.pid

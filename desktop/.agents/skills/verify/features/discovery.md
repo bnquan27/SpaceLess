@@ -6,7 +6,7 @@ Save interests, preview and join a published channel, and find people through sh
 
 ## How to get to it (user POV)
 
-On first sign-in, check the “Để bắt đầu...” dialog. Select Công nghệ and choose Khám phá kênh. Bỏ qua saves an empty choice for subsequent sessions. Open Xem trước on Rust Viet Nam and choose Tham gia kênh. Return to Khám phá to see Gợi ý kết bạn. Returning users can edit interests in Sở thích và quyền riêng tư.
+On first sign-in, check the “Để bắt đầu...” dialog. Select Công nghệ and choose Khám phá kênh. Bỏ qua saves an empty choice for subsequent sessions. Click the eye icon at the bottom right of the Rust Viet Nam card and choose Tham gia kênh. Return to Khám phá to see Gợi ý kết bạn. Returning users can edit interests in Sở thích và quyền riêng tư.
 
 ## Driving it with GPUI
 
@@ -22,7 +22,7 @@ Check returning-home.png for the absence of the onboarding dialog and grid.png f
 
 In listing, compare listing.png and reopened.png. The owner changes Trò chơi to Học tập, saves and reopens Studio through Cài đặt kênh. Âm nhạc, Công nghệ and both tags should remain selected.
 
-In social, check suggestions.png for Thanh Binh, the username, a black Kết bạn button and a white Xóa button. Compare removed.png with restored.png after undo, then check invite.png and social.json for the sent request.
+In social, check suggestions.png for Thanh Binh, the username, a black person-plus button for Kết bạn and an X to hide the suggestion. Compare removed.png with restored.png after undo, then check invite.png and social.json for the sent request.
 
 ## Gotchas
 
