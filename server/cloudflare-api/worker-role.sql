@@ -1,5 +1,9 @@
 BEGIN;
 
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.registration_otp TO :"worker_role";
+DROP POLICY IF EXISTS spaceless_worker_access ON public.registration_otp;
+CREATE POLICY spaceless_worker_access ON public.registration_otp TO :"worker_role" USING (true) WITH CHECK (true);
+
 GRANT SELECT,INSERT,UPDATE ON public.dm_calls TO :"worker_role";
 GRANT SELECT ON public.callable_pairs TO :"worker_role";
 DROP POLICY IF EXISTS spaceless_worker_access ON public.dm_calls;

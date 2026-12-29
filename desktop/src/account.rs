@@ -37,6 +37,7 @@ pub enum Mode {
     Login,
     Forgot,
     Register,
+    Verify,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -63,10 +64,11 @@ pub enum Field {
     Birth,
     Password,
     Confirm,
+    Otp,
 }
 
 impl Field {
-    const ALL: [Self; 10] = [
+    const ALL: [Self; 11] = [
         Self::LoginName,
         Self::LoginPassword,
         Self::RecoveryEmail,
@@ -77,6 +79,7 @@ impl Field {
         Self::Birth,
         Self::Password,
         Self::Confirm,
+        Self::Otp,
     ];
 
     pub fn label(self) -> &'static str {
@@ -88,6 +91,7 @@ impl Field {
             Self::Phone => "Số điện thoại",
             Self::Birth => "Ngày sinh",
             Self::Confirm => "Nhập lại mật khẩu",
+            Self::Otp => "Mã xác thực gồm 6 chữ số",
         }
     }
 
@@ -116,6 +120,7 @@ impl Field {
             Self::RecoveryEmail | Self::FullName | Self::Email => 100,
             Self::Phone => 20,
             Self::Birth => 10,
+            Self::Otp => 6,
             Self::Password | Self::Confirm => 256,
         }
     }
@@ -142,6 +147,7 @@ impl Mode {
         match self {
             Self::Login => &[Field::LoginName, Field::LoginPassword],
             Self::Forgot => &[Field::RecoveryEmail],
+            Self::Verify => &[Field::Otp],
             Self::Register => &[
                 Field::Username,
                 Field::FullName,
@@ -174,8 +180,11 @@ pub struct Account {
     pub scroll: ScrollHandle,
     pub seen_focus: Option<FocusHandle>,
     pub focus_moved: bool,
-    inputs: [Entity<InputState>; 10],
-    errors: [Option<&'static str>; 10],
+    inputs: [Entity<InputState>; 11],
+    errors: [Option<&'static str>; 11],
+    challenge_id: String,
+    pub resend_in: u64,
+    pub sending_code: bool,
     pub invite: Option<String>,
     unsure: bool,
     auth: Auth,
@@ -243,6 +252,9 @@ fn profile_problem(field: Field, value: &str) -> Option<&'static str> {
 
 fn problem(field: Field, value: &str, original: Option<&str>) -> Option<&'static str> {
     match field {
+        Field::Otp if value.len() != 6 || !value.bytes().all(|c| c.is_ascii_digit()) => {
+            Some("Nhập đủ 6 chữ số trong email.")
+        }
         Field::LoginPassword | Field::Password if value.is_empty() => Some("Nhập mật khẩu."),
         Field::Password if !strength(value).valid() => Some("Mật khẩu chưa đủ điều kiện."),
         Field::Confirm if value.is_empty() => Some("Cần xác nhận mật khẩu."),
@@ -324,7 +336,10 @@ impl Account {
             seen_focus: None,
             focus_moved: false,
             inputs,
-            errors: [None; 10],
+            errors: [None; 11],
+            challenge_id: String::new(),
+            resend_in: 0,
+            sending_code: false,
             invite: None,
             unsure: false,
             auth: Auth::default(),
@@ -538,9 +553,15 @@ impl Account {
         if self.pending.is_some() {
             return;
         }
+        if self.mode == Mode::Verify && mode != Mode::Verify {
+            self.challenge_id.clear();
+            self.resend_in = 0;
+            self.input(Field::Otp)
+                .update(cx, |s, cx| s.set_value("", w, cx));
+        }
         self.mode = mode;
         self.feedback = None;
-        self.errors = [None; 10];
+        self.errors = [None; 11];
         self.scroll.set_offset(Default::default());
         self.set_visible(false, w, cx);
         self.focus_form(w, cx);
@@ -603,6 +624,8 @@ impl Account {
         } else if self.feedback.take().is_some() {
             self.focus_form(w, cx);
             cx.notify()
+        } else if self.mode == Mode::Verify && matches!(self.stage, Stage::SignedOut) {
+            self.set_mode(Mode::Register, w, cx)
         } else if self.mode != Mode::Login && matches!(self.stage, Stage::SignedOut) {
             self.set_mode(Mode::Login, w, cx)
         }
@@ -650,9 +673,14 @@ impl Account {
                     cx,
                 );
             }
-            Mode::Register => {
-                let date = birth_date(&self.value(Field::Birth, cx)).unwrap();
+            Mode::Register => self.send_code(w, cx),
+            Mode::Verify => {
+                let Some(date) = birth_date(&self.value(Field::Birth, cx)) else {
+                    return self.set_mode(Mode::Register, w, cx);
+                };
                 let input = Registration {
+                    challenge_id: self.challenge_id.clone(),
+                    otp: self.value(Field::Otp, cx),
                     username: self.value(Field::Username, cx),
                     full_name: self.value(Field::FullName, cx),
                     email: self.value(Field::Email, cx),
@@ -671,12 +699,66 @@ impl Account {
         }
     }
 
+    pub fn send_code(&mut self, w: &mut Window, cx: &mut Context<Self>) {
+        if self.pending.is_some()
+            || self.resend_in != 0
+            || !matches!(self.mode, Mode::Register | Mode::Verify)
+        {
+            return;
+        }
+        self.sending_code = true;
+        self.feedback = None;
+        let work = auth::request_otp(
+            self.value(Field::Username, cx),
+            self.value(Field::Email, cx),
+        );
+        self.run(Pending::Form, work, Self::code_sent, w, cx);
+    }
+
+    fn code_sent(
+        &mut self,
+        result: Result<String, String>,
+        w: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.sending_code = false;
+        let id = match result {
+            Ok(id) => id,
+            Err(message) => return self.fail("Chưa gửi được mã", message, w, cx),
+        };
+        self.challenge_id = id.clone();
+        self.input(Field::Otp)
+            .update(cx, |s, cx| s.set_value("", w, cx));
+        self.set_mode(Mode::Verify, w, cx);
+        self.resend_in = 60;
+        let start = std::time::Instant::now();
+        cx.spawn(async move |this, cx| {
+            loop {
+                cx.background_executor().timer(Duration::from_secs(1)).await;
+                if !this
+                    .update(cx, |s, cx| {
+                        if s.challenge_id != id {
+                            return false;
+                        }
+                        s.resend_in = 60u64.saturating_sub(start.elapsed().as_secs());
+                        cx.notify();
+                        s.resend_in != 0
+                    })
+                    .unwrap_or(false)
+                {
+                    break;
+                }
+            }
+        })
+        .detach();
+    }
+
     pub fn google_login(&mut self, w: &mut Window, cx: &mut Context<Self>) {
         if self.pending.is_some() || !self.google {
             return;
         }
         self.feedback = None;
-        self.errors = [None; 10];
+        self.errors = [None; 11];
         self.run(
             Pending::Google,
             self.auth.google_login(),
@@ -699,10 +781,13 @@ impl Account {
             Mode::Forgot => {
                 Some("Email có thể đã được gửi. Hãy kiểm tra hộp thư trước khi thử lại.")
             }
-            Mode::Register => {
+            Mode::Register => Some("Hãy yêu cầu mã mới sau 60 giây."),
+            Mode::Verify if self.sending_code => Some("Hãy yêu cầu mã mới sau 60 giây."),
+            Mode::Verify => {
                 Some("Tài khoản có thể đã được tạo. Hãy thử đăng nhập trước khi tạo lại.")
             }
         };
+        self.sending_code = false;
         self.feedback = message.map(|message| Feedback {
             error: true,
             title: "Đã dừng chờ",
@@ -781,7 +866,7 @@ impl Account {
         if profile.needs_username {
             self.stage = Stage::ChoosingName { confirm: false };
             self.feedback = None;
-            self.errors = [None; 10];
+            self.errors = [None; 11];
             self.scroll.set_offset(Default::default());
             for field in [Field::Username, Field::LoginName, Field::LoginPassword] {
                 self.input(field).update(cx, |s, cx| s.set_value("", w, cx));
@@ -849,6 +934,7 @@ impl Account {
     ) {
         match result {
             Ok(None) => {
+                self.set_mode(Mode::Register, w, cx);
                 self.fail(
                     "Chưa tạo được tài khoản",
                     "Tên đăng nhập hoặc email đã được sử dụng. Đổi một trong hai rồi thử lại. Nếu đây là tài khoản của bạn, hãy quay lại đăng nhập hoặc chọn Quên mật khẩu."

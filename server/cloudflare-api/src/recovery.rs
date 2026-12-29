@@ -64,7 +64,7 @@ fn quota_key(secret: &[u8], kind: &str, value: &str) -> Result<String> {
     Ok(hex(&mac.finalize().into_bytes()))
 }
 
-async fn quota(client: &mut Client, secret: &[u8], email: &str, ip: &str) -> Result<()> {
+pub(crate) async fn quota(client: &mut Client, secret: &[u8], email: &str, ip: &str) -> Result<()> {
     let tx = client.transaction().await?;
     let row = tx.query_typed_one("SELECT identity_key($1), floor(extract(epoch FROM clock_timestamp()))::bigint", &[(&email, Type::TEXT)]).await?;
     let key = quota_key(secret, "EMAIL", &row.get::<_, String>(0))?;

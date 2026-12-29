@@ -189,8 +189,11 @@ impl Account {
             (Mode::Login, true) => "Đang đăng nhập…",
             (Mode::Forgot, false) => "Gửi email khôi phục",
             (Mode::Forgot, true) => "Đang gửi yêu cầu…",
-            (Mode::Register, false) => "Tạo tài khoản",
-            (Mode::Register, true) => "Đang tạo tài khoản…",
+            (Mode::Register, false) => "Tiếp tục",
+            (Mode::Register, true) => "Đang gửi mã…",
+            (Mode::Verify, false) => "Tạo tài khoản",
+            (Mode::Verify, true) if self.sending_code => "Đang gửi lại mã…",
+            (Mode::Verify, true) => "Đang xác thực…",
         };
         col()
             .gap(px(S))
@@ -495,6 +498,28 @@ impl Account {
             .child(div().mt(px(S)).child(self.submit_button(cx)))
     }
 
+    fn verify_form(&self, cx: &mut Context<Self>) -> Div {
+        let email = self.input(Field::Email).read(cx).value();
+        let resend = if self.resend_in == 0 {
+            "Gửi lại mã".to_string()
+        } else {
+            format!("Gửi lại mã sau {} giây", self.resend_in)
+        };
+        col().w(px(FORM))
+            .child(row().mb(px(M)).child(self.stop(Stop::Back,
+                back().label("Sửa thông tin đăng ký").on_click(cx.listener(|s,_,w,cx| s.set_mode(Mode::Register,w,cx))))))
+            .child(heading("Xác thực email",DISPLAY,1))
+            .child(text(format!("Bước 2/2 · Nhập mã đã gửi đến {}", email.trim()),LABEL,DIM).mt(px(S)))
+            .child(text("Mã có hiệu lực 5 phút. Bạn có tối đa 5 lần nhập sai. Nếu chưa thấy thư, hãy kiểm tra thư rác.",LABEL,DIM).mt(px(XS)).mb(px(L)))
+            .when_some(self.feedback.as_ref(), |d,f| d.child(self.notice(f,cx)))
+            .child(self.field(Field::Otp,cx))
+            .child(div().mt(px(S)).child(self.submit_button(cx)))
+            .child(div().mt(px(M)).child(self.stop(Stop::Register,
+                Button::new("resend-otp").large().w_full().h(px(TARGET))
+                .disabled(self.resend_in>0 || self.pending.is_some()).label(resend)
+                .on_click(cx.listener(|s,_,w,cx| s.send_code(w,cx))))))
+    }
+
     fn register_form(&self, cx: &mut Context<Self>) -> Div {
         let value = self.input(Field::Password).read(cx).value();
         let pair = |a: Div, b: Div| row().items_start().gap(px(L)).mb(px(S)).child(a).child(b);
@@ -503,7 +528,7 @@ impl Account {
             .child(self.back(cx))
             .child(self.title(
                 "Tạo tài khoản",
-                "Điền đủ các ô bên dưới để bắt đầu trò chuyện.",
+                "Bước 1/2 · Khi bạn tiếp tục, SpaceLess sẽ gửi mã xác thực đến email bên dưới.",
             ))
             .when_some(self.feedback.as_ref(), |d, f| d.child(self.notice(f, cx)))
             .child(pair(
@@ -613,6 +638,7 @@ impl Render for Account {
                     Mode::Login => self.login_form(cx),
                     Mode::Forgot => self.forgot_form(cx),
                     Mode::Register => self.register_form(cx),
+                    Mode::Verify => self.verify_form(cx),
                 },
             }
         };
