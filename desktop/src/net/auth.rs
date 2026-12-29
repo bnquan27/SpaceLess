@@ -118,6 +118,8 @@ pub struct Profile {
 
 #[derive(Clone, Default, Serialize)]
 pub struct Registration {
+    pub challenge_id: String,
+    pub otp: String,
     pub username: String,
     pub password: String,
     pub full_name: String,
@@ -572,6 +574,32 @@ impl Auth {
     }
 }
 
+pub async fn request_otp(username: String, email: String) -> Result<String, String> {
+    let response = Api::configured()
+        .map_err(|_| "Chưa thể kết nối máy chủ.".to_string())?
+        .request(Method::POST, "auth/register/otp")
+        .json(&json!({"username": username, "email": email}))
+        .send()
+        .await
+        .map_err(|_| "Không thể gửi mã. Kiểm tra kết nối và thử lại.".to_string())?;
+    if !response.status().is_success() {
+        return Err(accepted(response)
+            .await
+            .err()
+            .map(|e| e.message)
+            .unwrap_or_default());
+    }
+    let body: Value = response
+        .json()
+        .await
+        .map_err(|_| INVALID_RESPONSE.to_string())?;
+    body["challenge_id"]
+        .as_str()
+        .filter(|s| !s.is_empty())
+        .map(str::to_owned)
+        .ok_or_else(|| INVALID_RESPONSE.to_string())
+}
+
 pub async fn register(input: Registration) -> Result<Option<Profile>, String> {
     let api = Api::configured()
         .map_err(|_| "Hiện chưa thể tạo tài khoản. Vui lòng thử lại sau.".to_string())?;
@@ -587,8 +615,12 @@ pub async fn register(input: Registration) -> Result<Option<Profile>, String> {
             profile.map(Some).map_err(|_| INVALID_RESPONSE.into())
         }
         StatusCode::CONFLICT => Ok(None),
-        StatusCode::BAD_REQUEST | StatusCode::UNPROCESSABLE_ENTITY => {
-            Err("Thông tin đăng ký không hợp lệ. Vui lòng kiểm tra lại.".into())
+        StatusCode::BAD_REQUEST | StatusCode::GONE | StatusCode::TOO_MANY_REQUESTS => {
+            Err(accepted(response)
+                .await
+                .err()
+                .map(|e| e.message)
+                .unwrap_or_default())
         }
         _ => Err("Không thể tạo tài khoản. Vui lòng thử lại sau.".into()),
     }

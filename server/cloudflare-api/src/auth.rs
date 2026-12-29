@@ -11,11 +11,14 @@ use unicode_normalization::UnicodeNormalization;
 use uuid::Uuid;
 use worker::{Env, Method, Request, Response};
 
+mod otp;
+
 const SESSION_SECONDS: i64 = 7 * 24 * 60 * 60;
 const DUMMY_HASH: &str = "$argon2id$v=19$m=19456,t=2,p=1$ZHVtbXktc2FsdC1zcGFjZWxlc3M$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
 
 #[derive(Clone, Copy, Debug)]
 pub enum AuthRoute {
+    RequestOtp,
     Register,
     Login,
     Refresh,
@@ -28,6 +31,7 @@ pub enum AuthRoute {
 impl AuthRoute {
     pub fn route(method: &Method, path: &str) -> Option<Self> {
         match (method, path) {
+            (Method::Post, "/api/v1/auth/register/otp") => Some(Self::RequestOtp),
             (Method::Post, "/api/v1/auth/register") => Some(Self::Register),
             (Method::Post, "/api/v1/auth/login") => Some(Self::Login),
             (Method::Post, "/api/v1/auth/refresh") => Some(Self::Refresh),
@@ -331,6 +335,8 @@ async fn login(req: Request, client: &mut Client, secret: &[u8]) -> Result<Respo
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Registration {
+    challenge_id: Uuid,
+    otp: String,
     username: String,
     password: String,
     full_name: String,
@@ -339,7 +345,7 @@ struct Registration {
     phone: String,
 }
 
-async fn register(req: Request, client: &mut Client) -> Result<Response> {
+async fn register(req: Request, client: &mut Client, secret: &[u8]) -> Result<Response> {
     let input: Registration = json_body(req).await?;
     let username = username(&input.username).map_err(|_| ApiError::bad_body())?;
     let normalize = |value: &str, max: usize| -> Result<String> {
@@ -361,13 +367,17 @@ async fn register(req: Request, client: &mut Client) -> Result<Response> {
     {
         return Err(ApiError::bad_body());
     }
+    let tx = client.transaction().await?;
+    if let Some(error) = otp::consume(&tx, secret, input.challenge_id, &email, &username, &input.otp).await? {
+        tx.commit().await?;
+        return Err(error);
+    }
     let salt =
         SaltString::encode_b64(Uuid::new_v4().as_bytes()).map_err(|_| ApiError::internal())?;
     let hash = Argon2::default()
         .hash_password(input.password.as_bytes(), &salt)
         .map_err(|_| ApiError::internal())?
         .to_string();
-    let tx = client.transaction().await?;
     let user_id = crate::db::snowflake(&tx).await?;
     tx.query_typed(
         "INSERT INTO users (id, username, full_name, password_hash) VALUES ($1, $2, $3, $4)",
@@ -575,6 +585,7 @@ async fn authenticated(
         AuthRoute::Me => Response::from_json(&profile(&tx, actor.user_id).await?)
             .map_err(|_| ApiError::internal())?,
         AuthRoute::Login
+        | AuthRoute::RequestOtp
         | AuthRoute::Register
         | AuthRoute::ChooseUsername
         | AuthRoute::UpdateProfile => {
@@ -611,7 +622,8 @@ pub async fn handle(
         return Err(ApiError::unavailable());
     }
     match route {
-        AuthRoute::Register => register(req, client).await,
+        AuthRoute::RequestOtp => otp::request(req, client, jwt_secret, env).await,
+        AuthRoute::Register => register(req, client, jwt_secret).await,
         AuthRoute::Login => login(req, client, jwt_secret).await,
         AuthRoute::ChooseUsername | AuthRoute::UpdateProfile => {
             update_profile(req, client, jwt_secret, env).await
