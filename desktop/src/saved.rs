@@ -20,7 +20,7 @@ const LOOKS: &str = "preferences.json";
 #[serde(default)]
 pub struct Saved {
     pub mochi_cache: String,
-    pub mochi_review: bool,
+    pub mochi_corrections: String,
     pub recent: Vec<Id>,
     pub drafts: BTreeMap<Id, String>,
     pub nicknames: BTreeMap<Id, String>,
@@ -126,6 +126,9 @@ mod tests {
             assert_eq!(parse(&std::fs::read(&file).unwrap()), saved);
             assert_eq!(parse(b"{"), Saved::default());
             assert_eq!(parse(b"{\"later\":1}"), Saved::default());
+            let old = parse(br#"{"mochi_cache":"legacy"}"#);
+            assert_eq!(old.mochi_cache, "legacy");
+            assert!(old.mochi_corrections.is_empty());
             std::fs::remove_dir_all(folder).unwrap();
         });
     }

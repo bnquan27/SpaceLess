@@ -7,7 +7,7 @@ use super::{
     voice::Call,
 };
 use crate::{
-    assistant::{Command, Event, Memory, Session},
+    assistant::{Command, CorrectionBook, Event, Memory, SavedCorrection, Session},
     markup,
     model::{Id, RoomKind, Snapshot, plain},
     net,
@@ -18,16 +18,26 @@ use gpui::{Context, Window};
 use gpui_component::WindowExt;
 use serde_json::{Value, json};
 use std::{
-    collections::{HashSet, VecDeque},
+    collections::{HashMap, HashSet, VecDeque},
     time::{Duration, Instant},
 };
 
+mod correction;
+mod edits;
 mod share;
+#[cfg(any(test, feature = "qa"))]
+mod vocabulary;
 pub(super) use share::Photo;
 use share::{COMPOSE, PREPARE, REPLACE, Share};
 
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+pub(super) struct LineKey {
+    epoch: u64,
+    pub(super) ordinal: usize,
+}
+
 pub enum Action {
-    ToggleReview,
+    Confirm(u64, u64),
     ViewPhoto,
     Start,
     Forget,
@@ -46,6 +56,10 @@ struct Request {
     args: Value,
 }
 impl Request {
+    fn drafts_message(&self) -> bool {
+        matches!(self.name.as_str(), DM | PREPARE | "sendMessageToChannel" | "replyByDictation")
+    }
+
     fn replacing(&self) -> bool {
         self.name == REPLACE || (self.name == "showImages" && self.args["replace"] == true)
     }
@@ -110,12 +124,25 @@ pub struct Mochi {
     change_pending: bool,
     pub speed: f32,
     pub messages: Vec<(bool, String)>,
+    removed: usize,
+    pub(super) book: CorrectionBook,
+    pub(super) editor: Option<super::mochi_ui::Editor>,
+    book_user: Option<Id>,
+    scopes: HashMap<LineKey, (Id, Vec<usize>)>,
+    scope_data: std::sync::Weak<Snapshot>,
+    edits: HashMap<LineKey, String>,
+    history_len: usize,
+    originals: HashSet<LineKey>,
+    #[cfg(any(test, feature = "qa"))]
+    qa_correction: Option<String>,
     pub galleries: VecDeque<(usize, Vec<std::sync::Arc<gpui::Image>>, share::WebImages)>,
     pub choices: Vec<String>,
     pub share: bool,
     pub settings: bool,
     pub mini: bool,
     session: Option<Session>,
+    #[cfg(feature = "qa")]
+    trial: Option<vocabulary::Trial>,
     pending: VecDeque<Request>,
     seen: HashSet<String>,
     current: Option<Request>,
@@ -126,6 +153,7 @@ pub struct Mochi {
     share_room: Option<Id>,
     turn: bool,
     speaking: bool,
+    review_speech: bool,
     pub(super) epoch: u64,
     failed: bool,
     web_guard: bool,
@@ -151,12 +179,25 @@ impl Default for Mochi {
             change_pending: false,
             speed: 1.,
             messages: vec![],
+            removed: 0,
+            book: CorrectionBook::default(),
+            editor: None,
+            book_user: None,
+            scopes: HashMap::new(),
+            scope_data: std::sync::Weak::new(),
+            edits: HashMap::new(),
+            history_len: 0,
+            originals: HashSet::new(),
+            #[cfg(any(test, feature = "qa"))]
+            qa_correction: None,
             galleries: VecDeque::new(),
             choices: vec![],
             share: false,
             settings: false,
             mini: true,
             session: None,
+            #[cfg(feature = "qa")]
+            trial: None,
             pending: VecDeque::new(),
             seen: HashSet::new(),
             current: None,
@@ -167,6 +208,7 @@ impl Default for Mochi {
             share_room: None,
             turn: false,
             speaking: false,
+            review_speech: false,
             epoch: 0,
             failed: false,
             web_guard: false,
@@ -388,9 +430,74 @@ fn draft(args: &Value) -> Result<&str, &'static str> {
 }
 
 impl Mochi {
+    fn line_key(&self, i: usize) -> LineKey {
+        LineKey {
+            epoch: self.epoch,
+            ordinal: self.removed + i,
+        }
+    }
+
+    pub(super) fn display_line(&self, i: usize) -> Option<(LineKey, String, bool)> {
+        let key = self.line_key(i);
+        let (true, raw) = self.messages.get(i)? else {
+            return None;
+        };
+        if self.input_line == Some(i) || key.ordinal < self.history_len || share::confirms(raw) {
+            return None;
+        }
+        #[cfg(any(test, feature = "qa"))]
+        let pair_rule;
+        #[cfg(any(test, feature = "qa"))]
+        let rules = match self.qa_correction.as_deref() {
+            Some("1") => correction::QA_RULES,
+            Some(pair) => {
+                let (phrase, replacement) = pair.split_once('|')?;
+                pair_rule = [correction::CorrectionRule {
+                    phrase,
+                    replacement,
+                }];
+                &pair_rule[..]
+            }
+            None => &[],
+        };
+        #[cfg(not(any(test, feature = "qa")))]
+        let rules: &[correction::CorrectionRule<'_>] = &[];
+        let display = if let Some(edit) = self.edits.get(&key) {
+            edit.clone()
+        } else {
+            let personal = self.personal_rules(key, raw);
+            let selected = if personal.is_empty() {
+                rules
+            } else {
+                &personal[..]
+            };
+            correction::correct(raw, selected)?.text
+        };
+        let original = self.originals.contains(&key);
+        Some((key, if original { raw.clone() } else { display }, original))
+    }
+
+    pub(super) fn toggle_original(&mut self, key: LineKey, raw: &str) {
+        let Some(i) = key.ordinal.checked_sub(self.removed) else {
+            return;
+        };
+        if key.epoch == self.epoch
+            && self.messages.get(i).is_some_and(|(_, text)| text == raw)
+            && self.display_line(i).is_some()
+            && !self.originals.remove(&key)
+        {
+            self.originals.insert(key);
+        }
+    }
+
     fn add_line(&mut self, user: bool, text: String) {
         self.messages.push((user, text));
         if self.messages.len() > 100 {
+            let old = self.line_key(0);
+            self.originals.remove(&old);
+            self.edits.remove(&old);
+            self.scopes.remove(&old);
+            self.removed += 1;
             self.messages.remove(0);
             self.input_line = self.input_line.and_then(|i| i.checked_sub(1));
             self.galleries.retain_mut(|(index, _, _)| {
@@ -463,10 +570,18 @@ impl Mochi {
             self.reply_status(other, "cancelled");
         }
     }
+    pub(super) fn sending(&self) -> bool {
+        matches!(self.step, Step::Sending)
+    }
+
+    pub(super) fn review_key(&self) -> Option<(u64, u64)> {
+        matches!(self.step, Step::Review).then_some((self.epoch, self.tag))
+    }
+
     fn finish(&mut self, status: &'static str) {
-        if status != "cancelled"
-            && self.prepared.is_some()
-            && self.current.as_ref().is_some_and(Request::replacing)
+        if self.prepared.is_some()
+            && ((status == "failed" && self.sending())
+                || (status != "cancelled" && self.current.as_ref().is_some_and(Request::replacing)))
             && self.show_review(status).is_ok()
         {
             return;
@@ -593,7 +708,6 @@ impl Mochi {
     fn browser_result(
         &mut self,
         result: Result<Value, net::workspace::Fault>,
-        auth: net::auth::Auth,
         data: Option<&Snapshot>,
     ) {
         if !matches!(self.step, Step::Browsing) {
@@ -622,10 +736,7 @@ impl Mochi {
             return;
         }
         if self.prepared.is_some() {
-            if let Err(e) = data
-                .ok_or("cancelled")
-                .and_then(|data| self.collected(&page, auth, data))
-            {
+            if let Err(e) = data.ok_or("cancelled").and_then(|_| self.collected(&page)) {
                 self.finish(e)
             }
             return;
@@ -684,9 +795,8 @@ impl Mochi {
         }
         self.finish("ok");
     }
-    fn send(
+    fn prepare_message(
         &mut self,
-        auth: crate::net::auth::Auth,
         data: &Snapshot,
         target: Target,
         reply: Option<Id>,
@@ -695,12 +805,25 @@ impl Mochi {
             return Err("not_allowed");
         }
         let text = draft(&self.current.as_ref().unwrap().args)?;
-        let mut body = json!({"content":text,"upload_ids":[]});
-        if let Some(id) = reply {
-            body["reply_to"] = json!(id)
-        }
-        self.dispatch(forward::send(auth, target, body, client_id()));
-        Ok(())
+        let name = match target {
+            Target::Friend(id) => {
+                let p = data.friends.iter().find(|p| p.user_id == id).ok_or("not_found")?;
+                format!("{} @{}", p.full_name, p.username)
+            }
+            Target::Room(id) => {
+                let room = data.room(id).ok_or("not_found")?;
+                room.channel_id
+                    .and_then(|id| data.channel(id))
+                    .map(|group| format!("{} / {}", group.channel_name, room.room_name))
+                    .unwrap_or_else(|| room.room_name.clone())
+            }
+        };
+        let mut share = Share::new(target, name);
+        share.text = text.to_owned();
+        share.reply = reply;
+        self.prepared = Some(share);
+        self.web_guard = true;
+        self.show_review("review_required")
     }
     fn dispatch(
         &mut self,
@@ -750,28 +873,51 @@ impl Workspace {
         };
     }
     pub(super) fn mochi_action(&mut self, action: Action, w: &mut Window, cx: &mut Context<Self>) {
+        #[cfg(feature = "qa")]
+        let channel = self.current();
         let m = &mut self.mochi;
         match action {
             Action::Forget => {
+                self.saved.mochi_corrections.clear();
                 m.messages.clear();
                 m.name = "Mochi".into();
                 self.stop_mochi();
             }
             Action::Start if !m.active => {
                 let Some(data) = &self.data else { return };
+                m.book_user = Some(data.profile.user_id);
+                m.book =
+                    CorrectionBook::decode(data.profile.user_id, &self.saved.mochi_corrections)
+                        .unwrap_or_default();
+                #[cfg(feature = "qa")]
+                {
+                    m.qa_correction = std::env::var("MOCHI_QA_CORRECTIONS").ok();
+                }
                 if let Some(memory) = Memory::decode(data.profile.user_id, &self.saved.mochi_cache)
                 {
                     m.name = memory.name;
                     m.messages = memory.messages;
+                    m.history_len = m.messages.len();
                     m.turn = true;
                 }
                 m.active = true;
                 m.status = "Đang kết nối…".into();
+                #[cfg(feature = "qa")]
+                let vocabulary = {
+                    m.trial = vocabulary::Trial::start(data, channel);
+                    m.trial
+                        .as_ref()
+                        .map(|t| t.words.clone())
+                        .unwrap_or_default()
+                };
+                #[cfg(not(feature = "qa"))]
+                let vocabulary = Vec::new();
                 m.session = Some(Session::start(
                     self.auth.clone(),
                     m.voice.clone(),
                     m.context(),
                     self.saved.wish.clone(),
+                    vocabulary,
                 ));
                 let epoch = m.epoch;
                 cx.spawn_in(w, async move |this, cx| {
@@ -804,10 +950,6 @@ impl Workspace {
                 m.change_pending = m.active;
                 m.apply_voice();
             }
-            Action::ToggleReview => {
-                self.saved.mochi_review = !self.saved.mochi_review;
-                self.keep();
-            }
             Action::Speed(v) => m.speed = v.clamp(0.5, 2.),
             _ if !m.active => return,
             Action::ViewPhoto => {
@@ -836,7 +978,7 @@ impl Workspace {
             Action::Choose(0) if matches!(m.step, Step::ConfirmBrowser) => {
                 m.browse(self.auth.clone())
             }
-            Action::Choose(0) if matches!(m.step, Step::Review) => {
+            Action::Confirm(epoch, tag) if m.review_key() == Some((epoch, tag)) => {
                 if let Err(e) = self
                     .data
                     .as_deref()
@@ -872,10 +1014,9 @@ impl Workspace {
                                 d,
                                 Target::Friend(id),
                                 m.choices[i].clone(),
-                                false,
                             )
                         } else {
-                            m.send(self.auth.clone(), d, Target::Friend(id), None)
+                            m.prepare_message(d, Target::Friend(id), None)
                         }
                     });
                 if let Err(status) = result {
@@ -918,7 +1059,7 @@ impl Workspace {
                 m.fetch_web(self.auth.clone(), body);
                 m.status = "Đang tìm ảnh trên DuckDuckGo…".into();
             }
-            COMPOSE => m.compose_share(self.auth.clone(), data)?,
+            COMPOSE => m.compose_share()?,
             PREPARE if args.get("recipient").is_none() => {
                 let id = text_room(data, channel, self.place, args)?;
                 let room = data.room(id).ok_or("not_found")?;
@@ -927,13 +1068,7 @@ impl Workspace {
                     .and_then(|c| data.channel(c))
                     .ok_or("not_found")?;
                 let name = format!("{} / {}", channel.channel_name, room.room_name);
-                m.start_share(
-                    self.auth.clone(),
-                    data,
-                    Target::Room(id),
-                    name,
-                    !self.saved.mochi_review,
-                )?;
+                m.start_share(self.auth.clone(), data, Target::Room(id), name)?;
             }
             "webBrowser" => {
                 let value = args["value"].as_str().unwrap_or_default();
@@ -1010,7 +1145,7 @@ impl Workspace {
             }
             "sendMessageToChannel" => {
                 let room = text_room(data, channel, self.place, args)?;
-                m.send(self.auth.clone(), data, Target::Room(room), None)?;
+                m.prepare_message(data, Target::Room(room), None)?;
             }
             "recallMessage" => {
                 let Place::Room(id) = self.place else {
@@ -1140,22 +1275,16 @@ impl Workspace {
                 if people.len() == 1 {
                     let target = Target::Friend(people[0].0);
                     if request.name == PREPARE {
-                        m.start_share(
-                            self.auth.clone(),
-                            data,
-                            target,
-                            people[0].1.clone(),
-                            !self.saved.mochi_review,
-                        )?;
+                        m.start_share(self.auth.clone(), data, target, people[0].1.clone())?;
                     } else {
-                        m.send(self.auth.clone(), data, target, None)?;
+                        m.prepare_message(data, target, None)?;
                     }
                 } else {
                     (m.people, m.choices) = people.into_iter().unzip();
                     m.step = Step::Choosing;
                     m.mini = false;
                     m.settings = false;
-                    m.status = "Trùng tên. Chọn người nhận để gửi.".into();
+                    m.status = "Trùng tên. Chọn người nhận để xem bản nháp.".into();
                 }
             }
             _ => return Err("not_allowed"),
@@ -1168,20 +1297,40 @@ impl Workspace {
         if !matches!(m.step, Step::Review) || m.speaking {
             return;
         }
-        let send = share::confirms(&m.utterance);
+        let send = m.review_speech && share::confirms(&m.utterance);
         let cancel = share::cancels(&m.utterance);
+        let redraft = share::redrafts(&m.utterance);
+        if redraft && Instant::now() < m.deadline {
+            let next = m.current.take();
+            m.finish("cancelled");
+            if m.review_speech {
+                m.failed = false;
+                m.web_guard = false;
+            }
+            if let Some(request) = next {
+                if request.drafts_message() && m.review_speech {
+                    m.pending.push_back(request);
+                } else {
+                    m.reply_status(request, "ignored");
+                }
+            }
+            m.review_speech = false;
+            m.utterance.clear();
+            return;
+        }
         let replace = share::wants_other_images(&m.utterance);
         let replace_all = share::other_set(&m.utterance);
         let tool_matches = m
             .current
             .as_ref()
             .is_some_and(|r| (send && r.name == "confirmWebMessage") || (replace && r.replacing()));
-        if !turn_end && !tool_matches {
+        if !turn_end && !tool_matches && !cancel {
             return;
         }
         if !tool_matches && let Some(request) = m.current.take() {
             m.reply_status(request, "ignored");
         }
+        m.review_speech = false;
         m.utterance.clear();
         if cancel || Instant::now() >= m.deadline {
             m.finish("cancelled");
@@ -1210,6 +1359,7 @@ impl Workspace {
     }
 
     fn mochi_event(&mut self, event: Event) {
+        let channel = self.current();
         let m = &mut self.mochi;
         match event {
             Event::Ready(voice) if voice == m.voice => {
@@ -1234,6 +1384,7 @@ impl Workspace {
             Event::Speech(active) => {
                 m.speaking = active;
                 if active {
+                    m.review_speech = matches!(m.step, Step::Review);
                     m.input_line = None;
                     m.utterance.clear();
                 } else if !active {
@@ -1245,12 +1396,17 @@ impl Workspace {
                     return;
                 }
                 let spoken = user && !text.trim().is_empty();
+                let new_input = user && m.input_line.is_none();
                 m.transcribe(user, text);
+                self.mochi_scroll.scroll_to_bottom();
+                if new_input && let (Some(channel), Some(data)) = (channel, &self.data) {
+                    m.capture_scope(channel, data);
+                }
                 if spoken {
                     m.failed = false;
                     if m.prepared.is_none() {
                         m.web_guard = false;
-                    } else if !matches!(m.step, Step::Review) && share::cancels(&m.utterance) {
+                    } else if !matches!(m.step, Step::Review | Step::Sending) && share::cancels(&m.utterance) {
                         m.finish("cancelled");
                     }
                 }
@@ -1279,7 +1435,8 @@ impl Workspace {
                 }
                 if matches!(m.step, Step::Review) {
                     if m.current.is_none()
-                        && (request.replacing() || request.name == "confirmWebMessage")
+                        && (request.replacing() || (m.review_speech &&
+                            (request.name == "confirmWebMessage" || request.drafts_message())))
                     {
                         m.current = Some(request);
                         self.review_voice(false);
@@ -1316,7 +1473,11 @@ impl Workspace {
                 if m.current.as_ref().is_some_and(|r| r.id == id)
                     && !matches!(m.step, Step::Sending)
                 {
-                    m.current = None;
+                    let replacing = m.current.take().is_some_and(|r| r.replacing());
+                    if replacing && m.prepared.is_some() && matches!(m.step, Step::Browsing) {
+                        let _ = m.show_review("cancelled");
+                        return;
+                    }
                     if matches!(m.step, Step::Review) {
                         return;
                     }
@@ -1352,14 +1513,13 @@ impl Workspace {
                         message: Some(text),
                     });
                     m.finish("ok");
-                } else if let Err(status) =
-                    m.send(self.auth.clone(), data, Target::Room(room), Some(id))
-                {
+                } else if let Err(status) = m.prepare_message(data, Target::Room(room), Some(id)) {
                     m.finish(status);
                 }
             }
-            Event::Sent(tag, status) if tag == m.tag => {
+            Event::Sent(tag, status) if tag == m.tag && matches!(m.step, Step::Sending) => {
                 m.finish(status);
+                self.mochi_scroll.scroll_to_bottom();
                 self.refresh(|_, _, _| {});
             }
             _ => {}
@@ -1367,6 +1527,18 @@ impl Workspace {
     }
 
     fn poll_mochi(&mut self, w: &mut Window, cx: &mut Context<Self>) {
+        self.mochi.validate_scopes(self.data.as_ref());
+        #[cfg(feature = "qa")]
+        {
+            let channel = self.current();
+            if let Some(trial) = &mut self.mochi.trial
+                && !trial.current(self.data.as_ref(), channel)
+            {
+                self.stop_mochi();
+                cx.notify();
+                return;
+            }
+        }
         for _ in 0..64 {
             let Ok(event) = self.mochi.session.as_mut().unwrap().inbox.try_recv() else {
                 break;
@@ -1374,7 +1546,8 @@ impl Workspace {
             match event {
                 Event::Browser(tag, result) if tag == self.mochi.tag => {
                     self.mochi
-                        .browser_result(result, self.auth.clone(), self.data.as_deref())
+                        .browser_result(result, self.data.as_deref());
+                    self.mochi_scroll.scroll_to_bottom();
                 }
                 _ => self.mochi_event(event),
             }
@@ -1435,6 +1608,42 @@ impl Workspace {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn display_only_corrects_closed_new_input_and_tracks_evictions() {
+        let mut m = Mochi::default();
+        m.qa_correction = Some("1".into());
+        let raw = correction::QA_RULES[0].phrase;
+        m.add_line(true, raw.into());
+        m.history_len = 1;
+        m.transcribe(true, "giúp tôi".into());
+        m.transcribe(false, raw.into());
+        m.transcribe(true, raw.into());
+        assert!(m.display_line(1).is_none());
+        m.input_line = None;
+        assert!(m.display_line(0).is_none());
+        assert!(m.display_line(2).is_none());
+        let snapshot = m.messages.clone();
+        let (key, text, original) = m.display_line(1).unwrap();
+        assert!(!original);
+        assert_eq!(text, correction::QA_RULES[0].replacement);
+        m.toggle_original(key, "stale");
+        assert!(!m.display_line(1).unwrap().2);
+        m.toggle_original(key, raw);
+        assert_eq!(m.display_line(1).unwrap().1, raw);
+        assert_eq!(m.messages, snapshot);
+        assert_eq!(m.utterance, raw);
+        for _ in 0..98 {
+            m.add_line(false, "ảnh".into());
+        }
+        assert!(m.display_line(0).unwrap().2);
+        m.toggle_original(key, raw);
+        assert!(!m.display_line(0).unwrap().2);
+        m.toggle_original(key, raw);
+        m.add_line(true, raw.into());
+        assert!(m.originals.is_empty());
+        assert!(!m.display_line(99).unwrap().2);
+    }
+
     #[test]
     fn transcript_keeps_speaker_boundaries_and_handles_incremental_and_cumulative_input() {
         let mut m = Mochi::default();
@@ -1608,6 +1817,50 @@ mod tests {
             let events=session.events.clone();
             s.mochi.session=Some(session);
             s.mochi.active=true;
+            s.mochi_event(Event::Tool{id:"direct-review".into(),name:DM.into(),args:json!({"recipient":"Thanh Bình","draft":"Hẹn gặp lại"})});
+            s.poll_mochi(w,cx);
+            assert!(matches!(s.mochi.step,Step::Review), "direct message bypassed review");
+            assert!(matches!(out.try_recv(),Ok(Command::Result{status:"review_required",..})));
+            s.mochi_action(Action::Cancel,w,cx);
+            s.mochi.failed=false;
+            s.mochi.web_guard=false;
+            s.mochi_event(Event::Tool{id:"channel-review".into(),name:"sendMessageToChannel".into(),args:json!({"channel":"A","room":"Tài liệu","draft":"OK"})});
+            s.poll_mochi(w,cx);
+            assert!(matches!(out.try_recv(),Ok(Command::Result{status:"review_required",..})));
+            s.mochi_event(Event::Tool{id:"unprompted".into(),name:"confirmWebMessage".into(),args:json!({})});
+            s.mochi_event(Event::TurnEnd);
+            assert!(matches!(out.try_recv(),Ok(Command::Result{status:"ignored",..})));
+            assert!(s.mochi.review_key().is_some());
+            s.mochi_action(Action::Cancel,w,cx);
+            s.mochi.failed=false;
+            s.mochi.web_guard=false;
+            for (i,refusal) in ["À không. À không, à không.", "Không, mình muốn gửi nội dung khác"].iter().enumerate() {
+                s.mochi_event(Event::Text(true,"Soạn tin".into()));
+                s.mochi_event(Event::Tool{id:format!("old-{i}"),name:DM.into(),args:json!({"recipient":"Thanh Bình","draft":"Cũ"})});
+                s.poll_mochi(w,cx);
+                assert!(matches!(out.try_recv(),Ok(Command::Result{status:"review_required",..})));
+                let (epoch,tag)=s.mochi.review_key().unwrap();
+                s.mochi_event(Event::Speech(true));
+                s.mochi_event(Event::Text(true,refusal.to_string()));
+                s.mochi_event(Event::Speech(false));
+                if i==0 {
+                    s.mochi_event(Event::TurnEnd);
+                    assert!(s.mochi.prepared.is_none(),"refusal left the old draft active");
+                    s.mochi_event(Event::Speech(true));
+                    s.mochi_event(Event::Text(true,"Nhắn Bình là hẹn mai".into()));
+                    s.mochi_event(Event::Speech(false));
+                }
+                s.mochi_event(Event::Tool{id:format!("new-{i}"),name:DM.into(),args:json!({"recipient":"Thanh Bình","draft":"Hẹn mai"})});
+                s.mochi_event(Event::TurnEnd);
+                s.poll_mochi(w,cx);
+                assert!(matches!(out.try_recv(),Ok(Command::Result{status:"review_required",..})));
+                s.mochi_action(Action::Confirm(epoch,tag),w,cx);
+                assert!(s.mochi.review_key().is_some());
+                assert_eq!(s.mochi.prepared.as_ref().unwrap().text,"Hẹn mai");
+                s.mochi_action(Action::Cancel,w,cx);
+            }
+            s.mochi.failed=false;
+            s.mochi.web_guard=false;
             let enqueue=|id:&str,name:&str,target:&str|{
                 events.send(Event::Tool{id:id.into(),name:name.into(),args:json!({"name":target})}).ok().unwrap();
             };
@@ -1620,7 +1873,7 @@ mod tests {
             assert!(s.mochi.prepared.is_none());
             assert_eq!(s.mochi.current.as_ref().unwrap().args,json!({"action":"search","value":"red panda habitat"}));
             let result=json!({"host":"html.duckduckgo.com","items":[],"sources":[{"title":"WWF","url":"https://example.org","text":"Eastern Himalayas"}]});
-            s.mochi.browser_result(Ok(json!({"location":{"url":"https://html.duckduckgo.com/html/","y":0},"message":result.to_string()})),s.auth.clone(),s.data.as_deref());
+            s.mochi.browser_result(Ok(json!({"location":{"url":"https://html.duckduckgo.com/html/","y":0},"message":result.to_string()})),s.data.as_deref());
             assert!(matches!(out.try_recv(),Ok(Command::Result{status:"answer_only",name,message:Some(text),..}) if name==PREPARE && text.contains("Eastern Himalayas")));
             enqueue("wrong-send",COMPOSE,"");
             s.poll_mochi(w,cx);
@@ -1634,14 +1887,14 @@ mod tests {
             s.mochi.step=Step::Browsing;
             let photo=json!({"data":"/9j/2Q=="});
             let page=json!({"photos":[photo,photo,photo]});
-            s.mochi.browser_result(Ok(page),s.auth.clone(),None);
+            s.mochi.browser_result(Ok(page),None);
             assert_eq!(s.mochi.galleries.back().unwrap().1.len(),3);
             let mut again=Request{id:"again".into(),name:"replaceImages".into(),args:json!({"imageQuery":"Alexander the Great","index":2})};
             assert_eq!(again.route().unwrap(),"replaceImages");
             s.mochi.current=Some(again);
             s.mochi.step=Step::Browsing;
             let alt=|n:u8|json!({"data":base64::Engine::encode(&base64::engine::general_purpose::STANDARD,[255,216,255,n,255,217])});
-            s.mochi.browser_result(Ok(json!({"photos":[photo,alt(1),alt(2),alt(3),alt(4)]})),s.auth.clone(),None);
+            s.mochi.browser_result(Ok(json!({"photos":[photo,alt(1),alt(2),alt(3),alt(4)]})),None);
             assert_eq!(s.mochi.galleries.len(),1);
             let images=&s.mochi.galleries.back().unwrap().1;
             assert_eq!(images[0].bytes,images[2].bytes);
@@ -1659,7 +1912,7 @@ mod tests {
             s.mochi.failed=false;
             s.mochi.current=Some(Request{id:"locked".into(),name:PREPARE.into(),args:json!({"recipient":"binh","query":"cats","imageQuery":"cats"})});
             s.mochi.utterance="Tóm tắt về mèo và gửi kèm ảnh cho Bình".into();
-            s.mochi.prepared=Some(share::Share::new(Target::Friend(Id(4)),"Thanh Bình".into(),false));
+            s.mochi.prepared=Some(share::Share::new(Target::Friend(Id(4)),"Thanh Bình".into()));
             s.mochi.web_guard=true;
             s.mochi.step=Step::Browsing;
             let jpeg=base64::Engine::encode(&base64::engine::general_purpose::STANDARD,[255,216,255,217]);
@@ -1696,7 +1949,7 @@ mod tests {
             assert_eq!(body,json!({"action":"research","imageQuery":"felines","count":5,"refresh":true}));
             let draft=s.mochi.prepared.as_ref().unwrap().text.clone();
             let candidates=json!({"photos":[photo,alt(1),alt(2),alt(3),alt(4)]});
-            s.mochi.browser_result(Ok(candidates),s.auth.clone(),s.data.as_deref());
+            s.mochi.browser_result(Ok(candidates),s.data.as_deref());
             assert!(matches!(out.try_recv(),Ok(Command::Result{status:"draft_updated",..})));
             assert!(matches!(s.mochi.step,Step::Review));
             let after_change=s.mochi.tag;
@@ -1713,13 +1966,13 @@ mod tests {
             assert_eq!(changed.photos[0].preview.bytes,[255,216,255,1,255,217]);
             s.mochi.current=Some(Request{id:"repeated".into(),name:REPLACE.into(),args:json!({})});
             s.mochi.step=Step::Browsing;
-            s.mochi.browser_result(Ok(json!({"photos":[photo,alt(1),photo,photo,photo]})),s.auth.clone(),s.data.as_deref());
+            s.mochi.browser_result(Ok(json!({"photos":[photo,alt(1),photo,photo,photo]})),s.data.as_deref());
             assert!(matches!(out.try_recv(),Ok(Command::Result{status:"no_images",..})));
             assert_eq!(s.mochi.prepared.as_ref().unwrap().photos[0].preview.bytes,[255,216,255,1,255,217]);
             s.mochi_event(Event::Text(true,"Đổi cho tôi sang hình khác.".into()));
             s.mochi_event(Event::TurnEnd);
             assert!(matches!(s.mochi.step,Step::Browsing));
-            s.mochi.browser_result(Ok(json!({"photos":[photo,alt(1),alt(2),alt(3),alt(4)]})),s.auth.clone(),s.data.as_deref());
+            s.mochi.browser_result(Ok(json!({"photos":[photo,alt(1),alt(2),alt(3),alt(4)]})),s.data.as_deref());
             assert!(out.try_recv().is_err());
             assert_eq!(s.mochi.prepared.as_ref().unwrap().photos[0].preview.bytes,[255,216,255,2,255,217]);
             s.mochi_event(Event::Cancel("compose".into()));
@@ -1733,8 +1986,10 @@ mod tests {
             for (i,utterance) in ["Gửi!", "Gửi đi.", "Send it","Gởi đi","Gửi luôn đi","Ừ, gửi cho anh đi","Được rồi, gửi đi em"].iter().enumerate() {
                 s.mochi.step=Step::Review;
                 s.mochi.web_guard=true;
-                s.mochi.prepared=Some(Share::new(Target::Friend(Id(999)),"removed".into(),false));
+                s.mochi.prepared=Some(Share::new(Target::Friend(Id(999)),"removed".into()));
+                s.mochi_event(Event::Speech(true));
                 s.mochi_event(Event::Text(true,utterance.to_string()));
+                s.mochi_event(Event::Speech(false));
                 if i==1 {
                     s.mochi_event(Event::Tool{id:"confirm".into(),name:"confirmWebMessage".into(),args:json!({})});
                     assert!(matches!(out.try_recv(),Ok(Command::Result{status:"not_allowed",..})));
@@ -1755,12 +2010,13 @@ mod tests {
             s.mochi_action(Action::ViewPhoto,w,cx);
             assert!(matches!(replies.try_recv(),Ok(Command::Photo(bytes)) if bytes.starts_with(&[255,216,255])));
             assert!(s.mochi.attached.is_some());
-            s.mochi.prepared=Some(Share::new(Target::Friend(Id(4)),"Thanh Bình".into(),false));
+            s.mochi.prepared=Some(Share::new(Target::Friend(Id(4)),"Thanh Bình".into()));
             s.mochi.prepared.as_mut().unwrap().text="test".into();
             s.mochi.step=Step::Review;
             s.mochi.deadline=Instant::now()+Duration::from_secs(120);
             s.mochi.web_guard=true;
             s.mochi_event(Event::Speech(true));
+            let (epoch,review_tag)=s.mochi.review_key().unwrap();
             s.mochi_event(Event::Text(true,"Gửi".into()));
             s.mochi_event(Event::Tool{id:"voice".into(),name:"confirmWebMessage".into(),args:json!({})});
             s.mochi_event(Event::Text(false,"Đã nghe".into()));
@@ -1773,9 +2029,23 @@ mod tests {
             let tag=s.mochi.tag;
             s.mochi_event(Event::TurnEnd);
             assert_eq!(s.mochi.tag,tag);
-            assert!(s.mochi.prepared.is_none());
+            assert!(s.mochi.prepared.is_some());
             s.mochi.finish("failed");
+            assert!(s.mochi.prepared.is_some(), "failed send lost the draft");
             assert!(matches!(replies.try_recv(),Ok(Command::Result{status:"failed",id,..}) if id=="voice"));
+            s.mochi_action(Action::Confirm(epoch,review_tag),w,cx);
+            s.mochi_event(Event::Sent(tag,"sent"));
+            s.mochi_event(Event::Text(true,"OK".into()));
+            s.mochi_event(Event::TurnEnd);
+            assert!(s.mochi.review_key().is_some());
+            assert_eq!(s.mochi.prepared.as_ref().unwrap().text,"test");
+            s.mochi_event(Event::Speech(true));
+            s.mochi_event(Event::Text(true,"OK".into()));
+            s.mochi_event(Event::Speech(false));
+            s.mochi_event(Event::TurnEnd);
+            assert!(s.mochi.sending());
+            s.mochi.finish("sent");
+            assert!(s.mochi.prepared.is_none());
             s.mochi=previous;
             s.mochi.messages.clear();
             s.mochi.galleries.clear();
