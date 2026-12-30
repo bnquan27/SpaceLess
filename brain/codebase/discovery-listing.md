@@ -1,0 +1,7 @@
+# Khám phá kênh và lưu chủ đề
+
+- Khi nhiều API Khám phá cùng trả 404 trên staging, kiểm tra phiên bản Worker đang phục vụ và lịch sử migration, gồm `server/migrations/0013_discovery.sql` và `0014_discovery_ranking.sql`. Gọi lại bằng phiên đã xác thực để phân biệt thiếu route với danh sách hợp lệ nhưng rỗng.
+- Với `/channels/{id}/discovery`, phân biệt lưu nháp (`enabled: false`) và công khai. Chụp trạng thái bằng GET trước và sau PUT. Nếu kênh chưa đủ điều kiện công khai, PUT bị từ chối phải giữ nguyên chủ đề đã lưu. Khi đủ điều kiện, đổi chủ đề rồi mở lại cài đặt để kiểm tra cả chủ đề và thẻ.
+- Đối chiếu `server/cloudflare-api/discovery-checks.mjs` và luồng `listing` trong `desktop/.agents/skills/verify/features/discovery.md`.
+- Trong `server/cloudflare-api/src/discovery.rs`, xem trước và tham gia đều kiểm tra `discovery_visible`. Chỉ khi tham gia, máy chủ mới đối chiếu `generation` với bản đã xem. Khi thử bản xem trước cũ, phân biệt đổi chủ đề hoặc thẻ (đổi phiên bản), sửa tên kênh (có thể giữ phiên bản) và tắt Khám phá (mất điều kiện hiển thị).
+- `Workspace::load` gọi `interests(true, …)` khi nhận dữ liệu lần đầu. Trong `workspace/discover.rs`, `topics` chưa có giá trị mới kích hoạt hộp chọn tự động. Bỏ qua lưu danh sách rỗng. Khi kiểm tra gợi ý kết bạn, `discovery_people` trong `server/migrations/0013_discovery.sql` chỉ tính kênh chung đang hoạt động và cho phép liên kết công khai.

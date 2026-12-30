@@ -7,6 +7,7 @@ pub(super) const PREPARE: &str = "prepareWebMessage";
 pub(super) const REPLACE: &str = "replaceImages";
 pub(super) const COMPOSE: &str = "finishWebMessage";
 
+#[derive(Clone)]
 pub(in crate::workspace) struct Photo {
     pub preview: Arc<gpui::Image>,
     bytes: Vec<u8>,
@@ -52,6 +53,7 @@ impl Photo {
     }
 }
 
+#[derive(Clone)]
 pub(in crate::workspace) struct WebImages {
     query: String,
     count: usize,
@@ -104,13 +106,16 @@ impl WebImages {
     }
 }
 
+#[derive(Clone)]
 pub(in crate::workspace) struct Share {
     pub name: String,
     pub photos: Vec<Photo>,
     pub text: String,
     images: Option<WebImages>,
     target: Target,
-    auto: bool,
+    pub(super) reply: Option<Id>,
+    client: String,
+    uploads: Arc<tokio::sync::Mutex<Vec<Id>>>,
     sources: Vec<String>,
 }
 
@@ -143,7 +148,12 @@ pub(super) fn confirms(text: &str) -> bool {
         .unwrap_or(phrase);
     matches!(
         phrase,
-        "gui"
+        "ok" | "okay"
+            | "o ke"
+            | "xac nhan gui"
+            | "xac nhan gui di"
+            | "ok gui di"
+            | "gui"
             | "gui di"
             | "gui ngay"
             | "gui luon"
@@ -158,9 +168,34 @@ pub(super) fn confirms(text: &str) -> bool {
     )
 }
 
+pub(super) fn redrafts(text: &str) -> bool {
+    let normalized = command_words(text);
+    let mut words = normalized.split_whitespace().peekable();
+    while matches!(words.peek(), Some(&"a" | &"khong" | &"thoi")) {
+        words.next();
+    }
+    if matches!(words.peek(), Some(&"minh" | &"toi" | &"anh" | &"em")) {
+        words.next();
+    }
+    if words.peek() == Some(&"muon") {
+        words.next();
+    }
+    let rest = words.collect::<Vec<_>>().join(" ");
+    ["gui noi dung khac", "gui tin khac", "gui tin nhan khac", "doi noi dung",
+     "doi sang noi dung khac", "sua noi dung", "soan lai", "viet lai"]
+        .iter()
+        .any(|phrase| rest == *phrase || rest.strip_prefix(phrase).is_some_and(|s| s.starts_with(' ')))
+}
+
 pub(super) fn cancels(text: &str) -> bool {
+    let normalized = command_words(text);
+    if !text.contains('?') && normalized.split_whitespace().any(|w| w == "khong")
+        && normalized.split_whitespace().all(|w| matches!(w, "a" | "khong" | "thoi" | "nhe" | "nha"))
+    {
+        return true;
+    }
     matches!(
-        command_words(text).as_str(),
+        normalized.as_str(),
         "huy"
             | "huy bo"
             | "cancel"
@@ -227,16 +262,6 @@ pub(super) fn wants_other_images(text: &str) -> bool {
             .any(|s| speech.contains(s)))
 }
 
-fn explicit(speech: &str, recipient: &str) -> bool {
-    let speech = command_words(speech);
-    let name = words(recipient);
-    let has = |word: &str| speech.split_whitespace().any(|s| s == word);
-    !name.is_empty()
-        && format!(" {speech} ").contains(&format!(" {name} "))
-        && (has("gui") || has("send") || has("share"))
-        && !negative(&speech)
-}
-
 pub(super) fn research_body(args: &Value) -> Result<Option<Value>, &'static str> {
     let mut body = json!({"action":"research"});
     let capture = args["capture"] == true;
@@ -298,11 +323,13 @@ pub(super) fn photos(page: &Value, count: usize) -> Result<Vec<Photo>, &'static 
 }
 
 impl Share {
-    pub(super) fn new(target: Target, name: String, auto: bool) -> Self {
+    pub(super) fn new(target: Target, name: String) -> Self {
         Self {
             target,
             name,
-            auto,
+            reply: None,
+            client: client_id(),
+            uploads: Default::default(),
             images: None,
             photos: vec![],
             text: String::new(),
@@ -352,16 +379,20 @@ impl Share {
     }
     pub(super) async fn deliver(self, auth: Auth) -> Result<(), Fault> {
         let room = forward::destination(&auth, self.target).await?;
-        let mut ids = Vec::new();
-        for (i, photo) in self.photos.into_iter().enumerate() {
+        let mut ids = self.uploads.lock().await;
+        for (i, photo) in self.photos.into_iter().enumerate().skip(ids.len()) {
             let name = format!("mochi-{}.{}", i + 1, photo.suffix);
             ids.push(
                 auth.upload_bytes(room, &name, photo.mime, photo.bytes)
                     .await?,
             );
         }
-        let body = json!({"content":self.text,"upload_ids":ids});
-        forward::send(auth, Target::Room(room), body, client_id()).await
+        let mut body = json!({"content":self.text,"upload_ids":&*ids});
+        drop(ids);
+        if let Some(reply) = self.reply {
+            body["reply_to"] = json!(reply);
+        }
+        forward::send(auth, Target::Room(room), body, self.client).await
     }
 }
 
@@ -398,6 +429,8 @@ impl Mochi {
             let range = images.range(args, share.photos.len())?;
             let fresh = images.pick(page, range.len())?;
             share.photos.splice(range, fresh);
+            share.client = client_id();
+            share.uploads = Default::default();
             return self.show_review("draft_updated");
         }
         let (_, photos, images) = self.galleries.back_mut().ok_or("no_web_images")?;
@@ -416,23 +449,14 @@ impl Mochi {
         data: &Snapshot,
         target: Target,
         name: String,
-        auto: bool,
     ) -> Result<(), &'static str> {
         if !allowed(data, target) {
             return Err("not_allowed");
         }
         let args = &self.current.as_ref().unwrap().args;
         let body = research_body(args)?;
-        let who = args["recipient"]
-            .as_str()
-            .or_else(|| args["room"].as_str())
-            .unwrap_or_default();
         let local = args["localPhoto"] == true;
-        let mut share = Share::new(
-            target,
-            name,
-            auto && !local && explicit(&self.utterance, who),
-        );
+        let mut share = Share::new(target, name);
         if let Some(caption) = args["caption"].as_str() {
             if caption.chars().count() > markup::LIMIT {
                 return Err("too_long");
@@ -457,16 +481,11 @@ impl Mochi {
             }
             Ok(())
         } else {
-            self.review_share(auth, data)
+            self.review_share()
         }
     }
 
-    pub(super) fn collected(
-        &mut self,
-        page: &Value,
-        auth: Auth,
-        data: &Snapshot,
-    ) -> Result<(), &'static str> {
+    pub(super) fn collected(&mut self, page: &Value) -> Result<(), &'static str> {
         let args = &self.current.as_ref().ok_or("cancelled")?.args;
         let summary = args.get("query").is_some()
             || (args.get("url").is_some() && args["capture"] != true)
@@ -484,7 +503,7 @@ impl Mochi {
             item.images = Some(WebImages::new(query, &item.photos[item.photos.len() - n..]));
         }
         if !summary {
-            return self.review_share(auth, data);
+            return self.review_share();
         }
         let r = self.current.take().unwrap();
         self.live().command(Command::Result {
@@ -499,40 +518,39 @@ impl Mochi {
         Ok(())
     }
 
-    pub(super) fn compose_share(
-        &mut self,
-        auth: Auth,
-        data: &Snapshot,
-    ) -> Result<(), &'static str> {
+    pub(super) fn compose_share(&mut self) -> Result<(), &'static str> {
         if !matches!(self.step, Step::Composing) {
             return Err("not_allowed");
         }
         let args = &self.current.as_ref().unwrap().args;
         let text = draft(args)?;
         self.prepared.as_mut().ok_or("cancelled")?.compose(text)?;
-        self.review_share(auth, data)
+        self.review_share()
     }
 
-    fn review_share(&mut self, auth: Auth, data: &Snapshot) -> Result<(), &'static str> {
+    fn review_share(&mut self) -> Result<(), &'static str> {
         let share = self.prepared.as_ref().ok_or("cancelled")?;
         if share.photos.is_empty() && markup::blank(&share.text) {
             return Err("missing_draft");
-        }
-        if share.auto {
-            return self.send_share(auth, data);
         }
         self.show_review("review_required")
     }
 
     pub(super) fn show_review(&mut self, status: &'static str) -> Result<(), &'static str> {
-        let share = self.prepared.as_ref().ok_or("cancelled")?;
         self.utterance.clear();
+        self.review_speech = false;
         self.step = Step::Review;
-        let request = self.current.take().ok_or("cancelled")?;
-        self.reply_status(request, status);
+        self.tag += 1;
+        if let Some(request) = self.current.take() {
+            self.reply_status(request, status);
+        }
+        self.cancel_queue();
+        let share = self.prepared.as_ref().ok_or("cancelled")?;
         self.mini = false;
         self.settings = false;
-        self.status = if !matches!(status, "review_required" | "draft_updated") {
+        self.status = if status == "failed" {
+            "Chưa rõ tin đã gửi chưa. Kiểm tra trò chuyện trước khi thử lại."
+        } else if !matches!(status, "review_required" | "draft_updated") {
             "Chưa đổi được ảnh. Bản nháp vẫn giữ nguyên."
         } else if share.images.is_some() {
             "Bạn có thể nói “Đổi ảnh khác”, “Gửi đi” hoặc “Hủy”."
@@ -540,22 +558,22 @@ impl Mochi {
             "Kiểm tra tin nhắn rồi nói “Gửi đi” hoặc chọn Hủy."
         }
         .into();
-        self.browser_prompt = Some(format!("Gửi đến {}\n{}", share.name, share.text));
-        self.choices = vec!["Gửi ngay".into()];
+        self.browser_prompt = None;
+        self.choices.clear();
         self.deadline = Instant::now() + Duration::from_secs(120);
         Ok(())
     }
 
     pub(super) fn send_share(&mut self, auth: Auth, data: &Snapshot) -> Result<(), &'static str> {
-        if matches!(self.step, Step::Review) && Instant::now() >= self.deadline {
+        if !matches!(self.step, Step::Review) || Instant::now() >= self.deadline {
             return Err("cancelled");
         }
-        let share = self.prepared.take().ok_or("cancelled")?;
+        let share = self.prepared.as_ref().ok_or("cancelled")?;
         if !allowed(data, share.target) {
             return Err("not_allowed");
         }
         self.browser_prompt = None;
-        self.dispatch(share.deliver(auth));
+        self.dispatch(share.clone().deliver(auth));
         Ok(())
     }
 }
@@ -567,6 +585,8 @@ mod tests {
     fn vietnamese_review_commands_keep_negations_and_ambiguous_words_safe() {
         for phrase in [
             "Gửi đi",
+            "OK",
+            "Xác nhận gửi",
             "Gởi đi",
             "Gửi luôn đi",
             "Ừ, gửi cho anh đi",
@@ -576,6 +596,7 @@ mod tests {
             assert!(confirms(phrase), "{phrase}");
         }
         for phrase in [
+            "OK, đừng gửi",
             "Gọi đi",
             "Gọi cho anh đi",
             "Đừng gửi",
@@ -591,6 +612,13 @@ mod tests {
             assert!(!confirms(phrase), "{phrase}");
         }
         assert!(cancels("Đừng gởi đi"));
+        assert!(cancels("Không."));
+        assert!(cancels("À không. À không, à không."));
+        assert!(!cancels("Có sửa được không?"));
+        assert!(!cancels("Không cần sửa"));
+        assert!(redrafts("Không, mình muốn gửi nội dung khác"));
+        assert!(!redrafts("Đổi ảnh khác"));
+        assert!(!redrafts("Đừng đổi nội dung"));
         assert!(other_set("Kiếm cho anh tấm khác"));
         assert!(other_set("Đổi cho tôi sang hình khác"));
         assert!(!other_set("Đổi ảnh thứ hai"));
@@ -642,15 +670,6 @@ mod tests {
     }
 
     #[test]
-    fn explicit_recipient_and_send_are_required_for_auto() {
-        assert!(explicit("Tìm ảnh rồi gửi cho Quân B.", "Quân B"));
-        assert!(explicit("Send this to Alice!", "Alice"));
-        assert!(!explicit("Tìm ảnh cho Quân", "Quân"));
-        assert!(!explicit("Gửi cho Quân B", "An"));
-        assert!(!explicit("Đừng gửi cho Quân", "Quân"));
-        assert!(!explicit("Don't send this to Alice", "Alice"));
-    }
-    #[test]
     fn only_allowlisted_research_arguments_reach_the_browser() {
         let args = json!({"recipient":"Alice","query":"birds","imageQuery":"finch","step":{"action":"click"}});
         let body = research_body(&args).unwrap().unwrap();
@@ -670,7 +689,7 @@ mod tests {
     }
     #[test]
     fn no_partial_send_or_unverified_links() {
-        let mut item = Share::new(Target::Friend(Id(2)), "Alice".into(), false);
+        let mut item = Share::new(Target::Friend(Id(2)), "Alice".into());
         assert!(
             item.receive(&json!({"photos":[],"sources":[]}), 1, false)
                 .is_err()

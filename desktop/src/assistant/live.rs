@@ -10,7 +10,34 @@ use tokio_tungstenite::{connect_async, tungstenite::Message};
 #[cfg(any(test, feature = "qa"))]
 mod whisper;
 
-fn setup(voice: &str, has_history: bool) -> Value {
+#[cfg(feature = "qa")]
+fn with_examples(mut config: Value) -> Value {
+    let set: Value = serde_json::from_str(include_str!(
+        "../../../server/cloudflare-api/qa/mochi-asr/examples.vi.json"
+    ))
+    .expect("Mochi QA examples");
+    let examples = set["examples"].as_array().expect("Mochi QA examples");
+    let mut text = format!(
+        "Ví dụ phiên âm tiếng Việt theo ngữ cảnh ({}). Giữ nguyên từ đã đúng.",
+        set["version"].as_str().unwrap()
+    );
+    for item in examples {
+        text.push_str(&format!(
+            "\n{} | {} → {}",
+            item["context"].as_str().unwrap(),
+            item["heard"].as_str().unwrap(),
+            item["correct"].as_str().unwrap()
+        ));
+    }
+    config["setup"]["systemInstruction"]["parts"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({"text": text}));
+    eprintln!("Mochi QA examples count: {}", examples.len());
+    config
+}
+
+fn setup(voice: &str, has_history: bool, vocabulary: &[String]) -> Value {
     let mut tools = Vec::new();
     for (name, description, required) in [
         ("openChannel", "Open a channel by name", &["name"][..]),
@@ -158,6 +185,10 @@ fn setup(voice: &str, has_history: bool) -> Value {
         }
         tools.push(tool);
     }
+    let mut transcription = json!({"languageCodes":["vi-VN","en-US"]});
+    if !vocabulary.is_empty() {
+        transcription["customVocabulary"] = json!(vocabulary);
+    }
     json!({"setup":{
         "model":"models/gemini-4-live",
         "historyConfig":{"initialHistoryInClientContent":has_history},
@@ -167,7 +198,7 @@ fn setup(voice: &str, has_history: bool) -> Value {
         },
         "systemInstruction":{"parts":[{"text":PROMPT}]},
         "tools":[{"functionDeclarations":tools}],
-        "inputAudioTranscription":{"languageCodes":["vi-VN","en-US"]},
+        "inputAudioTranscription":transcription,
         "realtimeInputConfig":{"automaticActivityDetection":{
             "prefixPaddingMs":240,
             "silenceDurationMs":600,
@@ -250,14 +281,23 @@ pub async fn run(
     auth: Auth,
     mut voice: String,
     mut messages: Vec<(bool, String)>,
+    vocabulary: Vec<String>,
     mut commands: Receiver<Command>,
     events: UnboundedSender<Event>,
 ) -> Result<(), ()> {
     let mut muted = false;
 
     loop {
-        (voice, messages) =
-            connect_voice(&auth, &voice, &mut commands, &events, &mut muted, &messages).await?;
+        (voice, messages) = connect_voice(
+            &auth,
+            &voice,
+            &mut commands,
+            &events,
+            &mut muted,
+            &messages,
+            &vocabulary,
+        )
+        .await?;
     }
 }
 
@@ -268,8 +308,15 @@ async fn connect_voice(
     events: &UnboundedSender<Event>,
     muted: &mut bool,
     messages: &[(bool, String)],
+    vocabulary: &[String],
 ) -> Result<(String, Vec<(bool, String)>), ()> {
-    let config = setup(voice, !messages.is_empty());
+    let config = setup(voice, !messages.is_empty(), vocabulary);
+    #[cfg(feature = "qa")]
+    let config = if std::env::var("MOCHI_QA_CONTEXT").as_deref() == Ok("1") {
+        with_examples(config)
+    } else {
+        config
+    };
     let connect = async {
         let token: Value = auth
             .call(reqwest::Method::POST, "assistant/token", None)
@@ -311,9 +358,19 @@ async fn connect_voice(
             frame = socket.next() => {
                 let frame = frame.ok_or(())?.map_err(|_| ())?;
                 match frame {
-                    Message::Close(_) => return Err(()),
+                    Message::Close(_) => {
+                        #[cfg(feature = "qa")]
+                        if !ready && !vocabulary.is_empty() {
+                            eprintln!("Mochi QA vocabulary setup closed before ready");
+                        }
+                        return Err(());
+                    }
                     Message::Text(_) | Message::Binary(_) => {
                         let value: Value = serde_json::from_slice(&frame.into_data()).map_err(|_| ())?;
+                        #[cfg(feature = "qa")]
+                        if !ready && !vocabulary.is_empty() && value.get("error").is_some() {
+                            eprintln!("Mochi QA vocabulary setup rejected");
+                        }
                         if value.get("setupComplete").is_some() {
                             if !messages.is_empty() {
                                 socket.send(Message::text(history(messages).to_string())).await.map_err(|_| ())?;
@@ -412,7 +469,7 @@ mod tests {
     #[test]
     fn new_and_resumed_calls_restrict_speech_to_vietnamese_and_english() {
         for resumed in [false, true] {
-            let setup = setup("Aoede", resumed);
+            let setup = setup("Aoede", resumed, &[]);
             let prompt = setup["setup"]["systemInstruction"]["parts"][0]["text"]
                 .as_str()
                 .unwrap();
@@ -423,7 +480,7 @@ mod tests {
 
     #[test]
     fn voice_change_resumes_the_current_conversation() {
-        let config = setup("Puck", true);
+        let config = setup("Puck", true, &[]);
         assert_eq!(
             config["setup"]["historyConfig"]["initialHistoryInClientContent"],
             true
@@ -438,7 +495,7 @@ mod tests {
             "Puck"
         );
         assert_eq!(
-            setup("Kore", false)["setup"]["historyConfig"]["initialHistoryInClientContent"],
+            setup("Kore", false, &[])["setup"]["historyConfig"]["initialHistoryInClientContent"],
             false
         );
     }
@@ -461,7 +518,7 @@ mod tests {
 
     #[test]
     fn sending_requires_the_dictated_message() {
-        let setup = setup("Kore", false);
+        let setup = setup("Kore", false, &[]);
         let tools = setup["setup"]["tools"][0]["functionDeclarations"]
             .as_array()
             .unwrap();
@@ -575,9 +632,50 @@ mod tests {
     }
 
     #[test]
+    #[ignore]
+    fn export_mochi_qa_setup() {
+        let path = std::env::var_os("MOCHI_QA_SETUP").expect("MOCHI_QA_SETUP");
+        let mut config = setup("Kore", true, &[]);
+        config["appVersion"] = json!(env!("CARGO_PKG_VERSION"));
+        std::fs::write(path, serde_json::to_vec_pretty(&config).unwrap()).unwrap();
+    }
+
+    #[cfg(feature = "qa")]
+    #[test]
+    fn examples_preserve_vocabulary_tools_and_history() {
+        for (voice, history) in [("Kore", false), ("Puck", true)] {
+            let base = setup(voice, history, &["LiveKit".into()]);
+            let mut config = with_examples(base.clone());
+            let extra = config["setup"]["systemInstruction"]["parts"]
+                .as_array_mut()
+                .unwrap()
+                .pop()
+                .unwrap();
+            let text = extra["text"].as_str().unwrap();
+            assert_eq!(text.lines().count(), 7);
+            assert!(text.contains("sửa tin nhắn"));
+            assert_eq!(config, base);
+        }
+    }
+
+    #[test]
+    fn vocabulary_only_changes_input_transcription_across_voices() {
+        let words = ["Hà".to_owned(), "Hạ".to_owned()];
+        for (voice, history) in [("Kore", false), ("Puck", true)] {
+            let mut config = setup(voice, history, &words);
+            let input = &mut config["setup"]["inputAudioTranscription"];
+            assert_eq!(
+                input.as_object_mut().unwrap().remove("customVocabulary"),
+                Some(json!(words))
+            );
+            assert_eq!(config, setup(voice, history, &[]));
+        }
+    }
+
+    #[test]
     fn vietnamese_setup_supports_pauses_without_vocabulary_bias() {
         for history in [true, false] {
-            let config = setup("Kore", history);
+            let config = setup("Kore", history, &[]);
             let input = &config["setup"]["inputAudioTranscription"];
             assert_eq!(input["languageCodes"], json!(["vi-VN", "en-US"]));
             assert!(input.get("customVocabulary").is_none());

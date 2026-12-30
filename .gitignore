@@ -39,6 +39,11 @@ CHANGELOG.md.impeccable
 CHANGELOG.md
 
 /.harness/
+/.noodle/
+/.worktrees/
+/todos.md
+/brain/.obsidian/
 
 *.tsbuildinfo
 __pycache__/
+.worktrees/

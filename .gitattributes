@@ -1,0 +1,3 @@
+adapters/backlog-* text eol=lf
+.agents/skills/**/*.sh text eol=lf
+.claude/hooks/*.sh text eol=lf

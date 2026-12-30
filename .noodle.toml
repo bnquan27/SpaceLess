@@ -1,0 +1,17 @@
+mode = "supervised"
+
+[routing.defaults]
+provider = "codex"
+model = "gpt-6.3-astra"
+
+[concurrency]
+max_concurrency = 3
+
+[skills]
+paths = [".agents/skills"]
+
+[adapters.backlog.scripts]
+sync = "adapters/backlog-sync"
+add = "adapters/backlog-add"
+done = "adapters/backlog-done"
+edit = "adapters/backlog-edit"

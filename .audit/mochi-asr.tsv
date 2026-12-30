@@ -1,0 +1,7 @@
+ts	phase	decision	why	evidence	result
+2026-12-29T08:02:36.429Z	1	Separate scoring and session vocabulary	Keep live tool flow unchanged	brain/plans/01-mochi-vietnamese-transcription	QA only
+2026-12-29T08:11:35.821Z	1	Isolate audio sessions	Prevent late text crossing samples	.harness/runs/mochi-real-qa/runs/isolated; ui-fSxTPg	8 pairs, 7 vs 8 hits on dev, no release
+2026-12-29T08:14:18Z	2	Keep examples QA-only	No gain in C or D	report.json and behavior/retry	8/8 paired, behavior timeout resolved
+2026-12-29T08:18:15Z	3	Keep general rules QA-only	No change on development data	display-run and ui-za3t6b	8 controls unchanged, original and edited text toggled
+2026-12-29T08:23:30Z	4	Exclude original names and punctuation-adjacent negation	Review findings	mochi::edits and mochi::correction	46 Rust tests and exporter pass
+2026-12-29T08:29:00Z	4	Local edits only	Protect transcript, tools and history	ui-uRQpdA and ui-EB8XRF	Six launches, correct scope, delete and forget persisted, staging user removed

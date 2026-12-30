@@ -1,0 +1,11 @@
+{
+  "version": "vi-1",
+  "examples": [
+    {"context":"Đánh máy sai","heard":"Mình cần sữa tin nhắn trước khi đi.","correct":"Mình cần sửa tin nhắn trước khi đi."},
+    {"context":"Đi chợ","heard":"Nhớ mua sửa cho bé nhé.","correct":"Nhớ mua sữa cho bé nhé."},
+    {"context":"Hỏi thăm","heard":"Bữa ni trời có lạnh không?","correct":"Bữa ni trời có lạnh không?"},
+    {"context":"Tên bạn cùng lớp là Tú Uyên","heard":"Tú Yên đem sách tới lớp.","correct":"Tú Uyên đem sách tới lớp."},
+    {"context":"Thảo luận phần mềm","heard":"Nhóm mình dùng lai kít cho âm thanh.","correct":"Nhóm mình dùng LiveKit cho âm thanh."},
+    {"context":"Chỉ đường","heard":"Con đường này dẫn tới chợ.","correct":"Con đường này dẫn tới chợ."}
+  ]
+}
