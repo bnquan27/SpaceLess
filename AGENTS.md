@@ -70,6 +70,10 @@ Before claiming a user-facing change works, run the app built from the changed c
 
 Verify desktop UI at the app's default launch size and the user's normal display scale first. Launch without window-size flags or a forced QA scale, including overrides inherited from test helpers. Inspect the original screenshots at full size and report their dimensions. Small windows, resized previews and alternate DPI runs are supplementary checks. For dialogs, check label readability, clipping and click targets, then exercise the primary and cancel actions.
 
+## Brainmaxxing
+
+Before substantive work, read `brain/index.md` and only the notes relevant to the task. Check them against the current code and project rules. Keep blind judges independent. After verification, use `.agents/skills/reflect/SKILL.md` to record new, reusable findings under `brain/` and keep its index current. In Noodle pipelines, leave this to the reflect stage. Keep secrets, transcripts and private reasoning out of notes. Propose changes to skills and automation for review. Run ruminate only when explicitly requested.
+
 ## Rust builds
 
 Before each Rust build, check the size of Cargo's target directory (by default, `target/`). If it exceeds 10 GB, remove stale build artifacts before continuing.

@@ -1,0 +1,209 @@
+diff --git a/loop/control_review.go b/loop/control_review.go
+index 3a1c9e8..7271190 100644
+--- a/loop/control_review.go
++++ b/loop/control_review.go
+@@ -3,6 +3,7 @@ package loop
+ import (
+ 	"context"
+ 	"fmt"
++	"os"
+ 	"strings"
+ 
+ 	"github.com/poteto/noodle/internal/ingest"
+@@ -10,6 +11,9 @@ import (
+ )
+ 
+ func (l *Loop) controlMerge(orderID string) error {
++	if os.Getenv("NOODLE_PR_SCRIPT") != "" {
++		return fmt.Errorf("review and merge the pull request on GitHub")
++	}
+ 	orderID = strings.TrimSpace(orderID)
+ 	if orderID == "" {
+ 		return fmt.Errorf("merge: order ID empty")
+diff --git a/loop/cook_completion.go b/loop/cook_completion.go
+index 2d427f8..06b51ab 100644
+--- a/loop/cook_completion.go
++++ b/loop/cook_completion.go
+@@ -125,6 +125,9 @@ func (l *Loop) handleCompletion(ctx context.Context, cook *cookHandle, resultSta
+ 		if blocked {
+ 			return nil
+ 		}
++		if os.Getenv("NOODLE_PR_SCRIPT") != "" {
++			return l.submitPR(ctx, cook)
++		}
+ 		canMerge, err := l.worktreeHasChanges(cook)
+ 		if err != nil {
+ 			return l.failStage(ctx, cook, fmt.Sprintf("merge check: %v", err))
+diff --git a/loop/github_pr.go b/loop/github_pr.go
+new file mode 100644
+index 0000000..874c148
+--- /dev/null
++++ b/loop/github_pr.go
+@@ -0,0 +1,51 @@
++package loop
++
++import (
++	"context"
++	"fmt"
++	"os"
++	"os/exec"
++	"strings"
++)
++
++func (l *Loop) githubPR(ctx context.Context, args ...string) (string, error) {
++	cmd := exec.CommandContext(ctx, "node", append([]string{os.Getenv("NOODLE_PR_SCRIPT")}, args...)...)
++	cmd.Dir = l.projectDir
++	cmd.Stderr = os.Stderr
++	out, err := cmd.Output()
++	return strings.TrimSpace(string(out)), err
++}
++
++func (l *Loop) submitPR(ctx context.Context, cook *cookHandle) error {
++	if err := l.parkPendingReview(cook, "Waiting for GitHub submission"); err != nil {
++		return err
++	}
++	url, err := l.githubPR(ctx, "submit", cook.orderID, cook.worktreePath)
++	if err != nil {
++		l.logger.Warn("PR submission failed, retained worktree", "order", cook.orderID, "error", err)
++		return l.parkPendingReview(cook, "PR submission failed. Inspect retained worktree and retry.")
++	}
++	l.logger.Info("waiting for GitHub merge", "order", cook.orderID, "url", url)
++	return l.parkPendingReview(cook, "Review on GitHub: "+url)
++}
++
++func (l *Loop) syncPRs(ctx context.Context) error {
++	ids, err := l.githubPR(ctx, "sync")
++	if err != nil {
++		return fmt.Errorf("verify merged PRs: %w", err)
++	}
++	for _, id := range strings.Fields(ids) {
++		if l.cooks.pendingReview[id] == nil {
++			continue
++		}
++		if err := l.removeOrder(id); err != nil {
++			return err
++		}
++		delete(l.cooks.pendingReview, id)
++		if err := l.writePendingReview(); err != nil {
++			return err
++		}
++		l.logger.Info("verified GitHub merge", "order", id)
++	}
++	return nil
++}
+diff --git a/loop/github_pr_test.go b/loop/github_pr_test.go
+new file mode 100644
+index 0000000..8f25d27
+--- /dev/null
++++ b/loop/github_pr_test.go
+@@ -0,0 +1,53 @@
++package loop
++
++import (
++	"context"
++	"os"
++	"path/filepath"
++	"testing"
++
++	"github.com/poteto/noodle/config"
++)
++
++func TestPRWorkflowWaitsForGitHub(t *testing.T) {
++	dir := t.TempDir()
++	runtime := filepath.Join(dir, ".noodle")
++	if err := os.MkdirAll(runtime, 0755); err != nil {
++		t.Fatal(err)
++	}
++	orders := OrdersFile{Orders: []Order{testOrder("42", "execute", "execute", "codex", "model")}}
++	path := writeTestOrders(t, runtime, orders)
++	script := filepath.Join(dir, "fake.cjs")
++	if err := os.WriteFile(script, []byte("if(process.argv[2]==='submit') console.log('https://github.com/example/repo/pull/7'); else if(require('fs').existsSync('merged')) console.log('42')"), 0600); err != nil {
++		t.Fatal(err)
++	}
++	t.Setenv("NOODLE_PR_SCRIPT", script)
++	l := New(dir, "noodle", config.DefaultConfig(), Dependencies{Worktree: &fakeWorktree{}, Registry: testLoopRegistry(), OrdersFile: path})
++	if err := l.loadOrdersState(); err != nil {
++		t.Fatal(err)
++	}
++	ctx := context.Background()
++	cook := &cookHandle{cookIdentity: cookIdentity{orderID: "42", stage: orders.Orders[0].Stages[0]}, session: &adoptedSession{id: "test", status: "completed"}, worktreeName: "42-0-execute", worktreePath: dir}
++	if err := l.handleCompletion(ctx, cook, StageResultCompleted, "completed"); err != nil {
++		t.Fatal(err)
++	}
++	if err := l.controlMerge("42"); err == nil {
++		t.Fatal("accepted local merge")
++	}
++	if err := l.syncPRs(ctx); err != nil {
++		t.Fatal(err)
++	}
++	if l.cooks.pendingReview["42"] == nil {
++		t.Fatal("missing pending review")
++	}
++	if err := os.WriteFile(filepath.Join(dir, "merged"), nil, 0600); err != nil {
++		t.Fatal(err)
++	}
++	if err := l.syncPRs(ctx); err != nil {
++		t.Fatal(err)
++	}
++	current, err := l.currentOrders()
++	if err != nil || len(current.Orders) != 0 || len(l.cooks.pendingReview) != 0 {
++		t.Fatalf("order still pending: %v", err)
++	}
++}
+diff --git a/loop/loop.go b/loop/loop.go
+index 5e2446c..fc7a946 100644
+--- a/loop/loop.go
++++ b/loop/loop.go
+@@ -3,6 +3,7 @@ package loop
+ import (
+ 	"context"
+ 	"encoding/json"
++	"errors"
+ 	"fmt"
+ 	"log/slog"
+ 	"os"
+@@ -345,7 +346,7 @@ func (l *Loop) Run(ctx context.Context) error {
+ 		defer skillWatcher.Close()
+ 	}
+ 
+-	watcher, err := fsnotify.NewWatcher()
++	watcher, err := fsnotify.NewBufferedWatcher(1024)
+ 	if err != nil {
+ 		return fmt.Errorf("create fsnotify watcher: %w", err)
+ 	}
+@@ -386,6 +387,10 @@ func (l *Loop) Run(ctx context.Context) error {
+ 				}
+ 			}
+ 		case err := <-watcher.Errors:
++			if errors.Is(err, fsnotify.ErrEventOverflow) {
++				l.logger.Warn("runtime file events overflowed, resuming on next poll")
++				continue
++			}
+ 			if err != nil {
+ 				return fmt.Errorf("watch runtime directory: %w", err)
+ 			}
+@@ -407,6 +412,12 @@ func (l *Loop) Cycle(ctx context.Context) error {
+ 	}
+ 
+ 	// Snapshot capacity before control commands can mutate it.
++	if os.Getenv("NOODLE_PR_SCRIPT") != "" && time.Now().After(l.nextPRSync) {
++		l.nextPRSync = time.Now().Add(time.Minute)
++		if err := l.syncPRs(ctx); err != nil {
++			l.logger.Warn("GitHub sync failed", "error", err)
++		}
++	}
+ 	cycleCapacity := l.config.Concurrency.MaxConcurrency
+ 
+ 	ready, err := l.runCycleMaintenance(ctx)
+diff --git a/loop/types.go b/loop/types.go
+index 3e3b6b4..c9cf1cd 100644
+--- a/loop/types.go
++++ b/loop/types.go
+@@ -164,6 +164,7 @@ type Dependencies struct {
+ }
+ 
+ type Loop struct {
++	nextPRSync  time.Time
+ 	projectDir  string
+ 	runtimeDir  string
+ 	config      config.Config
