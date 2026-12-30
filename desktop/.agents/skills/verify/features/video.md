@@ -12,7 +12,7 @@ In Studio → Tài liệu choose Xem video in the SpaceLess link card. Press Esc
 
     node desktop/.agents/skills/verify/local.mjs media
 
-Compare link.png, video.png and later.png. Require different clip frames and increasing elapsed time in the six-second player. Verify return to chat in media-end.png.
+Compare link.png, video.png and later.png. Require different clip frames and increasing elapsed time in the six-second player. Verify return to chat in dismissed.png immediately after Escape, before reopening the URL.
 
 ## Gotchas
 

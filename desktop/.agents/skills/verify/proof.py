@@ -12,17 +12,27 @@ def check(condition, detail):
 
 def frame(name):
     with Image.open(folder / f"{name}.png") as shot:
-        check(shot.size == (1100, 790), name)
-        return shot.convert("RGB")
+        scale = float((folder / f"{name}.scale").read_text())
+        check(all(abs(actual - expected * scale) <= 1 for actual, expected in zip(shot.size, (1100, 790))), name)
+        return shot.convert("RGB").resize((1100, 790), Image.Resampling.NEAREST)
 
 
 def color(name):
     return frame(name).getpixel((615, 390))
 
 
+def shared_window(name):
+    shot = frame(name)
+    samples = [shot.getpixel((x, y)) for y in range(180, 720, 10) for x in range(450, 950, 25)]
+    greens = sorted(g for r, g, b in samples if 140 < r < 205 and 90 < b < 150)
+    if len(greens) < 200:
+        return None
+    return greens[len(greens) // 2]
+
+
 def stroke(name):
     canvas = frame(name)
-    return sum(max(canvas.getpixel((x, 390))) < 80 for x in range(425, 735))
+    return max(sum(max(canvas.getpixel((x, y))) < 80 for x in range(425, 735)) for y in range(560, 670))
 
 
 if len(sys.argv) < 2:
@@ -39,9 +49,12 @@ for arg in sys.argv[1:]:
             colors = shot.crop((x-35, y-35, x+35, y+35)).getcolors(4900)
             return sum(count for count, (r, g, b) in colors
                        if r > 225 and 65 < g < 185 and b < 90) > 120
-        check(mascot("hide-home", 45, 507) and not mascot("hidden", 45, 507), "launcher visibility")
+        check(mascot("hide-home", 45, 574) and not mascot("hidden", 45, 574), "launcher visibility")
+        check(max(frame("display").getpixel((370, 170))) < 80, "launcher setting initially off")
+        check(min(frame("unchecked").getpixel((370, 170))) > 220, "launcher setting still on")
         check(mascot("expanded", 912, 122), "expanded avatar")
         check(not mascot("unavailable", 300, 38), "call survived rejected token")
+        check(mascot("unavailable", 45, 574), "launcher missing after token rejection")
         home = frame("mochi-home")
         for state in ["compact", "expanded", "settings"]:
             check(mascot(state, 300, 38), f"{state} missing call bar")
@@ -50,12 +63,13 @@ for arg in sys.argv[1:]:
                 check(shot.crop(region) == home.crop(region), f"{state} moved the workspace")
     elif (folder / "host.json").exists():
         clients = ["host", "guest"]
-        for name in ["live", "watch", "motion"]:
-            r, g, b = color(name)
-            check(140 < r < 205 and 90 < b < 150, f"{name} missing shared window")
-        check(abs(color("watch")[1] - color("motion")[1]) > 15, "static guest frames")
-        check(min(color("stopped")) > 230, "share still visible")
-        check(stroke("board") < 10, "board already marked")
+        samples = {name: shared_window(name) for name in ["live", "watch", "motion"]}
+        for name, green in samples.items():
+            check(green is not None, f"{name} missing shared window")
+        check(abs(samples["watch"] - samples["motion"]) > 15, "static guest frames")
+        for name in ["stopped", "guestStopped"]:
+            check(shared_window(name) is None, f"{name} share still visible")
+        check(stroke("board") < 100, "board already marked")
         for name in ["drawn", "received"]:
             check(stroke(name) >= 300, f"{name} missing stroke")
     elif (folder / "listing.png").exists():
@@ -88,16 +102,18 @@ for arg in sys.argv[1:]:
         history = json.loads((folder / "history.json").read_text(encoding="utf8"))
         links = {item["content"] for item in history}
         check({"https://example.org/video", "https://example.org/broken"} <= links, "missing links")
-    else:
+    elif (folder / "social.json").exists():
         clients = ["sender", "recipient", "block"]
         state = json.loads((folder / "social.json").read_text(encoding="utf8"))
         check(state["name"] == "Quan QA" and "Công nghệ" in state["topics"], "profile or interests")
         check(state["requests"] == len(state["blocks"]) == 1 and not state["friends"], "social state")
         for name in ["suggestions", "restored"]:
             shot = frame(name)
-            check(max(shot.getpixel((904, 176))) < 80, f"{name} add friend")
-            check(min(shot.getpixel((980, 176))) > 220, f"{name} delete")
-        check(min(frame("removed").getpixel((904, 176))) > 220, "suggestion still shown")
+            check(max(shot.getpixel((931, 180))) < 80, f"{name} add friend")
+            check(min(shot.getpixel((991, 180))) < 120, f"{name} hide")
+        check(min(frame("removed").getpixel((931, 180))) > 220, "suggestion still shown")
+    else:
+        raise SystemExit(f"FAIL {folder} incomplete or unknown journey")
     for client in clients:
         run = json.loads((folder / f"{client}.json").read_text(encoding="utf8"))
         check(run["exit"] == 0 and not Path(run["data"]).exists(), client)
